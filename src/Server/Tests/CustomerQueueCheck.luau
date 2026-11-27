@@ -108,6 +108,19 @@ function CustomerQueueCheck.run()
 		check("first spot is the till marker", service._queuePoint(a, 1) == target)
 		check("six queue spots stay spaced behind the till", service._queuePoint(a, 6) == Vector3.new(0, 0, -2.5))
 		check("rotation reverses the line in the neighboring shop", service._queuePoint(b, 6) == Vector3.new(30, 0, 2.5))
+		-- two customers must not stand on the same shop spot: the second one is nudged to free floor beside it
+		local here = Vector3.new(5000, 0, 5000) -- empty space, so every nudge is open floor
+		local npcA, npcB = { player = ownerA }, { player = ownerA }
+		service._npcs.fakeA, service._npcs.fakeB = npcA, npcB
+		check("the first customer takes the spot it chose", service._claimSpot(npcA, here) == here)
+		local second = service._claimSpot(npcB, here)
+		check("the second customer is nudged off the same spot", (second - here).Magnitude >= 2 and (second - here).Magnitude < 4, second)
+		npcA.claim = nil
+		check("a freed spot can be taken again", service._claimSpot({ player = ownerA }, here) == here)
+		local otherShop = { player = ownerB }
+		service._npcs.fakeC = otherShop
+		check("another shop's customers do not block this spot", service._claimSpot(otherShop, second) == second)
+		service._npcs.fakeA, service._npcs.fakeB, service._npcs.fakeC = nil, nil, nil
 		local empty = Instance.new("Model")
 		empty.Parent = kit
 		check("missing till marker has no queue point", service._queuePoint(empty, 1) == nil)

@@ -215,6 +215,42 @@ function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (
 	return customer, nil
 end
 
+-- TESTING ONLY (DevTools "crowd"): lets a customer in right now, ignoring the arrival timer and the customer cap, so a queue of 6
+-- can be tested. Same record as TrySpawn; it does not move the next arrival time. Needs something for sale like TrySpawn does.
+function CustomerService.DebugSpawn(player: any): (Customer?, string?)
+	if DataService.GetValue(player, "inventory") == nil then
+		return nil, "noData"
+	end
+	local available = DisplayService.GetAvailable(player)
+	if #available == 0 then
+		return nil, "noItems"
+	end
+	local rng = Random.new()
+	counter += 1
+	local customer: Customer = {
+		id = "C" .. counter,
+		typeId = CustomerService.PickType(rng),
+		wish = CustomerService.PickWish(available, rng),
+		spawnedAt = os.clock(),
+		uid = nil,
+		wishMatched = false,
+	}
+	customers[player] = customers[player] or {}
+	customers[player][customer.id] = customer
+	log.info(`[debug] {customer.typeId} ({customer.wish}) arrives at {player.Name}'s shop`)
+	local handler = spawnHandler
+	if handler then
+		task.spawn(function() -- the body (CustomerNpcService), exactly as Tick does it
+			local ok, err = pcall(handler, player, customer)
+			if not ok then
+				log.warn("spawn handler failed:", tostring(err))
+				removeCustomer(player, customer.id, "spawnFailed")
+			end
+		end)
+	end
+	return customer, nil
+end
+
 -- The customer picks an item and reserves it so the owner can't take it off the shelf meanwhile.
 -- Returns { uid, itemId, slot, wishMatched } or nil, reason (noCustomer, alreadyChose, nothing).
 -- "nothing" means no item could be reserved: the customer is removed (leave sad).

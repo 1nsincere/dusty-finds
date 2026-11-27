@@ -46,6 +46,9 @@ function TownGraphCheck.run()
 	for _, text in Townsfolk.Routes do
 		table.insert(routes, parseRoute(text))
 	end
+	for _, text in Townsfolk.Spurs or {} do -- the graph also has the short spurs to carts and benches
+		table.insert(routes, parseRoute(text))
+	end
 	local excluded = {}
 	for _, n in Townsfolk.GraphExcluded do
 		excluded[n] = true
@@ -53,6 +56,9 @@ function TownGraphCheck.run()
 	local graph = TownGraph.build(routes, excluded)
 
 	check("graph has nodes", #graph.nodes > 0, #graph.nodes)
+	for route, n in Townsfolk.Reserved or {} do
+		check(`reserved route {route} exists and has a start node`, routes[route] ~= nil and (graph.routeStart[route] ~= nil or excluded[route]) and n > 0, route)
+	end
 	local used = 0
 	for r in routes do
 		if not excluded[r] then

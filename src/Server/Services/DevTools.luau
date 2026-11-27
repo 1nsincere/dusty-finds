@@ -318,6 +318,33 @@ function commands.testAll(player: Player, withE2E: any)
 end
 
 -- maxUpgrades(player): every upgrade to its max level for free (also shows decor and slots)
+-- WP1 test: maxes the upgrades, puts n restored items on shelf slots 1..n and sends n customers in AT ONCE (ignores the arrival timer and
+-- the customer cap) to test the queue at the till. Run: game.ServerStorage.DevTools:Invoke("crowd", player, 6)
+function commands.crowd(player: Player, count: any)
+	local n = math.clamp(tonumber(count) or 6, 1, 8)
+	commands.maxUpgrades(player)
+	task.wait(1.5) -- the newly unlocked shelf slots switch on a moment after the upgrade
+	local itemIds = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock", "SnowGlobe", "RubberDuck", "Teacup", "ToyCar" }
+	local placed = 0
+	for i = 1, n do
+		local uid = S.InventoryService.Add(player, itemIds[i], { state = "Restored" })
+		if uid then
+			S.InventoryService.Update(player, uid, { stars = 3 })
+			if S.DisplayService.PlaceDisplay(player, uid, i) then
+				placed += 1
+			end
+		end
+	end
+	local sent = 0
+	for _ = 1, n do
+		if S.CustomerService.DebugSpawn(player) then
+			sent += 1
+			task.wait(0.6) -- a short gap, so they do not all spawn on the same spot in the same frame
+		end
+	end
+	return true, `{placed} item(s) on shelves, {sent} customer(s) sent`
+end
+
 -- Testing: gives 3 restored items and puts them on shelf slots 1-3, plus one on pedestal 1 (whatever slots are unlocked). Returns how many were placed.
 -- Run: game.ServerStorage.DevTools:Invoke("stockShelves", player)
 function commands.stockShelves(player: Player)

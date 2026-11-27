@@ -179,9 +179,26 @@ local function onSegment(p: Vector3, a: Vector3, b: Vector3): boolean
 	return Vector3.new(p.X - nearest.X, 0, p.Z - nearest.Z).Magnitude < 0.6 and math.abs(p.Y - nearest.Y) < 2
 end
 
+-- Which route walker i walks: the Reserved routes first (route -> how many walkers it is guaranteed), then everyone else spread evenly.
+local function routeFor(i: number, routeCount: number): number
+	local reserved = {}
+	for route, n in Townsfolk.Reserved or {} do
+		if route <= routeCount then
+			for _ = 1, n do
+				table.insert(reserved, route)
+			end
+		end
+	end
+	table.sort(reserved)
+	if i <= #reserved then
+		return reserved[i]
+	end
+	return (i - #reserved - 1) % routeCount + 1
+end
+
 local function planWalker(i: number, routes: { { Vector3 } }, templateCount: number, graph: TownGraph.Graph, stops: { TownStop })
 	local rng = Random.new(SEED_BASE + i * 7919)
-	local routeIndex = (i - 1) % #routes + 1 -- spread evenly: every route gets someone before any gets two
+	local routeIndex = routeFor(i, #routes) -- spread evenly: every route gets someone before any gets two (Reserved routes first)
 	local route = routes[routeIndex]
 	local startNode = graph.routeStart[routeIndex]
 	if startNode then
@@ -337,7 +354,15 @@ local function spawnWalkers()
 	for _, n in Townsfolk.GraphExcluded do
 		excluded[n] = true
 	end
-	local graph = TownGraph.build(routes, excluded)
+	-- the graph = every route + the short spurs that reach carts and benches (spurs are graph-only: no walker starts on them)
+	local graphRoutes = table.clone(routes)
+	for _, text in Townsfolk.Spurs or {} do
+		local spur = parseRoute(text)
+		if #spur >= 2 then
+			table.insert(graphRoutes, spur)
+		end
+	end
+	local graph = TownGraph.build(graphRoutes, excluded)
 	-- WP5 step B: the carts and benches that sit near a scanned walking line become stops on that line
 	local targets = {}
 	for _, p in TownPoints.Points do

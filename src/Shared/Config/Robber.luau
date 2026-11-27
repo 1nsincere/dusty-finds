@@ -16,11 +16,11 @@ local Robber = {
 	TargetWeights = { Exhibit = 3, Display = 1 },
 
 	-- The visit
-	WarnSeconds = 9, -- the owner's toast comes this long BEFORE the robber starts walking, so there is time to run back
-	WalkSpeed = 10, -- slower than a player (16) on purpose: the owner can always catch up
+	WarnSeconds = 0, -- no loitering in the street: the robber sprints straight for the shop the moment the toast shows (suspense, Ace 2026-11-27)
+	WalkSpeed = 22, -- sprinting IN to the shop: nearly as fast as a player sprint (26), faster than a walk (16)
 	FleeSpeed = 20, -- running away: faster than walking (16) so the owner must SPRINT (26) to catch up, but never faster than a sprint
-	BreachSeconds = 14, -- the shutter stays lifted this long for the robber (HoursService.Breach)
-	GrabSeconds = 6, -- how long the robber "works" at the shelf before the item is taken (the chance to catch them red-handed)
+	BreachSeconds = 8, -- the shutter stays lifted this long for the robber (HoursService.Breach)
+	GrabSeconds = 2, -- a quick snatch from the shelf: the owner has to be fast to catch them red-handed
 	-- Escape: the robber runs to the nearest CANAL bank (canal-level corners of Config/Townsfolk routes, y below CanalMaxY) it can path to.
 	-- Candidates are tried nearest first; none reachable (or too long a run) = it runs for the street like before.
 	CanalMaxY = 6,

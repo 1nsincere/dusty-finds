@@ -58,6 +58,7 @@ type Npc = {
 	atCounter: boolean, -- front of the queue and standing at the counter: Checkout prompt is on
 	haggle: number?, -- the discount (fraction) this customer asks for at the till, if it haggles
 	haggleOpen: boolean?, -- asked, waiting for the owner's Accept / Decline: the Checkout prompt is replaced by those two
+	claim: Vector3?, -- the spot this customer is walking to / standing at in the shop, so nobody else picks the same one (claimSpot)
 }
 
 local npcs: { [string]: Npc } = {} -- [customerId] = Npc
@@ -140,6 +141,51 @@ local function queuePoint(plot: Instance, index: number): Vector3?
 		end
 	end
 	return spot + back * QUEUE_GAP * (index - 1)
+end
+
+-- Two customers must not stand on the same spot (WP1): the shelf spots and browse points are single points, so a second customer
+-- heading for a spot someone else holds is nudged to a free bit of floor beside it. A nudge is only used where nothing solid is at
+-- chest height (not inside a shelf or wall); with no free place nearby the customer just takes the spot anyway.
+local SPOT_GAP = 2.2 -- studs between customers standing in the shop
+local NUDGES = {
+	Vector3.new(SPOT_GAP, 0, 0), Vector3.new(-SPOT_GAP, 0, 0), Vector3.new(0, 0, SPOT_GAP), Vector3.new(0, 0, -SPOT_GAP),
+	Vector3.new(SPOT_GAP, 0, SPOT_GAP), Vector3.new(-SPOT_GAP, 0, -SPOT_GAP), Vector3.new(SPOT_GAP, 0, -SPOT_GAP), Vector3.new(-SPOT_GAP, 0, SPOT_GAP),
+}
+local function spotIsTaken(npc: Npc, candidate: Vector3): boolean
+	for _, other in npcs do
+		if other ~= npc and other.player == npc.player and other.claim then
+			local flat = Vector3.new(other.claim.X - candidate.X, 0, other.claim.Z - candidate.Z)
+			if flat.Magnitude < SPOT_GAP - 0.2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local function spotIsOpenFloor(candidate: Vector3): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if folder then { folder } else {}
+	for _, part in workspace:GetPartBoundsInRadius(candidate + Vector3.new(0, 3.2, 0), 1.3, params) do
+		if part.CanCollide then
+			return false
+		end
+	end
+	return true
+end
+local function claimSpot(npc: Npc, point: Vector3): Vector3
+	local choice = point
+	if spotIsTaken(npc, point) then
+		for _, nudge in NUDGES do
+			local candidate = point + nudge
+			if not spotIsTaken(npc, candidate) and spotIsOpenFloor(candidate) then
+				choice = candidate
+				break
+			end
+		end
+	end
+	npc.claim = choice
+	return choice
 end
 
 -- One straight MoveTo with a timeout. Returns reached, cancelled.
@@ -370,6 +416,7 @@ local function walkOut(npc: Npc, fadeInPlace: boolean?)
 		return
 	end
 	npc.leaving = true
+	npc.claim = nil -- the spot is free for the next customer
 	removeFromQueue(npc)
 	refreshPrompt(npc.player)
 	local plot = PlotService.GetPlot(npc.player)
@@ -471,7 +518,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	local browseMult = personality.browseMult or 1
 	-- a window shopper looks at more shelves for longer, a kid rushes through
 	for _ = 1, math.min(#points, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2)) do
-		if not walkTo(npc, points[rng:NextInteger(1, #points)]) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
+		if not walkTo(npc, claimSpot(npc, points[rng:NextInteger(1, #points)])) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
 			return false
 		end
 	end
@@ -482,7 +529,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	end
 	npc.model:SetAttribute("ItemId", choice.itemId)
 	local stand = standPointForSlot(plot, choice.slot)
-	if stand and not walkTo(npc, stand) then
+	if stand and not walkTo(npc, claimSpot(npc, stand)) then
 		return false
 	end
 	-- look at the item (turn to the shelf slot), say something, take a moment: never an instant sale
@@ -514,7 +561,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 		npc.model:SetAttribute("ItemId", nil)
 		CustomerService.Reconsider(npc.player, npc.id)
 		local wander = points[rng:NextInteger(1, math.max(1, #points))]
-		if wander and not walkTo(npc, wander) then
+		if wander and not walkTo(npc, claimSpot(npc, wander)) then
 			return false
 		end
 		if not waitWhileHere(npc, randomIn(Economy.ThinkAwaySeconds)) then
@@ -602,6 +649,7 @@ local function runVisit(npc: Npc, plot: Instance)
 
 	-- Queue at the counter, moving up as the people in front are served.
 	joinQueue(npc)
+	npc.claim = nil -- off the shelf spot: the queue has its own spacing
 	local walkedToIndex = nil
 	while not npc.gone do
 		local index = queueIndex(npc)
@@ -858,6 +906,8 @@ end
 
 -- The in-memory check supplies path outcomes without starting live NPCs.
 CustomerNpcService._walkTo = walkTo
+CustomerNpcService._claimSpot = claimSpot
+CustomerNpcService._npcs = npcs -- the in-memory check adds fake customers to test claimSpot
 CustomerNpcService._queuePoint = queuePoint
 CustomerNpcService._joinQueue = joinQueue
 CustomerNpcService._queueIndex = queueIndex

@@ -71,9 +71,10 @@ function RobberCheck.run()
 	check("the pedestal share matches the weights", math.abs(share - expected) < 0.05, `{share} vs {expected}`)
 	check("nothing to take gives no target", RobberService.PickTarget({}, Random.new(1)) == nil)
 
-	-- the run: faster than walking (16) but slower than a sprint (26), so the owner must sprint; a fair warning of 8-10 s
+	-- the run: faster than walking (16) but slower than a sprint (26), so the owner must sprint; no standing around
 	check("the robber flees faster than a walk and slower than a sprint", Robber.FleeSpeed > 16 and Robber.FleeSpeed < 26, Robber.FleeSpeed)
-	check("the warning is 8-10 seconds", Robber.WarnSeconds >= 8 and Robber.WarnSeconds <= 10, Robber.WarnSeconds)
+	check("no loitering: the robber starts sprinting at once", Robber.WarnSeconds <= 1, Robber.WarnSeconds)
+	check("the run in is a sprint-like speed but never faster than the owner's sprint", Robber.WalkSpeed > 16 and Robber.WalkSpeed < 26, Robber.WalkSpeed)
 	-- the escape: every shop either has a reachable canal bank (canal level) or falls back to the street
 	local plotsFolder = Workspace:FindFirstChild("Plots")
 	local canalOk, canalCount, plotCount = true, 0, 0

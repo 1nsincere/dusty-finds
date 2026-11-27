@@ -19,8 +19,11 @@ local TownPoints = {
 		-- WP7 (light version): town STORES with a shopkeeper inside, walkers stop out front as customers. `vendorPos` = where the
 		-- shopkeeper stands (inside, behind the window / door), because a store front is not a cart you can walk around.
 		-- Workspace.CanalTownWow.BlenderBuildings.SariSari (open grilled front facing +X) and .Bakery ("Panaderia", door facing +Z).
-		{ id = "SariSari", kind = "vendor", pos = Vector3.new(-39.7, 8.7, -268), vendorPos = Vector3.new(-42.5, 8.7, -268), dwell = { 3, 6 } },
-		{ id = "Panaderia", kind = "vendor", pos = Vector3.new(-116.9, 8.7, -228), vendorPos = Vector3.new(-116.9, 8.7, -230.5), dwell = { 3, 6 } },
+		{ id = "SariSari", kind = "vendor", pos = Vector3.new(-47, 8.7, -268), vendorPos = Vector3.new(-52, 8.7, -268), dwell = { 3, 6 } },
+		{ id = "Panaderia", kind = "vendor", pos = Vector3.new(-117, 8.7, -240), vendorPos = Vector3.new(-117, 8.7, -242), dwell = { 3, 6 } },
+		-- the two malls on the entrance corridor (open fronts, entrance level y 0.8): the shopkeeper stands at the back, customers walk in
+		{ id = "SulitMart", kind = "vendor", pos = Vector3.new(-120, 0.8, -314), vendorPos = Vector3.new(-124, 0.8, -314), dwell = { 3, 6 } },
+		{ id = "KainanNiBida", kind = "vendor", pos = Vector3.new(-42, 0.8, -314), vendorPos = Vector3.new(-38, 0.8, -314), dwell = { 3, 6 } },
 		-- park benches: Workspace.Environment.Districts.Park.BenchSeat
 		{ id = "ParkBench1", kind = "bench", pos = Vector3.new(-200, 11, 270), dwell = { 5, 10 } },
 		{ id = "ParkBench2", kind = "bench", pos = Vector3.new(-207, 11, 232), dwell = { 5, 10 } },

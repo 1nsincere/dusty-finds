@@ -237,10 +237,14 @@ COMMANDS.maxupgrades = { usage = "/maxupgrades <who>", run = function(admin, a)
 	tell(admin, string.format("Max upgrades for %d player(s)", n))
 end }
 
--- WP8 testing: /robber [night|day]  (stocks your shelves if fewer than 2 items are out, then sends one robber to YOUR shop now)
--- "night" also sets the clock to 20:00 (shutter closes, the robber breaches it); "day" puts the real clock back.
-COMMANDS.robber = { usage = "/robber [night|day]  (a test robber visits your shop; stocks shelves if empty)", run = function(admin, a)
-	local mode = string.lower(a[1] or "")
+-- WP8 testing: /robber [who] [night|day]  (who = me | a name | all; sends a test robber to THEIR shop, stocks their shelves if empty)
+-- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
+-- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
+COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)
+	local who, mode = a[1], string.lower(a[2] or "")
+	if who and (string.lower(who) == "night" or string.lower(who) == "day") then
+		who, mode = "me", string.lower(who) -- "/robber night" = for me, at night
+	end
 	if mode == "day" then
 		workspace:SetAttribute("PHHourOverride", nil)
 		return tell(admin, "Clock back to normal.")
@@ -249,28 +253,35 @@ COMMANDS.robber = { usage = "/robber [night|day]  (a test robber visits your sho
 		workspace:SetAttribute("PHHourOverride", 20)
 		tell(admin, "It's 8 PM now: shops are closed. Type /robber day to undo.")
 	end
-	local out = 0
-	for _, item in S.DataService.GetValue(admin, "inventory") or {} do
-		if item.state == "Displayed" or item.state == "Exhibited" then
-			out += 1
-		end
-	end
-	if out < 2 then
-		local ids = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" }
-		for i, itemId in ids do
-			local uid = S.InventoryService.Add(admin, itemId, { state = "Restored" })
-			if uid then
-				S.InventoryService.Update(admin, uid, { stars = 3 })
-				if i <= 3 then S.DisplayService.PlaceDisplay(admin, uid, i) else S.DisplayService.PlaceExhibit(admin, uid, 1) end
+	local sent = 0
+	local n = each(admin, who, function(p)
+		local out = 0
+		for _, item in S.DataService.GetValue(p, "inventory") or {} do
+			if item.state == "Displayed" or item.state == "Exhibited" then
+				out += 1
 			end
 		end
-		tell(admin, "Put 4 items on your shelves for the robber to find.")
-	end
-	local visit, reason = S.RobberService.DebugSpawn(admin)
-	if visit == nil then
-		tell(admin, "No robber: " .. tostring(reason))
-	else
-		tell(admin, "A robber is coming in about 12 seconds. Go to your shop and tap Shoo!")
+		if out < 2 then
+			local ids = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" }
+			for i, itemId in ids do
+				local uid = S.InventoryService.Add(p, itemId, { state = "Restored" })
+				if uid then
+					S.InventoryService.Update(p, uid, { stars = 3 })
+					if i <= 3 then S.DisplayService.PlaceDisplay(p, uid, i) else S.DisplayService.PlaceExhibit(p, uid, 1) end
+				end
+			end
+			tell(p, "Put 4 items on your shelves for the robber to find.")
+		end
+		local visit, reason = S.RobberService.DebugSpawn(p)
+		if visit == nil then
+			tell(admin, p.Name .. ": no robber (" .. tostring(reason) .. ")")
+			return false
+		end
+		sent += 1
+		return true
+	end)
+	if n > 0 then
+		tell(admin, string.format("Sent %d robber(s). They head for the shop at once: run to the shop and tap Shoo!", sent))
 	end
 end }
 
