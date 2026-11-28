@@ -330,7 +330,8 @@ end
 -- ===== Shop Sign looks (Sean, 2026-11-28) =====
 -- The plot's Sign part changes with the Shop Sign upgrade: 0 plain (as built in Studio), 1 painted (dark wood, gold frame and
 -- lettering), 2 lit (+ two lamps that LightingController turns on at night: parts named "Bulb" with a PointLight "LampLight"),
--- 3 neon (+ a glowing neon border, sparkles and a floating "★ name ★" tag seen from the street). Everything extra is built here
+-- 3 neon (+ a glowing neon border and sparkles). The Sign part sits in front of the facade's brass trim and lamp bar (moved forward in
+-- Studio 2026-11-28, attribute MovedForward), just under the balcony. Everything extra is built here
 -- under Sign.SignExtras and rebuilt on every refresh, so visitors see it too and a released plot goes back to plain.
 local SIGN_GOLD = Color3.fromRGB(255, 200, 58)
 local SIGN_WOOD = Color3.fromRGB(58, 36, 24)
@@ -415,7 +416,8 @@ local function applySign(plot: Model, level: number)
 		end
 	end
 
-	-- 3: neon. A glowing border round the board, sparkles, and a floating name tag above the shop.
+	-- 3: neon. A glowing border round the board and sparkles. (A floating name tag was tried and dropped 2026-11-28: the balcony right
+	-- above the sign always cut into it; the sign stand outside shows the name at street level instead.)
 	if level >= 3 then
 		local depth = halfD + 0.12
 		local t = 0.25
@@ -437,41 +439,6 @@ local function applySign(plot: Model, level: number)
 		sparkles.Speed, sparkles.SpreadAngle = NumberRange.new(0.3, 0.8), Vector2.new(180, 180)
 		sparkles.Parent = signPart(extras, "SparkleArea", Vector3.new(sign.Size.X, sign.Size.Y, 0.2), facing * CFrame.new(0, 0, -(halfD + 0.2)), SIGN_GOLD, Enum.Material.SmoothPlastic)
 		sparkles.Parent.Transparency = 1
-
-		local tag = Instance.new("BillboardGui")
-		tag.Name = "SignTag"
-		tag.Size = UDim2.fromOffset(240, 44)
-		tag.StudsOffsetWorldSpace = up * (halfH + 3.2)
-		tag.MaxDistance = 160
-		tag.LightInfluence = 0
-		tag.Adornee = sign
-		local text = Instance.new("TextLabel")
-		text.Name = "Text"
-		text.BackgroundColor3, text.BackgroundTransparency = Color3.fromRGB(43, 27, 20), 0.15
-		text.Size = UDim2.fromScale(1, 1)
-		text.FontFace = SIGN_FONT
-		text.TextScaled, text.TextColor3 = true, SIGN_GOLD
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = text
-		local tagStroke = Instance.new("UIStroke")
-		tagStroke.Color, tagStroke.Thickness, tagStroke.ApplyStrokeMode = SIGN_NEON, 2, Enum.ApplyStrokeMode.Border
-		tagStroke.Parent = text
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
-		padding.Parent = text
-		text.Text = `★ {label.Text} ★`
-		text.Parent = tag
-		tag.Parent = extras
-		-- the name can change after this (setSign on join): keep the tag in step while it exists
-		local connection
-		connection = label:GetPropertyChangedSignal("Text"):Connect(function()
-			if tag.Parent == nil then
-				connection:Disconnect()
-				return
-			end
-			text.Text = `★ {label.Text} ★`
-		end)
 	end
 end
 
@@ -564,8 +531,10 @@ end
 -- owner's name and OPEN / CLOSED (Workspace attribute ShopOpen, set by HoursService), or FOR SALE; its look follows the Shop
 -- Sign level (chalkboard, wood + gold, + a lamp, + a neon edge). Waiting bench: the Comfy Waiting Bench upgrade shows a bench
 -- beside the till queue (level 2: cushions and a side table with a plant). Both are rebuilt on every refresh.
-local STAND_SPOT = Vector3.new(-6.5, 0, -34) -- plot-local x / z, outside the front door (door at x 0); y from the Approach marker
-local BENCH_SPOT = Vector3.new(10.5, 0, -19) -- plot-local x / z: left of the till queue (CounterSpot x 14), facing it
+local STAND_SPOT = Vector3.new(-10.5, 0, -37.5) -- plot-local x / z: on the pavement in front of the left window, clear of the door steps
+-- (x -7.3 .. 7.3) and the column (x -11, z -32); its height comes from a ray down to whatever ground is there
+local BENCH_SPOT = Vector3.new(9, 0, -25.7) -- plot-local x / z: back against the front wall right of the door (the delivery corner
+-- mirrors it on the left), facing into the shop; the till queue (x 14) passes beside it
 
 local function rebuild(plot: Model, name: string): Model
 	local old = plot:FindFirstChild(name)
@@ -585,8 +554,17 @@ local function applySignStand(plot: Model, level: number)
 		return
 	end
 	local stand = rebuild(plot, "SignStand")
-	-- on the pavement (the Approach marker's bottom), facing the street (-Z of the plot = out of the front door)
+	-- standing on whatever is under the spot (pavement, podium edge...), facing the street (-Z of the plot = out of the door).
+	-- Fallback: the Approach marker's bottom.
 	local groundY = floor.CFrame:PointToObjectSpace(approach.Position).Y - approach.Size.Y / 2
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { stand, plot:FindFirstChild("SignStand") :: Instance }
+	local from = floor.CFrame:PointToWorldSpace(Vector3.new(STAND_SPOT.X, 10, STAND_SPOT.Z))
+	local hit = workspace:Raycast(from, -floor.CFrame.UpVector * 30, params)
+	if hit then
+		groundY = floor.CFrame:PointToObjectSpace(hit.Position).Y
+	end
 	local base = floor.CFrame * CFrame.new(STAND_SPOT.X, groundY, STAND_SPOT.Z) * CFrame.Angles(0, math.rad(-12), 0)
 	local chalk = level <= 0
 	local boardColor = if chalk then Color3.fromRGB(38, 52, 44) else SIGN_WOOD
@@ -679,8 +657,8 @@ local function applyWaitingBench(plot: Model, level: number)
 		return
 	end
 	local bench = rebuild(plot, "WaitingBench")
-	-- seat runs along the queue (plot Z), the sitter faces the queue (+X)
-	local base = floor.CFrame * CFrame.new(BENCH_SPOT.X, floor.Size.Y / 2, BENCH_SPOT.Z) * CFrame.Angles(0, math.rad(-90), 0)
+	-- seat runs along the front wall (plot X), its back against the wall, the sitter faces into the shop
+	local base = floor.CFrame * CFrame.new(BENCH_SPOT.X, floor.Size.Y / 2, BENCH_SPOT.Z) * CFrame.Angles(0, math.pi, 0)
 	local dark = SIGN_WOOD
 	local function solid(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
 		local p = signPart(bench, name, size, cf, color, material)
@@ -702,11 +680,23 @@ local function applyWaitingBench(plot: Model, level: number)
 		for _, x in { -L / 2 - 0.1, L / 2 + 0.1 } do
 			solid("Arm", Vector3.new(0.2, 0.7, D), base * CFrame.new(x, 2.0, 0), dark, Enum.Material.Wood)
 		end
-		local tableAt = base * CFrame.new(-L / 2 - 1.1, 0, 0)
+		local tableAt = base * CFrame.new(L / 2 + 1.1, 0, 0) -- door side (the bench turned 180°: its +X is the plot's -X)
 		solid("SideTable", Vector3.new(1.2, 0.15, 1.2), tableAt * CFrame.new(0, 1.6, 0), dark, Enum.Material.Wood)
 		solid("TableLeg", Vector3.new(0.25, 1.55, 0.25), tableAt * CFrame.new(0, 0.78, 0), dark, Enum.Material.Wood)
 		signPart(bench, "Pot", Vector3.new(0.6, 0.55, 0.6), tableAt * CFrame.new(0, 1.95, 0), Color3.fromRGB(196, 110, 70), Enum.Material.SmoothPlastic)
 		signPart(bench, "Plant", Vector3.new(0.9, 0.9, 0.9), tableAt * CFrame.new(0, 2.55, 0), Color3.fromRGB(80, 160, 80), Enum.Material.Grass, Enum.PartType.Ball)
+	end
+	-- Two seat markers (Sean, 2026-11-29): customers 3 and 4 in the till line sit here (CustomerNpcService). Invisible, on the
+	-- seat's top surface, LookVector = the way a sitter faces (into the shop).
+	local seatTop = if level >= 2 then 1.97 else 1.675
+	for i, x in { -L / 4, L / 4 } do
+		local marker = Instance.new("Part")
+		marker.Name = "SeatSpot" .. i
+		marker.Size = Vector3.new(0.4, 0.1, 0.4)
+		marker.Transparency = 1
+		marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch = true, false, false, false
+		marker.CFrame = base * CFrame.new(x, seatTop, -0.05) -- base's front (-Z) already faces into the shop (its back is at +Z)
+		marker.Parent = bench
 	end
 	bench.Parent = plot
 end

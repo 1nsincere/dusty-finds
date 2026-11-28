@@ -563,6 +563,22 @@ function SystemsCheck.run()
 		Inventory.Remove(b, boughtUids[1])
 		-- (removing one item doesn't clear the box; box still waiting)
 		check("Shipment: removing one item doesn't free a box slot", Inventory.CountWaitingBoxes(b) == 3)
+		-- "clear the delivery spot" rule (Sean, 2026-11-29): a full pile stays locked until EVERY box is gone
+		for _, uid in boughtUids do
+			Inventory.Remove(b, uid)
+		end
+		check("Shipment: a full pile with one box cleared still refuses (locked until clear), no money taken",
+			Inventory.CountWaitingBoxes(b) == 2 and select(2, Shipment.BuyCrate(b, "Starter")) == "tooManyBoxes" and cash(b) == 850)
+		check("Shipment: the free delivery and reward crates wait for a clear spot too", select(2, Shipment.GrantCrate(b, "Starter")) == "tooManyBoxes")
+		local leftover = {}
+		for uid in fakeDS.GetValue(b, "inventory") or {} do
+			table.insert(leftover, uid)
+		end
+		for _, uid in leftover do
+			Inventory.Remove(b, uid)
+		end
+		check("Shipment: once the spot is clear, ordering works again", Shipment.BuyCrate(b, "Starter") == true and cash(b) == 800)
+		check("Shipment: ...and keeps working until the pile is full again", Shipment.BuyCrate(b, "Starter") == true and Shipment.DeliveriesLocked(b) == false)
 
 		-- ===== ShipmentService: first box and free delivery =====
 		local f = newPlayer()

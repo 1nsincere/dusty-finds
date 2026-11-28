@@ -118,7 +118,7 @@ function GroupRewardService.Start()
 		elseif reason == "notMember" then
 			notify(player, "Info", "Join the group first! If you just joined, leave and rejoin the game, then claim.")
 		elseif reason == "tooManyBoxes" then
-			notify(player, "Info", "Your box pile is full! Open a box, then claim the group reward.")
+			notify(player, "Info", "Your delivery spot is full! Open ALL your boxes, then claim the group reward.")
 		elseif reason ~= "busy" and reason ~= "notLoaded" then
 			notify(player, "Info", "Couldn't claim the reward right now. Please try again.")
 			log.warn(player.Name, "group claim refused:", tostring(reason))

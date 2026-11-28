@@ -122,6 +122,7 @@ flowchart LR
   - **Crates:** bought from the **Supply Board** (a screen at the shop) with money. Each crate tier has a price, item count (3), an item pool (a tier), and rarity odds. Tiers unlock by shop level.
   - When bought, the server rolls the contents immediately and stores them as **unopened** items. A box model appears at the door; opening it plays the reveal.
   - Opening is blocked if inventory is full (UI tells the player to sell or upgrade storage).
+  - **Clear the delivery spot (2026-11-29):** at most 3 boxes wait at the door (4 / 5 with the Delivery Van). Once the pile is full, nothing new arrives (bought crates, the free box, daily / group reward crates) until **every** box is opened; opening one box doesn't free a slot. The sign at the door says "Open all N boxes to order more". Server: `ShipmentService.deliveriesLocked` (memory only, Player attribute `DeliveriesLocked` for the sign).
 - **Depends on:** Economy (price), Data (level, inventory capacity), Config `Crates`, `Items`, `Rarities`.
 - **Connects to:** Discovery (reveal), Inventory (adds items), Social (rare-find announcement).
 

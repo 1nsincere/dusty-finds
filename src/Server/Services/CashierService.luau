@@ -26,6 +26,7 @@ local DEBUG = true
 local log = Log.new("CashierService", DEBUG)
 
 local CustomerService, InventoryService, PlotService, CustomerNpcService
+local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Cashier Challenge scores till checkouts
 
 type Till = { customerId: string, due: number, paid: number, attempts: number, itemName: string, openedAt: number }
 local TILL_TIMEOUT = 60 -- seconds a till may stay open before it closes by itself
@@ -184,6 +185,13 @@ local function giveChange(player: Player, amount: number)
 			message = "✅ Right change, but the customer was upset: no bonus."
 		end
 		Remotes.Notify:FireClient(player, "Info", message)
+		-- Cashier Challenge (Sean, 2026-11-29, Ace OK): the till's mood scores points; best effort, never breaks the sale
+		if EventService then
+			local counted, err = pcall(EventService.RecordTill, player, verdict.mood)
+			if not counted then
+				log.warn("event RecordTill failed:", tostring(err))
+			end
+		end
 	end
 	log.info(player.Name, "gave change", amount, "mood:", verdict.mood, "bonus:", verdict.fraction, "sale:", ok, reason or "", result and result.total or "")
 end
@@ -193,6 +201,7 @@ function CashierService.Init(services)
 	InventoryService = services.InventoryService
 	PlotService = services.PlotService
 	CustomerNpcService = services.CustomerNpcService
+	EventService = services.EventService -- mini events (Cashier Challenge); nil in tests
 	log.info("Init")
 end
 

@@ -1,0 +1,679 @@
+-- EventService.luau (ServerScriptService.Server.Services.EventService)
+-- Purpose: the mini events (docs/11_Mini_Events_Plan.md). ONE event per in-game day, picked at random (Config/Events), at a random
+-- time while the shops are open (day events, finished before closing) or after closing (the Restoration Contest, finished
+-- before the morning, never on a robber night): Warning (chip countdown) -> Active -> LastOrders (Rush Hour
+-- only) -> the Top 3 card (EventEnded). Each event scores players its own way (Rush Hour: cash from rush customers; Restoration
+-- Contest: points per restoration step; Lost Boxes: boxes found). Everything lives in server memory: nothing is saved.
+-- Owner: Dev 3 (Sean). Depends on: Shared.Config (Events, DayNight, Crates, Economy), Shared.Hours, DataService, EconomyService,
+-- CustomerService (Rush + Cashier: reads CustomerMods; Rush: calls RecordSale; HurryArrivals), RestorationService (Contest:
+-- calls RecordRestoreStep), CashierService (Cashier Challenge: calls RecordTill), ShipmentService (Lucky Delivery: reads
+-- CrateLuck, calls RecordCrate; Lost Boxes: GrantCrate + MaybeAddTimeCapsule for the Golden Box), Server/Events/LostBoxes (the
+-- boxes in the world), Remotes (EventEnded, Notify, Announcement). Also sends the robber-night heads-up (RobberHeadsUp).
+-- Clients read the Workspace attributes EventId, EventPhase ("Warning" | "Active" | "LastOrders", nil = no event),
+-- EventPhaseEndsAt (server time), EventHotCategory (Rush) and EventBoxesLeft (Lost Boxes), and the Player attribute EventScore.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Log = require(script.Parent.Parent.Lib.Log)
+local Validate = require(script.Parent.Parent.Lib.Validate)
+local LostBoxes = require(script.Parent.Parent.Events.LostBoxes)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Hours = require(ReplicatedStorage.Shared.Hours)
+local Events = require(ReplicatedStorage.Shared.Config.Events)
+local DayNight = require(ReplicatedStorage.Shared.Config.DayNight)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Crates = require(ReplicatedStorage.Shared.Config.Crates)
+local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- EveryNthNight: night events never share a night with the robber
+
+local EventService = {}
+local DEBUG = true
+local log = Log.new("EventService", DEBUG)
+
+local DataService, EconomyService, CustomerService, ShipmentService = nil, nil, nil, nil
+local rng = Random.new()
+
+type Row = { userId: number, name: string, score: number, count: number }
+-- dropAt: server time it starts falling; dropped: it is in the world; landAt: it can be grabbed from then on
+type Box = { index: number, crateId: string, spot: Vector3, spotName: string, taken: boolean, dropAt: number, dropped: boolean, landAt: number, golden: boolean? }
+
+local state = {
+	phase = "Idle", -- "Idle" | "Warning" | "Active" | "LastOrders"
+	eventId = nil :: string?,
+	runId = 0, -- goes up by one for every event that starts; rush customers carry it (CustomerService eventRun)
+	phaseEndsAt = 0, -- server time the current phase ends
+	hot = nil :: string?, -- Rush Hour's hot category
+	boxes = {} :: { Box }, -- Lost Boxes: the boxes out in town this event
+	plannedDay = nil :: number?, -- the game day the schedule below is for
+	plannedAt = nil :: number?, -- server time the next event's warning starts (nil = none left today)
+	plannedEventId = nil :: string?,
+	lastEventId = nil :: string?, -- yesterday's event (NoRepeat)
+}
+local stats: { [number]: Row } = {} -- [userId] = what this player did in the current event
+local quiet = false -- tests (EventCheck): no Workspace attributes, no boxes in the world, no messages to real players
+local lastResults = nil
+
+local function info(...)
+	if not quiet then -- the tests run hundreds of days: keep Output readable
+		log.info(...)
+	end
+end
+
+local function current()
+	return if state.eventId then Events.List[state.eventId] else nil
+end
+
+-- ===== Pure helpers (EventCheck tests them) =====
+
+-- Seconds into the day cycle at which the game clock shows `hour` (the cycle starts with Dawn, see Config/DayNight).
+function EventService.OffsetOfHour(hour: number): number?
+	local t = 0
+	for _, seg in DayNight.SEGMENTS do
+		for _, h in { hour, hour + 24 } do -- night runs past 24 (18.5 -> 29)
+			if h >= seg.from and h < seg.to then
+				return t + (h - seg.from) / (seg.to - seg.from) * seg.seconds
+			end
+		end
+		t += seg.seconds
+	end
+	return nil
+end
+
+-- Total seconds an event takes from the first warning second to the Top 3 card.
+function EventService.TotalSeconds(def): number
+	return def.warningSeconds + def.lengthSeconds + (def.lastOrdersSeconds or 0)
+end
+
+-- The range of server times the warning of `def` may start on game day `day`. Day events (the default): from
+-- FirstDelaySeconds after the shops open to the latest start that still ends CloseMarginSeconds before closing. Night events
+-- (def.when = "night"): from NightDelaySeconds after closing to the latest start that still ends CloseMarginSeconds before the
+-- next morning (the end of this day's cycle, 5:00), so the whole event is in night N = this day's night. Returns earliest, latest.
+function EventService.DayWindow(day: number, def): (number, number)
+	local base = day * Hours.CYCLE_SECONDS
+	local open = base + (EventService.OffsetOfHour(Hours.SHOP_OPEN) or 0)
+	local close = base + (EventService.OffsetOfHour(Hours.SHOP_CLOSE) or 0)
+	if def.when == "night" then
+		local morning = base + Hours.CYCLE_SECONDS
+		return close + Events.Schedule.NightDelaySeconds, morning - EventService.TotalSeconds(def) - Events.Schedule.CloseMarginSeconds
+	end
+	if def.needsMarket then -- the Warehouse Market closes before the shops (Lucky Delivery)
+		open = math.max(open, base + (EventService.OffsetOfHour(Hours.MARKET_OPEN) or 0))
+		close = math.min(close, base + (EventService.OffsetOfHour(Hours.MARKET_CLOSE) or 0))
+	end
+	local earliest = open + Events.Schedule.FirstDelaySeconds
+	local latest = close - EventService.TotalSeconds(def) - Events.Schedule.CloseMarginSeconds
+	return earliest, latest
+end
+
+-- Is it the right time for `def` to start at game hour `hour`? Day events while the shops are open (and the market, if
+-- needsMarket), night events while the shops are closed.
+local function rightTime(def, hour: number): boolean
+	if def.when == "night" then
+		return not Hours.shopOpen(hour)
+	end
+	return Hours.shopOpen(hour) and (not def.needsMarket or Hours.marketOpen(hour))
+end
+
+-- True when the night after game day `day` closes has the robber (same rule as RobberService.IsRobberNight: night N =
+-- the night after day N closes, a robber every Robber.EveryNthNight nights). Night events never run then.
+function EventService.IsRobberNight(day: number): boolean
+	return day % Robber.EveryNthNight == 0
+end
+
+-- Weighted random event id; never `lastId` again when another event exists (NoRepeat); never a night event when
+-- `noNight` (the robber comes that night).
+function EventService.PickEvent(random: Random, lastId: string?, noNight: boolean?): string?
+	local ids = {}
+	for id, def in Events.List do
+		if not (noNight and def.when == "night") then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids) -- fixed order: the same seed gives the same pick
+	if Events.Schedule.NoRepeat and #ids > 1 and lastId then
+		local index = table.find(ids, lastId)
+		if index then
+			table.remove(ids, index)
+		end
+	end
+	local total = 0
+	for _, id in ids do
+		total += Events.List[id].weight
+	end
+	if total <= 0 then
+		return nil
+	end
+	local roll = random:NextNumber() * total
+	for _, id in ids do
+		roll -= Events.List[id].weight
+		if roll < 0 then
+			return id
+		end
+	end
+	return ids[#ids]
+end
+
+-- Ranks the rows: highest score first, then the higher count, then name. Rows with nothing (score and count 0) are left out.
+function EventService.Rank(rows: { [any]: Row }): { Row }
+	local list = {}
+	for _, row in rows do
+		if row.score > 0 or row.count > 0 then
+			table.insert(list, row)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		if a.count ~= b.count then
+			return a.count > b.count
+		end
+		return a.name < b.name
+	end)
+	return list
+end
+
+-- ===== State =====
+
+-- Boxes on the ground nobody has taken yet.
+local function boxesLeft(): number
+	local n = 0
+	for _, box in state.boxes do
+		if box.dropped and not box.taken then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Boxes still waiting to fall.
+local function boxesComing(): number
+	local n = 0
+	for _, box in state.boxes do
+		if not box.dropped then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function publish()
+	if quiet then
+		return
+	end
+	local idle = state.phase == "Idle"
+	workspace:SetAttribute("EventId", if idle then nil else state.eventId)
+	workspace:SetAttribute("EventPhase", if idle then nil else state.phase)
+	workspace:SetAttribute("EventPhaseEndsAt", if idle then nil else state.phaseEndsAt)
+	workspace:SetAttribute("EventHotCategory", if idle then nil else state.hot)
+	workspace:SetAttribute("EventBoxesLeft", if idle or #state.boxes == 0 then nil else boxesLeft())
+	workspace:SetAttribute("EventBoxesComing", if idle or #state.boxes == 0 then nil else boxesComing())
+end
+
+local function notify(player: any, kind: string, text: string)
+	if not quiet and Validate.isPlayer(player) then
+		Remotes.Notify:FireClient(player, kind, text)
+	end
+end
+
+local function eligible(player: any, def): boolean
+	local level = DataService.GetValue(player, "level")
+	return type(level) == "number" and level >= def.minLevel
+end
+
+-- Adds to this player's row of the current event (and shows their running score on the Player attribute EventScore).
+local function addScore(player: any, score: number, count: number)
+	local userId = player.UserId
+	local row = stats[userId]
+	if row == nil then
+		row = { userId = userId, name = player.DisplayName or player.Name or tostring(userId), score = 0, count = 0 }
+		stats[userId] = row
+	end
+	row.score += score
+	row.count += count
+	if not quiet and Validate.isPlayer(player) then
+		player:SetAttribute("EventScore", row.score)
+	end
+end
+
+-- Rolls the start time of today's event (or none when today's window has passed).
+local function planDay(day: number, now: number)
+	state.plannedDay = day
+	state.plannedAt = nil
+	state.plannedEventId = EventService.PickEvent(rng, state.lastEventId, EventService.IsRobberNight(day))
+	local def = state.plannedEventId and Events.List[state.plannedEventId]
+	if def == nil then
+		return
+	end
+	local earliest, latest = EventService.DayWindow(day, def)
+	earliest = math.max(earliest, now + 5) -- a server that starts mid-day rolls inside what is left of today
+	if latest < earliest then
+		info(`day {day}: no time left for an event today`)
+		return
+	end
+	state.plannedAt = rng:NextNumber(earliest, latest)
+	info(`day {day}: {state.plannedEventId} warning in {math.floor(state.plannedAt - now)} s`)
+end
+
+local function startWarning(eventId: string, now: number, warningSeconds: number?)
+	local def = Events.List[eventId]
+	state.eventId = eventId
+	state.phase = "Warning"
+	state.phaseEndsAt = now + (warningSeconds or def.warningSeconds)
+	state.hot = if def.kind == "Rush" and def.hotWishChance and def.hotWishChance > 0
+		then Economy.Categories[rng:NextInteger(1, #Economy.Categories)]
+		else nil
+	state.boxes = {}
+	stats = {}
+	publish()
+	info(`{eventId} warning ({math.floor(state.phaseEndsAt - now)} s){if state.hot then ", hot category " .. state.hot else ""}`)
+end
+
+local function shuffled(list: { any }): { any }
+	local copy = table.clone(list)
+	for i = #copy, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		copy[i], copy[j] = copy[j], copy[i]
+	end
+	return copy
+end
+
+-- Lost Boxes: one box per crate in the config, each at a different random spot, falling one by one in a random order
+-- (so the best crate isn't always the last one) every dropIntervalSeconds from the start of the event.
+local function planBoxes(def, now: number)
+	local spots = shuffled(def.spots)
+	state.boxes = {}
+	for i, crateId in def.crates do
+		if spots[i] == nil or Crates[crateId] == nil then
+			break
+		end
+		table.insert(state.boxes, {
+			index = i, crateId = crateId, spot = spots[i].pos, spotName = spots[i].name, taken = false,
+			dropAt = now, dropped = false, landAt = math.huge,
+		})
+	end
+	for order, box in shuffled(state.boxes) do
+		box.dropAt = now + (order - 1) * (def.dropIntervalSeconds or 0)
+	end
+	-- Golden Box: a few random boxes are golden (gold beam, sparkles, a Time Capsule inside)
+	for i, box in shuffled(state.boxes) do
+		box.golden = i <= (def.goldenBoxes or 0)
+	end
+end
+
+-- Drops every box whose time has come: it falls in the world, and everyone hears where.
+local function dropDue(def, now: number)
+	local changed = false
+	for _, box in state.boxes do
+		if not box.dropped and now >= box.dropAt then
+			box.dropped = true
+			box.landAt = now + (def.fallSeconds or 0)
+			changed = true
+			if not quiet then
+				LostBoxes.Drop(box, def, function(player: Player, index: number)
+					EventService.ClaimLostBox(player, index)
+				end)
+				local crate = Crates[box.crateId]
+				local what = if box.golden then `✨ A GOLDEN {crate.name}` else `📦 A lost {crate.name}`
+				for _, player in Players:GetPlayers() do
+					Remotes.Notify:FireClient(player, "Delivery", `{what} is falling {box.spotName}!`)
+				end
+			end
+			info(`lost box {box.index} ({box.crateId}) falls {box.spotName}`)
+		end
+	end
+	if changed then
+		publish()
+	end
+end
+
+local function startActive(now: number)
+	local def = current()
+	state.runId += 1
+	state.phase = "Active"
+	state.phaseEndsAt = now + def.lengthSeconds
+	if def.kind == "LostBoxes" then
+		planBoxes(def, now)
+	end
+	publish()
+	if def.kind == "LostBoxes" then
+		dropDue(def, now) -- the first box falls straight away
+	end
+	-- events that speed up customers (Rush Hour, Cashier Challenge): the next arrival comes soon, not after the normal (long)
+	-- wait that was already running
+	if def.spawnMult and CustomerService and CustomerService.HurryArrivals then
+		for _, player in Players:GetPlayers() do
+			if DataService.IsLoaded(player) and eligible(player, def) then
+				CustomerService.HurryArrivals(player, 2)
+			end
+		end
+	end
+	info(`{state.eventId} started (run {state.runId}){if #state.boxes > 0 then ", " .. #state.boxes .. " boxes to drop" else ""}`)
+end
+
+local function startLastOrders(now: number)
+	state.phase = "LastOrders"
+	state.phaseEndsAt = now + (current().lastOrdersSeconds or 0)
+	publish()
+end
+
+-- The end: the Top 3 card for everyone (each with their own row), then back to Idle.
+local function finish()
+	local def = current()
+	if not quiet then
+		LostBoxes.Clear() -- boxes nobody grabbed vanish
+	end
+	local ranked = EventService.Rank(stats)
+	local top = {}
+	for i = 1, math.min(Events.TopCount, #ranked) do
+		local row = ranked[i]
+		table.insert(top, { userId = row.userId, name = row.name, score = row.score, count = row.count })
+	end
+	lastResults = { top = top, ranked = ranked }
+	for _, player in (if quiet then {} else Players:GetPlayers()) do
+		local you = nil
+		for rank, row in ranked do
+			if row.userId == player.UserId then
+				you = { rank = rank, score = row.score, count = row.count }
+				break
+			end
+		end
+		player:SetAttribute("EventScore", nil)
+		Remotes.EventEnded:FireClient(player, {
+			eventId = state.eventId,
+			name = def.name,
+			hotCategory = state.hot,
+			top = top,
+			you = you,
+		})
+	end
+	info(`{state.eventId} ended: {#ranked} player(s) scored`)
+	state.lastEventId = state.eventId
+	state.phase = "Idle"
+	state.eventId = nil
+	state.hot = nil
+	state.boxes = {}
+	stats = {}
+	publish()
+end
+
+-- One step of the schedule (Start calls it every second; tests call it with their own `now`).
+-- Robber night heads-up (Config/Events.RobberHeadsUp): on a robber night, as the shops close, everyone gets a toast and the
+-- Workspace attribute RobberNightUntil (server time) shows the "ROBBER NIGHT" chip until then. RobberService is not touched:
+-- this uses the same rule (IsRobberNight). Returns true when the heads-up was sent by this call.
+local robberNoticeDay: number? = nil
+function EventService.RobberHeadsUp(now: number): boolean
+	local day = Hours.dayAt(now)
+	if not EventService.IsRobberNight(day) or robberNoticeDay == day then
+		return false
+	end
+	local closeAt = day * Hours.CYCLE_SECONDS + (EventService.OffsetOfHour(Hours.SHOP_CLOSE) or 0)
+	local untilAt = closeAt + Events.RobberHeadsUp.showSeconds
+	if now < closeAt or now >= untilAt then
+		return false
+	end
+	robberNoticeDay = day
+	if not quiet then
+		workspace:SetAttribute("RobberNightUntil", untilAt)
+		for _, player in Players:GetPlayers() do
+			Remotes.Notify:FireClient(player, "Info", Events.RobberHeadsUp.text)
+		end
+	end
+	info(`robber night {day}: heads-up sent`)
+	return true
+end
+
+function EventService.Tick(now: number)
+	EventService.RobberHeadsUp(now)
+	if state.phase == "Idle" then
+		local day = Hours.dayAt(now)
+		if state.plannedDay ~= day then
+			planDay(day, now)
+		end
+		if state.plannedAt and now >= state.plannedAt then
+			local eventId = state.plannedEventId
+			state.plannedAt = nil
+			-- day events only while the shops are open, night events only while they are closed
+			local def = eventId and Events.List[eventId]
+			if def and rightTime(def, Hours.hourAt(now)) then
+				startWarning(eventId, now)
+			end
+		end
+	else
+		if state.phase == "Active" and current().kind == "LostBoxes" then
+			dropDue(current(), now)
+		end
+		if now < state.phaseEndsAt then
+			return
+		end
+		if state.phase == "Warning" then
+			startActive(now)
+		elseif state.phase == "Active" and (current().lastOrdersSeconds or 0) > 0 then
+			startLastOrders(now)
+		else -- Active without last orders, or LastOrders
+			finish()
+		end
+	end
+end
+
+-- ===== Rush Hour + Cashier Challenge (used by CustomerService) =====
+
+-- What the running event changes for this shop's customers right now, or nil (no event that speeds customers up (Rush Hour,
+-- Cashier Challenge), not the Active part, or the owner's level is too low).
+-- { runId, spawnMult, extraCustomers, hotCategory, hotWishChance }
+function EventService.CustomerMods(player: any)
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.spawnMult == nil or not eligible(player, def) then
+		return nil
+	end
+	return {
+		runId = state.runId,
+		spawnMult = def.spawnMult,
+		extraCustomers = def.extraCustomers or 0,
+		hotCategory = state.hot, -- Rush Hour only (nil otherwise)
+		hotWishChance = def.hotWishChance or 0,
+	}
+end
+
+-- A rush customer (it carries `runId`) paid `total` (price + bonus + tip) for an item of `category` whose sale price was
+-- `price`. Counts it for the Top 3 and pays the hot-category bonus. Returns the bonus paid (0 if none or not counted).
+function EventService.RecordSale(player: any, runId: number, total: number, price: number, category: string?): number
+	local def = current()
+	if def == nil or def.kind ~= "Rush" or runId ~= state.runId or (state.phase ~= "Active" and state.phase ~= "LastOrders") then
+		return 0 -- a customer of an earlier event, or the card has already been shown
+	end
+	local bonus = 0
+	if def.hotBonus and def.hotBonus > 0 and category ~= nil and category == state.hot then
+		bonus = math.max(1, math.floor(price * def.hotBonus + 0.5))
+		if EconomyService.AddCash(player, bonus, "Sale") then
+			notify(player, "Sale", `🔥 Hot item bonus! +${bonus}`)
+		else
+			bonus = 0
+		end
+	end
+	addScore(player, math.max(0, math.floor(total)) + bonus, 1)
+	return bonus
+end
+
+-- ===== Restoration Contest (used by RestorationService) =====
+
+-- RestorationService accepted a restoration step with this `score` (0-100, already clamped there); `finished` = it was the
+-- item's last step. During the contest it counts: points += score, items += 1 when finished. Returns the points added.
+function EventService.RecordRestoreStep(player: any, score: number, finished: boolean): number
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Contest" or not eligible(player, def) then
+		return 0
+	end
+	if type(score) ~= "number" or score ~= score then
+		return 0
+	end
+	local points = math.clamp(math.floor(score + 0.5), 0, 100)
+	addScore(player, points, if finished then 1 else 0)
+	return points
+end
+
+-- ===== Cashier Challenge (used by CashierService) =====
+
+-- A till checkout finished with this `mood` (CashierService.Judge: Delighted = super fast right change, Happy = right first try,
+-- Upset = right after a mistake, Angry = too many mistakes). Scores Config tillPoints + 1 served. Returns the points added.
+function EventService.RecordTill(player: any, mood: string): number
+	local def = current()
+	if def == nil or def.kind ~= "Cashier" or (state.phase ~= "Active" and state.phase ~= "LastOrders") or not eligible(player, def) then
+		return 0
+	end
+	local points = (def.tillPoints or {})[mood]
+	if type(points) ~= "number" then
+		return 0
+	end
+	addScore(player, points, 1)
+	return points
+end
+
+-- ===== Lucky Delivery (used by ShipmentService) =====
+
+-- Multiplier for the Rare-and-up odds of a crate this player buys right now (1 = normal). Only during Lucky Delivery.
+function EventService.CrateLuck(player: any): number
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Lucky" or not eligible(player, def) then
+		return 1
+	end
+	return def.rareMult or 1
+end
+
+-- A lucky crate was bought: `rares` of its items are Rare or better. Scores rares + 1 crate.
+function EventService.RecordCrate(player: any, rares: number)
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Lucky" then
+		return
+	end
+	addScore(player, math.max(0, math.floor(rares)), 1)
+	if rares > 0 then
+		notify(player, "Delivery", `🍀 Lucky! {rares} Rare-or-better find{if rares == 1 then "" else "s"} in that crate!`)
+	end
+end
+
+-- ===== Lost Boxes (used by Server/Events/LostBoxes when someone presses Grab) =====
+
+-- `player` grabbed box `index`. First come first served, once it has landed; with respectCrateLevel the crate's level is
+-- required; the "clear the delivery spot" rule applies (ShipmentService.GrantCrate). `now` = server time (tests pass their own).
+-- Returns ok, reason (over, gone, falling, level, tooManyBoxes, ...).
+function EventService.ClaimLostBox(player: any, index: number, now: number?): (boolean, string?)
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "LostBoxes" then
+		return false, "over"
+	end
+	local box = state.boxes[index]
+	if box == nil or box.taken then
+		return false, "gone"
+	end
+	if not box.dropped or (now or workspace:GetServerTimeNow()) < box.landAt then
+		return false, "falling" -- not on the ground yet (the prompt only shows once it has landed)
+	end
+	local crate = Crates[box.crateId]
+	if def.respectCrateLevel then
+		local level = DataService.GetValue(player, "level")
+		if type(level) ~= "number" or level < crate.requiredLevel then
+			notify(player, "Info", `📦 You need level {crate.requiredLevel} for the {crate.name}. Leave it for someone else!`)
+			return false, "level"
+		end
+	end
+	-- taken BEFORE granting (no yield in between): two players pressing at once can't both get it
+	box.taken = true
+	local ok, reason, uids = ShipmentService.GrantCrate(player, box.crateId)
+	if not ok then
+		box.taken = false
+		if reason == "tooManyBoxes" then
+			notify(player, "Info", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
+		end
+		return false, reason
+	end
+	addScore(player, 1, 0)
+	if box.golden and uids then
+		-- the Golden Box always holds a Time Capsule: force the capsule's chance roll, then roll the bonus items normally
+		local real = Random.new()
+		local first = true
+		local forced = {
+			NextNumber = function(_, a: number?, b: number?)
+				if first then
+					first = false
+					return 0
+				end
+				return if a and b then real:NextNumber(a, b) else real:NextNumber()
+			end,
+			NextInteger = function(_, a: number, b: number)
+				return real:NextInteger(a, b)
+			end,
+		}
+		local okCapsule, err = pcall(ShipmentService.MaybeAddTimeCapsule, player, box.crateId, uids, forced)
+		if not okCapsule then
+			log.warn("golden box capsule failed:", tostring(err))
+		end
+	end
+	if not quiet then
+		LostBoxes.Remove(index)
+		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
+		Remotes.Announcement:FireAllClients(if box.golden then `✨ {name} found the GOLDEN {crate.name}, with a Time Capsule inside!`
+			else `📦 {name} found the lost {crate.name}!`, if box.golden then "Legendary" else "Rare")
+	end
+	-- (GrantCrate already tells the finder "<crate> delivered!"; everyone else sees the announcement above)
+	publish()
+	info(`{player.Name} grabbed lost box {index} ({box.crateId}), {boxesLeft()} left`)
+	return true, nil
+end
+
+-- ===== Testing (DevTools) =====
+
+-- Starts `eventId`'s warning right now (optionally shorter), whatever the time. Returns ok, reason.
+function EventService.StartNow(eventId: string, warningSeconds: number?): (boolean, string?)
+	if Events.List[eventId] == nil then
+		return false, "unknown event"
+	end
+	if state.phase ~= "Idle" then
+		return false, "an event is already running"
+	end
+	startWarning(eventId, workspace:GetServerTimeNow(), warningSeconds)
+	return true, nil
+end
+
+-- Tests (EventCheck works on its own CLONE of this module): a copy of the state, the last Top 3, and a reset with a seeded
+-- Random and quiet mode.
+function EventService._state()
+	return table.clone(state), table.clone(stats)
+end
+function EventService._lastResults()
+	return lastResults
+end
+function EventService._reset(random: Random?, isQuiet: boolean?)
+	rng = random or Random.new()
+	quiet = isQuiet == true
+	lastResults = nil
+	state.phase, state.eventId, state.hot, state.boxes = "Idle", nil, nil, {}
+	state.plannedDay, state.plannedAt, state.plannedEventId, state.lastEventId = nil, nil, nil, nil
+	stats = {}
+	robberNoticeDay = nil
+end
+
+function EventService.Init(services)
+	DataService = services.DataService
+	EconomyService = services.EconomyService
+	CustomerService = services.CustomerService
+	ShipmentService = services.ShipmentService
+	log.info("Init")
+end
+
+function EventService.Start()
+	LostBoxes.Clear() -- nothing left over in Studio from an earlier run
+	publish()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local ok, err = pcall(EventService.Tick, workspace:GetServerTimeNow())
+			if not ok then
+				log.warn("tick failed:", tostring(err))
+			end
+		end
+	end)
+	log.info("Start")
+end
+
+return EventService

@@ -35,6 +35,10 @@ local WALK_ATTEMPTS = 2 -- recompute once from the rig's current position
 local BROWSE_PAUSE = 1.5 -- looks around at each browse point
 local SHELF_PAUSE = 2 -- looks at the item it picked
 local QUEUE_GAP = 2.5 -- studs between customers waiting at the counter
+local SIT_FALLBACK = "rbxassetid://2506281703" -- Roblox default R15 sit, used if a model has no Animate.sit
+local SIT_LIFT = 0.45 -- studs: root centre above (seat top + half the root's height) while sitting; what a real Roblox Seat
+-- does for our Kid / Teen / Grandpa rigs (measured in a playtest 2026-11-29: 0.41-0.49)
+local SIT_BACK = 0 -- studs: + = further back into the seat
 local LIFT = Vector3.new(0, 3, 0) -- path markers sit on the floor; a placed model stands above them
 local FADE_TIME = 0.6 -- customers fade in/out on the street instead of popping
 local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle, used if a model has no Animate.idle
@@ -59,6 +63,9 @@ type Npc = {
 	haggle: number?, -- the discount (fraction) this customer asks for at the till, if it haggles
 	haggleOpen: boolean?, -- asked, waiting for the owner's Accept / Decline: the Checkout prompt is replaced by those two
 	claim: Vector3?, -- the spot this customer is walking to / standing at in the shop, so nobody else picks the same one (claimSpot)
+	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
+	standY: number?, -- root height when it sat down, to stand back up at
+	sitTrack: AnimationTrack?,
 }
 
 local npcs: { [string]: Npc } = {} -- [customerId] = Npc
@@ -186,6 +193,113 @@ local function claimSpot(npc: Npc, point: Vector3): Vector3
 	end
 	npc.claim = choice
 	return choice
+end
+
+-- ===== The till line (Sean, 2026-11-29) =====
+-- Places 1-2 stand straight behind the till (1 pays, 2 is next, so the till is never left empty while someone walks over).
+-- With the Comfy Waiting Bench, places 3 and 4 sit on its seats (PlotService puts WaitingBench.SeatSpot1/2 on it). Everyone
+-- else stands in a line that bends sideways along the counter, towards the door's side: the old straight line ran back
+-- across the walk from the door to the Showroom stairs and blocked customers going upstairs.
+local function benchSeats(plot: Instance): { BasePart }
+	local bench = plot:FindFirstChild("WaitingBench")
+	local seats = {}
+	for i = 1, 2 do
+		local seat = bench and bench:FindFirstChild("SeatSpot" .. i)
+		if seat and seat:IsA("BasePart") then
+			table.insert(seats, seat)
+		end
+	end
+	-- customer 3 takes the seat nearest the line, so the next one to stand up has the shortest walk
+	local second = queuePoint(plot, 2)
+	if second then
+		table.sort(seats, function(a, b)
+			return (a.Position - second).Magnitude < (b.Position - second).Magnitude
+		end)
+	end
+	return seats
+end
+
+-- Where line place `index` is: a floor point to walk to, plus the seat to sit on there (nil = stand).
+local function linePlace(plot: Instance, index: number): (Vector3?, BasePart?)
+	local first, second = queuePoint(plot, 1), queuePoint(plot, 2)
+	if index <= 2 or first == nil or second == nil then
+		return queuePoint(plot, index), nil
+	end
+	local seats = benchSeats(plot)
+	local seat = seats[index - 2]
+	if seat then
+		local front = seat.CFrame * Vector3.new(0, 0, -1.8) -- just in front of the seat, on the floor
+		return Vector3.new(front.X, first.Y, front.Z), seat
+	end
+	local back = second - first
+	local side = Vector3.new(-back.Z, 0, back.X).Unit
+	local door = pathPoint(plot, "Door")
+	if door and (door - second):Dot(side) < 0 then
+		side = -side
+	end
+	local spot = second + side * QUEUE_GAP * (index - 2 - #seats)
+	if spotIsOpenFloor(spot) then
+		return spot, nil
+	end
+	return queuePoint(plot, index), nil -- something stands there (a shelf moved in edit mode): the old straight line
+end
+
+-- Sitting is done by hand (anchor + sit animation), not with a Roblox Seat: a Seat grabs anyone who touches it, so players
+-- walking past would sit down and take the customers' places.
+local function sitDown(npc: Npc, seat: BasePart)
+	local root = npc.model.PrimaryPart
+	if npc.gone or npc.seated or root == nil or npc.model.Parent == nil then
+		return
+	end
+	npc.seated = true
+	npc.standY = root.Position.Y
+	root.Anchored = true
+	npc.model:PivotTo(seat.CFrame * CFrame.new(0, root.Size.Y / 2 + SIT_LIFT, SIT_BACK))
+	if npc.sitTrack == nil then
+		local animator = npc.humanoid:FindFirstChildOfClass("Animator")
+		if animator then
+			local ok, track = pcall(function()
+				-- the model's own Animate.sit if an artist put one there, else Roblox's default R15 sit
+				local animate = npc.model:FindFirstChild("Animate")
+				local holder = animate and animate:FindFirstChild("sit")
+				local animation = holder and holder:FindFirstChildWhichIsA("Animation")
+				if animation == nil then
+					animation = Instance.new("Animation")
+					animation.AnimationId = SIT_FALLBACK
+				end
+				return animator:LoadAnimation(animation)
+			end)
+			if ok then
+				track.Looped = true
+				track.Priority = Enum.AnimationPriority.Action -- over the idle
+				npc.sitTrack = track
+			end
+		end
+	end
+	if npc.sitTrack then
+		npc.sitTrack:Play(0.2)
+	end
+	npc.model:SetAttribute("Seated", true)
+	log.info(npc.id, "sits on the waiting bench")
+end
+
+local function standUp(npc: Npc)
+	if not npc.seated then
+		return
+	end
+	npc.seated = false
+	npc.model:SetAttribute("Seated", nil)
+	if npc.sitTrack then
+		npc.sitTrack:Stop(0.2)
+	end
+	local root = npc.model.PrimaryPart
+	if root then
+		-- step off forward (clear of the bench) at standing height, then let the humanoid walk again
+		local front = root.CFrame * CFrame.new(0, 0, -1.8)
+		local y = npc.standY or front.Position.Y
+		npc.model:PivotTo(CFrame.new(Vector3.new(front.Position.X, y, front.Position.Z)) * front.Rotation)
+		root.Anchored = false
+	end
 end
 
 -- One straight MoveTo with a timeout. Returns reached, cancelled.
@@ -466,6 +580,7 @@ local function walkOut(npc: Npc, fadeInPlace: boolean?)
 		return
 	end
 	npc.leaving = true
+	standUp(npc) -- a customer giving up on the bench gets up first
 	npc.claim = nil -- the spot is free for the next customer
 	removeFromQueue(npc)
 	refreshPrompt(npc.player)
@@ -701,14 +816,17 @@ local function runVisit(npc: Npc, plot: Instance)
 	-- Queue at the counter, moving up as the people in front are served.
 	joinQueue(npc)
 	npc.claim = nil -- off the shelf spot: the queue has its own spacing
-	local walkedToIndex = nil
+	local walkedTo = nil -- the line place this customer last walked to (index + seat), so it only moves when that changes
 	while not npc.gone do
 		local index = queueIndex(npc)
 		if index == nil then
+			standUp(npc)
 			return
 		end
-		if index ~= walkedToIndex then
-			local spot = queuePoint(plot, index)
+		local spot, seat = linePlace(plot, index)
+		local key = string.format("%d:%s", index, if seat then seat:GetFullName() else "stand")
+		if key ~= walkedTo then
+			standUp(npc) -- the line moved up (or the bench went): get up before walking
 			if not spot then
 				CustomerService.Leave(npc.player, npc.id, "pathBlocked")
 				return
@@ -716,8 +834,11 @@ local function runVisit(npc: Npc, plot: Instance)
 			if not walkTo(npc, spot) then
 				return
 			end
-			walkedToIndex = index
-			log.info(npc.id, "reached queue position", index)
+			if seat then
+				sitDown(npc, seat)
+			end
+			walkedTo = key
+			log.info(npc.id, "reached queue position", index, if seat then "(sitting)" else "")
 		end
 		if index == 1 then
 			break
@@ -960,6 +1081,7 @@ CustomerNpcService._walkTo = walkTo
 CustomerNpcService._claimSpot = claimSpot
 CustomerNpcService._npcs = npcs -- the in-memory check adds fake customers to test claimSpot
 CustomerNpcService._queuePoint = queuePoint
+CustomerNpcService._linePlace = linePlace
 CustomerNpcService._joinQueue = joinQueue
 CustomerNpcService._queueIndex = queueIndex
 CustomerNpcService._removeNpc = removeNpc

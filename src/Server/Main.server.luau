@@ -43,6 +43,7 @@ local ORDER = {
 	"GFHouseService", -- Dev 1: ShinShin's House near the playground: door opens only for its owner (UserId lock) or her invited guests
 	"SeasonService", -- Dev 1: seasonal shop decor (Pasko): shown in season, the special pieces only for owners of the pass
 	"CashierService", -- Dev 1: the till at the counter (count out the change; RequestGiveChange / CashierUpdate)
+	"EventService", -- Sean: mini events (Rush Hour): once a day, warning -> rush -> last orders -> Top 3 card (EventEnded); CustomerService reads it
 	"RobberService", -- Dev 2 / Dev 1: the night robber (WP8/9): sneaky visitors at a few shops every other night, shoo prompt, Tanod post to reclaim
 	"TravelService", -- Dev 1: Travel menu teleports (RequestTravel; places in Config.Travel)
 	"AdminService", -- Dev 1: live admin chat commands (/admin), only for Config.Admins user ids

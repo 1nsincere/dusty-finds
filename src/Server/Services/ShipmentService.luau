@@ -24,6 +24,7 @@ local log = Log.new("ShipmentService", DEBUG)
 
 local rng = Random.new()
 local DataService, EconomyService, InventoryService, CollectionBookService, PlotService = nil, nil, nil, nil, nil
+local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): Lucky Delivery odds; nil in tests
 
 -- Rarity names from lowest to highest, so rolls are in a fixed order.
 local rarityOrder: { string } = {}
@@ -51,9 +52,34 @@ function ShipmentService.SetRandom(random: Random)
 	rng = random
 end
 
+-- Lucky Delivery (Sean, 2026-11-29, Ace OK): the crate's odds with Rare and up multiplied by `luck`; the lower rarities
+-- (Common, Uncommon) give up the difference in proportion, so the total stays 100. Never more than the lower rarities have.
+function ShipmentService.LuckyOdds(odds: { [string]: number }, luck: number): { [string]: number }
+	local rareIndex = Rarities.Rare.index
+	local high, low = 0, 0
+	for rarity, chance in odds do
+		if Rarities[rarity] and Rarities[rarity].index >= rareIndex then
+			high += chance
+		else
+			low += chance
+		end
+	end
+	local extra = math.min(high * (luck - 1), low) -- what the high rarities gain
+	local out = {}
+	for rarity, chance in odds do
+		if Rarities[rarity] and Rarities[rarity].index >= rareIndex then
+			out[rarity] = if high > 0 then chance + extra * (chance / high) else chance
+		else
+			out[rarity] = if low > 0 then chance - extra * (chance / low) else chance
+		end
+	end
+	return out
+end
+
 -- Rolls ONE item for a crate: rarity from the crate's odds, then a random item of that rarity in the crate's tier,
--- then a 2% Golden chance. `random` is optional (tests pass a seeded Random). Returns itemId, golden.
-function ShipmentService.RollItem(crateId: string, random: Random?): (string?, boolean)
+-- then a 2% Golden chance. `random` is optional (tests pass a seeded Random). `luck` (optional, Lucky Delivery) multiplies
+-- the Rare-and-up odds (LuckyOdds). Returns itemId, golden.
+function ShipmentService.RollItem(crateId: string, random: Random?, luck: number?): (string?, boolean)
 	local crate = Crates[crateId]
 	if crate == nil then
 		return nil, false
@@ -80,11 +106,15 @@ function ShipmentService.RollItem(crateId: string, random: Random?): (string?, b
 		end
 	end
 
+	local odds = crate.odds
+	if luck and luck > 1 then
+		odds = ShipmentService.LuckyOdds(crate.odds, luck)
+	end
 	local roll = r:NextNumber() * 100
 	local running = 0
 	local chosen = nil
 	for _, rarity in rarityOrder do
-		local chance = crate.odds[rarity] or 0
+		local chance = odds[rarity] or 0
 		if chance > 0 then
 			running += chance
 			if roll < running then
@@ -95,7 +125,7 @@ function ShipmentService.RollItem(crateId: string, random: Random?): (string?, b
 	end
 	if chosen == nil then -- rounding at the very top of the range: use the highest rarity with a chance
 		for i = #rarityOrder, 1, -1 do
-			if (crate.odds[rarityOrder[i]] or 0) > 0 then
+			if (odds[rarityOrder[i]] or 0) > 0 then
 				chosen = rarityOrder[i]
 				break
 			end
@@ -113,12 +143,12 @@ function ShipmentService.RollItem(crateId: string, random: Random?): (string?, b
 end
 
 -- Adds one box (a crate's worth of Unopened items) to the inventory. Returns the uids, or nil plus a reason.
-local function addBox(player: Player, crateId: string): ({ string }?, string?)
+local function addBox(player: Player, crateId: string, luck: number?): ({ string }?, string?)
 	local crate = Crates[crateId]
 	local boxId = HttpService:GenerateGUID(false)
 	local uids: { string } = {}
 	for _ = 1, crate.itemCount do
-		local itemId, golden = ShipmentService.RollItem(crateId)
+		local itemId, golden = ShipmentService.RollItem(crateId, nil, luck)
 		local uid = itemId and InventoryService.Add(player, itemId, {
 			state = "Unopened",
 			golden = golden,
@@ -190,6 +220,26 @@ local function maxBoxes(player: Player): number
 	return Formulas.maxWaitingBoxes(DataService.GetValue(player, "upgrades.DeliveryVan"))
 end
 
+-- "Clear the delivery spot" rule (Sean, 2026-11-29): once the pile is full (maxBoxes), no new box arrives (bought, free or reward)
+-- until EVERY waiting box is opened; opening one box no longer frees a slot straight away. Worked out from the boxes and kept in
+-- server memory only (nothing saved: rejoining with a part-opened pile just unlocks it, which is harmless). Mirrored on the
+-- Player attribute DeliveriesLocked so the box sign at the door can tell the player (DiscoveryController).
+local lockedUntilClear: { [any]: boolean } = {}
+local function deliveriesLocked(player: Player): boolean
+	local boxes = InventoryService.CountWaitingBoxes(player)
+	if boxes == 0 then
+		lockedUntilClear[player] = nil
+	elseif boxes >= maxBoxes(player) then
+		lockedUntilClear[player] = true
+	end
+	local locked = lockedUntilClear[player] == true
+	if Validate.isPlayer(player) and player:GetAttribute("DeliveriesLocked") ~= (locked or nil) then
+		player:SetAttribute("DeliveriesLocked", locked or nil)
+	end
+	return locked
+end
+ShipmentService.DeliveriesLocked = deliveriesLocked -- for the tests
+
 -- The Warehouse supply counter (a Part placed in Studio). nil if this place has no warehouse.
 local function supplyCounter(): BasePart?
 	local env = workspace:FindFirstChild("Environment")
@@ -222,19 +272,35 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	if level < crate.requiredLevel then
 		return false, "level", nil
 	end
-	local boxes = InventoryService.CountWaitingBoxes(player)
-	if boxes >= maxBoxes(player) then
+	if deliveriesLocked(player) then
 		return false, "tooManyBoxes", nil
 	end
 	if not EconomyService.Spend(player, crate.price, "Shop", crateId) then
 		return false, "cash", nil
 	end
-	local uids, reason = addBox(player, crateId)
+	-- Lucky Delivery (mini event): better odds for crates bought right now
+	local luck = if EventService then EventService.CrateLuck(player) else 1
+	local uids, reason = addBox(player, crateId, luck)
 	if uids == nil then
 		EconomyService.AddCash(player, crate.price, "Refund")
 		return false, reason, nil
 	end
+	if luck > 1 and EventService then
+		local rares = 0
+		for _, uid in uids do
+			local item = InventoryService.Get(player, uid)
+			local def = item and Items[item.itemId]
+			if def and Rarities[def.rarity] and Rarities[def.rarity].index >= Rarities.Rare.index then
+				rares += 1
+			end
+		end
+		local counted, err = pcall(EventService.RecordCrate, player, rares)
+		if not counted then
+			log.warn("event RecordCrate failed:", tostring(err))
+		end
+	end
 	ShipmentService.MaybeAddTimeCapsule(player, crateId, uids)
+	deliveriesLocked(player) -- the box that fills the pile locks it
 	log.info(`bought {crateId}: {#uids} items`)
 	notify(player, "Delivery", "Crate delivered!")
 	return true, nil, uids
@@ -246,14 +312,14 @@ function ShipmentService.GrantCrate(player: Player, crateId: string): (boolean, 
 	if not Validate.isConfigId(crateId, Crates) then
 		return false, "unknown", nil
 	end
-	local boxes = InventoryService.CountWaitingBoxes(player)
-	if boxes >= maxBoxes(player) then
+	if deliveriesLocked(player) then
 		return false, "tooManyBoxes", nil
 	end
 	local uids, reason = addBox(player, crateId)
 	if uids == nil then
 		return false, reason, nil
 	end
+	deliveriesLocked(player)
 	log.info(`granted {crateId}: {#uids} items`)
 	notify(player, "Delivery", `{Crates[crateId].name or crateId} delivered!`)
 	return true, nil, uids
@@ -270,11 +336,11 @@ function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boole
 	if time - last < Formulas.freeDeliverySeconds(DataService.GetValue(player, "upgrades.DeliveryVan")) then
 		return false, "tooSoon", nil
 	end
-	local boxes, freeWaiting = InventoryService.CountWaitingBoxes(player)
+	local _, freeWaiting = InventoryService.CountWaitingBoxes(player)
 	if freeWaiting >= Economy.FreeDeliveryMaxWaiting then
 		return false, "alreadyWaiting", nil
 	end
-	if boxes >= maxBoxes(player) then
+	if deliveriesLocked(player) then
 		return false, "tooManyBoxes", nil
 	end
 	local uids, reason = addBox(player, "FreeDelivery")
@@ -282,6 +348,7 @@ function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boole
 		return false, reason, nil
 	end
 	DataService.Set(player, "timers.lastFreeDelivery", time)
+	deliveriesLocked(player)
 	notify(player, "Delivery", "Free delivery arrived!")
 	return true, nil, uids
 end
@@ -358,6 +425,7 @@ function ShipmentService.OpenBox(player: Player, uid: string): (boolean, string?
 		end
 	end
 
+	deliveriesLocked(player) -- opening the last waiting box unlocks ordering again
 	if Validate.isPlayer(player) then
 		Remotes.BoxOpened:FireClient(player, uid, item.itemId, item.golden, isNew, autoSold)
 	end
@@ -382,6 +450,7 @@ function ShipmentService.Init(services)
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
 	PlotService = services.PlotService
+	EventService = services.EventService
 	log.info("Init")
 end
 
@@ -417,7 +486,7 @@ function ShipmentService.Start()
 		if not ok and reason == "cash" then
 			notify(player, "Info", "Not enough cash for that crate.")
 		elseif not ok and reason == "tooManyBoxes" then
-			notify(player, "Info", "Open your waiting boxes first.")
+			notify(player, "Info", "📦 Your delivery spot is full. Open ALL your waiting boxes before ordering more.")
 		elseif not ok and reason == "level" then
 			notify(player, "Info", `Reach level {Crates[crateId].requiredLevel} to order that crate.`)
 		end
@@ -438,6 +507,10 @@ function ShipmentService.Start()
 	-- New players get their guaranteed first box once their data is loaded.
 	DataService.OnPlayerLoaded(function(player)
 		ShipmentService.GrantFirstBox(player)
+		deliveriesLocked(player) -- a full pile saved from last time is locked again
+	end)
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		lockedUntilClear[player] = nil
 	end)
 	log.info("Start")
 end

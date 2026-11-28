@@ -108,6 +108,35 @@ function CustomerQueueCheck.run()
 		check("first spot is the till marker", service._queuePoint(a, 1) == target)
 		check("six queue spots stay spaced behind the till", service._queuePoint(a, 6) == Vector3.new(0, 0, -2.5))
 		check("rotation reverses the line in the neighboring shop", service._queuePoint(b, 6) == Vector3.new(30, 0, 2.5))
+		-- the till line (2026-11-29): 2 stand behind the till, the bench seats take 3 and 4, the rest bend away towards the door
+		local far = Vector3.new(6000, 0, 6000) -- empty space, so every bent spot is open floor
+		local c = plot("C", far, far + Vector3.new(0, 1, 2))
+		local door = Instance.new("Part")
+		door.Name = "Door"
+		door.Position = far + Vector3.new(-20, 0, -10)
+		door.Parent = c.CustomerPath
+		local function near(p: Vector3?, q: Vector3): boolean
+			return p ~= nil and (p - q).Magnitude < 0.01
+		end
+		check("line: places 1 and 2 stand straight behind the till", near(service._linePlace(c, 1), far) and near(service._linePlace(c, 2), far + Vector3.new(0, 0, -2.5)))
+		check("line: without a bench, place 3 bends sideways towards the door", near(service._linePlace(c, 3), far + Vector3.new(-2.5, 0, -2.5)), service._linePlace(c, 3))
+		check("line: place 4 keeps going that way", near(service._linePlace(c, 4), far + Vector3.new(-5, 0, -2.5)))
+		local bench = Instance.new("Model")
+		bench.Name = "WaitingBench"
+		bench.Parent = c
+		for i, x in { -3, -6 } do -- seat 1 nearer the line
+			local s = Instance.new("Part")
+			s.Name = "SeatSpot" .. (3 - i) -- names in the "wrong" order: the nearest seat must still go to place 3
+			s.CFrame = CFrame.lookAt(far + Vector3.new(x, 2, -8), far + Vector3.new(x, 2, 0))
+			s.Parent = bench
+		end
+		local p3, seat3 = service._linePlace(c, 3)
+		local _, seat4 = service._linePlace(c, 4)
+		check("line: place 3 sits on the seat nearest the line", seat3 ~= nil and math.abs(seat3.Position.X - (far.X - 3)) < 0.01)
+		check("line: place 4 sits on the other seat", seat4 ~= nil and seat4 ~= seat3)
+		check("line: a sitter walks to just in front of its seat, on the floor", near(p3, far + Vector3.new(-3, 0, -6.2)), p3)
+		local p5, seat5 = service._linePlace(c, 5)
+		check("line: with the bench, place 5 stands in the bent line's first spot", seat5 == nil and near(p5, far + Vector3.new(-2.5, 0, -2.5)), p5)
 		-- two customers must not stand on the same shop spot: the second one is nudged to free floor beside it
 		local here = Vector3.new(5000, 0, 5000) -- empty space, so every nudge is open floor
 		local npcA, npcB = { player = ownerA }, { player = ownerA }

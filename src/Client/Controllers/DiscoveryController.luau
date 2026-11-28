@@ -593,6 +593,10 @@ local function freeDeliveryStatus(): (boolean, string)
 		return false, ""
 	end
 	local boxes = waitingBoxes()
+	-- the pile filled up: nothing new arrives until every box is opened (server attribute, ShipmentService.deliveriesLocked)
+	if player:GetAttribute("DeliveriesLocked") == true and #boxes > 0 then
+		return false, `📦 Open all {#boxes} box{if #boxes == 1 then "" else "es"} to order more`
+	end
 	for _, box in boxes do
 		if box.crateId == "FreeDelivery" then
 			return false, "" -- the free box itself is at the door with its own "Open" prompt

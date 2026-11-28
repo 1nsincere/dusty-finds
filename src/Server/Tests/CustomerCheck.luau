@@ -363,6 +363,41 @@ function CustomerCheck.run()
 		Cust.SetSpawnHandler(nil)
 		check("tick: without a handler nothing spawns", Cust.Tick(t, 1000, Random.new(33)) == nil)
 		check("no spawn handler set: nothing is called, API is safe to import", pcall(Cust.SetSpawnHandler, nil))
+
+		-- ===== mini events (Sean, 2026-11-29, Ace OK): the Rush Hour hooks, with a fake EventService =====
+		local recorded = {}
+		local rushOn = false
+		S.EventService = {
+			CustomerMods = function()
+				return if rushOn then { runId = 7, spawnMult = 0.3, extraCustomers = 2, hotCategory = "Kitchen", hotWishChance = 1 } else nil
+			end,
+			RecordSale = function(_, runId, total, price, category)
+				table.insert(recorded, { runId = runId, total = total, price = price, category = category })
+				return 0
+			end,
+		}
+		Cust.Init(S)
+		local r = newPlayer()
+		local normalInterval, normalCap = Cust.SpawnInterval(r), Cust.MaxCustomers(r)
+		rushOn = true
+		check("event: Rush Hour makes arrivals 0.3x as far apart", math.abs(Cust.SpawnInterval(r) - normalInterval * 0.3) < 0.001, Cust.SpawnInterval(r))
+		check("event: Rush Hour lets 2 more customers in", Cust.MaxCustomers(r) == normalCap + 2, Cust.MaxCustomers(r))
+		shelve(r, "Teacup")
+		local rc = Cust.TrySpawn(r, 0, Random.new(5))
+		check("event: a rush customer carries the run id and wishes for the hot category", rc ~= nil and rc.eventRun == 7 and rc.wish == "Kitchen", rc and rc.wish)
+		Cust.ChooseItem(r, rc.id, Random.new(1))
+		local soldOk, _, rushSale = Cust.Checkout(r, rc.id, true, noTip)
+		check("event: its sale is recorded with the total, price and category", soldOk and #recorded == 1 and recorded[1].runId == 7
+			and recorded[1].total == rushSale.total and recorded[1].price == rushSale.price and recorded[1].category == "Kitchen")
+		rushOn = false
+		shelve(r, "Teacup")
+		local later = Cust.TrySpawn(r, 1000, Random.new(6))
+		check("event: a customer after the rush carries no run id", later ~= nil and later.eventRun == nil)
+		Cust.ChooseItem(r, later.id, Random.new(1))
+		Cust.Checkout(r, later.id, true, noTip)
+		check("event: and its sale is not recorded", #recorded == 1)
+		S.EventService = nil
+		Cust.Init(S)
 	end)
 
 	plotHolder:Destroy()

@@ -1,0 +1,437 @@
+-- EventBannerController.luau (StarterPlayerScripts.Client.Controllers.EventBannerController)
+-- Purpose: what players SEE of a mini event (docs/11_Mini_Events_Plan.md): a chip in the HUD's top row (the countdown and
+-- what to do: Rush Hour = hot category + MY empty shelf slots; Restoration Contest = my items to restore + my points; Lost
+-- Boxes = boxes left) and the Top 3 results card when the event ends (EventEnded). Shows only; the server runs the event.
+-- Owner: Dev 3 (Sean). Depends on: Workspace attributes EventId / EventPhase / EventPhaseEndsAt / EventHotCategory /
+-- EventBoxesLeft and the Player attributes EventScore / DeliveriesLocked (EventService, ShipmentService), Remotes.EventEnded,
+-- Shared.Config (Events, UiSkin), ClientState (inventory), HudKit, UiTheme, SoundController (optional).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Events = require(Config:WaitForChild("Events"))
+local Skin = require(Config:WaitForChild("UiSkin"))
+local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
+local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+
+local EventBannerController = {}
+local DEBUG = true
+
+local C = Skin.COLORS
+local make = HudKit.make
+local player = Players.LocalPlayer
+
+local DESIGN_HEIGHT = 720 -- the results card is drawn for a 720 px tall screen and scaled to the real one
+local HOT_ICON = { Toys = "🧸", Kitchen = "🍵", Decor = "🖼️", Music = "🎵", Electronics = "📻" }
+local MEDALS = { "🥇", "🥈", "🥉" }
+
+local others: { [string]: any } = {}
+local gui: ScreenGui? = nil
+local chip: { [string]: any }? = nil -- HudKit.Chip in the top row: { Frame, SetTexts }
+local robberChip: { [string]: any }? = nil -- the "ROBBER NIGHT" chip (same row)
+local card: Frame? = nil
+local shownPhase: string? = nil
+
+local function log(...)
+	if DEBUG then
+		print("[EventBannerController]", ...)
+	end
+end
+
+local function playSound(name: string)
+	local sounds = others.SoundController
+	if sounds and sounds.Play then
+		pcall(sounds.Play, name)
+	end
+end
+
+local function corner(parent: Instance, radius: number)
+	make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
+end
+
+-- A walnut panel with a gold edge (the HUD look).
+local function panel(parent: Instance, props: { [string]: any }): Frame
+	local frame = make("Frame", props, parent) :: Frame
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	frame.BorderSizePixel = 0
+	corner(frame, Skin.CORNER)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(C.panelTop, C.panelBottom),
+	}, frame)
+	make("UIStroke", { Color = C.gold, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
+	return frame
+end
+
+local function formatTime(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- My shop's shelf slots that are unlocked (Enabled) and empty (no ItemId): what the warning asks me to fill.
+local function myEmptySlots(): number
+	local plots = workspace:FindFirstChild("Plots")
+	for _, plot in (if plots then plots:GetChildren() else {}) do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then
+			local slots = plot:FindFirstChild("DisplaySlots")
+			local empty = 0
+			for _, slot in (if slots then slots:GetChildren() else {}) do
+				if slot:GetAttribute("Enabled") == true and slot:GetAttribute("ItemId") == nil then
+					empty += 1
+				end
+			end
+			return empty
+		end
+	end
+	return 0
+end
+
+-- ===== The event chip (top row, next to the Day / Invite chips) =====
+-- Sean, 2026-11-29: the first big banner covered the middle of the screen, so the countdown now lives in the HUD's top chip
+-- row (HudLayoutController's HudTop.TopChips, like the Inventory full chip). Coral so it stands out; tapping it during the
+-- warning opens the Inventory to fill the shelves.
+
+local function buildChip()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local top = playerGui:WaitForChild("HudTop", 20)
+	local row = top and top:WaitForChild("TopChips", 10)
+	if row == nil then
+		warn("[EventBannerController] HudTop.TopChips not found: no event chip")
+		return
+	end
+	-- robber night heads-up (EventService.RobberHeadsUp sets Workspace RobberNightUntil): a dark chip, no events share that night
+	robberChip = HudKit.Chip(row, {
+		name = "RobberChip", art = "Bell", sub = "⚠️ ROBBER NIGHT", title = "Stay near your shop!", color = Color3.fromRGB(58, 40, 92),
+	})
+	robberChip.Frame.LayoutOrder = 0
+	robberChip.Frame.Visible = false
+	chip = HudKit.Chip(row, {
+		name = "EventChip", art = "Bell", sub = "", title = "", color = Skin.TILE.Sprint.face, clickable = true,
+	})
+	local frame: any = chip.Frame
+	frame.LayoutOrder = 0 -- first in the row: before the clock
+	frame.Visible = false
+	-- on coral: the bell art is coral too (put it on a cream disc) and the gold small line is hard to read (make it dark)
+	local icon = frame:FindFirstChild("Icon")
+	if icon then
+		icon.BackgroundTransparency = 0
+		icon.BackgroundColor3 = C.cream
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, icon)
+	end
+	local sub = frame:FindFirstChild("Sub", true)
+	if sub then
+		sub.TextColor3 = C.ink
+	end
+	frame.Activated:Connect(function()
+		-- getting ready = the Inventory (fill shelves for Rush Hour, pick dirty items for the contest); Lost Boxes has nothing to open
+		local eventId = workspace:GetAttribute("EventId")
+		local def = type(eventId) == "string" and Events.List[eventId] or nil
+		local opensInventory = def ~= nil and (def.kind == "Rush" or def.kind == "Contest" or def.kind == "Cashier")
+		if opensInventory and workspace:GetAttribute("EventPhase") == "Warning" and others.InventoryController and others.InventoryController.Open then
+			playSound("click")
+			others.InventoryController.Open()
+		end
+	end)
+end
+
+local function plural(n: number, word: string, many: string?): string
+	return `{n} {if n == 1 then word else (many or word .. "s")}`
+end
+
+-- My items that still need restoring (Dirty or half done): what the Restoration Contest warning asks me to get ready.
+local function myItemsToRestore(): number
+	local n = 0
+	for _, item in ClientState.Get("inventory") or {} do
+		if type(item) == "table" and (item.state == "Dirty" or item.state == "InProgress") then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The chip's big line: what to do now, for each kind of event (Config/Events kind).
+local function chipLine(def, phase: string, hot: any): string
+	local myScore = tonumber(player:GetAttribute("EventScore")) or 0
+	if def.kind == "Rush" then
+		local hotText = if type(hot) == "string" then `{HOT_ICON[hot] or "🔥"} {hot}` else nil
+		if phase == "Warning" then
+			local empty = myEmptySlots()
+			local slotsText = if empty > 0 then `{plural(empty, "empty slot")}` else "shelves full"
+			return if hotText then `{hotText} wanted · {slotsText}` else slotsText
+		elseif phase == "Active" then
+			local hotLine = if hotText then `{hotText} sell +{math.floor((def.hotBonus or 0) * 100 + 0.5)}%` else "Serve them fast!"
+			return if myScore > 0 then `{hotLine} · {UiTheme.formatCash(myScore)}` else hotLine
+		end
+		return "Serve the ones inside!"
+	elseif def.kind == "Contest" then
+		if phase == "Warning" then
+			local waiting = myItemsToRestore()
+			-- it runs at night (Config when = "night"): the shops are closed, nothing else to do but restore
+			return if waiting > 0 then `{plural(waiting, "item")} to restore · no customers tonight!` else "Open a box: you need dirty items!"
+		end
+		return `Your points: {myScore} · restore in peace!`
+	elseif def.kind == "Cashier" then
+		if phase == "Warning" then
+			local empty = myEmptySlots()
+			return if empty > 0 then `{plural(empty, "empty slot")} · fill up, then man the till!` else "Shelves full · get ready at the till!"
+		elseif phase == "Active" then
+			return `Your points: {myScore} · fast right change = 3!`
+		end
+		return "Serve the ones in line!"
+	elseif def.kind == "Lucky" then
+		if phase == "Warning" then
+			return if player:GetAttribute("DeliveriesLocked") == true then "Delivery spot full: open your boxes first!" else "Rare+ x2 soon · head to the Warehouse!"
+		end
+		return `Rare+ x{def.rareMult or 2} at the Warehouse · your finds: {myScore}`
+	elseif def.kind == "LostBoxes" then
+		if phase == "Warning" then
+			return if player:GetAttribute("DeliveriesLocked") == true then "Delivery spot full: open your boxes!" else "Boxes soon around town · make room!"
+		end
+		local left = tonumber(workspace:GetAttribute("EventBoxesLeft")) or 0
+		local coming = tonumber(workspace:GetAttribute("EventBoxesComing")) or 0
+		if left > 0 and coming > 0 then
+			return `{plural(left, "box", "boxes")} out · {coming} more coming!`
+		elseif left > 0 then
+			return `{plural(left, "box", "boxes")} left · follow the light beams!`
+		elseif coming > 0 then
+			return `Next box falling soon · {coming} to go!`
+		end
+		return "All boxes found!"
+	end
+	return ""
+end
+
+local function updateRobberChip()
+	if robberChip == nil then
+		return
+	end
+	local untilAt = workspace:GetAttribute("RobberNightUntil")
+	local show = type(untilAt) == "number" and workspace:GetServerTimeNow() < untilAt
+	if show ~= robberChip.Frame.Visible then
+		robberChip.Frame.Visible = show
+		if show then
+			playSound("robberAlert")
+			log("robber night heads-up shown")
+		end
+	end
+end
+
+local function updateBanner()
+	updateRobberChip()
+	if chip == nil then
+		return
+	end
+	local frame: any = chip.Frame
+	local phase = workspace:GetAttribute("EventPhase")
+	local eventId = workspace:GetAttribute("EventId")
+	local def = type(eventId) == "string" and Events.List[eventId] or nil
+	if phase == nil or def == nil then
+		frame.Visible = false
+		shownPhase = nil
+		return
+	end
+	local endsAt = workspace:GetAttribute("EventPhaseEndsAt")
+	local left = if type(endsAt) == "number" then endsAt - workspace:GetServerTimeNow() else 0
+	local hot = workspace:GetAttribute("EventHotCategory")
+	local name = string.upper(def.name)
+	local top = if phase == "Warning" then `{def.icon} {name} IN {formatTime(left)}`
+		elseif phase == "Active" then `{def.icon} {name}! {formatTime(left)} LEFT`
+		else `LAST ORDERS {formatTime(left)}`
+	chip.SetTexts(top, chipLine(def, phase, hot))
+	if shownPhase ~= phase then
+		shownPhase = phase
+		frame.Visible = true
+		-- a little pop so the change is noticed (UIScale, so the row's layout isn't disturbed)
+		local pop = frame:FindFirstChild("Pop") or make("UIScale", { Name = "Pop" }, frame)
+		pop.Scale = 1.25
+		TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		if phase == "Warning" or phase == "Active" then
+			playSound("reveal")
+		end
+		log("phase", phase, eventId, hot)
+	end
+end
+
+-- ===== The Top 3 card =====
+
+local function closeCard()
+	if card then
+		card:Destroy()
+		card = nil
+	end
+end
+
+-- "$1,240 · 9 served" / "1,240 pts · 3 items" / "2 boxes": how this event's card shows a score and a count (Config results).
+local function formatResult(def, score: number, count: number): string
+	local results = (def and def.results) or { score = "cash", count = "served" }
+	local scoreText = if results.score == "cash" then UiTheme.formatCash(score)
+		elseif results.score == "points" then `{string.sub(UiTheme.formatCash(score), 2)} pts`
+		elseif results.score == "boxes" then plural(score, "box", "boxes")
+		elseif results.score == "rares" then plural(score, "Rare+ find")
+		else tostring(score)
+	if results.count == "served" then
+		return `{scoreText} · {count} served`
+	elseif results.count == "items" then
+		return `{scoreText} · {plural(count, "item")}`
+	elseif results.count == "crates" then
+		return `{scoreText} · {plural(count, "crate")}`
+	end
+	return scoreText
+end
+
+local function resultRow(parent: Instance, y: number, medal: string, name: string, resultText: string, userId: number?, highlight: boolean)
+	local row = make("Frame", {
+		Name = "Row", Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 46),
+		BackgroundColor3 = if highlight then C.walnutLight else C.walnut, BackgroundTransparency = 0.1, BorderSizePixel = 0,
+	}, parent)
+	corner(row, 8)
+	HudKit.Label(row, { Text = medal, TextSize = 24, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(36, 46) })
+	local avatar = make("ImageLabel", {
+		Position = UDim2.fromOffset(42, 5), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = C.ink, BorderSizePixel = 0,
+	}, row) :: ImageLabel
+	corner(avatar, 18)
+	if userId and userId > 0 then
+		task.spawn(function()
+			local ok, image = pcall(function()
+				return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+			end)
+			if ok and avatar.Parent then
+				avatar.Image = image
+			end
+		end)
+	end
+	HudKit.Label(row, {
+		Text = name, FontFace = Skin.FONT_TEXT, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(86, 0), Size = UDim2.new(1, -230, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	HudKit.Label(row, {
+		Text = resultText, FontFace = Skin.FONT_NUMBER, TextSize = 17, TextColor3 = C.money,
+		TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(150, 46),
+	})
+end
+
+local function showCard(results)
+	if gui == nil or type(results) ~= "table" then
+		return
+	end
+	closeCard()
+	local top = if type(results.top) == "table" then results.top else {}
+	local you = if type(results.you) == "table" then results.you else nil
+	local frame = panel(gui, {
+		Name = "Results", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(400, 330),
+	})
+	card = frame
+	HudKit.Label(frame, {
+		Text = `🏆 {string.upper(tostring(results.name or "Event"))} RESULTS`, FontFace = Skin.FONT_TITLE, TextSize = 26, TextColor3 = C.gold,
+		Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32),
+	})
+	local hot = results.hotCategory
+	HudKit.Label(frame, {
+		Text = if type(hot) == "string" then `🔥 Hot today: {HOT_ICON[hot] or ""} {hot}` else "",
+		TextSize = 14, TextColor3 = C.textDim, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 18),
+	})
+	local def = type(results.eventId) == "string" and Events.List[results.eventId] or nil
+	local kind = def and def.kind
+	local y = 68
+	if #top == 0 then
+		HudKit.Label(frame, {
+			Text = if kind == "Contest" then "Nobody restored anything this time.\nNext contest, have dirty items ready!"
+				elseif kind == "LostBoxes" then "Nobody found a lost box this time.\nNext time, follow the light beams!"
+				elseif kind == "Cashier" then "Nobody served at the till this time.\nNext time, be ready at the counter!"
+				elseif kind == "Lucky" then "Nobody bought a lucky crate this time.\nNext time, head to the Warehouse!"
+				else "Nobody served a customer this time.\nNext rush, fill your shelves!",
+			TextSize = 17, TextWrapped = true, Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 150),
+		})
+	end
+	for i, row in top do
+		if i > Events.TopCount then
+			break
+		end
+		local isMe = row.userId == player.UserId
+		local text = formatResult(def, tonumber(row.score) or 0, tonumber(row.count) or 0)
+		resultRow(frame, y, MEDALS[i] or `#{i}`, tostring(row.name), text, tonumber(row.userId), isMe)
+		y += 52
+	end
+	-- my own row: always, so everyone sees how they did
+	make("Frame", { Position = UDim2.fromOffset(16, 230), Size = UDim2.new(1, -32, 0, 2), BackgroundColor3 = C.edge, BackgroundTransparency = 0.6, BorderSizePixel = 0 }, frame)
+	local nothing = if kind == "Contest" then "You didn't restore anything this time."
+		elseif kind == "LostBoxes" then "You didn't find a box this time."
+		elseif kind == "Lucky" then "You didn't buy a lucky crate this time."
+		else "You didn't serve anyone this time."
+	HudKit.Label(frame, {
+		Text = if you then `You: #{you.rank} · {formatResult(def, tonumber(you.score) or 0, tonumber(you.count) or 0)}` else nothing,
+		FontFace = Skin.FONT_TEXT, TextSize = 17, TextColor3 = if you then C.good else C.textDim,
+		Position = UDim2.fromOffset(0, 238), Size = UDim2.new(1, 0, 0, 24),
+	})
+	local ok = make("TextButton", {
+		Name = "Ok", Text = "Nice!", FontFace = Skin.FONT_TITLE, TextSize = 20, TextColor3 = C.ink, AutoButtonColor = true,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 272), Size = UDim2.fromOffset(150, 42),
+		BackgroundColor3 = C.gold, BorderSizePixel = 0,
+	}, frame) :: TextButton
+	corner(ok, 10)
+	ok.Activated:Connect(function()
+		playSound("click")
+		closeCard()
+	end)
+	playSound("levelUp")
+	task.delay(Events.CardSeconds, function()
+		if card == frame then
+			closeCard()
+		end
+	end)
+	log("results card:", #top, "ranked")
+end
+
+-- ===== Lifecycle =====
+
+function EventBannerController.Init(controllers)
+	others = controllers
+end
+
+function EventBannerController.Start()
+	local screen = make("ScreenGui", {
+		Name = "EventBanner", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8, -- over the HUD, under windows (10-20)
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, player:WaitForChild("PlayerGui")) :: ScreenGui
+	gui = screen
+	local scale = make("UIScale", {}, screen) :: UIScale
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local size = if camera then camera.ViewportSize else Vector2.new(1280, DESIGN_HEIGHT)
+		-- phones are short: scale by height, but never so big that the card is wider than the screen
+		scale.Scale = math.clamp(math.min(size.Y / DESIGN_HEIGHT, size.X / 480), 0.85, 1.2) -- never below 0.85: phones held sideways are only ~400 px tall
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	for _, name in { "EventPhase", "EventId", "EventPhaseEndsAt", "EventHotCategory", "RobberNightUntil" } do
+		workspace:GetAttributeChangedSignal(name):Connect(updateBanner)
+	end
+	task.spawn(function()
+		buildChip() -- waits for the HUD's top row (HudLayoutController builds it)
+		updateBanner()
+	end)
+	-- the countdown: once a second is enough (and nothing runs when there is no event)
+	task.spawn(function()
+		while true do
+			if workspace:GetAttribute("EventPhase") ~= nil then
+				updateBanner()
+			else
+				updateRobberChip() -- it hides itself when its time is up
+			end
+			task.wait(0.5)
+		end
+	end)
+	updateBanner()
+	Remotes.EventEnded.OnClientEvent:Connect(showCard)
+	log("ready")
+end
+
+return EventBannerController

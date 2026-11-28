@@ -257,6 +257,7 @@ local ALL_CHECKS = {
 	{ "DisplayCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DisplayCheck") end },
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
 	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
+	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
 	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
 	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },
@@ -364,6 +365,15 @@ function commands.crowd(player: Player, count: any)
 		end
 	end
 	return true, `{placed} item(s) on shelves, {sent} customer(s) sent`
+end
+
+-- event(player, eventId?, warningSeconds?): starts a mini event's warning NOW, whatever the game time (default "RushHour",
+-- default its own warning length; e.g. 10 for a quick test). Only the owner's shop gets the rush if their level is high enough
+-- (Config/Events minLevel). Run: game.ServerStorage.DevTools:Invoke("event", player, "RushHour", 10)
+function commands.event(_player: Player, eventId: any, warningSeconds: any)
+	local id = if type(eventId) == "string" then eventId else "RushHour"
+	local seconds = tonumber(warningSeconds)
+	return S.EventService.StartNow(id, if seconds then math.clamp(seconds, 1, 600) else nil)
 end
 
 -- Testing: gives 3 restored items and puts them on shelf slots 1-3, plus one on pedestal 1 (whatever slots are unlocked). Returns how many were placed.

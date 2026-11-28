@@ -132,6 +132,10 @@ price = baseValue × qualityMult × variantMult × wishMult + tip
 Customer spawn interval: **30 s × 0.9^(Shop Sign level)**, then by rating: 1★ ×1.0 · 2★ ×0.9 · 3★ ×0.8 · 4★ ×0.7 · 5★ ×0.6 (minimum 10 s).
 Max simultaneous customers: 3 (Showroom: 5).
 
+**Rush Hour** (mini event, once per in-game day, `Config/Events`, 2026-11-29): for 150 s, shops of level 3+ players get arrivals **×0.3** as far apart and **+2** customers inside. One random **hot category**: 60% of rush customers wish for it, and selling an item of that category to a rush customer pays **+20% of its price** on top (paid by `EventService`, counted for the Top 3).
+
+**Lucky Delivery** (mini event, 2026-11-29, `Config/Events.LuckyDelivery`): for 180 s while the Warehouse Market is open, crates bought roll **Rare and up x2** (`ShipmentService.LuckyOdds`: e.g. Starter Rare+ 15% -> 30%; Common/Uncommon give up the difference; Relic/Mythic/Secret unchanged). **Lost Boxes** gives one free crate per paid crate tier (5 boxes, any level may grab), and one of them is a **Golden Box** that always holds a Time Capsule (2 bonus Rare/Epic/Legendary items).
+
 ---
 
 ## 6. Upgrades, decor, expansions
@@ -151,7 +155,7 @@ Max simultaneous customers: 3 (Showroom: 5).
 | Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12). **Lv 4: $12,000 (Lv 11), Lv 5: $25,000 (Lv 14)**, each +2 shelves upstairs (+6 slots → 18 → 24), both need the Showroom (`levelRequires`; Sean 2026-11-28, first guess, Ace to tune) |
 | Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40. **Lv 4: $14,000 (Lv 12) → 60, Lv 5: $30,000 (Lv 16) → 80** (2026-11-28) |
 | Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each. The sign changes look: painted / lit (lamps at night) / neon + floating name tag; **Lv 3 also +1 customer inside** (3 → 4, Showroom 5 → 6) |
-| Delivery Van (new) | $1,500 (Lv 4) | $6,000 (Lv 9) | | Boxes waiting 3 → 4 → 5; free delivery every 180 → 150 → 120 s |
+| Delivery Van (new) | $1,500 (Lv 4) | $6,000 (Lv 9) | | Boxes waiting 3 → 4 → 5 (a full pile must be opened completely before more arrive); free delivery every 180 → 150 → 120 s |
 | Comfy Waiting Bench (new) | $800 (Lv 3) | $4,000 (Lv 8) | | Customers wait +25% / +50% longer at the till (x Config/CustomerPatience) |
 | Display Lights (new) | $2,000 (Lv 5) | $7,000 (Lv 9) | $18,000 (Lv 13) | Shelf items sell for +5 / +10 / +15% (before till bonus and tip; the till asks the same price) |
 

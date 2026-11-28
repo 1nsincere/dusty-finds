@@ -278,6 +278,8 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `Announcement` | `text, rarity` | Server-wide rare find (also posted via TextChatService) |
 | `CashierUpdate` | `{state, due, paid, item, attempts, bills, fastSeconds, fastPercent, maxMistakes, mood?, bonusPercent?}` | The till: state "open" (3D drawer opens), "wrong", "done" (with `mood` Delighted/Happy/Upset/Angry and `bonusPercent`, negative when angry), "closed". Moods also show over the NPC (attributes `CashierPaid`, `Mood` via `CustomerNpcService.SetCashierState`) |
 
+| `EventEnded` | `{ eventId, name, hotCategory?, top = { { userId, name, score, count } }, you = { rank, score, count }? }` | Mini events (Sean, 2026-11-29, `EventService`, Ace OK): fired to every player when an event ends; the Top 3 card. `top` has up to `Config/Events.TopCount` rows (highest score, then highest count); `you` is nil if this player scored nothing. What score / count mean per event is `Config/Events.List[id].results` (Rush Hour: $ earned / customers served; Restoration Contest: step points / items finished; Lost Boxes: boxes found). The event's phases are Workspace attributes (`EventId`, `EventPhase`, `EventPhaseEndsAt`, `EventHotCategory`, `EventBoxesLeft`) plus the Player attribute `EventScore`, not remotes |
+
 ### RemoteFunction
 | Remote | Returns |
 |---|---|
