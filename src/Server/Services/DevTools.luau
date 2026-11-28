@@ -389,6 +389,38 @@ function commands.stockShelves(player: Player)
 	return true, `{placed} item(s) placed`
 end
 
+-- stockSlot(player, slotIndex, sendCustomer?): one restored Rubber Duck (3 stars) on display slot N (e.g. 13 = the first upstairs
+-- shelf), and a customer sent in when sendCustomer is true. For testing a single shelf (upstairs paths). Returns the item uid.
+function commands.stockSlot(player: Player, slotIndex: any, sendCustomer: any)
+	if not Validate.isInteger(slotIndex, 1, 64) then
+		return false, "slotIndex must be 1 - 64"
+	end
+	local uid = S.InventoryService.Add(player, "RubberDuck", { state = "Restored" })
+	if uid == nil then
+		return false, "inventory full"
+	end
+	S.InventoryService.Update(player, uid, { stars = 3 })
+	if not S.DisplayService.PlaceDisplay(player, uid, slotIndex) then
+		return false, "could not place on that slot (locked or taken?)"
+	end
+	if sendCustomer == true then
+		S.CustomerService.DebugSpawn(player)
+	end
+	return true, uid
+end
+
+-- clearSlot(player, slotIndex): undoes stockSlot: takes the item off display slot N and deletes it (not sold, no cash).
+function commands.clearSlot(player: Player, slotIndex: any)
+	if not Validate.isInteger(slotIndex, 1, 64) then
+		return false, "slotIndex must be 1 - 64"
+	end
+	local ok, reason, uid = S.DisplayService.RemoveFromSlot(player, "Display", slotIndex)
+	if not ok then
+		return false, reason
+	end
+	return S.InventoryService.Remove(player, uid), uid
+end
+
 -- WP8: sends one night robber to the player's shop right now (any time of day, any level). Needs 2+ items on shelves / pedestals to steal.
 -- Run: game.ServerStorage.DevTools:Invoke("robber") from the command bar while playing (uses the first player).
 function commands.robber(player: Player)

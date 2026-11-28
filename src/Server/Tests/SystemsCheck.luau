@@ -352,6 +352,39 @@ function SystemsCheck.run()
 		check("Upgrade: Brush L4 does not exist (maxed)", select(2, Upgrade.BuyUpgrade(u, "CleaningBrush")) == "maxed")
 		check("Upgrade: Fish Tank refused without the Back Room (even at level 10)", select(2, Upgrade.BuyUpgrade(u, "FishTank")) == "requires" and fakeDS.GetValue(u, "upgrades.FishTank") == nil)
 		check("Upgrade: Fountain refused without the Showroom", select(2, Upgrade.BuyUpgrade(u, "Fountain")) == "requires")
+		-- Display Shelves 4-5 are the upstairs shelves (2026-11-28): level 4 needs the Showroom (levelRequires), not just player level 11
+		check("Upgrade: Display Shelves L4 refused without the Showroom, allowed with it ($12000)", (function()
+			local p = newPlayer()
+			fakeDS.Set(p, "cash", 100000)
+			fakeDS.Set(p, "level", 14)
+			fakeDS.Set(p, "upgrades.DisplayShelves", 3)
+			local refused = select(2, Upgrade.BuyUpgrade(p, "DisplayShelves")) == "requires" and cash(p) == 100000
+			fakeDS.Set(p, "upgrades.Showroom", 1)
+			local bought, _, level = Upgrade.BuyUpgrade(p, "DisplayShelves")
+			return refused and bought and level == 4 and cash(p) == 100000 - 12000
+		end)())
+		-- 2026-11-28 upgrades: Repair Toolkit removed (refunded on join), Tester Kit / Delivery Van / Waiting Bench / Display Lights added
+		check("Removed Repair Toolkit L2 is refunded once ($250 + $2000) and cleared", (function()
+			local p = newPlayer()
+			fakeDS.Set(p, "cash", 0)
+			fakeDS.Set(p, "upgrades.RepairToolkit", 2)
+			local first = Upgrade.RefundRemovedUpgrades(p)
+			local second = Upgrade.RefundRemovedUpgrades(p)
+			return first == 2250 and second == 0 and cash(p) == 2250 and fakeDS.GetValue(p, "upgrades.RepairToolkit") == nil
+		end)())
+		local F = require(ReplicatedStorage.Shared.Formulas)
+		check("Delivery Van: boxes 3 -> 4 -> 5, free box 180 -> 150 -> 120 s", F.maxWaitingBoxes(0) == 3 and F.maxWaitingBoxes(1) == 4 and F.maxWaitingBoxes(2) == 5
+			and F.freeDeliverySeconds(0) == 180 and F.freeDeliverySeconds(2) == 120)
+		check("Waiting Bench x1.5 / Display Lights x1.15 / Tester Kit +0.12 at max", F.patienceMult(2) == 1.5 and math.abs(F.displayLightsMult(3) - 1.15) < 1e-9
+			and math.abs(F.testGreenBonus(3) - 0.12) < 1e-9 and F.patienceMult(0) == 1 and F.displayLightsMult(0) == 1)
+		check("Shop Sign L3: +1 customer inside (3 -> 4, Showroom 5 -> 6)", F.maxCustomers(false, 2) == 3 and F.maxCustomers(false, 3) == 4 and F.maxCustomers(true, 3) == 6)
+		check("Display Lights L3: a $12 Rubber Duck (2 stars) sells for $14", (function()
+			local p = newPlayer()
+			local before = Inventory.SalePrice(p, { itemId = "RubberDuck", stars = 2, golden = false }, false)
+			fakeDS.Set(p, "upgrades.DisplayLights", 3)
+			return before == 12 and Inventory.SalePrice(p, { itemId = "RubberDuck", stars = 2, golden = false }, false) == 14
+		end)())
+		check("Storage Racks L5 = 80 slots", F.inventoryCapacity(5) == 80 and F.inventoryCapacity(3) == 40)
 		check("Upgrade: Back Room (first expansion) needs level 4 (ok at 10), $6500", (function()
 			local before2 = cash(u)
 			return Upgrade.BuyUpgrade(u, "BackRoom") and cash(u) == before2 - 6500

@@ -242,6 +242,17 @@ function InventoryService.Dispose(player: Player, uids: { string }): (number, nu
 	return count, total
 end
 
+-- What a customer pays for a shelf item before haggles, the till bonus and tips: Formulas.sellPrice x the shop's Display
+-- Lights bonus. CashierService asks the same price at the till, so both always agree.
+function InventoryService.SalePrice(player: Player, item: { [string]: any }, wishMatched: boolean?): number
+	local price = Formulas.sellPrice(item.itemId, item.stars, item.golden, wishMatched == true)
+	if price <= 0 then
+		return price
+	end
+	local mult = Formulas.displayLightsMult(DataService.GetValue(player, "upgrades.DisplayLights"))
+	return math.max(1, math.floor(price * mult + 0.5))
+end
+
 -- A customer buys a Displayed item (called by CustomerService / DisplayService, Dev 3). The server works out the whole
 -- price, so the caller can't invent one: price = sellPrice (wish x1.25 if wishMatched), + 10% if `checkout`, + a tip
 -- (chance = 5% + 5% x shop rating stars + opts.tipBonus; amount 10-25% of the price).
@@ -260,7 +271,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 		return false, "notDisplayed", nil
 	end
 	local wishMatched = opts.wishMatched == true
-	local price = Formulas.sellPrice(item.itemId, item.stars, item.golden, wishMatched)
+	local price = InventoryService.SalePrice(player, item, wishMatched) -- includes the Display Lights bonus
 	if price <= 0 then
 		return false, "noPrice", nil
 	end

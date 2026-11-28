@@ -252,10 +252,56 @@ local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 	return "reached"
 end
 
+-- The Roblox pathfinder often finds no path over the Showroom's long staircase as a whole (stair foot -> upstairs fails) although
+-- every piece works (door -> top step, top step -> upstairs). So when a direct path to the OTHER floor fails, walk it in legs:
+-- to the stair foot, up (or down) the stairs, then on to the target (Sean, 2026-11-28: the upstairs shelves need it).
+local FLOOR_CHANGE = 8 -- studs of height that mean "the other floor"
+local function stairEnds(npc: Npc): (Vector3?, Vector3?)
+	local plot = PlotService.GetPlot(npc.player)
+	local room = plot and plot:FindFirstChild("Expansion_Showroom")
+	local stairs = room and room:FindFirstChild("Stairs", true)
+	if stairs == nil then
+		return nil, nil
+	end
+	local bottom, top = nil, nil
+	for _, step in stairs:GetChildren() do
+		if step:IsA("BasePart") and string.match(step.Name, "^Step%d+$") then
+			local surface = step.Position + Vector3.new(0, step.Size.Y / 2 + 0.1, 0)
+			if bottom == nil or surface.Y < bottom.Y then
+				bottom = surface
+			end
+			if top == nil or surface.Y > top.Y then
+				top = surface
+			end
+		end
+	end
+	return bottom, top
+end
+
+local function followPathViaStairs(npc: Npc, target: Vector3, isExit: boolean?): string
+	local result = followPath(npc, target, isExit)
+	local root = npc.model.PrimaryPart
+	if result ~= "failed" or root == nil or math.abs(target.Y - root.Position.Y) < FLOOR_CHANGE then
+		return result
+	end
+	local bottom, top = stairEnds(npc)
+	if bottom == nil or top == nil then
+		return result
+	end
+	local goingUp = target.Y > root.Position.Y
+	for _, leg in { if goingUp then bottom else top, if goingUp then top else bottom, target } do
+		local legResult = followPath(npc, leg, isExit)
+		if legResult ~= "reached" then
+			return legResult
+		end
+	end
+	return "reached"
+end
+
 -- A blocked visit leaves through CustomerService and releases its reservation.
 -- A blocked exit ends in place because its customer record is already gone.
 local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath): boolean
-	local route = attemptPath or followPath
+	local route = attemptPath or followPathViaStairs
 	for _ = 1, WALK_ATTEMPTS do
 		if npc.gone and not isExit then
 			return false
@@ -594,7 +640,8 @@ function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: 
 		CustomerService.Leave(npc.player, npc.id, "rigMissing")
 		return false
 	end
-	local limit = Patience.Seconds[npc.typeId] or Patience.DefaultSeconds
+	-- the Comfy Waiting Bench upgrade stretches every customer's patience (CustomerService.PatienceMult)
+	local limit = (Patience.Seconds[npc.typeId] or Patience.DefaultSeconds) * CustomerService.PatienceMult(npc.player)
 	local elapsed = (npc.waitedForService or 0) + (if waiting then seconds else 0)
 	npc.waitedForService = elapsed
 	if elapsed >= limit then

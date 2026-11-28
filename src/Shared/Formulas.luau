@@ -127,6 +127,48 @@ function Formulas.inventoryCapacity(storageLevel: number, entitlements: any?): n
 	return base
 end
 
+-- One level's value from an upgrade effect list (level 0 or a missing entry = nil). Upgrades config only.
+local function effectAt(upgradeId: string, key: string, level: any): any
+	local def = Upgrades[upgradeId]
+	local values = def and def.effect and def.effect[key]
+	local lvl = math.floor(cleanNumber(level, 0))
+	if type(values) ~= "table" or lvl <= 0 then
+		return nil
+	end
+	return values[math.min(lvl, #values)]
+end
+
+-- Unopened boxes that may wait at the door: Economy.MaxWaitingBoxes, more with the Delivery Van (server + box UI).
+function Formulas.maxWaitingBoxes(vanLevel: number?): number
+	return effectAt("DeliveryVan", "maxWaitingBoxes", vanLevel) or Economy.MaxWaitingBoxes
+end
+
+-- Seconds between free deliveries: Economy.FreeDeliveryIntervalSeconds, sooner with the Delivery Van.
+function Formulas.freeDeliverySeconds(vanLevel: number?): number
+	return effectAt("DeliveryVan", "freeDeliverySeconds", vanLevel) or Economy.FreeDeliveryIntervalSeconds
+end
+
+-- Sale price multiplier from Display Lights (1 = none). Used by the sale and by the till, so both ask the same price.
+function Formulas.displayLightsMult(lightsLevel: number?): number
+	return 1 + (effectAt("DisplayLights", "salePriceBonus", lightsLevel) or 0)
+end
+
+-- How much longer customers wait at the till with the Comfy Waiting Bench (1 = normal).
+function Formulas.patienceMult(benchLevel: number?): number
+	return 1 + (effectAt("WaitingBench", "patienceBonus", benchLevel) or 0)
+end
+
+-- Extra Test-step green width from the Tester Kit (0 = none).
+function Formulas.testGreenBonus(kitLevel: number?): number
+	return effectAt("TesterKit", "testGreenBonus", kitLevel) or 0
+end
+
+-- Most customers inside a shop at once: 3 (5 with the Showroom), +1 with Shop Sign level 3.
+function Formulas.maxCustomers(hasShowroom: boolean, signLevel: number?): number
+	local base = if hasShowroom then Economy.MaxCustomersShowroom else Economy.MaxCustomers
+	return base + (effectAt("ShopSign", "extraCustomers", signLevel) or 0)
+end
+
 -- Chance (0-1) that a customer tips: 5% + 5% x rating stars (docs/02 §5), plus the customer type's own bonus.
 -- Rating stars are clamped to 1-5, a missing bonus counts as 0, the result is clamped to 0-1.
 function Formulas.tipChance(ratingStars: number, customerBonus: number?): number

@@ -243,7 +243,8 @@ function SkinService.Buy(player: Player, skinId: any, now: number?): (boolean, s
 	-- the Skins Booth or the centre Shelves & Pedestals stall (both sell from the same stock)
 	local near = false
 	for _, stallName in { "SkinStall", "ShelfStall" } do
-		local stall = workspace:FindFirstChild(stallName)
+		-- the centre stall can be closed (Config/Stock.ShelfStallOpen = false: "Coming soon")
+		local stall = if stallName == "ShelfStall" and StockConfig.ShelfStallOpen == false then nil else workspace:FindFirstChild(stallName)
 		local counter = stall and stall:FindFirstChild("Counter")
 		if counter and Validate.withinDistance(player, counter, StockConfig.BuyMaxStuds) then
 			near = true

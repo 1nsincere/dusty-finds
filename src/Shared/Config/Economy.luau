@@ -13,7 +13,11 @@ local Economy = {
 	FreeDeliveryIntervalSeconds = 180, -- 1 Tier-1 item every 3 minutes
 	FreeDeliveryMaxWaiting = 1,
 	FirstBoxItemId = "RubberDuck", -- guaranteed tutorial box at the door
-	MaxWaitingBoxes = 3, -- docs/01 B1: at most 3 unopened boxes (one box = one crate purchase or one free delivery)
+	MaxWaitingBoxes = 3, -- docs/01 B1: at most 3 unopened boxes (one box = one crate purchase or one free delivery); the Delivery Van raises it
+	-- Upgrades taken out of the game: what each owned level cost, paid back once on join (UpgradeService.RefundRemovedUpgrades)
+	RemovedUpgradeRefunds = {
+		RepairToolkit = { name = "Repair Toolkit", costs = { 250, 2000, 9000 } }, -- removed 2026-11-28 (its level 1-2 effects were never built)
+	},
 	InteractMaxStuds = 25, -- how close the character must be to a counter / delivery point for a request
 	SupplyMaxStuds = 20, -- how close the character must be to the Warehouse supply counter to buy crates (RequestBuyCrate); the HUD box button and plot boards only point there
 

@@ -28,6 +28,7 @@ local Crates = require(Shared:WaitForChild("Config"):WaitForChild("Crates"))
 local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local DecorStock = require(Shared:WaitForChild("DecorStock"))
 local DecorRooms = require(Shared:WaitForChild("Config"):WaitForChild("DecorRooms"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
@@ -69,9 +70,10 @@ local UPGRADE_TABS = { "Tools", "Shop", "Decor", "Expansions" } -- = `tab` field
 -- Expansions unlocked 2026-11-16: PlotService now clones ServerStorage.Expansions.{BackRoom,Showroom} into the plot.
 local COMING_SOON_TABS: { [string]: boolean } = {}
 local UPGRADE_ICONS = {
-	CleaningBrush = "🧽", RepairToolkit = "🧰", Polisher = "✨",
+	CleaningBrush = "🧽", TesterKit = "🔧", Polisher = "✨",
 	-- Only older emoji: Roblox's emoji font draws newer ones (e.g. 🪴 🪧) as empty squares.
 	DisplayShelves = "🗄️", StorageRacks = "📦", ShopSign = "📢",
+	DeliveryVan = "🚚", WaitingBench = "💺", DisplayLights = "💡",
 	PottedPlants = "🌿", Rug = "🟫", WallPosters = "🖼️", PendantLamps = "💡", NeonSign = "🌟",
 	FishTank = "🐠", Fountain = "⛲",
 	-- Cozy Living and Kitchen Nook decor (older emoji only: newer ones draw as empty squares)
@@ -533,6 +535,29 @@ local function effectText(def, owned: number): string
 			end
 		end
 	end
+	-- the 2026-11-28 upgrades: say exactly what the next level changes (numbers from Config, via Formulas)
+	local maxed = owned >= def.maxLevel
+	local shown = if maxed then owned else nextLevel -- maxed cards show what you have
+	if type(effect.maxWaitingBoxes) == "table" then
+		local seconds = Formulas.freeDeliverySeconds(shown)
+		return `{if maxed then "Boxes waiting" else `Boxes waiting {Formulas.maxWaitingBoxes(owned)} →`} {Formulas.maxWaitingBoxes(shown)} · free box every {seconds // 60}:{string.format("%02d", seconds % 60)}`
+	end
+	if type(effect.patienceBonus) == "table" then
+		return `Customers wait {math.floor((Formulas.patienceMult(shown) - 1) * 100 + 0.5)}% longer at the till`
+	end
+	if type(effect.salePriceBonus) == "table" then
+		return `Shelf items sell for +{math.floor((Formulas.displayLightsMult(shown) - 1) * 100 + 0.5)}%`
+	end
+	if type(effect.testGreenBonus) == "table" then
+		local quality = (type(effect.qualityBonus) == "table" and effect.qualityBonus[shown]) or 0
+		return `Test step: green zone +{math.floor(Formulas.testGreenBonus(shown) * 100 + 0.5)}% wider{if quality > 0 then ` · +{quality} quality` else ""}`
+	end
+	if type(effect.signLevel) == "table" then
+		local seconds = math.floor(Economy.CustomerSpawnBaseSeconds * Economy.CustomerSpawnSignFactor ^ shown + 0.5)
+		local extra = (effect.extraCustomers and effect.extraCustomers[shown]) or 0
+		local look = ({ "painted sign", "lit sign", "neon sign" })[shown] or "sign"
+		return `New {look} · a customer every ~{seconds}s{if extra > 0 then ` · +{extra} customer inside` else ""}`
+	end
 	if type(effect.displaySlots) == "table" then
 		local now = if owned > 0 then effect.displaySlots[owned] else Economy.StartingDisplaySlots
 		return if owned >= def.maxLevel then `Display slots: {now}` else `Display slots {now} → {effect.displaySlots[nextLevel]}`
@@ -579,6 +604,11 @@ local function upgradeButtonState(def, owned: number): (string, boolean, boolean
 	if def.requires and ownedLevel(def.requires) < 1 then
 		local needed = Upgrades[def.requires]
 		return `Needs {needed and needed.name or def.requires}`, false, false
+	end
+	local levelNeeds = def.levelRequires and def.levelRequires[nextLevel] -- e.g. Display Shelves 4-5 stand upstairs in the Showroom
+	if levelNeeds and ownedLevel(levelNeeds) < 1 then
+		local needed = Upgrades[levelNeeds]
+		return `Needs {needed and needed.name or levelNeeds}`, false, false
 	end
 	if COMING_SOON_TABS[def.tab] then
 		return "Coming soon", false, false

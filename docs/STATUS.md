@@ -6,6 +6,29 @@
 **Current stage:** 1: Project setup
 **Last updated:** 2026-11-28 by Dev 3 (Sean, with Claude Code)
 
+## ✅ Upgrades round 2 + Shop Sign looks + delivery corner (Dev 3, 2026-11-28; tested in Play: SystemsCheck 157/1, PlotCheck 76/0, RestorationCheck 53/0, CustomerCheck 51/0, ConfigCheck 461/1 (the 2 old failures), no errors)
+- **Repair Toolkit removed** (L1/L2 were never built). Owners get their money back once on join (`UpgradeService.RefundRemovedUpgrades`, `Economy.RemovedUpgradeRefunds`). Its +5 quality moved to **Tester Kit** L3, so the +10 tool cap is still reachable.
+- **New:** Tester Kit (Tools: wider Test green zone, `Minigames/Test.zones` bonus), Delivery Van (boxes 3 -> 5, free box 180 -> 120 s; `ShipmentService` + `DiscoveryController`, 2nd row of boxes on the pad), Comfy Waiting Bench (till patience x1.25 / x1.5, `CustomerNpcService`), Display Lights (+5/10/15% sale price, `InventoryService.SalePrice` used by both the sale and the till). Numbers via new `Formulas` helpers.
+- **Storage Racks** has 5 levels (60, 80). **Shop Sign** changes the plot's `Sign`: L1 painted, L2 + lamps (`Bulb` + `LampLight`, lit at night by LightingController), L3 + neon border, sparkles, floating "★ name ★" tag and +1 customer inside (`PlotService.applySign`, `Formulas.maxCustomers`).
+- **Delivery corner:** each plot's DeliveryPoint is now a wooden pallet in a yellow-taped area with a DELIVERIES sign (`PlotService.applyDeliveryArea`, built at start, no collision); the point is invisible and sits at the pallet top.
+- Upgrade cards say exactly what the next level gives (ShopController.effectText).
+- **NOT done: floating gold vases / bars in every shop.** They are part of Ace's `Facade.Shell.Shop_Gold` mesh (their shelves were removed earlier). Hiding that mesh (Transparency 1 in all 6 plots) fixes it, but editing Facade was blocked (Ace's no-edit rule): needs Sean / Ace's OK.
+- Not yet: phone check, 2 players, a real purchase of each new upgrade in the window.
+
+## ✅ 4 shelves upstairs (Dev 3, 2026-11-28; tested in Play: PlotCheck 76/76, SystemsCheck 151/1 (old random Flea Market check), ConfigCheck 449/1 (old rarity-index check))
+- **Display Shelves** now has 5 levels: L4 $12,000 (player Lv 11), L5 $25,000 (Lv 14), each +2 shelves upstairs (+6 slots: 12 -> 18 -> 24). Both need the Showroom: new Config field `levelRequires = { [4] = "Showroom", [5] = "Showroom" }`, checked by `UpgradeService` (reason "requires") and the Upgrades card ("Needs Showroom"); ConfigCheck validates it. Prices are a first guess for Ace.
+- **Studio (all 6 plots):** `Shelves.Shelf5-8` (copies of Shelf1) + `DisplaySlots.Slot13-24` in the middle of the Showroom gallery, 2 facing pairs with a ~10-stud aisle (L4 = left pair Shelf5-6, L5 = right pair Shelf7-8). Undo in Studio = Ctrl+Z "Upstairs shelves 5-8".
+- **PlotService:** upstairs shelves are hidden (no collision) until their slots are on (`HideWhenLocked` + `UnlockSlot`); slot pads keep their 0.5 look (`VisibleTransparency`); levels 4-5 don't count without the Showroom. Skins follow (pink skin seen on the new shelves).
+- **Customers upstairs:** the Roblox pathfinder finds no path over the whole staircase, so `CustomerNpcService` now walks to another floor in legs (stair foot -> top step -> target) when a direct path fails. Tested: a real customer climbed, looked at Shelf5, took the duck and queued at the till.
+- **DevTools (Studio only):** `stockSlot(player, slot, sendCustomer)` and `clearSlot(player, slot)` for testing one shelf.
+- Not yet: phone check, 2 players, the till sale itself after an upstairs pick (the till timed out behind the title screen in the test; unrelated to shelves).
+
+## ✅ Warehouse stalls tidied (Dev 3, 2026-11-28; tested in Play, no errors)
+- **Supply:** the grey "SUPPLY DESK" placeholder (`Environment.Districts.Warehouse.SupplyDesk`) is deleted (Sean, Ace OK). `SupplyCounter` (the invisible prompt part the server measures distance from) now sits on the art SUPPLY CRATES front counter (-11, 6.5, 255); prompt reads "Supply Crates / Open Supply", 12 studs. No code change.
+- **Skins Booth:** the code-built red/white "Skins Stall" booth parts are deleted; `Workspace.SkinStall.Counter` (invisible now) sits on the art SKINS BOOTH front counter (-89, 6.5, 255). The restock sign floats over it.
+- **Shelves & Pedestals stall closed ("Coming soon"):** `Config/Stock.ShelfStallOpen = false`; the prompt says Coming soon + toast (`SkinShopController`), `SkinService` no longer sells there (the Skins Booth still has every tab). Reopen = `true`.
+- **Fix:** HoursService puts each market prompt's own text back when the market opens, which overwrote "Coming soon" on the decor counters too; both controllers now re-apply it ("Closed" at night stays).
+
 ## ✅ Decor shop closed + Test meter fix (Dev 3, 2026-11-28; tested in Play, SystemsCheck 150 passed / 1 failed = the random Flea Market average, unrelated)
 - **Decor shop closed ("Coming soon"):** new switch `Config/DecorRooms.SHOP_OPEN = false`. The 3 Warehouse Market counters' prompts read "Coming soon" and only show a toast (`DecorStallController`); the server refuses decor purchases as "closed" (`UpgradeService`, check 1b2 + a "coming soon" toast). Decor already bought stays in shops and keeps its rating (that's why `Economy.ClosedUpgradeTabs.Decor` was NOT used: it also hides bought decor). Reopen = set `SHOP_OPEN = true`. New SystemsCheck: "decor shop closed -> CozyLamp refused".
 - **Test step (stop the light in the green) fixed:** the meter's UIListLayout sorted the 28 LED cells by Name (Cell1, Cell10, Cell11 ... Cell2 ...), so the light and the green cells were scattered while the ▼ marker moved in order. Now sorted by LayoutOrder: red-yellow-green-yellow-red, the marker sits within 1 px of the light (`RestorationMoreMinigamesController.runTest`).

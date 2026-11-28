@@ -58,7 +58,15 @@ local function hook(part: Instance)
 	end
 	counters[part] = room
 	if DecorRooms.SHOP_OPEN == false then
-		prompt.ActionText = "Coming soon" -- the whole decor shop is closed for now (Config/DecorRooms.SHOP_OPEN)
+		-- the whole decor shop is closed for now (Config/DecorRooms.SHOP_OPEN). HoursService (server) puts its own text back each time
+		-- the market opens, so keep "Coming soon" over it ("Closed" at night stays).
+		local function comingSoon()
+			if prompt.ActionText ~= "Closed" and prompt.ActionText ~= "Coming soon" then
+				prompt.ActionText = "Coming soon"
+			end
+		end
+		comingSoon()
+		prompt:GetPropertyChangedSignal("ActionText"):Connect(comingSoon)
 	end
 	prompt.Triggered:Connect(function()
 		if DecorRooms.SHOP_OPEN == false then

@@ -185,6 +185,11 @@ function ShipmentService.MaybeAddTimeCapsule(player: Player, crateId: string, bo
 	return added
 end
 
+-- How many unopened boxes may wait at this player's door (Economy.MaxWaitingBoxes, more with the Delivery Van).
+local function maxBoxes(player: Player): number
+	return Formulas.maxWaitingBoxes(DataService.GetValue(player, "upgrades.DeliveryVan"))
+end
+
 -- The Warehouse supply counter (a Part placed in Studio). nil if this place has no warehouse.
 local function supplyCounter(): BasePart?
 	local env = workspace:FindFirstChild("Environment")
@@ -218,7 +223,7 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 		return false, "level", nil
 	end
 	local boxes = InventoryService.CountWaitingBoxes(player)
-	if boxes >= Economy.MaxWaitingBoxes then
+	if boxes >= maxBoxes(player) then
 		return false, "tooManyBoxes", nil
 	end
 	if not EconomyService.Spend(player, crate.price, "Shop", crateId) then
@@ -242,7 +247,7 @@ function ShipmentService.GrantCrate(player: Player, crateId: string): (boolean, 
 		return false, "unknown", nil
 	end
 	local boxes = InventoryService.CountWaitingBoxes(player)
-	if boxes >= Economy.MaxWaitingBoxes then
+	if boxes >= maxBoxes(player) then
 		return false, "tooManyBoxes", nil
 	end
 	local uids, reason = addBox(player, crateId)
@@ -262,14 +267,14 @@ function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boole
 		return false, "noData", nil
 	end
 	local time = now or os.time()
-	if time - last < Economy.FreeDeliveryIntervalSeconds then
+	if time - last < Formulas.freeDeliverySeconds(DataService.GetValue(player, "upgrades.DeliveryVan")) then
 		return false, "tooSoon", nil
 	end
 	local boxes, freeWaiting = InventoryService.CountWaitingBoxes(player)
 	if freeWaiting >= Economy.FreeDeliveryMaxWaiting then
 		return false, "alreadyWaiting", nil
 	end
-	if boxes >= Economy.MaxWaitingBoxes then
+	if boxes >= maxBoxes(player) then
 		return false, "tooManyBoxes", nil
 	end
 	local uids, reason = addBox(player, "FreeDelivery")

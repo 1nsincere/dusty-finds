@@ -615,7 +615,26 @@ function SkinShopController.Start()
 				warn(`[SkinShopController] Workspace.{s.model}.Counter has no ProximityPrompt: that stall can't be opened`)
 				return
 			end
+			-- the centre Shelves & Pedestals stall can be closed for now (Config/Stock.ShelfStallOpen = false)
+			local closed = s.model == "ShelfStall" and StockConfig.ShelfStallOpen == false
+			if closed then
+				-- HoursService (server) puts its own text back each time the market opens; keep "Coming soon" over it ("Closed" at night stays)
+				local function comingSoon()
+					if prompt.ActionText ~= "Closed" and prompt.ActionText ~= "Coming soon" then
+						prompt.ActionText = "Coming soon"
+					end
+				end
+				comingSoon()
+				prompt:GetPropertyChangedSignal("ActionText"):Connect(comingSoon)
+			end
 			prompt.Triggered:Connect(function()
+				if closed then
+					local hud = others and others.HudController
+					if hud and hud.Notify then
+						hud.Notify("Info", "Shelves & Pedestals is coming soon! Skins are at the Skins Booth.")
+					end
+					return
+				end
 				SkinShopController.Open(s.model)
 			end)
 			log("ready: stall prompt hooked: " .. s.model)

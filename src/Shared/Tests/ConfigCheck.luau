@@ -147,6 +147,17 @@ function ConfigCheck.run()
 		if up.requires ~= nil then
 			check(`upgrade {upgradeId}: requires "{up.requires}", which is an existing upgrade`, Upgrades[up.requires] ~= nil)
 		end
+		-- `levelRequires` = { [level] = upgrade id } that must be owned to buy that one level (Display Shelves 4-5 need the Showroom)
+		if up.levelRequires ~= nil then
+			check(`upgrade {upgradeId}: levelRequires names real levels and existing upgrades`, (function()
+				for level, needed in up.levelRequires do
+					if type(level) ~= "number" or level < 1 or level > up.maxLevel or Upgrades[needed] == nil then
+						return false
+					end
+				end
+				return true
+			end)())
+		end
 		-- `decorSlots` = plot DecorSlots models this upgrade shows (one per level, names unique across all upgrades)
 		if up.decorSlots ~= nil then
 			check(`upgrade {upgradeId}: decorSlots has {up.maxLevel} entries`, type(up.decorSlots) == "table" and #up.decorSlots == up.maxLevel)

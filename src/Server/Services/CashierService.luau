@@ -6,7 +6,7 @@
 -- bonus (customer upset); the CashierMaxMistakes-th wrong change = the customer gets angry, pays 10% less and leaves.
 -- Owner: Dev 1 (Ace), speed/mistake rules Dev 3 (Sean). Depends on: CustomerService (GetCustomers, Checkout),
 -- InventoryService.Get, PlotService.GetPlot, CustomerNpcService.SetCashierState (optional, mood bubbles),
--- Shared.Formulas.sellPrice, Shared.Config.Economy (Cashier*), Shared.Config.Items, Remotes RequestGiveChange /
+-- InventoryService.SalePrice (sell price + Display Lights), Shared.Config.Economy (Cashier*), Shared.Config.Items, Remotes RequestGiveChange /
 -- RequestCloseCashier / CashierUpdate / Notify, Lib/Validate.
 -- CustomerNpcService calls Open() from the counter prompt and IsOpenFor() while the customer waits (no auto-checkout
 -- while the owner is at the till for that customer). The client never decides any money: it only sends a count.
@@ -16,7 +16,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Formulas = require(Shared:WaitForChild("Formulas"))
 local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
 local Log = require(script.Parent.Parent.Lib.Log)
@@ -121,7 +120,7 @@ function CashierService.Open(player: Player, customerId: string): boolean
 	if not item or type(item.stars) ~= "number" then
 		return false
 	end
-	local due = Formulas.sellPrice(item.itemId, item.stars, item.golden, customer.wishMatched)
+	local due = InventoryService.SalePrice(player, item, customer.wishMatched) -- same price as CompleteSale (Display Lights included)
 	if type(customer.priceMult) == "number" then
 		due = math.max(1, math.floor(due * customer.priceMult + 0.5)) -- an accepted haggle: same rounding as InventoryService.CompleteSale
 	end

@@ -140,15 +140,22 @@ Max simultaneous customers: 3 (Showroom: 5).
 | Upgrade | Lv 1 | Lv 2 | Lv 3 | Effect per level |
 |---|---|---|---|---|
 | Cleaning Brush | $150 (Lv 1) | $1,500 (Lv 5) | $8,000 (Lv 10) | Wipe/Scrape +25% speed |
-| Repair Toolkit | $250 (Lv 2) | $2,000 (Lv 6) | $9,000 (Lv 11) | L1 hover highlight · L2 correct part glows in Replace · L3 +5 quality |
+| Tester Kit (new 2026-11-28) | $300 (Lv 3) | $2,200 (Lv 6) | $8,000 (Lv 10) | Test step green zone +4 / +8 / +12% wider; L3 +5 quality (took over the Repair Toolkit's bonus) |
 | Polisher | $200 (Lv 2) | $1,800 (Lv 5) | $8,500 (Lv 10) | Polish +30% speed; L3 +5 quality |
+
+> **Repair Toolkit removed 2026-11-28 (Sean):** its L1/L2 effects were never built (the repair hints are free for everyone) and only L3's +5 quality worked. Owners are refunded on join (`Economy.RemovedUpgradeRefunds`, `UpgradeService.RefundRemovedUpgrades`): $250 / $2,250 / $11,250 for L1 / L2 / L3.
 
 ### Shop
 | Upgrade | Lv 1 | Lv 2 | Lv 3 | Effect |
 |---|---|---|---|---|
-| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12) |
-| Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40 |
-| Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each |
+| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12). **Lv 4: $12,000 (Lv 11), Lv 5: $25,000 (Lv 14)**, each +2 shelves upstairs (+6 slots → 18 → 24), both need the Showroom (`levelRequires`; Sean 2026-11-28, first guess, Ace to tune) |
+| Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40. **Lv 4: $14,000 (Lv 12) → 60, Lv 5: $30,000 (Lv 16) → 80** (2026-11-28) |
+| Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each. The sign changes look: painted / lit (lamps at night) / neon + floating name tag; **Lv 3 also +1 customer inside** (3 → 4, Showroom 5 → 6) |
+| Delivery Van (new) | $1,500 (Lv 4) | $6,000 (Lv 9) | | Boxes waiting 3 → 4 → 5; free delivery every 180 → 150 → 120 s |
+| Comfy Waiting Bench (new) | $800 (Lv 3) | $4,000 (Lv 8) | | Customers wait +25% / +50% longer at the till (x Config/CustomerPatience) |
+| Display Lights (new) | $2,000 (Lv 5) | $7,000 (Lv 9) | $18,000 (Lv 13) | Shelf items sell for +5 / +10 / +15% (before till bonus and tip; the till asks the same price) |
+
+New-upgrade prices are a first guess (Sean, 2026-11-28): Ace to tune with the economy sim.
 
 ### Decor (one-time, fixed slots, rating points)
 > **Switched off 2026-11-24 (Sean + Ace):** decor will be sold in a decor shop once the shop edit mode exists. Until then `Economy.ClosedUpgradeTabs = { Decor = true }`: the Decor tab is hidden, the server refuses decor purchases (reason `"closed"`), and decor models are not shown. Decor already bought stays saved and **keeps its rating points**. The table below is the old price list, kept for the decor shop.

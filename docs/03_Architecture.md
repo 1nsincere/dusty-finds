@@ -50,10 +50,18 @@ Workspace
 │   └── Plot1/                   -- Model, PrimaryPart = Floor (40x40 studs). Plot1 is the master; Plot2-6 are copies
 │       ├── Floor (Part), Walls/, Shelves/  -- greybox geometry, not used by code
 │       ├── Spawn (Part)         -- invisible, NOT a SpawnLocation; owner is teleported here / visit point
-│       ├── Sign (Part) → SurfaceGui → OwnerName (TextLabel, default "For Sale")
+│       ├── Sign (Part) → SurfaceGui → OwnerName (TextLabel, default "For Sale"). PlotService.applySign restyles it by Shop Sign level
+│       │     and builds Sign.SignExtras (lamp "Bulb"s, NeonStrip, SignTag billboard) + SurfaceGui.SignFrame; don't name your own children that
+│       ├── DeliveryPoint (Part) → DeliveryArea (Model, built by PlotService.applyDeliveryArea at start: pallet, tape, DELIVERIES sign;
+│       │     the point itself is invisible and raised to the pallet top so boxes sit on it)
 │       ├── Counter (Part) → CheckoutPrompt, QuickSellPrompt, LikePrompt (ProximityPrompts)
 │       ├── Benches/Bench1 (Part) → ItemAnchor (Part), CameraPoint (Part, faces the anchor), Prompt
-│       ├── DisplaySlots/Slot1..Slot12 (Part + attributes SlotIndex, Enabled; 1-3 Enabled at start. While holding an item the server also sets ItemId (string), Golden (bool), Stars (number), so visitors can draw it)
+│       ├── DisplaySlots/Slot1..Slot24 (Part + attributes SlotIndex, Enabled, Piece = its shelf; 1-3 Enabled at start. While holding an item the server also sets ItemId (string), Golden (bool), Stars (number), so visitors can draw it).
+│       │     Slot13-24 stand on the upstairs shelves (2026-11-28): HideWhenLocked + VisibleTransparency 0.5 (the look when on)
+│       ├── Shelves/Shelf1..Shelf8 (Part, attributes PieceKind = "Shelf", PieceId, DefaultCFrame (plot-local); child Attachment StandSpot = where
+│       │     customers stand). Shelf5-8 are upstairs in the Showroom gallery (2 facing pairs) with HideWhenLocked + UnlockSlot = their first
+│       │     slot (13/16/19/22): hidden until that slot is on (Display Shelves 4-5, Showroom owned). Customers reach them via
+│       │     CustomerNpcService.followPathViaStairs (the pathfinder can't do the long stairs in one go)
 │       ├── ExhibitSlots/Exhibit1..Exhibit4 (Part + attributes SlotIndex, Enabled; 1 Enabled at start; same ItemId / Golden / Stars attributes while holding an item)
 │       ├── DecorSlots/<DecorId> (Model + attribute DecorId; parts Transparency 1 + CanCollide false until bought)
 │       │                        -- PottedPlant1, PottedPlant2, Rug, WallPosters, PendantLamps, NeonSign

@@ -546,8 +546,9 @@ local function renderBoxes()
 
 	local list = waitingBoxes()
 	local keep = {}
+	local maxBoxes = Formulas.maxWaitingBoxes(ClientState.Get("upgrades.DeliveryVan")) -- more with the Delivery Van
 	for slot, box in list do
-		if slot > Economy.MaxWaitingBoxes then
+		if slot > maxBoxes then
 			break
 		end
 		keep[box.boxId] = true
@@ -565,11 +566,14 @@ local function renderBoxes()
 		if openPrompt then
 			openPrompt.ActionText = if boxBlocked(box) then "Inventory full" else "Open"
 		end
-		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pad.
-		local x = if slot == 1 then 0 elseif slot == 2 then -BOX_SPACING else BOX_SPACING
+		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pad. Boxes 4-5 (Delivery Van) form a
+		-- second row behind, in the gaps of the first.
+		local x = if slot == 1 then 0 elseif slot == 2 then -BOX_SPACING elseif slot == 3 then BOX_SPACING
+			elseif slot == 4 then -BOX_SPACING / 2 else BOX_SPACING / 2
+		local z = if slot >= 4 then BOX_SPACING else 0
 		local body = model.PrimaryPart
 		local height = body and body.Size.Y or 2
-		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2, 0))
+		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2, z))
 	end
 	for boxId, model in boxModels do
 		if not keep[boxId] then
@@ -594,11 +598,12 @@ local function freeDeliveryStatus(): (boolean, string)
 			return false, "" -- the free box itself is at the door with its own "Open" prompt
 		end
 	end
-	if #boxes >= Economy.MaxWaitingBoxes then
+	local van = ClientState.Get("upgrades.DeliveryVan") -- same numbers as ShipmentService (Formulas)
+	if #boxes >= Formulas.maxWaitingBoxes(van) then
 		return false, "📦 Open your boxes first"
 	end
 	-- Server time, not this PC's clock: os.time() on a PC with a wrong clock would show a wrong countdown.
-	local remaining = Economy.FreeDeliveryIntervalSeconds - (math.floor(workspace:GetServerTimeNow()) - last)
+	local remaining = Formulas.freeDeliverySeconds(van) - (math.floor(workspace:GetServerTimeNow()) - last)
 	if remaining > 0 then
 		return false, string.format("📦 Free box in %d:%02d", remaining // 60, remaining % 60)
 	end

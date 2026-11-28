@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Config:WaitForChild("Items"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Skin = require(Shared.Config:WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local Minigames = script.Parent.Parent:WaitForChild("Minigames")
@@ -79,6 +80,7 @@ local function runTest(ctx)
 	local step = table.clone(ctx.step)
 	step.rarity = rarityOf(ctx.uid)
 	step.center = 0.5 -- the green zone is always in the middle of the meter (Ace, 2026-11-26); the recipe's own `center` is ignored
+	step.greenBonus = Formulas.testGreenBonus(ClientState.Get("upgrades.TesterKit")) -- Tester Kit upgrade: a wider green zone
 	local closed = false
 	local pendingScore: number? = nil
 	local game_

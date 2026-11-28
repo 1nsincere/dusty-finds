@@ -167,12 +167,16 @@ function CustomerService.PickItem(typeId: string, wish: string, available: { { [
 	return pool[rng:NextInteger(1, #pool)], false
 end
 
--- Most customers inside the shop at once: 3, or 5 with the Showroom (docs/02 §5).
+-- Most customers inside the shop at once: 3, or 5 with the Showroom (docs/02 §5); Shop Sign level 3 lets one more in.
 function CustomerService.MaxCustomers(player: any): number
-	if (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0 then
-		return Economy.MaxCustomersShowroom
-	end
-	return Economy.MaxCustomers
+	local hasShowroom = (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0
+	return Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign"))
+end
+
+-- How much longer this shop's customers wait at the till (Comfy Waiting Bench; 1 = normal). CustomerNpcService multiplies
+-- the Config/CustomerPatience budget by it.
+function CustomerService.PatienceMult(player: any): number
+	return Formulas.patienceMult(DataService.GetValue(player, "upgrades.WaitingBench"))
 end
 
 -- Seconds between arrivals for this shop (Shop Sign level and rating stars).

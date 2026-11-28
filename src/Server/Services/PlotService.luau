@@ -58,9 +58,28 @@ local function setSlots(folder: Instance?, count: number)
 			local enabled = index <= count
 			slot:SetAttribute("Enabled", enabled)
 			if slot:IsA("BasePart") and slot:GetAttribute("HideWhenLocked") == true then
-				slot.Transparency = if enabled then 0 else 1
+				-- VisibleTransparency: the look when on (the upstairs shelf pads are 0.5 like the ones downstairs; pedestals 0)
+				slot.Transparency = if enabled then (slot:GetAttribute("VisibleTransparency") or 0) else 1
 				slot.CanCollide = enabled
 			end
+		end
+	end
+end
+
+-- Shelf pieces (plot.Shelves) with HideWhenLocked + UnlockSlot (Sean, 2026-11-28: the 4 upstairs shelves, Display Shelves 4-5) are
+-- invisible and not solid until display slot UnlockSlot is on, so they don't float in shops without the Showroom. Skins follow
+-- the part's Transparency (SkinService, SkinModelController), so a skinned locked shelf stays hidden too.
+local function setShelves(folder: Instance?, displayCount: number)
+	if folder == nil then
+		return
+	end
+	for _, shelf in folder:GetChildren() do
+		local unlockSlot = shelf:GetAttribute("UnlockSlot")
+		if shelf:IsA("BasePart") and shelf:GetAttribute("HideWhenLocked") == true and type(unlockSlot) == "number" then
+			local on = displayCount >= unlockSlot
+			shelf.Transparency = if on then 0 else 1
+			shelf.CanCollide = on
+			shelf.CanQuery = on
 		end
 	end
 end
@@ -70,6 +89,11 @@ local function slotCounts(upgrades: { [string]: number }?)
 	local owned = upgrades or {}
 	local displayCount = Economy.StartingDisplaySlots
 	local shelfLevel = owned.DisplayShelves or 0
+	-- a level that needs another upgrade (levels 4-5 stand in the Showroom) only counts while that upgrade is owned
+	local levelRequires = Upgrades.DisplayShelves.levelRequires or {}
+	while shelfLevel > 0 and levelRequires[shelfLevel] and (owned[levelRequires[shelfLevel]] or 0) < 1 do
+		shelfLevel -= 1
+	end
 	if shelfLevel > 0 then
 		displayCount = Upgrades.DisplayShelves.effect.displaySlots[shelfLevel] or displayCount
 	end
@@ -303,13 +327,234 @@ local function applyExpansions(plot: Model, upgrades: { [string]: number }?)
 	end
 end
 
+-- ===== Shop Sign looks (Sean, 2026-11-28) =====
+-- The plot's Sign part changes with the Shop Sign upgrade: 0 plain (as built in Studio), 1 painted (dark wood, gold frame and
+-- lettering), 2 lit (+ two lamps that LightingController turns on at night: parts named "Bulb" with a PointLight "LampLight"),
+-- 3 neon (+ a glowing neon border, sparkles and a floating "★ name ★" tag seen from the street). Everything extra is built here
+-- under Sign.SignExtras and rebuilt on every refresh, so visitors see it too and a released plot goes back to plain.
+local SIGN_GOLD = Color3.fromRGB(255, 200, 58)
+local SIGN_WOOD = Color3.fromRGB(58, 36, 24)
+local SIGN_NEON = Color3.fromRGB(255, 150, 60)
+local SIGN_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
+local signPlain: { [BasePart]: { color: Color3, material: Enum.Material, textColor: Color3, font: Font, stroke: number } } = {}
+
+local function signPart(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.CFrame, p.Color, p.Material = size, cframe, color, material
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = parent
+	return p
+end
+
+local function applySign(plot: Model, level: number)
+	local sign = plot:FindFirstChild("Sign")
+	if sign == nil or not sign:IsA("BasePart") then
+		return
+	end
+	local gui = sign:FindFirstChildOfClass("SurfaceGui")
+	local label = gui and gui:FindFirstChild("OwnerName")
+	if not (gui and label and label:IsA("TextLabel")) then
+		return
+	end
+	if signPlain[sign] == nil then -- remember the Studio look once, to go back to it
+		signPlain[sign] = { color = sign.Color, material = sign.Material, textColor = label.TextColor3, font = label.FontFace, stroke = label.TextStrokeTransparency }
+	end
+	local plain = signPlain[sign]
+	local old = sign:FindFirstChild("SignExtras")
+	if old then
+		old:Destroy()
+	end
+	local oldFrame = gui:FindFirstChild("SignFrame")
+	if oldFrame then
+		oldFrame:Destroy()
+	end
+	if level <= 0 then
+		sign.Color, sign.Material = plain.color, plain.material
+		label.TextColor3, label.FontFace, label.TextStrokeTransparency = plain.textColor, plain.font, plain.stroke
+		return
+	end
+
+	-- 1: painted. Dark wood board, gold lettering in a gold frame.
+	sign.Color, sign.Material = SIGN_WOOD, Enum.Material.Wood
+	label.TextColor3, label.FontFace = SIGN_GOLD, SIGN_FONT
+	label.TextStrokeColor3, label.TextStrokeTransparency = Color3.fromRGB(43, 27, 20), 0.2
+	local frame = Instance.new("Frame")
+	frame.Name = "SignFrame"
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.ZIndex = 0
+	local stroke = Instance.new("UIStroke")
+	stroke.Color, stroke.Thickness, stroke.ApplyStrokeMode = SIGN_GOLD, 8, Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
+	frame.Parent = gui
+
+	local extras = Instance.new("Folder")
+	extras.Name = "SignExtras"
+	extras.Parent = sign
+	-- the sign's front: the face its SurfaceGui is drawn on
+	local front = sign.CFrame:VectorToWorldSpace(Vector3.FromNormalId(gui.Face))
+	local right = sign.CFrame.RightVector
+	local up = sign.CFrame.UpVector
+	local halfW, halfH, halfD = sign.Size.X / 2, sign.Size.Y / 2, sign.Size.Z / 2
+	local facing = CFrame.lookAt(sign.Position, sign.Position + front, up) -- -Z = out of the sign
+
+	-- 2: lit. A lamp on a short brass arm over each end; LightingController lights the "Bulb" parts at night.
+	if level >= 2 then
+		for _, side in { -1, 1 } do
+			local base = sign.Position + right * side * (halfW - 1.2) + up * (halfH + 0.1) + front * halfD
+			signPart(extras, "LampArm", Vector3.new(0.25, 0.25, 1.4), CFrame.lookAt(base + front * 0.6, base + front * 2, up), Color3.fromRGB(181, 140, 60), Enum.Material.Metal)
+			local bulb = signPart(extras, "Bulb", Vector3.new(0.8, 0.8, 0.8), CFrame.new(base + front * 1.3 - up * 0.3), Color3.fromRGB(255, 226, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			local light = Instance.new("PointLight")
+			light.Name = "LampLight"
+			light.Color, light.Range, light.Brightness, light.Shadows, light.Enabled = Color3.fromRGB(255, 205, 140), 12, 2, false, false
+			light.Parent = bulb
+		end
+	end
+
+	-- 3: neon. A glowing border round the board, sparkles, and a floating name tag above the shop.
+	if level >= 3 then
+		local depth = halfD + 0.12
+		local t = 0.25
+		for _, strip in {
+			{ Vector3.new(sign.Size.X + t, t, t), up * (halfH + t / 2) },
+			{ Vector3.new(sign.Size.X + t, t, t), -up * (halfH + t / 2) },
+			{ Vector3.new(t, sign.Size.Y, t), right * (halfW + t / 2) },
+			{ Vector3.new(t, sign.Size.Y, t), -right * (halfW + t / 2) },
+		} do
+			local center = sign.Position + strip[2] + front * (depth - halfD)
+			signPart(extras, "NeonStrip", strip[1], CFrame.lookAt(center, center + front, up), SIGN_NEON, Enum.Material.Neon)
+		end
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Name = "SignSparkles"
+		sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkles.Color = ColorSequence.new(SIGN_GOLD)
+		sparkles.LightEmission, sparkles.Rate, sparkles.Lifetime = 1, 4, NumberRange.new(0.8, 1.4)
+		sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		sparkles.Speed, sparkles.SpreadAngle = NumberRange.new(0.3, 0.8), Vector2.new(180, 180)
+		sparkles.Parent = signPart(extras, "SparkleArea", Vector3.new(sign.Size.X, sign.Size.Y, 0.2), facing * CFrame.new(0, 0, -(halfD + 0.2)), SIGN_GOLD, Enum.Material.SmoothPlastic)
+		sparkles.Parent.Transparency = 1
+
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "SignTag"
+		tag.Size = UDim2.fromOffset(240, 44)
+		tag.StudsOffsetWorldSpace = up * (halfH + 3.2)
+		tag.MaxDistance = 160
+		tag.LightInfluence = 0
+		tag.Adornee = sign
+		local text = Instance.new("TextLabel")
+		text.Name = "Text"
+		text.BackgroundColor3, text.BackgroundTransparency = Color3.fromRGB(43, 27, 20), 0.15
+		text.Size = UDim2.fromScale(1, 1)
+		text.FontFace = SIGN_FONT
+		text.TextScaled, text.TextColor3 = true, SIGN_GOLD
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = text
+		local tagStroke = Instance.new("UIStroke")
+		tagStroke.Color, tagStroke.Thickness, tagStroke.ApplyStrokeMode = SIGN_NEON, 2, Enum.ApplyStrokeMode.Border
+		tagStroke.Parent = text
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
+		padding.Parent = text
+		text.Text = `★ {label.Text} ★`
+		text.Parent = tag
+		tag.Parent = extras
+		-- the name can change after this (setSign on join): keep the tag in step while it exists
+		local connection
+		connection = label:GetPropertyChangedSignal("Text"):Connect(function()
+			if tag.Parent == nil then
+				connection:Disconnect()
+				return
+			end
+			text.Text = `★ {label.Text} ★`
+		end)
+	end
+end
+
+-- ===== Delivery corner (Sean, 2026-11-28) =====
+-- Boxes arrive on the plot's DeliveryPoint (DiscoveryController stacks them on it: row 1 = 3 boxes, row 2 = 2 more with the
+-- Delivery Van). Instead of a see-through gold square it is now a wooden pallet inside a yellow taped area with a
+-- "DELIVERIES" sign. Built once per plot at start, decoration only (no collision, so customers' paths are unchanged); the
+-- DeliveryPoint itself turns invisible and moves up to the pallet's top so the boxes sit on the pallet.
+local PALLET = { width = 9.6, depth = 7.4, height = 0.55, rowShift = 1.6 } -- rowShift: the pallet centre sits between the two box rows
+local WOOD = Color3.fromRGB(176, 132, 84)
+local TAPE = Color3.fromRGB(255, 200, 58)
+
+local function applyDeliveryArea(plot: Model)
+	local point = plot:FindFirstChild("DeliveryPoint")
+	if point == nil or not point:IsA("BasePart") or point:FindFirstChild("DeliveryArea") then
+		return
+	end
+	local area = Instance.new("Model")
+	area.Name = "DeliveryArea"
+	local floorY = point.Position.Y - point.Size.Y / 2 -- the floor the gold square lay on (before it moves up, end of this function)
+	local base = point.CFrame - point.CFrame.Position + Vector3.new(point.Position.X, floorY, point.Position.Z)
+	local mid = base * CFrame.new(0, 0, PALLET.rowShift)
+	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
+		return signPart(area, name, size, cf, color, material)
+	end
+	-- taped floor area (a thin dark mat with a yellow border)
+	local tapeW, tapeD = PALLET.width + 2, PALLET.depth + 2
+	piece("Mat", Vector3.new(tapeW, 0.04, tapeD), mid * CFrame.new(0, 0.02, 0), Color3.fromRGB(74, 58, 46), Enum.Material.Fabric)
+	for _, strip in {
+		{ Vector3.new(tapeW, 0.06, 0.35), CFrame.new(0, 0.03, -tapeD / 2) },
+		{ Vector3.new(tapeW, 0.06, 0.35), CFrame.new(0, 0.03, tapeD / 2) },
+		{ Vector3.new(0.35, 0.06, tapeD), CFrame.new(-tapeW / 2, 0.03, 0) },
+		{ Vector3.new(0.35, 0.06, tapeD), CFrame.new(tapeW / 2, 0.03, 0) },
+	} do
+		piece("Tape", strip[1], mid * strip[2], TAPE, Enum.Material.SmoothPlastic)
+	end
+	-- the pallet: 3 runners under 6 deck boards
+	for _, x in { -PALLET.width / 2 + 0.4, 0, PALLET.width / 2 - 0.4 } do
+		piece("Runner", Vector3.new(0.7, PALLET.height - 0.12, PALLET.depth), mid * CFrame.new(x, (PALLET.height - 0.12) / 2, 0), WOOD:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.WoodPlanks)
+	end
+	local boards = 6
+	local gap = PALLET.depth / boards
+	for i = 1, boards do
+		local z = -PALLET.depth / 2 + gap * (i - 0.5)
+		piece("Board", Vector3.new(PALLET.width, 0.12, gap - 0.18), mid * CFrame.new(0, PALLET.height - 0.06, z), WOOD, Enum.Material.WoodPlanks)
+	end
+	-- a sign on a post at the back corner, facing the door
+	local postAt = mid * CFrame.new(-tapeW / 2 + 0.3, 0, tapeD / 2 - 0.3)
+	piece("SignPost", Vector3.new(0.3, 4.4, 0.3), postAt * CFrame.new(0, 2.2, 0), Color3.fromRGB(43, 27, 20), Enum.Material.Wood)
+	local board = piece("SignBoard", Vector3.new(3.6, 1.1, 0.2), postAt * CFrame.new(1.6, 4.0, 0), Color3.fromRGB(58, 36, 24), Enum.Material.Wood)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front -- -Z of the point = toward the shop door
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0.4
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.FontFace = SIGN_FONT
+	text.TextScaled = true
+	text.TextColor3 = TAPE
+	text.Text = "DELIVERIES"
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft, padding.PaddingRight, padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 6), UDim.new(0, 6)
+	padding.Parent = text
+	text.Parent = gui
+	gui.Parent = board
+	area.Parent = point
+
+	-- boxes sit on the pallet: raise the (now invisible) point so its top is the pallet's top
+	point.Transparency = 1
+	point.CFrame = point.CFrame + Vector3.new(0, PALLET.height - point.Size.Y, 0)
+end
+
 -- Rebuilds everything a plot shows from the owner's upgrades (nil = the empty "For Sale" look).
 local function applySlots(plot: Model, upgrades: { [string]: number }?, decorHidden: { [string]: any }?)
 	local displayCount, exhibitCount = slotCounts(upgrades)
 	setSlots(plot:FindFirstChild("DisplaySlots"), displayCount)
+	setShelves(plot:FindFirstChild("Shelves"), displayCount)
 	setSlots(plot:FindFirstChild("ExhibitSlots"), exhibitCount)
 	applyExpansions(plot, upgrades) -- rooms first: they bring their own Bench2 and decor models
 	applyDecor(plot, upgrades, decorHidden)
+	applySign(plot, (upgrades or {}).ShopSign or 0)
 end
 
 local function teleportToPlot(player: Player, plot: Model)
@@ -438,6 +683,7 @@ function PlotService.Start()
 		for _, plot in plots do
 			setSign(plot, SIGN_FOR_SALE)
 			applySlots(plot, nil)
+			applyDeliveryArea(plot)
 		end
 	end
 
