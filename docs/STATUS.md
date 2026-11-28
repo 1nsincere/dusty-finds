@@ -6,6 +6,12 @@
 **Current stage:** 1: Project setup
 **Last updated:** 2026-11-28 by Dev 3 (Sean, with Claude Code)
 
+## ✅ Shop polish: gold cleanup, delivery corner moved, sign stand, waiting bench (Dev 3, 2026-11-28; tested in Play: PlotCheck 76/0, SystemsCheck 157/1 (old Flea Market check), CustomerCheck 51/0, DisplayCheck 36/0, no errors)
+- **Floating gold vases / bars gone:** `Facade.Shell.Shop_Gold.Shop_Gold_mesh` hidden (Transparency 1, CanQuery off, attribute HiddenNote) in all 6 plots, Sean + Ace OK. Studio only (Ctrl+Z "Hide floating gold"). Lost with it: a thin gold strip on the door threshold.
+- **Delivery corner moved** off the door -> shelves walkway (customers walked through the boxes): now against the front wall left of the door (plot-local -11, -23.7), single row; Delivery Van boxes 4-5 stack on top. An invisible floor slab with a `PathfindingModifier` (label `DeliveryArea`, must have CanQuery on) + `Costs = { DeliveryArea = math.huge }` in CustomerNpcService makes every customer route go round it (checked: door -> all shelves / browse / till cross it 0 times).
+- **Sign stand:** an A-frame on the pavement beside the door (`PlotService.applySignStand`, plot-local -6.5, -34) with the name and OPEN / CLOSED (Workspace ShopOpen) or FOR SALE; look follows Shop Sign (chalkboard / wood + gold / + lamp / + neon edge).
+- **Comfy Waiting Bench** now shows a bench beside the till queue (`applyWaitingBench`, plot-local 10.5, -19; L2 cushions, armrests, side table + plant); solid, customers path round it (door -> till still found).
+
 ## ✅ Upgrades round 2 + Shop Sign looks + delivery corner (Dev 3, 2026-11-28; tested in Play: SystemsCheck 157/1, PlotCheck 76/0, RestorationCheck 53/0, CustomerCheck 51/0, ConfigCheck 461/1 (the 2 old failures), no errors)
 - **Repair Toolkit removed** (L1/L2 were never built). Owners get their money back once on join (`UpgradeService.RefundRemovedUpgrades`, `Economy.RemovedUpgradeRefunds`). Its +5 quality moved to **Tester Kit** L3, so the +10 tool cap is still reachable.
 - **New:** Tester Kit (Tools: wider Test green zone, `Minigames/Test.zones` bonus), Delivery Van (boxes 3 -> 5, free box 180 -> 120 s; `ShipmentService` + `DiscoveryController`, 2nd row of boxes on the pad), Comfy Waiting Bench (till patience x1.25 / x1.5, `CustomerNpcService`), Display Lights (+5/10/15% sale price, `InventoryService.SalePrice` used by both the sale and the till). Numbers via new `Formulas` helpers.

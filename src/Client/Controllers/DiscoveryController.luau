@@ -566,14 +566,14 @@ local function renderBoxes()
 		if openPrompt then
 			openPrompt.ActionText = if boxBlocked(box) then "Inventory full" else "Open"
 		end
-		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pad. Boxes 4-5 (Delivery Van) form a
-		-- second row behind, in the gaps of the first.
+		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pallet (a single row against the shop's
+		-- front wall, PlotService.applyDeliveryArea). Boxes 4-5 (Delivery Van) are stacked on top, over the gaps of the row.
 		local x = if slot == 1 then 0 elseif slot == 2 then -BOX_SPACING elseif slot == 3 then BOX_SPACING
 			elseif slot == 4 then -BOX_SPACING / 2 else BOX_SPACING / 2
-		local z = if slot >= 4 then BOX_SPACING else 0
 		local body = model.PrimaryPart
 		local height = body and body.Size.Y or 2
-		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2, z))
+		local lift = if slot >= 4 then height else 0 -- boxes are about the same size: one box height up
+		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2 + lift, 0))
 	end
 	for boxId, model in boxModels do
 		if not keep[boxId] then

@@ -52,8 +52,10 @@ Workspace
 │       ├── Spawn (Part)         -- invisible, NOT a SpawnLocation; owner is teleported here / visit point
 │       ├── Sign (Part) → SurfaceGui → OwnerName (TextLabel, default "For Sale"). PlotService.applySign restyles it by Shop Sign level
 │       │     and builds Sign.SignExtras (lamp "Bulb"s, NeonStrip, SignTag billboard) + SurfaceGui.SignFrame; don't name your own children that
-│       ├── DeliveryPoint (Part) → DeliveryArea (Model, built by PlotService.applyDeliveryArea at start: pallet, tape, DELIVERIES sign;
-│       │     the point itself is invisible and raised to the pallet top so boxes sit on it)
+│       ├── DeliveryPoint (Part) → DeliveryArea (Model, built by PlotService.applyDeliveryArea at start: pallet, tape, DELIVERIES sign,
+│       │     KeepOut slab with PathfindingModifier "DeliveryArea"). At start the point is MOVED to plot-local (-11, -23.7) by the front
+│       │     wall, made invisible and raised to the pallet top so boxes sit on it; customers' paths avoid it (CustomerNpcService Costs)
+│       ├── SignStand (Model, PlotService.applySignStand: A-frame outside the door) / WaitingBench (Model, applyWaitingBench, when owned)
 │       ├── Counter (Part) → CheckoutPrompt, QuickSellPrompt, LikePrompt (ProximityPrompts)
 │       ├── Benches/Bench1 (Part) → ItemAnchor (Part), CameraPoint (Part, faces the anchor), Prompt
 │       ├── DisplaySlots/Slot1..Slot24 (Part + attributes SlotIndex, Enabled, Piece = its shelf; 1-3 Enabled at start. While holding an item the server also sets ItemId (string), Golden (bool), Stars (number), so visitors can draw it).

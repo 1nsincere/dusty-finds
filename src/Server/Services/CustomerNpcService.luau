@@ -223,7 +223,11 @@ local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 	if root == nil or npc.humanoid.Parent == nil or npc.humanoid.Health <= 0 then
 		return "failed"
 	end
-	local path = PathfindingService:CreatePath({ AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 6 })
+	-- Costs: the delivery corner's invisible PathfindingModifier (PlotService.applyDeliveryArea) is never walked through
+	local path = PathfindingService:CreatePath({
+		AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 6,
+		Costs = { DeliveryArea = math.huge },
+	})
 	local ok = pcall(function()
 		path:ComputeAsync(root.Position, target)
 	end)

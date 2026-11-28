@@ -476,24 +476,28 @@ local function applySign(plot: Model, level: number)
 end
 
 -- ===== Delivery corner (Sean, 2026-11-28) =====
--- Boxes arrive on the plot's DeliveryPoint (DiscoveryController stacks them on it: row 1 = 3 boxes, row 2 = 2 more with the
--- Delivery Van). Instead of a see-through gold square it is now a wooden pallet inside a yellow taped area with a
--- "DELIVERIES" sign. Built once per plot at start, decoration only (no collision, so customers' paths are unchanged); the
--- DeliveryPoint itself turns invisible and moves up to the pallet's top so the boxes sit on the pallet.
-local PALLET = { width = 9.6, depth = 7.4, height = 0.55, rowShift = 1.6 } -- rowShift: the pallet centre sits between the two box rows
+-- Boxes arrive on the plot's DeliveryPoint (DiscoveryController puts 3 in a row on it, and stacks the Delivery Van's 4th and
+-- 5th on top). It used to be a see-through gold square on the walkway from the door to the shelves, so customers walked
+-- through the boxes. Now it is a wooden pallet in a yellow-taped area against the front wall, left of the door, with a
+-- "DELIVERIES" sign. Built once per plot at start: the DeliveryPoint moves there (invisible, at the pallet's top, facing into
+-- the shop) and an invisible PathfindingModifier volume (label DELIVERY_LABEL) makes customers plan their routes round it
+-- (CustomerNpcService gives that label an infinite cost). Nothing has collision, so nobody can get stuck on it.
+local DELIVERY_SPOT = Vector3.new(-11, 0, -23.7) -- plot-local x / z (Floor centre = origin); y = the floor's top
+local DELIVERY_LABEL = "DeliveryArea" -- PathfindingModifier label; CustomerNpcService avoids it
+local PALLET = { width = 9.6, depth = 3.4, height = 0.55 }
 local WOOD = Color3.fromRGB(176, 132, 84)
 local TAPE = Color3.fromRGB(255, 200, 58)
 
 local function applyDeliveryArea(plot: Model)
 	local point = plot:FindFirstChild("DeliveryPoint")
-	if point == nil or not point:IsA("BasePart") or point:FindFirstChild("DeliveryArea") then
+	local floor = plot:FindFirstChild("Floor")
+	if point == nil or not point:IsA("BasePart") or floor == nil or not floor:IsA("BasePart") or point:FindFirstChild("DeliveryArea") then
 		return
 	end
 	local area = Instance.new("Model")
 	area.Name = "DeliveryArea"
-	local floorY = point.Position.Y - point.Size.Y / 2 -- the floor the gold square lay on (before it moves up, end of this function)
-	local base = point.CFrame - point.CFrame.Position + Vector3.new(point.Position.X, floorY, point.Position.Z)
-	local mid = base * CFrame.new(0, 0, PALLET.rowShift)
+	-- the area's frame: on the floor at DELIVERY_SPOT, turned so its -Z (its front) faces into the shop
+	local mid = floor.CFrame * CFrame.new(DELIVERY_SPOT.X, floor.Size.Y / 2, DELIVERY_SPOT.Z) * CFrame.Angles(0, math.pi, 0)
 	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
 		return signPart(area, name, size, cf, color, material)
 	end
@@ -508,22 +512,22 @@ local function applyDeliveryArea(plot: Model)
 	} do
 		piece("Tape", strip[1], mid * strip[2], TAPE, Enum.Material.SmoothPlastic)
 	end
-	-- the pallet: 3 runners under 6 deck boards
+	-- the pallet: 3 runners under 4 deck boards
 	for _, x in { -PALLET.width / 2 + 0.4, 0, PALLET.width / 2 - 0.4 } do
 		piece("Runner", Vector3.new(0.7, PALLET.height - 0.12, PALLET.depth), mid * CFrame.new(x, (PALLET.height - 0.12) / 2, 0), WOOD:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.WoodPlanks)
 	end
-	local boards = 6
+	local boards = 4
 	local gap = PALLET.depth / boards
 	for i = 1, boards do
 		local z = -PALLET.depth / 2 + gap * (i - 0.5)
-		piece("Board", Vector3.new(PALLET.width, 0.12, gap - 0.18), mid * CFrame.new(0, PALLET.height - 0.06, z), WOOD, Enum.Material.WoodPlanks)
+		piece("Board", Vector3.new(PALLET.width, 0.12, gap - 0.15), mid * CFrame.new(0, PALLET.height - 0.06, z), WOOD, Enum.Material.WoodPlanks)
 	end
-	-- a sign on a post at the back corner, facing the door
-	local postAt = mid * CFrame.new(-tapeW / 2 + 0.3, 0, tapeD / 2 - 0.3)
+	-- a sign on a post in the back corner (by the wall, shelf side), its board reaching toward the door and facing into the shop
+	local postAt = mid * CFrame.new(tapeW / 2 - 0.3, 0, tapeD / 2 - 0.3)
 	piece("SignPost", Vector3.new(0.3, 4.4, 0.3), postAt * CFrame.new(0, 2.2, 0), Color3.fromRGB(43, 27, 20), Enum.Material.Wood)
-	local board = piece("SignBoard", Vector3.new(3.6, 1.1, 0.2), postAt * CFrame.new(1.6, 4.0, 0), Color3.fromRGB(58, 36, 24), Enum.Material.Wood)
+	local board = piece("SignBoard", Vector3.new(3.6, 1.1, 0.2), postAt * CFrame.new(-1.6, 4.0, 0), Color3.fromRGB(58, 36, 24), Enum.Material.Wood)
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front -- -Z of the point = toward the shop door
+	gui.Face = Enum.NormalId.Front -- the board's -Z = into the shop
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.LightInfluence = 0.4
@@ -539,11 +543,172 @@ local function applyDeliveryArea(plot: Model)
 	padding.Parent = text
 	text.Parent = gui
 	gui.Parent = board
+	-- the invisible zone customers' pathfinding steers round (no collision: players and NPCs can still step through). It must
+	-- have CanQuery on or the pathfinder ignores its modifier (tested 2026-11-28), so it is a thin slab BELOW the pallet top:
+	-- it never blocks the boxes' Open prompts (line of sight) or clicks.
+	local keepOut = piece("KeepOut", Vector3.new(tapeW + 1, 0.5, tapeD + 1), mid * CFrame.new(0, 0.25, 0), TAPE, Enum.Material.SmoothPlastic)
+	keepOut.Transparency = 1
+	keepOut.CanQuery = true
+	local modifier = Instance.new("PathfindingModifier")
+	modifier.Label = DELIVERY_LABEL
+	modifier.Parent = keepOut
 	area.Parent = point
 
-	-- boxes sit on the pallet: raise the (now invisible) point so its top is the pallet's top
+	-- the (now invisible) point moves onto the pallet: boxes sit on its top, facing into the shop
 	point.Transparency = 1
-	point.CFrame = point.CFrame + Vector3.new(0, PALLET.height - point.Size.Y, 0)
+	point.CFrame = mid * CFrame.new(0, PALLET.height - point.Size.Y / 2, 0)
+end
+
+-- ===== Sign stand outside + waiting bench (Sean, 2026-11-28) =====
+-- Sign stand: a small A-frame on the pavement beside the door (not on the door -> street line customers walk). It shows the
+-- owner's name and OPEN / CLOSED (Workspace attribute ShopOpen, set by HoursService), or FOR SALE; its look follows the Shop
+-- Sign level (chalkboard, wood + gold, + a lamp, + a neon edge). Waiting bench: the Comfy Waiting Bench upgrade shows a bench
+-- beside the till queue (level 2: cushions and a side table with a plant). Both are rebuilt on every refresh.
+local STAND_SPOT = Vector3.new(-6.5, 0, -34) -- plot-local x / z, outside the front door (door at x 0); y from the Approach marker
+local BENCH_SPOT = Vector3.new(10.5, 0, -19) -- plot-local x / z: left of the till queue (CounterSpot x 14), facing it
+
+local function rebuild(plot: Model, name: string): Model
+	local old = plot:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = name
+	return model
+end
+
+local function applySignStand(plot: Model, level: number)
+	local floor = plot:FindFirstChild("Floor")
+	local approach = plot:FindFirstChild("CustomerPath") and plot.CustomerPath:FindFirstChild("Approach")
+	local label = plot:FindFirstChild("Sign") and plot.Sign:FindFirstChildOfClass("SurfaceGui") and plot.Sign:FindFirstChildOfClass("SurfaceGui"):FindFirstChild("OwnerName")
+	if not (floor and floor:IsA("BasePart") and approach and approach:IsA("BasePart") and label and label:IsA("TextLabel")) then
+		return
+	end
+	local stand = rebuild(plot, "SignStand")
+	-- on the pavement (the Approach marker's bottom), facing the street (-Z of the plot = out of the front door)
+	local groundY = floor.CFrame:PointToObjectSpace(approach.Position).Y - approach.Size.Y / 2
+	local base = floor.CFrame * CFrame.new(STAND_SPOT.X, groundY, STAND_SPOT.Z) * CFrame.Angles(0, math.rad(-12), 0)
+	local chalk = level <= 0
+	local boardColor = if chalk then Color3.fromRGB(38, 52, 44) else SIGN_WOOD
+	local frameColor = if chalk then Color3.fromRGB(120, 86, 60) else SIGN_GOLD
+	local H, W, tilt = 3.2, 2.4, math.rad(14)
+	local panels = {}
+	for i, side in { -1, 1 } do -- front (toward the street) and back panel, leaning together at the top
+		-- each panel's top leans toward the middle (a +X rotation tips the top toward +Z), so the two meet at the top
+		local cf = base * CFrame.new(0, H / 2 * math.cos(tilt), side * H / 2 * math.sin(tilt)) * CFrame.Angles(-side * tilt, 0, 0)
+		local panel = signPart(stand, if i == 1 then "Front" else "Back", Vector3.new(W, H, 0.15), cf, boardColor, if chalk then Enum.Material.Slate else Enum.Material.Wood)
+		signPart(stand, "Rim", Vector3.new(W + 0.2, 0.18, 0.2), cf * CFrame.new(0, H / 2, 0), frameColor, Enum.Material.Wood)
+		panels[i] = panel
+	end
+	-- writing on both panels: the name and OPEN / CLOSED (or FOR SALE)
+	local texts = {}
+	for i, panel in panels do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = if i == 1 then Enum.NormalId.Front else Enum.NormalId.Back
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 60
+		gui.LightInfluence = 0.5
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromScale(1, 1)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color, stroke.Thickness = frameColor, 6
+		stroke.Parent = frame
+		frame.Parent = gui
+		local name = Instance.new("TextLabel")
+		name.Name = "ShopName"
+		name.BackgroundTransparency = 1
+		name.Position, name.Size = UDim2.fromScale(0.08, 0.08), UDim2.fromScale(0.84, 0.42)
+		name.TextScaled, name.TextWrapped = true, true
+		name.FontFace = SIGN_FONT
+		name.TextColor3 = if chalk then Color3.fromRGB(240, 236, 224) else SIGN_GOLD
+		name.Parent = gui
+		local state = Instance.new("TextLabel")
+		state.Name = "State"
+		state.BackgroundTransparency = 1
+		state.Position, state.Size = UDim2.fromScale(0.12, 0.56), UDim2.fromScale(0.76, 0.3)
+		state.TextScaled = true
+		state.FontFace = SIGN_FONT
+		state.Parent = gui
+		gui.Parent = panel
+		table.insert(texts, { name = name, state = state })
+	end
+	local function refreshText()
+		local forSale = label.Text == SIGN_FOR_SALE
+		local open = workspace:GetAttribute("ShopOpen") ~= false
+		for _, t in texts do
+			t.name.Text = if forSale then "This shop is" else label.Text
+			t.state.Text = if forSale then "FOR SALE" elseif open then "OPEN" else "CLOSED"
+			t.state.TextColor3 = if forSale then SIGN_GOLD elseif open then Color3.fromRGB(95, 209, 107) else Color3.fromRGB(255, 106, 77)
+		end
+	end
+	refreshText()
+	local connections = {}
+	table.insert(connections, label:GetPropertyChangedSignal("Text"):Connect(refreshText))
+	table.insert(connections, workspace:GetAttributeChangedSignal("ShopOpen"):Connect(refreshText))
+	stand.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+
+	if level >= 2 then -- a little lamp on top (LightingController lights "Bulb" parts at night)
+		local top = base * CFrame.new(0, H * math.cos(tilt) + 0.35, 0)
+		local bulb = signPart(stand, "Bulb", Vector3.new(0.55, 0.55, 0.55), top, Color3.fromRGB(255, 226, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		local light = Instance.new("PointLight")
+		light.Name = "LampLight"
+		light.Color, light.Range, light.Brightness, light.Shadows, light.Enabled = Color3.fromRGB(255, 205, 140), 8, 1.5, false, false
+		light.Parent = bulb
+	end
+	if level >= 3 then -- a neon edge round the street-side panel
+		local front = panels[1]
+		for _, e in { { Vector3.new(W + 0.3, 0.15, 0.1), CFrame.new(0, -H / 2, -0.1) }, { Vector3.new(0.15, H, 0.1), CFrame.new(-W / 2 - 0.08, 0, -0.1) }, { Vector3.new(0.15, H, 0.1), CFrame.new(W / 2 + 0.08, 0, -0.1) } } do
+			signPart(stand, "NeonEdge", e[1], front.CFrame * e[2], SIGN_NEON, Enum.Material.Neon)
+		end
+	end
+	stand.Parent = plot
+end
+
+local function applyWaitingBench(plot: Model, level: number)
+	local old = plot:FindFirstChild("WaitingBench")
+	if old then
+		old:Destroy()
+	end
+	local floor = plot:FindFirstChild("Floor")
+	if level <= 0 or floor == nil or not floor:IsA("BasePart") then
+		return
+	end
+	local bench = rebuild(plot, "WaitingBench")
+	-- seat runs along the queue (plot Z), the sitter faces the queue (+X)
+	local base = floor.CFrame * CFrame.new(BENCH_SPOT.X, floor.Size.Y / 2, BENCH_SPOT.Z) * CFrame.Angles(0, math.rad(-90), 0)
+	local dark = SIGN_WOOD
+	local function solid(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
+		local p = signPart(bench, name, size, cf, color, material)
+		p.CanCollide, p.CanQuery = true, true -- a real obstacle: customers' paths go round it
+		return p
+	end
+	local L, D = 4.6, 1.5
+	solid("Seat", Vector3.new(L, 0.25, D), base * CFrame.new(0, 1.55, 0), WOOD, Enum.Material.WoodPlanks)
+	solid("Back", Vector3.new(L, 1.6, 0.2), base * CFrame.new(0, 2.45, D / 2 - 0.1) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, Enum.Material.WoodPlanks)
+	for _, x in { -L / 2 + 0.3, L / 2 - 0.3 } do
+		for _, z in { -D / 2 + 0.2, D / 2 - 0.2 } do
+			solid("Leg", Vector3.new(0.25, 1.45, 0.25), base * CFrame.new(x, 0.72, z), dark, Enum.Material.Wood)
+		end
+	end
+	if level >= 2 then -- comfier: cushions, armrests and a little side table with a plant
+		for _, x in { -L / 4, L / 4 } do
+			signPart(bench, "Cushion", Vector3.new(L / 2 - 0.25, 0.3, D - 0.2), base * CFrame.new(x, 1.82, -0.05), Color3.fromRGB(190, 60, 60), Enum.Material.Fabric)
+		end
+		for _, x in { -L / 2 - 0.1, L / 2 + 0.1 } do
+			solid("Arm", Vector3.new(0.2, 0.7, D), base * CFrame.new(x, 2.0, 0), dark, Enum.Material.Wood)
+		end
+		local tableAt = base * CFrame.new(-L / 2 - 1.1, 0, 0)
+		solid("SideTable", Vector3.new(1.2, 0.15, 1.2), tableAt * CFrame.new(0, 1.6, 0), dark, Enum.Material.Wood)
+		solid("TableLeg", Vector3.new(0.25, 1.55, 0.25), tableAt * CFrame.new(0, 0.78, 0), dark, Enum.Material.Wood)
+		signPart(bench, "Pot", Vector3.new(0.6, 0.55, 0.6), tableAt * CFrame.new(0, 1.95, 0), Color3.fromRGB(196, 110, 70), Enum.Material.SmoothPlastic)
+		signPart(bench, "Plant", Vector3.new(0.9, 0.9, 0.9), tableAt * CFrame.new(0, 2.55, 0), Color3.fromRGB(80, 160, 80), Enum.Material.Grass, Enum.PartType.Ball)
+	end
+	bench.Parent = plot
 end
 
 -- Rebuilds everything a plot shows from the owner's upgrades (nil = the empty "For Sale" look).
@@ -555,6 +720,8 @@ local function applySlots(plot: Model, upgrades: { [string]: number }?, decorHid
 	applyExpansions(plot, upgrades) -- rooms first: they bring their own Bench2 and decor models
 	applyDecor(plot, upgrades, decorHidden)
 	applySign(plot, (upgrades or {}).ShopSign or 0)
+	applySignStand(plot, (upgrades or {}).ShopSign or 0)
+	applyWaitingBench(plot, (upgrades or {}).WaitingBench or 0)
 end
 
 local function teleportToPlot(player: Player, plot: Model)
