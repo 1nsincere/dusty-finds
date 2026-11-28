@@ -1,7 +1,8 @@
 -- DecorStallController.luau (StarterPlayerScripts.Client.Controllers.DecorStallController)
 -- Purpose: the decor counters in the Warehouse Market rooms. Each counter is a part tagged "DecorStall" (Config/DecorRooms.TAG) with the
 -- attribute Room = a room id and a ProximityPrompt; the prompt opens the Upgrades window on the Decor tab showing only that room's pieces
--- (ShopController.OpenDecorStall). A room with no pieces yet says it is coming soon. Walking away closes the window. The server checks every
+-- (ShopController.OpenDecorStall). A room with no pieces yet says it is coming soon. While Config/DecorRooms.SHOP_OPEN is false
+-- (closed 2026-11-28) every counter's prompt reads "Coming soon" and only shows a toast. Walking away closes the window. The server checks every
 -- purchase again (UpgradeService: near the room's counter, market open, in stock), so this file only opens and closes the window.
 -- Owner: Dev 1 (Ace). Depends on: ShopController, HudController (toasts), Shared.Config.DecorRooms / Upgrades.
 
@@ -56,7 +57,14 @@ local function hook(part: Instance)
 		return
 	end
 	counters[part] = room
+	if DecorRooms.SHOP_OPEN == false then
+		prompt.ActionText = "Coming soon" -- the whole decor shop is closed for now (Config/DecorRooms.SHOP_OPEN)
+	end
 	prompt.Triggered:Connect(function()
+		if DecorRooms.SHOP_OPEN == false then
+			toast("The decor shop is coming soon!")
+			return
+		end
 		if not hasPieces(room) then
 			toast(`{DecorRooms.ROOMS[room].name} opens soon!`)
 			return

@@ -153,6 +153,9 @@ local function runTest(ctx)
 	layout.Padding = UDim.new(0, 3)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	-- by LayoutOrder (1..28): the default sorts by Name (Cell1, Cell10, Cell11 ... Cell2 ...), which scattered the light and the green
+	-- cells across the meter while the ▼ marker moved in order, so the two never lined up (fixed 2026-11-28)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = window
 	local cellWidth = (560 - 24 - 3 * (TEST_CELLS - 1)) / TEST_CELLS
 	for i = 1, TEST_CELLS do

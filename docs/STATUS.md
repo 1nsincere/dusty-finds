@@ -6,6 +6,10 @@
 **Current stage:** 1: Project setup
 **Last updated:** 2026-11-28 by Dev 3 (Sean, with Claude Code)
 
+## ✅ Decor shop closed + Test meter fix (Dev 3, 2026-11-28; tested in Play, SystemsCheck 150 passed / 1 failed = the random Flea Market average, unrelated)
+- **Decor shop closed ("Coming soon"):** new switch `Config/DecorRooms.SHOP_OPEN = false`. The 3 Warehouse Market counters' prompts read "Coming soon" and only show a toast (`DecorStallController`); the server refuses decor purchases as "closed" (`UpgradeService`, check 1b2 + a "coming soon" toast). Decor already bought stays in shops and keeps its rating (that's why `Economy.ClosedUpgradeTabs.Decor` was NOT used: it also hides bought decor). Reopen = set `SHOP_OPEN = true`. New SystemsCheck: "decor shop closed -> CozyLamp refused".
+- **Test step (stop the light in the green) fixed:** the meter's UIListLayout sorted the 28 LED cells by Name (Cell1, Cell10, Cell11 ... Cell2 ...), so the light and the green cells were scattered while the ▼ marker moved in order. Now sorted by LayoutOrder: red-yellow-green-yellow-red, the marker sits within 1 px of the light (`RestorationMoreMinigamesController.runTest`).
+
 ## ✅ Upgrades: own HUD tile + new window look (Dev 3, 2026-11-28; tested in Play on PC, no errors)
 - **HUD:** Upgrades left the Menu and is a gold tile under Inventory (`HudLayoutController.TILES.Upgrades`). The Menu is now Auto Run, Collection, Group / Settings, Daily (one free slot). Tapping any tile closes the Menu flyout.
 - **Window:** `ShopController` draws Upgrades like the Supply window (560 x 325, `WindowKit.Fit`): cash pill, chunky tabs (gold = open) with a red count of what you can buy there, 3 cards a row: art panel in the tab's colour (Tools teal, Shop orange, Expansions violet, Decor rose) with the icon, LV chip / gold MAX, padlock when locked, level bar, NEXT LEVEL / YOU HAVE text, one button (teal price = can buy, walnut price = not enough cash, grey = locked reason, gold MAXED, violet Equip / Unequip). Gold outline on cards you can buy now. Buy logic and remotes are unchanged. `UpgradeTemplate` is no longer cloned (kept).

@@ -120,6 +120,10 @@ function SystemsCheck.run()
 	local EconomyConfig = require(ReplicatedStorage.Shared.Config.Economy)
 	local savedClosedTabs = EconomyConfig.ClosedUpgradeTabs
 	EconomyConfig.ClosedUpgradeTabs = {}
+	-- same for the decor shop switch (closed 2026-11-28): open it for the decor purchase checks, checked closed below
+	local DecorRoomsConfig = require(ReplicatedStorage.Shared.Config.DecorRooms)
+	local savedShopOpen = DecorRoomsConfig.SHOP_OPEN
+	DecorRoomsConfig.SHOP_OPEN = true
 
 	local ok, err = pcall(function()
 		local Config = ReplicatedStorage.Shared.Config
@@ -398,6 +402,13 @@ function SystemsCheck.run()
 		end)())
 		check("Upgrade: Decor tab closed -> other tabs still sell (Shop Sign)", Upgrade.BuyUpgrade(u, "ShopSign") == true)
 		EconomyConfig.ClosedUpgradeTabs = {}
+		-- the decor shop switch (2026-11-28): closed -> decor refused, cash unchanged
+		DecorRoomsConfig.SHOP_OPEN = false
+		check("Upgrade: decor shop closed -> CozyLamp refused, cash unchanged", (function()
+			local before3 = cash(u)
+			return select(2, Upgrade.BuyUpgrade(u, "CozyLamp")) == "closed" and cash(u) == before3 and fakeDS.GetValue(u, "upgrades.CozyLamp") == nil
+		end)())
+		DecorRoomsConfig.SHOP_OPEN = true
 
 		-- ===== ShipmentService: rolls =====
 		local seeded = Random.new(12345)
@@ -589,6 +600,7 @@ function SystemsCheck.run()
 		check("Config: Starter crate gives 5 items (was 3, raised 2026-11-20)", Crates.Starter.itemCount == 5)
 	end)
 	EconomyConfig.ClosedUpgradeTabs = savedClosedTabs
+	DecorRoomsConfig.SHOP_OPEN = savedShopOpen
 
 	kit:Destroy()
 	if not ok then

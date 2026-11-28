@@ -55,6 +55,10 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 	if (Economy.ClosedUpgradeTabs or {})[def.tab] then
 		return false, "closed", nil
 	end
+	-- 1b2. the decor shop is closed (DecorRooms.SHOP_OPEN = false): no new decor, bought decor stays in the shop
+	if def.tab == DecorRooms.TAB and DecorRooms.SHOP_OPEN == false then
+		return false, "closed", nil
+	end
 	-- 1c. one upgrade switched off (comingSoon = true: the Showroom and Upper Back Room wait for the decor shop)
 	if def.comingSoon then
 		return false, "closed", nil
@@ -122,6 +126,10 @@ function UpgradeService.Start()
 		-- decor is only sold at its room's counter in the market (and only while the market is open): the Decor tab is not in the normal window
 		local def = Upgrades[upgradeId]
 		if def and def.tab == DecorRooms.TAB then
+			if DecorRooms.SHOP_OPEN == false then
+				Remotes.Notify:FireClient(player, "Info", "The decor shop is coming soon!")
+				return
+			end
 			if not Hours.marketOpen() then
 				Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 				return
