@@ -136,6 +136,8 @@ Max simultaneous customers: 3 (Showroom: 5).
 
 **Lucky Delivery** (mini event, 2026-11-29, `Config/Events.LuckyDelivery`): for 180 s while the Warehouse Market is open, crates bought roll **Rare and up x2** (`ShipmentService.LuckyOdds`: e.g. Starter Rare+ 15% -> 30%; Common/Uncommon give up the difference; Relic/Mythic/Secret unchanged). **Lost Boxes** gives one free crate per paid crate tier (5 boxes, any level may grab), and one of them is a **Golden Box** that always holds a Time Capsule (2 bonus Rare/Epic/Legendary items).
 
+**Golden charms** (Shooting Stars mini event, 2026-11-29): every star caught = 1 charm (max 5, server memory only). A charm doubles the Golden chance (2% -> 4% per item) of the next crate that arrives, one charm per crate. **VIP Rush** (25% of Rush Hours): Collectors only, every sale +25% of its price. **Guess the Price** pays no money (points only).
+
 ---
 
 ## 6. Upgrades, decor, expansions

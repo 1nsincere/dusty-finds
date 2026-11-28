@@ -208,6 +208,13 @@ function CustomerService.HurryArrivals(player: any, seconds: number)
 	end
 end
 
+-- VIP Rush (mini event): every new customer is this type (a Collector), or nil = the normal weighted pick.
+local function eventType(player: any): string?
+	local mods = eventMods(player)
+	local typeId = mods and mods.typeId
+	return if typeId and CustomerTypes[typeId] then typeId else nil
+end
+
 -- A new customer's wish and event tag: the hot category during Rush Hour, and the run id so its sale counts.
 local function wishAndRun(player: any, available, rng: Random): (string, number?)
 	local mods = eventMods(player)
@@ -234,7 +241,7 @@ function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (
 	end
 	local rng = random or Random.new()
 	counter += 1
-	local typeId = CustomerService.PickType(rng) -- type first, then wish: seeded tests depend on this order
+	local typeId = eventType(player) or CustomerService.PickType(rng) -- type first, then wish: seeded tests depend on this order
 	local wish, eventRun = wishAndRun(player, available, rng)
 	local customer: Customer = {
 		id = "C" .. counter,
@@ -264,7 +271,7 @@ function CustomerService.DebugSpawn(player: any): (Customer?, string?)
 	end
 	local rng = Random.new()
 	counter += 1
-	local typeId = CustomerService.PickType(rng)
+	local typeId = eventType(player) or CustomerService.PickType(rng)
 	local wish, eventRun = wishAndRun(player, available, rng)
 	local customer: Customer = {
 		id = "C" .. counter,

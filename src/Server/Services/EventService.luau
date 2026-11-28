@@ -25,6 +25,19 @@ local DayNight = require(ReplicatedStorage.Shared.Config.DayNight)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- EveryNthNight: night events never share a night with the robber
+local Items = require(ReplicatedStorage.Shared.Config.Items)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local ShootingStars = require(script.Parent.Parent.Events.ShootingStars)
+
+-- 1240 -> "$1,240" (toasts and the Guess the Price winner line)
+local function UiCash(amount: number): string
+	local text = tostring(math.floor(amount))
+	repeat
+		local count
+		text, count = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return "$" .. text
+end
 
 local EventService = {}
 local DEBUG = true
@@ -43,13 +56,20 @@ local state = {
 	runId = 0, -- goes up by one for every event that starts; rush customers carry it (CustomerService eventRun)
 	phaseEndsAt = 0, -- server time the current phase ends
 	hot = nil :: string?, -- Rush Hour's hot category
+	vip = false, -- this Rush Hour is a VIP Rush (Collectors only, +vipBonus per sale)
 	boxes = {} :: { Box }, -- Lost Boxes: the boxes out in town this event
+	activeAt = 0, -- server time the Active phase began (Guess the Price rounds count from it)
+	guess = nil :: any, -- Guess the Price: { round, stage ("guess" | "reveal"), itemId, stars, golden, price, guesses = { [userId] = { player, amount } } }
+	stars = {} :: { [number]: { pos: Vector3, expiresAt: number, landAt: number, taken: boolean } }, -- Shooting Stars: the stars out now, by id
+	nextStarAt = 0,
+	nextStarId = 0,
 	plannedDay = nil :: number?, -- the game day the schedule below is for
 	plannedAt = nil :: number?, -- server time the next event's warning starts (nil = none left today)
 	plannedEventId = nil :: string?,
 	lastEventId = nil :: string?, -- yesterday's event (NoRepeat)
 }
 local stats: { [number]: Row } = {} -- [userId] = what this player did in the current event
+local charms: { [any]: number } = {} -- [player] = golden charms (Shooting Stars): memory only, gone when they leave
 local quiet = false -- tests (EventCheck): no Workspace attributes, no boxes in the world, no messages to real players
 local lastResults = nil
 
@@ -208,6 +228,16 @@ local function publish()
 	workspace:SetAttribute("EventHotCategory", if idle then nil else state.hot)
 	workspace:SetAttribute("EventBoxesLeft", if idle or #state.boxes == 0 then nil else boxesLeft())
 	workspace:SetAttribute("EventBoxesComing", if idle or #state.boxes == 0 then nil else boxesComing())
+	workspace:SetAttribute("EventVip", if idle or not state.vip then nil else true)
+	-- Guess the Price: the round on show (the answer only during the reveal)
+	local g = if idle then nil else state.guess
+	workspace:SetAttribute("EventRound", g and g.round)
+	workspace:SetAttribute("EventRoundItem", g and g.itemId)
+	workspace:SetAttribute("EventRoundStars", g and g.stars)
+	workspace:SetAttribute("EventRoundGolden", if g and g.golden then true else nil)
+	workspace:SetAttribute("EventRoundEndsAt", g and g.endsAt)
+	workspace:SetAttribute("EventRoundAnswer", if g and g.stage == "reveal" then g.price else nil)
+	workspace:SetAttribute("EventRoundWinner", if g and g.stage == "reveal" then g.winner else nil)
 end
 
 local function notify(player: any, kind: string, text: string)
@@ -263,10 +293,195 @@ local function startWarning(eventId: string, now: number, warningSeconds: number
 	state.hot = if def.kind == "Rush" and def.hotWishChance and def.hotWishChance > 0
 		then Economy.Categories[rng:NextInteger(1, #Economy.Categories)]
 		else nil
+	-- VIP Rush: a share of Rush Hours are Collectors-only, with no hot category
+	state.vip = def.kind == "Rush" and (def.vipChance or 0) > 0 and rng:NextNumber() < def.vipChance
+	if state.vip then
+		state.hot = nil
+	end
 	state.boxes = {}
+	state.guess = nil
+	state.stars = {}
 	stats = {}
 	publish()
-	info(`{eventId} warning ({math.floor(state.phaseEndsAt - now)} s){if state.hot then ", hot category " .. state.hot else ""}`)
+	info(`{eventId} warning ({math.floor(state.phaseEndsAt - now)} s){if state.hot then ", hot category " .. state.hot else ""}{if state.vip then ", VIP" else ""}`)
+end
+
+-- The name on the card: "VIP Rush Hour" for a VIP Rush.
+local function eventName(def): string
+	return if state.vip and def.vipName then def.vipName else def.name
+end
+
+-- ===== Guess the Price =====
+
+-- Item ids of the given rarities, sorted (so a seeded Random picks the same).
+local function guessPool(def): { string }
+	local ids = {}
+	for id, item in Items do
+		if table.find(def.rarities, item.rarity) then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- Scores the round that just closed: points = 100 minus % off (never below 0) for every guess; the closest guess wins the
+-- round (count + 1). Everyone who guessed is told their points.
+local function scoreRound(g)
+	local bestId, bestOff = nil, math.huge
+	for userId, entry in g.guesses do
+		local off = math.abs(entry.amount - g.price)
+		local points = math.max(0, math.floor(100 - off / g.price * 100 + 0.5))
+		addScore(entry.player, points, 0)
+		entry.points = points
+		if off < bestOff or (off == bestOff and bestId and userId < bestId) then
+			bestId, bestOff = userId, off
+		end
+	end
+	g.winner = nil
+	if bestId then
+		local entry = g.guesses[bestId]
+		addScore(entry.player, 0, 1)
+		g.winner = `{entry.player.DisplayName or entry.player.Name} ({UiCash(entry.amount)})`
+	end
+	for _, entry in g.guesses do
+		notify(entry.player, "Info", `💰 It was {UiCash(g.price)}! Your guess {UiCash(entry.amount)}: +{entry.points} pts`)
+	end
+end
+
+-- Moves Guess the Price along: a new round every roundSeconds + revealSeconds from the start of Active; the answer shows
+-- for revealSeconds at the end of each round.
+local function guessTick(def, now: number)
+	local period = def.roundSeconds + def.revealSeconds
+	local elapsed = now - state.activeAt
+	local round = math.floor(elapsed / period) + 1
+	if round > def.rounds then
+		round = def.rounds
+	end
+	local stage = if elapsed - (round - 1) * period < def.roundSeconds then "guess" else "reveal"
+	local g = state.guess
+	if g == nil or g.round ~= round then
+		-- a new round: a random item, stars and maybe Golden; its real sale price (no wish, no shop bonus)
+		local pool = guessPool(def)
+		local itemId = pool[rng:NextInteger(1, #pool)]
+		local stars = rng:NextInteger(1, 3)
+		local golden = rng:NextNumber() < (def.goldenChance or 0)
+		g = {
+			round = round, stage = "guess", itemId = itemId, stars = stars, golden = golden,
+			price = math.max(1, Formulas.sellPrice(itemId, stars, golden, false)),
+			guesses = {}, endsAt = state.activeAt + (round - 1) * period + def.roundSeconds,
+		}
+		state.guess = g
+		publish()
+		info(`guess round {round}: {itemId} {stars}* {if golden then "golden " else ""}= ${g.price}`)
+	end
+	if stage == "reveal" and g.stage == "guess" then
+		g.stage = "reveal"
+		g.endsAt = state.activeAt + round * period
+		scoreRound(g)
+		publish()
+	end
+end
+
+-- `player` guesses `amount` for the round on show. One guess per round, only while the round is open, a whole number
+-- 0..maxGuess. Returns ok, reason (over, closed, already, bad).
+function EventService.SubmitGuess(player: any, amount: any, now: number?): (boolean, string?)
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Guess" or state.guess == nil then
+		return false, "over"
+	end
+	local g = state.guess
+	if g.stage ~= "guess" or (now or workspace:GetServerTimeNow()) >= g.endsAt then
+		return false, "closed"
+	end
+	if not Validate.isInteger(amount, 0, def.maxGuess) then
+		return false, "bad"
+	end
+	if g.guesses[player.UserId] then
+		return false, "already"
+	end
+	g.guesses[player.UserId] = { player = player, amount = amount }
+	return true, nil
+end
+
+-- ===== Shooting Stars =====
+
+-- Drops a new star every starEverySeconds near a random open-ground spot, and takes away the ones nobody caught in time.
+local function starTick(def, now: number)
+	for id, star in state.stars do
+		if not star.taken and now >= star.expiresAt then
+			state.stars[id] = nil
+			if not quiet then
+				ShootingStars.Remove(id)
+			end
+		end
+	end
+	if now < state.nextStarAt then
+		return
+	end
+	state.nextStarAt = now + def.starEverySeconds
+	local spot = Events.List.LostBoxes.spots[rng:NextInteger(1, #Events.List.LostBoxes.spots)]
+	local angle = rng:NextNumber() * math.pi * 2
+	local distance = rng:NextNumber() * (def.scatterStuds or 0)
+	local pos = spot.pos + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	state.nextStarId += 1
+	local id = state.nextStarId
+	state.stars[id] = { pos = pos, expiresAt = now + def.fallSeconds + def.starLifeSeconds, taken = false, landAt = now + def.fallSeconds }
+	if not quiet then
+		ShootingStars.Spawn(id, pos, def, function(player: Player, starId: number)
+			EventService.CatchStar(player, starId)
+		end)
+	end
+end
+
+-- `player` ran through star `id`: +1 star and +1 golden charm (up to maxCharms). Returns ok, reason (over, gone, falling).
+function EventService.CatchStar(player: any, id: number, now: number?): (boolean, string?)
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Stars" then
+		return false, "over"
+	end
+	local star = state.stars[id]
+	if star == nil or star.taken then
+		return false, "gone"
+	end
+	if (now or workspace:GetServerTimeNow()) < star.landAt then
+		return false, "falling"
+	end
+	star.taken = true
+	state.stars[id] = nil
+	if not quiet then
+		ShootingStars.Remove(id)
+	end
+	addScore(player, 1, 0)
+	local before = charms[player] or 0
+	charms[player] = math.min(def.maxCharms or 5, before + 1)
+	if not quiet and Validate.isPlayer(player) then
+		player:SetAttribute("GoldenCharms", charms[player])
+	end
+	if charms[player] > before then
+		notify(player, "Info", `🌠 Golden charm! Your next {charms[player]} crate{if charms[player] == 1 then "" else "s"} get double Golden chance.`)
+	end
+	return true, nil
+end
+
+-- Used by ShipmentService when a crate arrives at this player's delivery spot: uses one golden charm (if any) and returns the
+-- Golden chance multiplier for that crate (1 = no charm).
+function EventService.UseCharm(player: any): number
+	local n = charms[player] or 0
+	if n <= 0 then
+		return 1
+	end
+	charms[player] = n - 1
+	if not quiet and Validate.isPlayer(player) then
+		player:SetAttribute("GoldenCharms", if n - 1 > 0 then n - 1 else nil)
+	end
+	notify(player, "Delivery", "🌠 A golden charm glows on this crate: double Golden chance!")
+	return Events.List.ShootingStars.goldenMult or 2
+end
+
+-- How many golden charms this player has (tests, UI).
+function EventService.Charms(player: any): number
+	return charms[player] or 0
 end
 
 local function shuffled(list: { any }): { any }
@@ -332,12 +547,18 @@ local function startActive(now: number)
 	state.runId += 1
 	state.phase = "Active"
 	state.phaseEndsAt = now + def.lengthSeconds
+	state.activeAt = now
+	state.nextStarAt = now -- Shooting Stars: the first star falls straight away
 	if def.kind == "LostBoxes" then
 		planBoxes(def, now)
 	end
 	publish()
 	if def.kind == "LostBoxes" then
 		dropDue(def, now) -- the first box falls straight away
+	elseif def.kind == "Guess" then
+		guessTick(def, now) -- round 1 shows straight away
+	elseif def.kind == "Stars" then
+		starTick(def, now)
 	end
 	-- events that speed up customers (Rush Hour, Cashier Challenge): the next arrival comes soon, not after the normal (long)
 	-- wait that was already running
@@ -362,6 +583,11 @@ local function finish()
 	local def = current()
 	if not quiet then
 		LostBoxes.Clear() -- boxes nobody grabbed vanish
+		ShootingStars.Clear() -- stars nobody caught fade
+	end
+	if def.kind == "Guess" and state.guess and state.guess.stage == "guess" then
+		state.guess.stage = "reveal" -- the last round closes with the event (normally it is already revealed)
+		scoreRound(state.guess)
 	end
 	local ranked = EventService.Rank(stats)
 	local top = {}
@@ -381,7 +607,7 @@ local function finish()
 		player:SetAttribute("EventScore", nil)
 		Remotes.EventEnded:FireClient(player, {
 			eventId = state.eventId,
-			name = def.name,
+			name = eventName(def),
 			hotCategory = state.hot,
 			top = top,
 			you = you,
@@ -392,7 +618,10 @@ local function finish()
 	state.phase = "Idle"
 	state.eventId = nil
 	state.hot = nil
+	state.vip = false
 	state.boxes = {}
+	state.guess = nil
+	state.stars = {}
 	stats = {}
 	publish()
 end
@@ -440,8 +669,15 @@ function EventService.Tick(now: number)
 			end
 		end
 	else
-		if state.phase == "Active" and current().kind == "LostBoxes" then
-			dropDue(current(), now)
+		if state.phase == "Active" then
+			local kind = current().kind
+			if kind == "LostBoxes" then
+				dropDue(current(), now)
+			elseif kind == "Guess" then
+				guessTick(current(), now)
+			elseif kind == "Stars" then
+				starTick(current(), now)
+			end
 		end
 		if now < state.phaseEndsAt then
 			return
@@ -472,6 +708,7 @@ function EventService.CustomerMods(player: any)
 		extraCustomers = def.extraCustomers or 0,
 		hotCategory = state.hot, -- Rush Hour only (nil otherwise)
 		hotWishChance = def.hotWishChance or 0,
+		typeId = if state.vip then def.vipType else nil, -- VIP Rush: every customer is this type (a Collector)
 	}
 end
 
@@ -483,10 +720,16 @@ function EventService.RecordSale(player: any, runId: number, total: number, pric
 		return 0 -- a customer of an earlier event, or the card has already been shown
 	end
 	local bonus = 0
-	if def.hotBonus and def.hotBonus > 0 and category ~= nil and category == state.hot then
-		bonus = math.max(1, math.floor(price * def.hotBonus + 0.5))
+	local fraction, label = 0, nil
+	if state.vip and (def.vipBonus or 0) > 0 then
+		fraction, label = def.vipBonus, "⭐ VIP bonus!" -- every sale of a VIP Rush
+	elseif def.hotBonus and def.hotBonus > 0 and category ~= nil and category == state.hot then
+		fraction, label = def.hotBonus, "🔥 Hot item bonus!"
+	end
+	if fraction > 0 then
+		bonus = math.max(1, math.floor(price * fraction + 0.5))
 		if EconomyService.AddCash(player, bonus, "Sale") then
-			notify(player, "Sale", `🔥 Hot item bonus! +${bonus}`)
+			notify(player, "Sale", `{label} +${bonus}`)
 		else
 			bonus = 0
 		end
@@ -648,9 +891,19 @@ function EventService._reset(random: Random?, isQuiet: boolean?)
 	quiet = isQuiet == true
 	lastResults = nil
 	state.phase, state.eventId, state.hot, state.boxes = "Idle", nil, nil, {}
+	state.vip, state.guess, state.stars = false, nil, {}
 	state.plannedDay, state.plannedAt, state.plannedEventId, state.lastEventId = nil, nil, nil, nil
 	stats = {}
+	charms = {}
 	robberNoticeDay = nil
+end
+
+-- Tests: force the next Rush Hour to be (or not be) a VIP Rush.
+function EventService._setVip(on: boolean)
+	state.vip = on
+	if on then
+		state.hot = nil
+	end
 end
 
 function EventService.Init(services)
@@ -663,7 +916,25 @@ end
 
 function EventService.Start()
 	LostBoxes.Clear() -- nothing left over in Studio from an earlier run
+	ShootingStars.Clear()
 	publish()
+	-- Guess the Price: a player's guess for the round on show (validated in SubmitGuess: type, range, one per round, open round)
+	Remotes.RequestGuessPrice.OnServerEvent:Connect(function(player, amount)
+		if not Validate.rateLimit(player, "RequestGuessPrice", 2) then
+			return
+		end
+		local ok, reason = EventService.SubmitGuess(player, amount)
+		if ok then
+			notify(player, "Info", `💰 Guess locked in: {UiCash(amount)}`)
+		elseif reason == "already" then
+			notify(player, "Info", "You already guessed this round. Wait for the next one!")
+		elseif reason == "bad" then
+			notify(player, "Info", "Type a whole number of dollars.")
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		charms[player] = nil -- golden charms are memory only
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(1)

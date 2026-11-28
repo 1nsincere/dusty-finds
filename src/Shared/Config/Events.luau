@@ -22,8 +22,8 @@ Events.Schedule = {
 -- when = "day" (default: while the shops are open) or "night" (after closing, before the next morning, never on a robber night).
 -- needsMarket = true: a day event that must end before the Warehouse Market closes (Shared.Hours.MARKET_CLOSE).
 -- results = how the Top 3 card shows each player's score and count:
---   score: "cash" ($1,240) | "points" (1,240 pts) | "boxes" (2 boxes) | "rares" (3 Rare+ finds)
---   count: "served" | "items" | "crates" | nil (not shown)
+--   score: "cash" ($1,240) | "points" (1,240 pts) | "boxes" (2 boxes) | "rares" (3 Rare+ finds) | "stars" (4 stars)
+--   count: "served" | "items" | "crates" | "rounds" (rounds won) | nil (not shown)
 Events.List = {
 	RushHour = {
 		id = "RushHour",
@@ -41,6 +41,12 @@ Events.List = {
 		-- hot category: one random wish category for this rush ("Everyone wants Toys!")
 		hotWishChance = 0.6, -- this share of rush customers wish for the hot category
 		hotBonus = 0.2, -- selling an item of the hot category to a rush customer pays +20% of its price on top
+		-- VIP Rush (Sean, 2026-11-29): this share of Rush Hours are VIP: every customer is a Collector (they only look at Rare
+		-- and up when there is any), no hot category, and every rush sale pays +vipBonus of its price on top
+		vipChance = 0.25,
+		vipType = "Collector",
+		vipBonus = 0.25,
+		vipName = "VIP Rush Hour",
 		results = { score = "cash", count = "served" },
 	},
 
@@ -144,6 +150,54 @@ Events.List = {
 		rareMult = 2, -- Rare and up: odds x this
 		results = { score = "rares", count = "crates" },
 	},
+}
+
+-- Night events, batch B (Sean, 2026-11-29). Both never on a robber night (when = "night").
+Events.List.GuessThePrice = {
+	-- A restored item pops up for everyone (icon, name, stars, golden or not); everyone types ONE guess per round from
+	-- anywhere (RequestGuessPrice). After each round the answer and the closest guess are shown. Points per round =
+	-- 100 minus how far off you were in % (never below 0); the closest guess wins the round.
+	id = "GuessThePrice",
+	kind = "Guess",
+	name = "Guess the Price",
+	icon = "💰",
+	when = "night",
+	weight = 1,
+	minLevel = 1,
+	warningSeconds = 45,
+	rounds = 5,
+	roundSeconds = 25, -- time to guess
+	revealSeconds = 6, -- the answer shows before the next round
+	lengthSeconds = 155, -- = rounds x (roundSeconds + revealSeconds)
+	lastOrdersSeconds = 0,
+	rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, -- items picked from these (never the secret ones)
+	goldenChance = 0.15, -- a round's item is Golden this often (worth 3x: a good trick question)
+	maxGuess = 1000000, -- the server refuses anything above this
+	results = { score = "points", count = "rounds" },
+}
+
+Events.List.ShootingStars = {
+	-- Glowing stars fall around town; run through one to catch it. Every star caught is a GOLDEN CHARM: the next crate that
+	-- arrives at your delivery spot (bought, free, reward or lost box) has double the Golden chance, one charm per crate.
+	-- Charms live in server memory (they are lost if you leave the game; nothing is saved) and are capped at maxCharms.
+	id = "ShootingStars",
+	kind = "Stars",
+	name = "Shooting Stars",
+	icon = "🌠",
+	when = "night",
+	weight = 1,
+	minLevel = 1,
+	warningSeconds = 45,
+	lengthSeconds = 120,
+	lastOrdersSeconds = 0,
+	starEverySeconds = 4, -- a new star falls this often (about 30 per event, shared by everyone)
+	starLifeSeconds = 25, -- an uncaught star fades after this long
+	fallSeconds = 1.5,
+	catchStuds = 7, -- the server checks the player is this close when a star is touched
+	scatterStuds = 10, -- stars land within this distance of a spot (the Lost Boxes spots, which are checked open ground)
+	goldenMult = 2, -- a charm doubles the Golden chance of one crate
+	maxCharms = 5,
+	results = { score = "stars" },
 }
 
 -- Robber night heads-up (Sean, 2026-11-29): on a robber night (Config/Robber.EveryNthNight, the same rule as RobberService)

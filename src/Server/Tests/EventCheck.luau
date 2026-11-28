@@ -191,9 +191,15 @@ function EventCheck.run()
 		check("schedule: the warning starts at the planned time", Service._state().phase == "Warning")
 
 		-- ===== Rush Hour =====
-		Service._reset(Random.new(42), true)
-		Service.StartNow("RushHour", 60)
+		for seed = 42, 200 do -- a normal (not VIP) Rush Hour: VIP is tested below
+			Service._reset(Random.new(seed), true)
+			Service.StartNow("RushHour", 60)
+			if not Service._state().vip then
+				break
+			end
+		end
 		local s = Service._state()
+		check("rush: a normal Rush Hour has no VIP customer type", not s.vip)
 		check("rush: a hot category is picked", s.hot ~= nil and table.find(Economy.Categories, s.hot) ~= nil, s.hot)
 		local veteran = newPlayer(1, "Vet", 5)
 		local newbie = newPlayer(2, "New", rush.minLevel - 1)
@@ -443,6 +449,121 @@ function EventCheck.run()
 		check("robber heads-up: never on a night without the robber", Service.RobberHeadsUp(quietClose + 1) == false)
 		Service._reset(Random.new(8), true)
 		check("robber heads-up: not after its time is up", Service.RobberHeadsUp(closeAt + Events.RobberHeadsUp.showSeconds + 1) == false)
+
+		-- ===== VIP Rush =====
+		local vips = 0
+		for seed = 1, 400 do
+			Service._reset(Random.new(seed), true)
+			Service.StartNow("RushHour", 5)
+			if Service._state().vip then
+				vips += 1
+			end
+		end
+		check(`vip: about {rush.vipChance * 100}% of Rush Hours are VIP`, math.abs(vips / 400 - rush.vipChance) < 0.07, vips / 400)
+		Service._reset(Random.new(11), true)
+		Service.StartNow("RushHour", 5)
+		Service._setVip(true)
+		Service.Tick(Service._state().phaseEndsAt)
+		local vipShop = newPlayer(60, "Vip", 5)
+		local vm = Service.CustomerMods(vipShop)
+		check("vip: every customer is a Collector, no hot category", vm ~= nil and vm.typeId == rush.vipType and vm.hotCategory == nil)
+		local vipBonus = Service.RecordSale(vipShop, Service._state().runId, 200, 200, "Toys")
+		check(`vip: every sale pays +{rush.vipBonus * 100}% of its price ($200 -> +$50)`, vipBonus == 50 and cash[vipShop] == 50, vipBonus)
+		Service._setVip(false)
+		check("vip: a normal rush sets no customer type", Service.CustomerMods(vipShop).typeId == nil)
+
+		-- ===== Guess the Price =====
+		local Items = require(ReplicatedStorage.Shared.Config.Items)
+		local Formulas = require(ReplicatedStorage.Shared.Formulas)
+		local guessDef = Events.List.GuessThePrice
+		Service._reset(Random.new(12), true)
+		local ana, ben, cy = newPlayer(70, "Ana", 1), newPlayer(71, "Ben", 1), newPlayer(72, "Cy", 1)
+		check("guess: no guessing outside the event", select(2, Service.SubmitGuess(ana, 100)) == "over")
+		Service.StartNow("GuessThePrice", 5)
+		check("guess warning: no guessing yet", select(2, Service.SubmitGuess(ana, 100)) == "over")
+		local a0 = Service._state().phaseEndsAt
+		Service.Tick(a0)
+		local g = Service._state().guess
+		check("guess: round 1 shows a real item with 1-3 stars and its real sale price",
+			g ~= nil and g.round == 1 and Items[g.itemId] ~= nil and g.stars >= 1 and g.stars <= 3
+				and table.find(guessDef.rarities, Items[g.itemId].rarity) ~= nil
+				and g.price == math.max(1, Formulas.sellPrice(g.itemId, g.stars, g.golden, false)))
+		local price = g.price
+		check("guess: bad guesses are refused (negative, fractions, text, too big)",
+			select(2, Service.SubmitGuess(ana, -1, a0 + 1)) == "bad" and select(2, Service.SubmitGuess(ana, 1.5, a0 + 1)) == "bad"
+				and select(2, Service.SubmitGuess(ana, "100", a0 + 1)) == "bad"
+				and select(2, Service.SubmitGuess(ana, guessDef.maxGuess + 1, a0 + 1)) == "bad")
+		check("guess: a fair guess is taken", Service.SubmitGuess(ana, price, a0 + 1) == true)
+		check("guess: one guess per round", select(2, Service.SubmitGuess(ana, price + 1, a0 + 2)) == "already")
+		Service.SubmitGuess(ben, price * 2, a0 + 2) -- 100% off
+		check("guess: closed once the round's time is up", select(2, Service.SubmitGuess(cy, 5, a0 + guessDef.roundSeconds)) == "closed")
+		Service.Tick(a0 + guessDef.roundSeconds) -- the reveal
+		local _, guessStats = Service._state()
+		check("guess: exact = 100 pts and wins the round; 100% off = 0 pts",
+			guessStats[70] and guessStats[70].score == 100 and guessStats[70].count == 1 and guessStats[71] and guessStats[71].score == 0
+				and guessStats[71].count == 0)
+		check("guess: the answer shows during the reveal", Service._state().guess.stage == "reveal")
+		check("guess: no guessing during the reveal", select(2, Service.SubmitGuess(cy, 5, a0 + guessDef.roundSeconds + 1)) == "closed")
+		Service.Tick(a0 + guessDef.roundSeconds + guessDef.revealSeconds)
+		check("guess: then round 2 starts, open for guesses", Service._state().guess.round == 2 and Service._state().guess.stage == "guess"
+			and Service.SubmitGuess(cy, 5, a0 + guessDef.roundSeconds + guessDef.revealSeconds + 1) == true)
+		Service.Tick(Service._state().phaseEndsAt)
+		top = (Service._lastResults() or {}).top or {}
+		check("guess: after the last round the card shows (Ana first)", Service._state().phase == "Idle" and top[1] and top[1].name == "Ana")
+		check(`guess: {guessDef.rounds} rounds fit the event length`, guessDef.lengthSeconds == guessDef.rounds * (guessDef.roundSeconds + guessDef.revealSeconds))
+
+		-- ===== Shooting Stars + golden charms =====
+		local starDef = Events.List.ShootingStars
+		Service._reset(Random.new(13), true)
+		local sky = newPlayer(80, "Sky", 1)
+		Service.StartNow("ShootingStars", 5)
+		local s0 = Service._state().phaseEndsAt
+		Service.Tick(s0)
+		for t = 1, 5 do
+			Service.Tick(s0 + t * starDef.starEverySeconds)
+		end
+		local ids = {}
+		for id in Service._state().stars do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		check(`stars: one star falls every {starDef.starEverySeconds} s`, #ids == 6, #ids)
+		local lastSpawn = s0 + 5 * starDef.starEverySeconds
+		check("stars: a falling star can't be caught yet", select(2, Service.CatchStar(sky, ids[#ids], lastSpawn + 0.1)) == "falling")
+		local caught = 0
+		for _, id in ids do
+			if Service.CatchStar(sky, id, lastSpawn + starDef.fallSeconds + 0.1) then
+				caught += 1
+			end
+		end
+		check("stars: landed stars can be caught", caught == 6)
+		check("stars: a caught star is gone", select(2, Service.CatchStar(sky, ids[1], lastSpawn + 5)) == "gone")
+		check(`stars: every star is a golden charm, up to {starDef.maxCharms}`, Service.Charms(sky) == starDef.maxCharms)
+		check(`stars: a charm makes one crate's Golden chance x{starDef.goldenMult} and is used up`,
+			Service.UseCharm(sky) == starDef.goldenMult and Service.Charms(sky) == starDef.maxCharms - 1)
+		check("stars: no charm = normal Golden chance", Service.UseCharm(newPlayer(81, "Nil", 1)) == 1)
+		Service.Tick(lastSpawn + 20) -- a new star falls...
+		local newest
+		for id in Service._state().stars do
+			newest = id
+		end
+		Service.Tick(lastSpawn + 20 + starDef.fallSeconds + starDef.starLifeSeconds + 1) -- ...and fades uncaught
+		check("stars: an uncaught star fades", newest ~= nil and Service._state().stars[newest] == nil)
+		Service.Tick(Service._state().phaseEndsAt)
+		top = (Service._lastResults() or {}).top or {}
+		check("stars: the card ranks stars caught (Sky 6)", top[1] and top[1].name == "Sky" and top[1].score == 6)
+		check("stars: charms are kept after the event", Service.Charms(sky) == starDef.maxCharms - 1)
+		local Shipment2 = require(root.Services.ShipmentService)
+		local goldens, n = 0, 6000
+		local gr = Random.new(5)
+		for _ = 1, n do
+			local _, golden = Shipment2.RollItem("Starter", gr, 1, starDef.goldenMult)
+			if golden then
+				goldens += 1
+			end
+		end
+		check(`charm rolls: Golden about {Economy.GoldenChance * starDef.goldenMult * 100}% with a charm`,
+			math.abs(goldens / n - Economy.GoldenChance * starDef.goldenMult) < 0.012, goldens / n)
 
 		-- ===== Rank on its own =====
 		local ranked = Service.Rank({

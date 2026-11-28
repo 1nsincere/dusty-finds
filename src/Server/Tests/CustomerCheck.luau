@@ -367,9 +367,10 @@ function CustomerCheck.run()
 		-- ===== mini events (Sean, 2026-11-29, Ace OK): the Rush Hour hooks, with a fake EventService =====
 		local recorded = {}
 		local rushOn = false
+		local vipType = nil -- VIP Rush: the event forces this customer type
 		S.EventService = {
 			CustomerMods = function()
-				return if rushOn then { runId = 7, spawnMult = 0.3, extraCustomers = 2, hotCategory = "Kitchen", hotWishChance = 1 } else nil
+				return if rushOn then { runId = 7, spawnMult = 0.3, extraCustomers = 2, hotCategory = "Kitchen", hotWishChance = 1, typeId = vipType } else nil
 			end,
 			RecordSale = function(_, runId, total, price, category)
 				table.insert(recorded, { runId = runId, total = total, price = price, category = category })
@@ -389,8 +390,20 @@ function CustomerCheck.run()
 		local soldOk, _, rushSale = Cust.Checkout(r, rc.id, true, noTip)
 		check("event: its sale is recorded with the total, price and category", soldOk and #recorded == 1 and recorded[1].runId == 7
 			and recorded[1].total == rushSale.total and recorded[1].price == rushSale.price and recorded[1].category == "Kitchen")
-		rushOn = false
+		vipType = "Collector"
 		shelve(r, "Teacup")
+		local vipCustomers, allCollectors = 0, true
+		for i = 1, 3 do
+			local vc = Cust.TrySpawn(r, 100 + i * 50, Random.new(40 + i))
+			if vc then
+				vipCustomers += 1
+				allCollectors = allCollectors and vc.typeId == "Collector"
+				Cust.Leave(r, vc.id)
+			end
+		end
+		check("event: in a VIP Rush every customer is a Collector", vipCustomers > 0 and allCollectors, vipCustomers)
+		vipType = nil
+		rushOn = false
 		local later = Cust.TrySpawn(r, 1000, Random.new(6))
 		check("event: a customer after the rush carries no run id", later ~= nil and later.eventRun == nil)
 		Cust.ChooseItem(r, later.id, Random.new(1))

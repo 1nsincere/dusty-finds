@@ -78,8 +78,9 @@ end
 
 -- Rolls ONE item for a crate: rarity from the crate's odds, then a random item of that rarity in the crate's tier,
 -- then a 2% Golden chance. `random` is optional (tests pass a seeded Random). `luck` (optional, Lucky Delivery) multiplies
--- the Rare-and-up odds (LuckyOdds). Returns itemId, golden.
-function ShipmentService.RollItem(crateId: string, random: Random?, luck: number?): (string?, boolean)
+-- the Rare-and-up odds (LuckyOdds); `goldenMult` (optional, a Shooting Stars golden charm) multiplies the Golden chance.
+-- Returns itemId, golden.
+function ShipmentService.RollItem(crateId: string, random: Random?, luck: number?, goldenMult: number?): (string?, boolean)
 	local crate = Crates[crateId]
 	if crate == nil then
 		return nil, false
@@ -138,7 +139,7 @@ function ShipmentService.RollItem(crateId: string, random: Random?, luck: number
 		return nil, false
 	end
 	local itemId = pool[r:NextInteger(1, #pool)]
-	local golden = r:NextNumber() < Economy.GoldenChance
+	local golden = r:NextNumber() < Economy.GoldenChance * (goldenMult or 1)
 	return itemId, golden
 end
 
@@ -147,8 +148,10 @@ local function addBox(player: Player, crateId: string, luck: number?): ({ string
 	local crate = Crates[crateId]
 	local boxId = HttpService:GenerateGUID(false)
 	local uids: { string } = {}
+	-- a golden charm (Shooting Stars mini event) doubles the Golden chance of every item in this one crate, then is used up
+	local goldenMult = if EventService then EventService.UseCharm(player) else 1
 	for _ = 1, crate.itemCount do
-		local itemId, golden = ShipmentService.RollItem(crateId, nil, luck)
+		local itemId, golden = ShipmentService.RollItem(crateId, nil, luck, goldenMult)
 		local uid = itemId and InventoryService.Add(player, itemId, {
 			state = "Unopened",
 			golden = golden,

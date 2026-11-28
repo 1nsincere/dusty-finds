@@ -51,6 +51,7 @@ local CLIENT_TO_SERVER = {
 	"RequestKickVisitor", -- doorbell: (visitorUserId) owner sends a guest back out of their shop
 	"RequestClaimDaily", -- daily reward: () claim today's login reward (DailyRewardService works out the day, streak and reward from saved data)
 	"RequestClaimGroupReward", -- group reward: () claim the one-time community group reward (GroupRewardService checks membership with Roblox)
+	"RequestGuessPrice", -- mini events: (amount) my guess for this Guess the Price round (EventService: integer 0..maxGuess, one per round, only while a round is open)
 }
 
 -- Server -> Client notifications

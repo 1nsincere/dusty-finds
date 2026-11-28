@@ -18,6 +18,8 @@ local Skin = require(Config:WaitForChild("UiSkin"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local Items = require(Config:WaitForChild("Items"))
+local ItemIcons = require(Config:WaitForChild("ItemIcons"))
 
 local EventBannerController = {}
 local DEBUG = true
@@ -158,13 +160,19 @@ end
 local function chipLine(def, phase: string, hot: any): string
 	local myScore = tonumber(player:GetAttribute("EventScore")) or 0
 	if def.kind == "Rush" then
+		local vip = workspace:GetAttribute("EventVip") == true
 		local hotText = if type(hot) == "string" then `{HOT_ICON[hot] or "🔥"} {hot}` else nil
 		if phase == "Warning" then
 			local empty = myEmptySlots()
 			local slotsText = if empty > 0 then `{plural(empty, "empty slot")}` else "shelves full"
+			if vip then
+				return `⭐ Collectors only: put Rare+ out · {slotsText}`
+			end
 			return if hotText then `{hotText} wanted · {slotsText}` else slotsText
 		elseif phase == "Active" then
-			local hotLine = if hotText then `{hotText} sell +{math.floor((def.hotBonus or 0) * 100 + 0.5)}%` else "Serve them fast!"
+			local hotLine = if vip then `⭐ Collectors pay +{math.floor((def.vipBonus or 0) * 100 + 0.5)}%`
+				elseif hotText then `{hotText} sell +{math.floor((def.hotBonus or 0) * 100 + 0.5)}%`
+				else "Serve them fast!"
 			return if myScore > 0 then `{hotLine} · {UiTheme.formatCash(myScore)}` else hotLine
 		end
 		return "Serve the ones inside!"
@@ -175,6 +183,18 @@ local function chipLine(def, phase: string, hot: any): string
 			return if waiting > 0 then `{plural(waiting, "item")} to restore · no customers tonight!` else "Open a box: you need dirty items!"
 		end
 		return `Your points: {myScore} · restore in peace!`
+	elseif def.kind == "Guess" then
+		if phase == "Warning" then
+			return "Guess what items sell for · from anywhere!"
+		end
+		local round = tonumber(workspace:GetAttribute("EventRound")) or 1
+		return `Round {round}/{def.rounds} · your points: {myScore}`
+	elseif def.kind == "Stars" then
+		if phase == "Warning" then
+			return "Stars will fall around town · run through them!"
+		end
+		local charmCount = tonumber(player:GetAttribute("GoldenCharms")) or 0
+		return `Stars: {myScore} · golden charms: {charmCount}`
 	elseif def.kind == "Cashier" then
 		if phase == "Warning" then
 			local empty = myEmptySlots()
@@ -238,8 +258,9 @@ local function updateBanner()
 	local endsAt = workspace:GetAttribute("EventPhaseEndsAt")
 	local left = if type(endsAt) == "number" then endsAt - workspace:GetServerTimeNow() else 0
 	local hot = workspace:GetAttribute("EventHotCategory")
-	local name = string.upper(def.name)
-	local top = if phase == "Warning" then `{def.icon} {name} IN {formatTime(left)}`
+	local vip = workspace:GetAttribute("EventVip") == true and def.vipName ~= nil
+	local name = string.upper(if vip then def.vipName else def.name)
+	local top = if phase == "Warning" then `{if vip then "⭐" else def.icon} {name} IN {formatTime(left)}`
 		elseif phase == "Active" then `{def.icon} {name}! {formatTime(left)} LEFT`
 		else `LAST ORDERS {formatTime(left)}`
 	chip.SetTexts(top, chipLine(def, phase, hot))
@@ -273,6 +294,7 @@ local function formatResult(def, score: number, count: number): string
 		elseif results.score == "points" then `{string.sub(UiTheme.formatCash(score), 2)} pts`
 		elseif results.score == "boxes" then plural(score, "box", "boxes")
 		elseif results.score == "rares" then plural(score, "Rare+ find")
+		elseif results.score == "stars" then plural(score, "star")
 		else tostring(score)
 	if results.count == "served" then
 		return `{scoreText} · {count} served`
@@ -280,6 +302,8 @@ local function formatResult(def, score: number, count: number): string
 		return `{scoreText} · {plural(count, "item")}`
 	elseif results.count == "crates" then
 		return `{scoreText} · {plural(count, "crate")}`
+	elseif results.count == "rounds" then
+		return `{scoreText} · {plural(count, "round")} won`
 	end
 	return scoreText
 end
@@ -345,6 +369,8 @@ local function showCard(results)
 				elseif kind == "LostBoxes" then "Nobody found a lost box this time.\nNext time, follow the light beams!"
 				elseif kind == "Cashier" then "Nobody served at the till this time.\nNext time, be ready at the counter!"
 				elseif kind == "Lucky" then "Nobody bought a lucky crate this time.\nNext time, head to the Warehouse!"
+				elseif kind == "Guess" then "Nobody made a guess this time.\nNext time, type a price!"
+				elseif kind == "Stars" then "Nobody caught a star this time.\nNext time, run through them!"
 				else "Nobody served a customer this time.\nNext rush, fill your shelves!",
 			TextSize = 17, TextWrapped = true, Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 150),
 		})
@@ -363,6 +389,8 @@ local function showCard(results)
 	local nothing = if kind == "Contest" then "You didn't restore anything this time."
 		elseif kind == "LostBoxes" then "You didn't find a box this time."
 		elseif kind == "Lucky" then "You didn't buy a lucky crate this time."
+		elseif kind == "Guess" then "You didn't guess this time."
+		elseif kind == "Stars" then "You didn't catch a star this time."
 		else "You didn't serve anyone this time."
 	HudKit.Label(frame, {
 		Text = if you then `You: #{you.rank} · {formatResult(def, tonumber(you.score) or 0, tonumber(you.count) or 0)}` else nothing,
@@ -388,6 +416,137 @@ local function showCard(results)
 	log("results card:", #top, "ranked")
 end
 
+-- ===== Guess the Price window =====
+-- Shows the round's item (icon, name, stars, Golden), a price box and a Guess button (RequestGuessPrice). One guess per
+-- round (the server checks); after the round it shows the answer and the closest guess. "–" hides it; the chip brings it back.
+
+local guessUi: { [string]: any } = {}
+local guessHidden = false
+local guessedRound: number? = nil
+
+local function starText(n: number): string
+	return string.rep("★", n) .. string.rep("☆", 3 - n)
+end
+
+local function sendGuess()
+	local box = guessUi.Box :: TextBox
+	local amount = tonumber(box.Text)
+	local round = tonumber(workspace:GetAttribute("EventRound"))
+	if amount == nil or round == nil or guessedRound == round or workspace:GetAttribute("EventRoundAnswer") ~= nil then
+		return
+	end
+	guessedRound = round
+	playSound("click")
+	Remotes.RequestGuessPrice:FireServer(math.floor(amount))
+	guessUi.Status.Text = `Locked in: {UiTheme.formatCash(math.floor(amount))} · wait for the answer!`
+end
+
+local function buildGuess(parent: ScreenGui)
+	local frame = panel(parent, {
+		Name = "GuessThePrice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 150), -- under the top row and the toasts (they show the round answer)
+		Size = UDim2.fromOffset(360, 176), Visible = false,
+	})
+	guessUi.Frame = frame
+	guessUi.Icon = make("ImageLabel", {
+		Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = C.walnut, BorderSizePixel = 0,
+		ScaleType = Enum.ScaleType.Fit,
+	}, frame)
+	corner(guessUi.Icon, 10)
+	guessUi.Round = HudKit.Label(frame, {
+		FontFace = Skin.FONT_TEXT, TextSize = 13, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(108, 10), Size = UDim2.new(1, -150, 0, 18),
+	})
+	guessUi.Name = HudKit.Label(frame, {
+		FontFace = Skin.FONT_TITLE, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = UDim2.fromOffset(108, 28), Size = UDim2.new(1, -120, 0, 26),
+	})
+	guessUi.Stars = HudKit.Label(frame, {
+		FontFace = Skin.FONT_TEXT, TextSize = 17, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(108, 56), Size = UDim2.new(1, -120, 0, 22),
+	})
+	local hide = make("TextButton", {
+		Text = "–", FontFace = Skin.FONT_TITLE, TextSize = 22, TextColor3 = C.cream, BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(32, 28),
+	}, frame) :: TextButton
+	hide.Activated:Connect(function()
+		guessHidden = true
+		frame.Visible = false
+	end)
+	local box = make("TextBox", {
+		Name = "Price", Text = "", PlaceholderText = "Your price, e.g. 250", ClearTextOnFocus = false,
+		FontFace = Skin.FONT_NUMBER, TextSize = 20, TextColor3 = C.ink, PlaceholderColor3 = Color3.fromRGB(140, 120, 100),
+		BackgroundColor3 = C.cream, BorderSizePixel = 0, Position = UDim2.fromOffset(12, 104), Size = UDim2.new(1, -134, 0, 38),
+	}, frame) :: TextBox
+	corner(box, 8)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		local digits = string.sub(string.gsub(box.Text, "%D", ""), 1, 7) -- whole dollars only
+		if digits ~= box.Text then
+			box.Text = digits
+		end
+	end)
+	box.FocusLost:Connect(function(enter: boolean)
+		if enter then
+			sendGuess()
+		end
+	end)
+	guessUi.Box = box
+	local go = make("TextButton", {
+		Name = "Guess", Text = "Guess!", FontFace = Skin.FONT_TITLE, TextSize = 19, TextColor3 = C.ink, AutoButtonColor = true,
+		BackgroundColor3 = C.gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104),
+		Size = UDim2.fromOffset(110, 38),
+	}, frame) :: TextButton
+	corner(go, 8)
+	go.Activated:Connect(sendGuess)
+	guessUi.Go = go
+	guessUi.Status = HudKit.Label(frame, {
+		FontFace = Skin.FONT_TEXT, TextSize = 15, TextWrapped = true,
+		Position = UDim2.fromOffset(12, 146), Size = UDim2.new(1, -24, 0, 24),
+	})
+end
+
+local function updateGuess(def)
+	local frame = guessUi.Frame
+	if frame == nil then
+		return
+	end
+	local itemId = workspace:GetAttribute("EventRoundItem")
+	local active = def ~= nil and def.kind == "Guess" and workspace:GetAttribute("EventPhase") == "Active" and type(itemId) == "string"
+	if not active then
+		frame.Visible = false
+		guessHidden = false
+		return
+	end
+	frame.Visible = not guessHidden
+	local round = tonumber(workspace:GetAttribute("EventRound")) or 1
+	local endsAt = tonumber(workspace:GetAttribute("EventRoundEndsAt")) or 0
+	local left = endsAt - workspace:GetServerTimeNow()
+	local answer = workspace:GetAttribute("EventRoundAnswer")
+	local item = Items[itemId]
+	local golden = workspace:GetAttribute("EventRoundGolden") == true
+	guessUi.Icon.Image = ItemIcons[itemId] or ItemIcons.Unknown or ""
+	guessUi.Name.Text = (if golden then "✨ Golden " else "") .. (if item then item.name else itemId)
+	guessUi.Stars.Text = `{starText(tonumber(workspace:GetAttribute("EventRoundStars")) or 1)}  · restored`
+	if answer ~= nil then
+		guessUi.Round.Text = `ROUND {round}/{def.rounds} · ANSWER`
+		local winner = workspace:GetAttribute("EventRoundWinner")
+		guessUi.Status.Text = `It was {UiTheme.formatCash(tonumber(answer) or 0)}!` .. (if type(winner) == "string" then ` Closest: {winner}` else " Nobody guessed.")
+		guessUi.Go.Visible = false
+		guessUi.Box.Visible = false
+	else
+		guessUi.Round.Text = `ROUND {round}/{def.rounds} · {formatTime(left)} TO GUESS`
+		local guessed = guessedRound == round
+		guessUi.Go.Visible = not guessed
+		guessUi.Box.Visible = not guessed
+		if not guessed then
+			guessUi.Status.Text = "How much does it sell for?"
+			if guessUi.lastRound ~= round then
+				guessUi.Box.Text = "" -- a fresh box for every round
+			end
+		end
+	end
+	guessUi.lastRound = round
+end
+
 -- ===== Lifecycle =====
 
 function EventBannerController.Init(controllers)
@@ -411,25 +570,46 @@ function EventBannerController.Start()
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
-	for _, name in { "EventPhase", "EventId", "EventPhaseEndsAt", "EventHotCategory", "RobberNightUntil" } do
-		workspace:GetAttributeChangedSignal(name):Connect(updateBanner)
+	buildGuess(screen)
+	-- the chip, then the Guess the Price window (it needs the current event's config)
+	local function refresh()
+		updateBanner()
+		local eventId = workspace:GetAttribute("EventId")
+		updateGuess(if type(eventId) == "string" then Events.List[eventId] else nil)
+	end
+	for _, name in {
+		"EventPhase", "EventId", "EventPhaseEndsAt", "EventHotCategory", "RobberNightUntil", "EventVip",
+		"EventRound", "EventRoundItem", "EventRoundAnswer",
+	} do
+		workspace:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	task.spawn(function()
 		buildChip() -- waits for the HUD's top row (HudLayoutController builds it)
-		updateBanner()
+		refresh()
+		-- Guess the Price: tapping the chip brings the hidden window back
+		if chip then
+			chip.Frame.Activated:Connect(function()
+				local eventId = workspace:GetAttribute("EventId")
+				local def = type(eventId) == "string" and Events.List[eventId] or nil
+				if def and def.kind == "Guess" and workspace:GetAttribute("EventPhase") == "Active" then
+					guessHidden = false
+					refresh()
+				end
+			end)
+		end
 	end)
-	-- the countdown: once a second is enough (and nothing runs when there is no event)
+	-- the countdown: twice a second is enough (and nothing runs when there is no event)
 	task.spawn(function()
 		while true do
 			if workspace:GetAttribute("EventPhase") ~= nil then
-				updateBanner()
+				refresh()
 			else
 				updateRobberChip() -- it hides itself when its time is up
 			end
 			task.wait(0.5)
 		end
 	end)
-	updateBanner()
+	refresh()
 	Remotes.EventEnded.OnClientEvent:Connect(showCard)
 	log("ready")
 end

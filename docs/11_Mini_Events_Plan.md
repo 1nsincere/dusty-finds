@@ -190,7 +190,7 @@ your shelves. Boxes nobody grabbed vanish when the event ends.
 
 Not touched: CustomerService, CashierService, ShipmentService (only calls GrantCrate), town art, saved data (nothing new is saved).
 
-## 5c. Batch 3: 4 events, 2 variants, robber heads-up (batch A BUILT 2026-11-29; batch B planned. Sean: Shooting Stars prize = golden charm; robber = night-wide heads-up only)
+## 5c. Batch 3: 4 events, 2 variants, robber heads-up (batch A and B BUILT 2026-11-29. Sean: Shooting Stars prize = golden charm; robber = night-wide heads-up only)
 
 With these the rotation has **7 events**: day = Rush Hour, Lost Boxes, Cashier Challenge, Lucky Delivery; night (non-robber
 nights only) = Restoration Contest, Guess the Price, Shooting Stars. Still one event per in-game day.
