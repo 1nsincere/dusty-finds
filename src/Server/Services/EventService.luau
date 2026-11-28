@@ -596,12 +596,24 @@ local function finish()
 		table.insert(top, { userId = row.userId, name = row.name, score = row.score, count = row.count })
 	end
 	lastResults = { top = top, ranked = ranked }
+	-- XP prizes (Sean, Ace OK 2026-11-29): Economy.EventXp for the Top 3, EventXpTakingPart for everyone else who scored
+	local xpFor: { [number]: number } = {}
+	for rank, row in ranked do
+		xpFor[row.userId] = Economy.EventXp[rank] or Economy.EventXpTakingPart or 0
+	end
+	lastResults.xp = xpFor
 	for _, player in (if quiet then {} else Players:GetPlayers()) do
 		local you = nil
 		for rank, row in ranked do
 			if row.userId == player.UserId then
-				you = { rank = rank, score = row.score, count = row.count }
+				you = { rank = rank, score = row.score, count = row.count, xp = xpFor[row.userId] }
 				break
+			end
+		end
+		if you and you.xp > 0 and EconomyService.AddXp then
+			local okXp, err = pcall(EconomyService.AddXp, player, you.xp)
+			if not okXp then
+				log.warn("event XP failed:", tostring(err))
 			end
 		end
 		player:SetAttribute("EventScore", nil)

@@ -184,21 +184,26 @@ local function syncTitle(player: Player)
 	local title = player:GetAttribute("DF_Title")
 	local vip = player:GetAttribute("DF_VIP") == true
 	local oneOfOne = player:GetAttribute("DF_OneOfOne") == true
-	-- group members (GroupRewardService, DF_Insider) wear "Shop Insider" when they have no VIP / pass title (Sean, 2026-11-28)
-	local insider = player:GetAttribute("DF_Insider") == true
+	-- the title the player picked in the Titles window (ProgressionService: DF_LevelTitle, a Restorer title or "Shop Insider";
+	-- Sean, 2026-11-29) shows when they have no One of One / VIP / pass title. It replaces the old Insider-only fallback.
+	local levelTitle = player:GetAttribute("DF_LevelTitle")
+	local levelId = player:GetAttribute("DF_LevelTitleId")
 	local hasTitle = type(title) == "string" and title ~= ""
-	local insiderOnly = insider and not hasTitle and not vip and not oneOfOne
+	local hasLevel = type(levelTitle) == "string" and levelTitle ~= ""
+	local levelOnly = hasLevel and not hasTitle and not vip and not oneOfOne
 	local existing = head:FindFirstChild("FlairTitle")
-	if not hasTitle and not vip and not oneOfOne and not insider then
+	if not hasTitle and not vip and not oneOfOne and not hasLevel then
 		if existing then
 			existing:Destroy()
 		end
 		return
 	end
 	local text = if oneOfOne then "◆ ONE OF ONE ◆"
-		elseif insiderOnly then "🏷️ " .. GroupReward.Title
+		elseif levelOnly then levelTitle
 		else (if vip then "★ " else "") .. (if hasTitle then title else "VIP")
-	local textColor = if oneOfOne then ONE_OF_ONE.ink elseif insiderOnly then GroupReward.TitleColor else Color3.fromRGB(255, 214, 120)
+	local textColor = if oneOfOne then ONE_OF_ONE.ink
+		elseif levelOnly then (if levelId == "Insider" then GroupReward.TitleColor else Color3.fromRGB(255, 241, 214))
+		else Color3.fromRGB(255, 214, 120)
 	if existing then
 		local label = existing:FindFirstChild("Label")
 		if label and label:IsA("TextLabel") then
@@ -509,7 +514,7 @@ function FlairController.Start()
 				syncPet(player)
 			end)
 		end
-		for _, name in { "DF_Title", "DF_VIP", "DF_OneOfOne", "DF_Insider" } do
+		for _, name in { "DF_Title", "DF_VIP", "DF_OneOfOne", "DF_Insider", "DF_LevelTitle", "DF_LevelTitleId" } do
 			player:GetAttributeChangedSignal(name):Connect(function()
 				syncTitle(player)
 			end)

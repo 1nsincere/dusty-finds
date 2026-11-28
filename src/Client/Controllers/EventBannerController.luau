@@ -393,7 +393,7 @@ local function showCard(results)
 		elseif kind == "Stars" then "You didn't catch a star this time."
 		else "You didn't serve anyone this time."
 	HudKit.Label(frame, {
-		Text = if you then `You: #{you.rank} · {formatResult(def, tonumber(you.score) or 0, tonumber(you.count) or 0)}` else nothing,
+		Text = if you then `You: #{you.rank} · {formatResult(def, tonumber(you.score) or 0, tonumber(you.count) or 0)}` .. (if (tonumber(you.xp) or 0) > 0 then " · +" .. tostring(you.xp) .. " XP" else "") else nothing,
 		FontFace = Skin.FONT_TEXT, TextSize = 17, TextColor3 = if you then C.good else C.textDim,
 		Position = UDim2.fromOffset(0, 238), Size = UDim2.new(1, 0, 0, 24),
 	})

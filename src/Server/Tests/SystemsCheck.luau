@@ -349,7 +349,8 @@ function SystemsCheck.run()
 		check("Upgrade: Brush L2 at level 5 costs $1500", Upgrade.BuyUpgrade(u, "CleaningBrush") and cash(u) == 100000 - 150 - 1500)
 		fakeDS.Set(u, "level", 10)
 		Upgrade.BuyUpgrade(u, "CleaningBrush")
-		check("Upgrade: Brush L4 does not exist (maxed)", select(2, Upgrade.BuyUpgrade(u, "CleaningBrush")) == "maxed")
+		-- Brush got levels 4-5 on 2026-11-29 (Sean, Ace OK): L4 needs player level 22
+		check("Upgrade: Brush L4 needs player level 22", select(2, Upgrade.BuyUpgrade(u, "CleaningBrush")) == "level")
 		check("Upgrade: Fish Tank refused without the Back Room (even at level 10)", select(2, Upgrade.BuyUpgrade(u, "FishTank")) == "requires" and fakeDS.GetValue(u, "upgrades.FishTank") == nil)
 		check("Upgrade: Fountain refused without the Showroom", select(2, Upgrade.BuyUpgrade(u, "Fountain")) == "requires")
 		-- Display Shelves 4-5 are the upstairs shelves (2026-11-28): level 4 needs the Showroom (levelRequires), not just player level 11

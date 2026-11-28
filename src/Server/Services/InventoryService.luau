@@ -303,6 +303,11 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	local sold = DataService.GetValue(player, "stats.sold") or 0
 	DataService.Set(player, "stats.sold", sold + 1)
 	Analytics.Step(player, Analytics.STEP.FirstSale)
+	-- selling also gives a little XP (Sean, Ace OK 2026-11-29): Economy.SaleXpFraction of what restoring it gave
+	local saleXp = Formulas.saleXp(item.itemId)
+	if saleXp > 0 and EconomyService.AddXp then
+		EconomyService.AddXp(player, saleXp)
+	end
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end

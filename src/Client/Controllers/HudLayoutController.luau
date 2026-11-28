@@ -74,6 +74,8 @@ local CELLS = {
 	-- is free: Edit Mode (turned off) can go there if it comes back.
 	Daily = { slot = Vector2.new(1, 1), label = "Daily", art = "Crate", color = Color3.fromRGB(255, 92, 140) },
 	Group = { slot = Vector2.new(2, 0), label = "Group", art = "Visit", color = Color3.fromRGB(145, 104, 255) },
+	-- HUD.LeftButtons.Titles is made by TitlesController (Sean, 2026-11-29): Restorer titles + milestone boxes
+	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }

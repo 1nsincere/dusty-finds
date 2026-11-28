@@ -53,6 +53,7 @@ local ORDER = {
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
 	"DailyRewardController", -- Sean: Daily reward Menu cell + red dot + 7-day window (RequestClaimDaily); before HudLayoutController, which places the cell
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
+	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
 	"StorageShelfController", -- Sean: draws unrestored items on every shop's storage room shelves (StorageShelfService)

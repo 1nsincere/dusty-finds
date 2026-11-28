@@ -258,6 +258,7 @@ local ALL_CHECKS = {
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
 	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
 	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
+	{ "ProgressionCheck", function() return script.Parent.Parent.Tests:FindFirstChild("ProgressionCheck") end }, -- Dev 3: titles, milestone boxes, XP road, tool levels 4-5
 	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
 	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },

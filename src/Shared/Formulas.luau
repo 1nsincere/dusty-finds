@@ -7,6 +7,7 @@
 local Config = script.Parent:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Items = require(Config:WaitForChild("Items"))
+local Rarities = require(Config:WaitForChild("Rarities"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 
@@ -90,14 +91,32 @@ function Formulas.qualityStars(averageScore: number, toolBonus: number?): number
 	return 1
 end
 
--- XP needed to go from `level` to level + 1: round(XpBase x level^XpExponent).
+-- XP needed to go from `level` to level + 1: round(XpBase x level^XpExponent) below Economy.XpLinearFrom; from there each
+-- level costs XpLinearStep more than the one before (2026-11-29: a gentler road to level 50).
 -- Level below 1 or missing counts as 1. At or above MaxLevel nothing is needed or possible: returns math.huge.
 function Formulas.xpToNext(level: number): number
 	local lv = math.max(1, math.floor(cleanNumber(level, 1)))
 	if lv >= Economy.MaxLevel then
 		return math.huge
 	end
+	local from = Economy.XpLinearFrom
+	if from and lv >= from then
+		local last = round(Economy.XpBase * (from - 1) ^ Economy.XpExponent) -- the last curve level (14)
+		return last + (lv - from + 1) * (Economy.XpLinearStep or 0)
+	end
 	return round(Economy.XpBase * lv ^ Economy.XpExponent)
+end
+
+-- XP for selling a restored item (2026-11-29): Economy.SaleXpFraction of the XP restoring it gave (tier 2 counts double),
+-- at least 1. 0 for an unknown item.
+function Formulas.saleXp(itemId: string): number
+	local def = Items[itemId]
+	local rarity = def and Rarities[def.rarity]
+	if rarity == nil then
+		return 0
+	end
+	local restoreXp = rarity.xpPerRestore * (if def.tier == 2 then Economy.Tier2XpMult else 1)
+	return math.max(1, math.floor(restoreXp * (Economy.SaleXpFraction or 0) + 0.5))
 end
 
 -- Shop rating stars (1-5) from rating points (decor + expansions + exhibits).

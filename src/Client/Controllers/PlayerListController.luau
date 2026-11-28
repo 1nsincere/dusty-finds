@@ -164,6 +164,11 @@ local function addRow(p: Player, order: number)
 	if p:GetAttribute("DF_Insider") == true then -- community group member (GroupRewardService)
 		badge(tags, "🏷️ INSIDER", Color3.fromRGB(255, 150, 190), 2)
 	end
+	-- the Restorer title they chose to wear (ProgressionService, Sean 2026-11-29); Insider already has its own badge
+	local worn = p:GetAttribute("DF_LevelTitle")
+	if type(worn) == "string" and worn ~= "" and p:GetAttribute("DF_LevelTitleId") ~= "Insider" then
+		badge(tags, "🏅 " .. string.upper(worn), Color3.fromRGB(255, 214, 120), 2)
+	end
 	if p.MembershipType == Enum.MembershipType.Premium then
 		badge(tags, "✦ PREMIUM", Color3.fromRGB(63, 220, 200), 3)
 	end
@@ -290,7 +295,7 @@ function PlayerListController.Init(controllers)
 end
 
 local function watch(p: Player)
-	for _, attr in { "DF_Level", "DF_Rating", "DF_OneOfOne", "DF_Insider" } do
+	for _, attr in { "DF_Level", "DF_Rating", "DF_OneOfOne", "DF_Insider", "DF_LevelTitle" } do
 		p:GetAttributeChangedSignal(attr):Connect(function()
 			if gui and gui.Enabled then
 				refresh()
@@ -314,6 +319,15 @@ function PlayerListController.Start()
 	end)
 	build()
 	refresh()
+	-- the title menu (MainMenuController) switches the list off and back on: changes that came in meanwhile (DF_Insider,
+	-- DF_LevelTitle...) were skipped, so redraw whenever it comes back (Sean, 2026-11-29)
+	if gui then
+		gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if gui and gui.Enabled then
+				refresh()
+			end
+		end)
+	end
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end

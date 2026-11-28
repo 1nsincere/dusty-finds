@@ -87,8 +87,12 @@ function FormulasCheck.run()
 	expectEqual("xpToNext level 5", xp(5), 525) -- 40 x 13.1326
 	expectEqual("xpToNext level 10", xp(10), 1592) -- 40 x 39.8107
 	expectEqual("xpToNext level 14", xp(14), 2728)
-	expectEqual("xpToNext level 15 (cap) is infinite", xp(15), math.huge)
-	expectEqual("xpToNext level 16 (above cap) is infinite", xp(16), math.huge)
+	-- from level 15 (2026-11-29): each level costs XpLinearStep (220) more than the one before; the cap is 50
+	expectEqual("xpToNext level 15 = 2728 + 220", xp(15), 2948)
+	expectEqual("xpToNext level 16 = 2728 + 440", xp(16), 3168)
+	expectEqual("xpToNext level 49 = 2728 + 35 x 220", xp(49), 10428)
+	expectEqual("xpToNext level 50 (cap) is infinite", xp(50), math.huge)
+	expectEqual("xpToNext level 60 (above cap) is infinite", xp(60), math.huge)
 	expectEqual("xpToNext level 0 counts as level 1", xp(0), 40)
 	expectEqual("xpToNext negative level counts as level 1", xp(-4), 40)
 	expectEqual("xpToNext missing level counts as level 1", xp(nil :: any), 40)
@@ -105,6 +109,11 @@ function FormulasCheck.run()
 	expectEqual("cumulative XP to reach level 5 (doc says ~760)", cumulative(5), 761)
 	expectEqual("cumulative XP to reach level 10 (doc says ~5,350)", cumulative(10), 5348)
 	expectEqual("cumulative XP to reach level 15 (doc says ~16,100)", cumulative(15), 16078)
+	expectEqual("cumulative XP to reach level 50 (doc says ~250,000)", cumulative(50), 16078 + 35 * 2728 + 220 * 630) -- 250,158
+
+	-- ===== saleXp(itemId) = 20% of the restore XP (tier 2 doubles), at least 1 =====
+	expectEqual("saleXp of a Common tier 1 item (10 XP restore) is 2", Formulas.saleXp("RubberDuck"), 2)
+	expectEqual("saleXp of an unknown item is 0", Formulas.saleXp("Nope"), 0)
 
 	-- ===== ratingStars(points): 1 star 0, 2 stars 8, 3 stars 20, 4 stars 40, 5 stars 65 =====
 	expectEqual("ratingStars 0 points", rating(0), 1)

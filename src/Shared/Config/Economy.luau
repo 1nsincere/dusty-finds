@@ -106,8 +106,17 @@ local Economy = {
 
 	-- §7 XP and levels
 	MaxLevel = 50, -- was 15 (2026-11-20)
-	XpBase = 40, -- XP from level L to L+1 = round(XpBase x L^XpExponent)
+	XpBase = 40, -- XP from level L to L+1 = round(XpBase x L^XpExponent) up to level XpLinearFrom - 1
 	XpExponent = 1.6,
+	-- From level 15 on (Sean, Ace OK 2026-11-29) each level costs XpLinearStep more than the one before, instead of the steep
+	-- curve: level 50 needs ~250,000 XP in total (was ~392,000). Levels 1-14 are unchanged.
+	XpLinearFrom = 15,
+	XpLinearStep = 220,
+	-- Extra XP sources (Sean, Ace OK 2026-11-29): selling an item gives this share of the XP its restore gave (min 1);
+	-- a mini event's Top 3 and everyone else who scored get these.
+	SaleXpFraction = 0.2,
+	EventXp = { 200, 120, 60 }, -- 1st, 2nd, 3rd
+	EventXpTakingPart = 20,
 	LevelUpRewardPerLevel = 50, -- cash = 50 x new level
 
 	-- §7 Likes (docs/02 §7, docs/01 E). 1 like per shop per visitor per UTC day; the owner's cash is capped per day.

@@ -49,6 +49,8 @@ export type PlayerData = {
 	skins: { owned: { [string]: boolean }, shelf: string, pedestal: string }, -- "" = classic look (SkinService)
 	daily: { lastDay: number, streak: number }, -- daily login rewards (Shared.Daily): last claim's UTC day number, 1..7 (0 = never)
 	groupRewardClaimed: boolean, -- community group reward taken (GroupRewardService); once per account
+	titleChoice: string, -- the Restorer title worn (Config/Titles id; "" = Auto: the newest one)
+	milestonesClaimed: { [string]: boolean }, -- milestone boxes taken: { ["20"] = true } (ProgressionService)
 }
 
 -- §10.1: one step of an item's restoration recipe

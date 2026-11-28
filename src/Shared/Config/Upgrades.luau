@@ -8,31 +8,33 @@ local Upgrades = {
 	-- ===== Tools =====
 	CleaningBrush = {
 		id = "CleaningBrush", name = "Cleaning Brush", tab = "Tools",
-		maxLevel = 3,
-		costs = { 150, 1500, 8000 },
-		requiredLevel = { 1, 5, 10 },
-		effect = { wipeSpeedMult = { 1.25, 1.5, 1.75 }, scrapeSpeedMult = { 1.25, 1.5, 1.75 } }, -- "Wipe/Scrape +25% per level"
+		-- levels 4-5 (Sean, Ace OK 2026-11-29): late-game steps, deliberately small (+15%, +10%) and dear; the server's minimum
+		-- step time (Economy.MinStepSeconds) still applies, so small items stop getting faster at some point
+		maxLevel = 5,
+		costs = { 150, 1500, 8000, 30000, 75000 },
+		requiredLevel = { 1, 5, 10, 22, 35 },
+		effect = { wipeSpeedMult = { 1.25, 1.5, 1.75, 1.9, 2.0 }, scrapeSpeedMult = { 1.25, 1.5, 1.75, 1.9, 2.0 } }, -- "Wipe/Scrape +25% per level"
 		description = "Scrub %d%% faster",
 	},
 	-- Repair Toolkit REMOVED 2026-11-28 (Sean): its L1/L2 effects were never built (every player already gets the repair hints)
 	-- and only L3's +5 quality worked. Owners are refunded on join (UpgradeService.RefundRemovedUpgrades, Economy.RemovedUpgradeRefunds).
 	TesterKit = {
 		id = "TesterKit", name = "Tester Kit", tab = "Tools",
-		maxLevel = 3,
-		costs = { 300, 2200, 8000 },
-		requiredLevel = { 3, 6, 10 },
+		maxLevel = 5, -- levels 4-5: Sean, Ace OK 2026-11-29 (small, dear late-game steps)
+		costs = { 300, 2200, 8000, 25000, 60000 },
+		requiredLevel = { 3, 6, 10, 25, 38 },
 		-- the Test step's green zone gets this much wider (fraction of the meter) per level; yellow follows it. Client-side, like the
 		-- other step scores (Minigames/Test.luau, RestorationMoreMinigamesController)
 		-- L3 also +5 quality: it takes over the removed Repair Toolkit's bonus, so Polisher L3 + Tester Kit L3 still reach the +10 cap
-		effect = { testGreenBonus = { 0.04, 0.08, 0.12 }, qualityBonus = { 0, 0, 5 } },
+		effect = { testGreenBonus = { 0.04, 0.08, 0.12, 0.14, 0.16 }, qualityBonus = { 0, 0, 5, 5, 5 } }, -- quality stays +5 (cap +10)
 		description = "Wider green zone when testing items",
 	},
 	Polisher = {
 		id = "Polisher", name = "Polisher", tab = "Tools",
-		maxLevel = 3,
-		costs = { 200, 1800, 8500 },
-		requiredLevel = { 2, 5, 10 },
-		effect = { polishSpeedMult = { 1.3, 1.6, 1.9 }, qualityBonus = { 0, 0, 5 } }, -- "+30% speed"; L3 +5 quality
+		maxLevel = 5, -- levels 4-5: Sean, Ace OK 2026-11-29 (small, dear late-game steps)
+		costs = { 200, 1800, 8500, 30000, 75000 },
+		requiredLevel = { 2, 5, 10, 22, 35 },
+		effect = { polishSpeedMult = { 1.3, 1.6, 1.9, 2.05, 2.2 }, qualityBonus = { 0, 0, 5, 5, 5 } }, -- "+30% speed"; L3+ +5 quality
 		description = "Polish %d%% faster",
 	},
 

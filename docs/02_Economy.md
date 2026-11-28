@@ -188,9 +188,10 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 ---
 
 ## 7. XP and levels
-- XP to go from level *L* to *L+1* = **round(40 × L^1.6)**. Cumulative: Lv 5 ≈ 760 XP · Lv 10 ≈ 5,350 · Lv 15 ≈ 16,100.
+- XP to go from level *L* to *L+1* = **round(40 × L^1.6)** for levels 1-14. **From level 15 (2026-11-29, Sean, Ace OK):** each level costs **220 XP more** than the one before (`Economy.XpLinearFrom`, `XpLinearStep`; Lv 14→15 = 2,948, Lv 49→50 = 10,428). Cumulative: Lv 5 ≈ 760 · Lv 10 ≈ 5,350 · Lv 15 ≈ 16,100 · Lv 20 ≈ 33,000 · Lv 30 ≈ 83,400 · Lv 40 ≈ 155,800 · **Lv 50 ≈ 250,200** (was ≈ 392,000 on the steep curve).
+- **XP sources:** restoring (by rarity, tier 2 ×2), **selling** an item = 20% of the XP its restore gave (`Economy.SaleXpFraction`, min 1), **mini events**: 1st 200 · 2nd 120 · 3rd 60 · anyone else who scored 20 (`Economy.EventXp`, `EventXpTakingPart`).
 - **Level-up reward:** $50 × new level, plus unlock popups ("Flea Market crates unlocked!").
-- **MVP level cap: 15** (raised with each content update).
+- **Level cap: 50** (`Economy.MaxLevel`; raised from 15 on 2026-11-20, this doc caught up 2026-11-29).
 - **Likes (social, docs/01 E):** an owner gets **$25 per like**, cash for at most **10 likes per UTC day** (more likes still count, no cash). A visitor can like each shop once per UTC day. Config: `Economy.LikeReward`, `Economy.LikeRewardMaxPerDay`.
 
 | Level | Unlock |
@@ -200,8 +201,41 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 | 4 | Back Room |
 | 5 | **Flea Market Crate**, Brush 2, Polisher 2 |
 | 10 | **Showroom** (second floor), Brush 3, Polisher 3 |
-| 12 | Sign 3 (Antique Dealer crate in Update 1) |
-| 15 | Cap: "Master Restorer" title |
+| 10 | Antique Dealer Crate |
+| 12 | Sign 3 |
+| 13 | Estate Sale Crate |
+| 14 | Display Shelves 5 |
+| 16 | Storage Racks 5 |
+| 22 | Brush 4, Polisher 4 |
+| 25 | Tester Kit 4 |
+| 35 | Brush 5, Polisher 5 |
+| 38 | Tester Kit 5 |
+
+### 7b. Restorer titles and milestone boxes (2026-11-29, Sean, team OK; `Config/Titles`)
+Titles unlock by level; the player picks which owned title to wear in the **Titles** window (Menu), saved as `titleChoice` ("" = Auto: the newest one; group members' Auto stays "Shop Insider"). Milestone boxes are claimed in the same window and need room at the delivery spot (saved in `milestonesClaimed`).
+
+| Level | Title | Milestone box |
+|---|---|---|
+| 1 | Novice Cleaner | |
+| 5 | Apprentice | |
+| 10 | Tinkerer | |
+| 15 | Restorer | |
+| 20 | Journeyman | Flea Market Crate |
+| 25 | Craftsman | Antique Dealer Crate |
+| 30 | Expert Restorer | Antique Dealer Crate |
+| 35 | Master Restorer | Estate Sale Crate |
+| 40 | Grand Curator | Estate Sale Crate |
+| 45 | Legendary Curator | Estate Sale Crate |
+| 50 | Living Legend | Estate Sale Crate + Time Capsule |
+
+### 7c. Tool levels 4-5 (2026-11-29, Sean, Ace OK): small, dear late-game steps
+| Tool | L4 | L5 |
+|---|---|---|
+| Cleaning Brush (wipe / scrape speed) | ×1.9 · $30,000 · Lv 22 | ×2.0 · $75,000 · Lv 35 |
+| Polisher (polish speed) | ×2.05 · $30,000 · Lv 22 | ×2.2 · $75,000 · Lv 35 |
+| Tester Kit (green zone) | +14% · $25,000 · Lv 25 | +16% · $60,000 · Lv 38 |
+
+Quality bonus stays at most +10 (Polisher L3+ +5, Tester Kit L3+ +5). The server's minimum step time (`Economy.MinStepSeconds`) still applies, so small items stop getting faster once a step hits it.
 
 ---
 
