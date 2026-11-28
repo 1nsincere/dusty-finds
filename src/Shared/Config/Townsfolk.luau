@@ -11,13 +11,36 @@
 -- Walkers are spread over the routes in order, so phones / "Reduce effects" (CountReduced) keep the first, street routes.
 
 local Townsfolk = {
-	Count = 36, -- walkers in total (all routes), on PC (was 22 before the plaza and canal routes)
-	CountReduced = 10, -- with Settings "Reduce effects" on, or on a phone / tablet
+	Count = 30, -- walkers in total (all routes), on PC (was 36, then 22 before the plaza and canal routes: Ace asked for a little fewer, 2026-11-27)
+	CountReduced = 8, -- with Settings "Reduce effects" on, or on a phone / tablet
 	WalkSpeed = { 4.5, 6.5 }, -- studs per second, random per walker
 	PauseChance = 0.25, -- chance to stop for a moment at a corner (look around, chat)
 	PauseSeconds = { 1.5, 4 },
 	AnimateWithin = 160, -- studs from the camera: closer walkers animate every frame, further ones update rarely
 	HideBeyond = 420, -- studs from the camera: further walkers are hidden (parented out)
+	-- WP5 (docs/13): walkers follow Shared/TownGraph, a graph built from these routes (shared corners = junctions).
+	GraphLegs = { 10, 400 }, -- a graph walk stops after this many legs or this many studs, then walks back
+	-- Routes not used as graph edges (they keep their old there-and-back line). Dwayne's scan flagged 4, 5, 7, 9, 18, 27, 29,
+	-- 30, 31; a raycast re-check in Studio on 2026-11-27 (ground within 1.2 studs every 2 studs, nothing solid at knee and
+	-- chest height) passed all but route 4, which has one sample at (30,-158) where a ray hit something at y 14.4 (overhead?).
+	-- Numbers are positions in Routes below.
+	GraphExcluded = { 4 },
+	-- Short extra walking lines that are ONLY graph edges (no walker starts on them): they reach town points (carts, benches) that no scanned
+	-- route passes near. Each starts on a corner that already exists. Raycast-checked in Studio 2026-11-27 (ground within 1.2 studs every
+	-- 2 studs, nothing solid at knee, chest and shoulder height). Taho and HaloHalo carts on the upper plaza; ParkBench1 in the park.
+	-- Walkers that are GUARANTEED a given route (route number = number of walkers), so a route past the Count still gets people:
+	-- the entrance corridor (route 35) must have walkers, they are the ones who walk into Sulit Mart and Kainan ni Bida.
+	Reserved = { [35] = 2 },
+	Spurs = {
+		"-130,18.0,62;-138,18.1,29",
+		"-130,18.1,-58;-138,18.1,-29",
+		"-218,8.5,280;-204,9.2,272",
+		-- INTO the stores (WP7, raycast-checked): Sulit Mart and Kainan ni Bida off the corridor, the Sari-sari store by its door, the Panaderia from its west side
+		"-80,0.8,-314;-112,0.8,-314",
+		"-80,0.8,-314;-50,0.8,-314",
+		"-34,8.5,-280;-34,8.5,-268;-43,8.7,-268",
+		"-130,8.8,-232;-117,8.8,-234",
+	},
 	-- Looks: models in ReplicatedStorage.Assets.Townsfolk (any R15 model with a Humanoid). Missing folder = no walkers.
 
 	Routes = {
@@ -35,11 +58,12 @@ local Townsfolk = {
 		"38,8.5,88;38,8.5,112;-26,8.5,112;-26,8.5,64;38,8.5,64;38,8.5,80;14,8.5,80;14,8.5,72;-18,8.5,72;-18,8.5,104;30,8.5,104;30,8.5,88;-10,8.5,88;-10,8.5,80;6,8.5,80",
 		"94,8.5,-280;-34,8.5,-280;-34,8.5,-256",
 		"-178,8.5,200;-210,8.5,200;-210,8.5,224;-234,8.5,224;-234,8.5,192;-250,8.5,192;-250,8.5,80;-106,8.5,80",
+		-- 2026-11-27: routes 17 and 18 had a leg straight THROUGH the Fishball and Pandesal carts; each now detours round the cart (raycast-checked).
 		-- upper plaza (y ~18)
-		"-26,18.0,-58;-106,18.3,6;-26,18.2,-10",
-		"-26,18.0,-58;-122,18.1,22;-34,18.2,-26",
-		"-130,18.1,-58;-10,18.2,30;-10,18.2,22",
-		"-130,18.0,62;-2,18.0,6;-2,18.0,22",
+		"-26.00,18.000,-58.00;-28.00,18.000,-58.00;-26.00,18.150,-48.00;-26,18.2,-10",
+		"-26.00,18.000,-58.00;-28.00,18.000,-58.00;-34.00,18.150,-52.00;-34,18.2,-26",
+		"-130,18.1,-58;-114,18.15,-52;-92,18.15,-52;-76.00,18.150,-54.00;-52.00,18.150,-46.00;-40.00,18.150,-34.00;-8.00,18.150,12.00;-10,18.2,22",
+		"-130.00,18.000,62.00;-112,18.1,54;-96,18.1,54;-38.00,18.150,48.00;-4.00,18.000,22.00",
 		-- Warehouse square (sunken, y ~4)
 		"-108,4.0,296;-28,4.0,280",
 		"8,4.1,192;0,4.0,228",
@@ -58,6 +82,8 @@ local Townsfolk = {
 		"4,4.4,-184;-4,4.0,-216;-8,4.0,-220;-16,4.0,-220;-52,4.0,-200;-56,4.4,-200",
 		"8,4.8,-68;4,4.0,-112;4,4.0,-164;8,4.4,-164",
 		"-108,4.4,300;8,4.4,300",
+		-- entrance corridor between Sulit Mart and Kainan ni Bida (entrance level, y 0.8): a walker route so people walk in and out of both (2026-11-27)
+		"-80,0.8,-286;-80,0.8,-314;-80,0.8,-330",
 	},
 }
 

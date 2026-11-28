@@ -237,6 +237,54 @@ COMMANDS.maxupgrades = { usage = "/maxupgrades <who>", run = function(admin, a)
 	tell(admin, string.format("Max upgrades for %d player(s)", n))
 end }
 
+-- WP8 testing: /robber [who] [night|day]  (who = me | a name | all; sends a test robber to THEIR shop, stocks their shelves if empty)
+-- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
+-- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
+COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)
+	local who, mode = a[1], string.lower(a[2] or "")
+	if who and (string.lower(who) == "night" or string.lower(who) == "day") then
+		who, mode = "me", string.lower(who) -- "/robber night" = for me, at night
+	end
+	if mode == "day" then
+		workspace:SetAttribute("PHHourOverride", nil)
+		return tell(admin, "Clock back to normal.")
+	end
+	if mode == "night" then
+		workspace:SetAttribute("PHHourOverride", 20)
+		tell(admin, "It's 8 PM now: shops are closed. Type /robber day to undo.")
+	end
+	local sent = 0
+	local n = each(admin, who, function(p)
+		local out = 0
+		for _, item in S.DataService.GetValue(p, "inventory") or {} do
+			if item.state == "Displayed" or item.state == "Exhibited" then
+				out += 1
+			end
+		end
+		if out < 2 then
+			local ids = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" }
+			for i, itemId in ids do
+				local uid = S.InventoryService.Add(p, itemId, { state = "Restored" })
+				if uid then
+					S.InventoryService.Update(p, uid, { stars = 3 })
+					if i <= 3 then S.DisplayService.PlaceDisplay(p, uid, i) else S.DisplayService.PlaceExhibit(p, uid, 1) end
+				end
+			end
+			tell(p, "Put 4 items on your shelves for the robber to find.")
+		end
+		local visit, reason = S.RobberService.DebugSpawn(p)
+		if visit == nil then
+			tell(admin, p.Name .. ": no robber (" .. tostring(reason) .. ")")
+			return false
+		end
+		sent += 1
+		return true
+	end)
+	if n > 0 then
+		tell(admin, string.format("Sent %d robber(s). They head for the shop at once: run to the shop and tap Shoo!", sent))
+	end
+end }
+
 COMMANDS["goto"] = { usage = "/goto <who>  (you go to them)", run = function(admin, a)
 	local target = targets(admin, a[1])[1]
 	local root = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
@@ -390,6 +438,36 @@ COMMANDS.skin = { usage = "/skin <who> <skin|set|all> [use]  (e.g. /skin me cosm
 		return true
 	end)
 	tell(admin, string.format("Gave %s%s to %d player(s)", table.concat(ids, ", "), if use then " (in use)" else "", n))
+end }
+
+-- Dev 1: give / take a Robux pass for free while testing (Config.Monetization ids: ThemeArcade, ThemeCabin, GlowPack, SavedLayouts,
+-- Companion, BigStorage, VIP). Gives what the pass includes (theme items); /unpass only removes the pass flag.
+local function passIdOf(word: string?): string?
+	local Monetization = require(Config:WaitForChild("Monetization"))
+	for _, pass in Monetization.PASSES do
+		if string.lower(pass.id) == string.lower(word or "") then
+			return pass.id
+		end
+	end
+	return nil
+end
+COMMANDS.pass = { usage = "/pass <who> <passId>  (e.g. /pass me vip; ids: ThemeArcade ThemeCabin GlowPack SavedLayouts Companion BigStorage VIP)", run = function(admin, a)
+	local id = passIdOf(a[2])
+	if id == nil then return tell(admin, COMMANDS.pass.usage) end
+	local n = each(admin, a[1], function(p)
+		return (S.MonetizationService.Grant(p, id, false))
+	end)
+	tell(admin, string.format("Gave the %s pass to %d player(s)", id, n))
+end }
+COMMANDS.unpass = { usage = "/unpass <who> <passId>  (takes the pass flag back; theme items stay owned)", run = function(admin, a)
+	local id = passIdOf(a[2])
+	if id == nil then return tell(admin, COMMANDS.unpass.usage) end
+	local n = each(admin, a[1], function(p)
+		local ok = S.DataService.Set(p, "entitlements." .. id, nil)
+		S.MonetizationService.PublishCosmetics(p)
+		return ok
+	end)
+	tell(admin, string.format("Took the %s pass from %d player(s)", id, n))
 end }
 
 COMMANDS.skins = { usage = "/skins  (list skin ids)", run = function(admin)

@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin")) -- toast styles per kind (NotificationDock)
 
 local HudController = {}
 local DEBUG = true
@@ -105,7 +106,7 @@ end
 local bannerQueue: { string } = {}
 local bannerBusy = false
 local bannerShownPosition: UDim2? = nil -- where Studio placed it; we slide in from above to here
--- Toasts.Banner (Toasts draws above every window, DisplayOrder 5); HUD.Banner only as a fallback for an old place.
+-- Toasts.Banner (Toasts draws above every window, DisplayOrder 30; the modal windows are 10-20 and the player list 5, so a window always covers the list); HUD.Banner only as a fallback for an old place.
 local bannerFrame: Frame? = nil
 
 local function showNextBanner()
@@ -218,7 +219,9 @@ local function onNotify(kind: any, text: any)
 	-- Since 2026-11-25 every message goes to the notification dock (HudLayoutController builds it). The old Toasts /
 	-- Banner path below stays as a fallback for the first moments of a session and for an old place without the dock.
 	if NotificationDock.IsReady() then
-		NotificationDock.Notify(if icon then kind else "Info", message)
+		-- every kind with its own toast style (UiSkin.TOAST: Delivery, LevelUp, Upgrade, Sale) keeps it; others use Info
+		local styled = type(kind) == "string" and UiSkin.TOAST[kind] ~= nil
+		NotificationDock.Notify(if styled then kind else "Info", message)
 		return
 	end
 	if icon then

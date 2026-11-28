@@ -1231,7 +1231,324 @@ def cashier_sakura():
     return s.build()
 
 
+# ===== KITSUNE SHRINE (Mythic set, Sean's sheets "Kitsune-*-skin.png" + renders "*-kitsuneskin.png", 2026-11-25) =====
+# The look follows the renders, the details follow the sheets. Everything is faceted low-poly like the designs: shapes
+# are convex hulls of hand-placed points (flat faces, no smoothing), so a fox head is ~100 triangles.
+
+K_CREAM, K_TEAL, K_CORAL, K_GOLD, K_GLOW = "F5EBD6", "1F7A7A", "D2694A", "E3B23C", "FF9E6D"
+
+
+def kitsune_mats(s: Skin):
+    s.mat("Cream", K_CREAM, roughness=0.55)
+    s.mat("Teal", K_TEAL, roughness=0.5)
+    s.mat("Coral", K_CORAL, roughness=0.55)
+    s.mat("CoralDark", "A84A32", roughness=0.6)
+    s.mat("Gold", K_GOLD, metallic=0.85, roughness=0.3)
+    s.mat("Ink", "4A1E14", roughness=0.7)
+    s.mat("Glow", K_GLOW, emission=0.8)
+
+
+def hull(s: Skin, part: str, pts):
+    """A solid with flat faces wrapped round the points (convex hull), in world space."""
+    import bmesh
+
+    bm = bmesh.new()
+    for p in pts:
+        bm.verts.new(p)
+    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    loose = list({v for v in res.get("geom_interior", []) + res.get("geom_unused", []) if isinstance(v, bmesh.types.BMVert)})
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    me = bpy.data.meshes.new(f"{s.id}_{part}_hull")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(f"{s.id}_{part}", me)
+    bpy.context.collection.objects.link(obj)
+    s.add(part, obj)
+    return obj
+
+
+def _mirror(pts):
+    """Points given for the right half (x >= 0): adds the left copies."""
+    out = list(pts)
+    for x, y, z in pts:
+        if x > 1e-6:
+            out.append((-x, y, z))
+    return out
+
+
+# the head, in head units (about 1 wide, snout toward -Y, ears up): centre line + right side, mirrored
+FOX_HEAD = _mirror([
+    (0, -0.70, -0.20), (0, -0.50, -0.01), (0, -0.30, 0.20), (0, -0.02, 0.30), (0, 0.30, 0.05),  # nose .. back
+    (0, -0.52, -0.33), (0, -0.05, -0.38),  # chin, throat
+    (0.12, -0.56, -0.17), (0.10, -0.46, -0.31),  # muzzle
+    (0.25, -0.30, 0.05), (0.30, -0.10, 0.21),  # eye line, temple
+    (0.47, -0.10, -0.17), (0.27, -0.22, -0.33),  # cheek tuft, jaw
+    (0.31, 0.20, -0.10), (0.20, 0.10, 0.27),  # back of the head
+])
+FOX_EAR = [(0.06, -0.16, 0.22), (0.43, -0.04, 0.11), (0.28, 0.13, 0.20), (0.14, 0.04, 0.29), (0.33, -0.10, 0.80)]
+# the guardian (shelf / pedestal): a longer, narrower snout, sharper chin, wider cheeks: a heart-shaped mask
+FOX_HEAD_LONG = _mirror([
+    (0, -0.88, -0.25), (0, -0.60, -0.06), (0, -0.33, 0.19), (0, -0.02, 0.30), (0, 0.30, 0.05),  # nose .. back
+    (0, -0.66, -0.35), (0, -0.05, -0.36),  # chin, throat
+    (0.09, -0.70, -0.21), (0.07, -0.58, -0.33),  # muzzle (narrow)
+    (0.23, -0.34, 0.06), (0.30, -0.12, 0.22),  # brow line, temple
+    (0.50, -0.12, -0.10), (0.19, -0.38, -0.30),  # cheek tuft, jaw (narrow: a V-shaped mask)
+    (0.31, 0.20, -0.10), (0.20, 0.10, 0.27),  # back of the head
+])
+FOX_EAR_WIDE = [(0.05, -0.18, 0.22), (0.47, -0.06, 0.05), (0.30, 0.14, 0.16), (0.14, 0.04, 0.28), (0.37, -0.12, 0.84)]
+
+
+def _decal_frame(bvh, x: float, z: float):
+    """Where a mark goes on the head's face: the surface point straight in front of (x, z), and its normal."""
+    import mathutils
+
+    loc, normal, _, _ = bvh.ray_cast(mathutils.Vector((x, -5.0, z)), mathutils.Vector((0, 1, 0)))
+    if loc is None:
+        return None
+    n = normal.normalized()
+    r = mathutils.Vector((0, 0, 1)).cross(n)
+    r = r.normalized() if r.length > 1e-6 else mathutils.Vector((1, 0, 0))
+    return loc, n, r, n.cross(r).normalized()
+
+
+def _plate(frame, w: float, h: float, depth: float, roll_deg: float = 0.0):
+    """Corner points of a thin plate lying on the surface (half sunk in), rotated roll_deg in the surface."""
+    import mathutils
+
+    loc, n, r, u = frame
+    q = mathutils.Quaternion(n, math.radians(roll_deg))
+    r, u = q @ r, q @ u
+    pts = []
+    for t in (-depth * 0.6, depth):
+        for a in (-0.5, 0.5):
+            for b in (-0.5, 0.5):
+                pts.append(loc + n * t + r * (w * a) + u * (h * b))
+    return pts
+
+
+def fox_head(s: Skin, M, style: str = "coral", diamond: bool = False):
+    """A faceted kitsune head. M = world matrix (place, turn, scale; head units ~1 wide). style "coral" = the shelf /
+    pedestal guardian (coral, slanted ink eye slits, darker inner ears); "cream" = the cashier's smiling fox (cream face,
+    coral ears, closed happy eyes). diamond = the gold mark on the forehead (pedestal medallion)."""
+    import bmesh
+    import mathutils
+    from mathutils.bvhtree import BVHTree
+
+    face_part = "Coral" if style == "coral" else "Cream"
+    ear_part = "Coral"
+    inner_part = "CoralDark" if style == "coral" else "Cream"
+    world = lambda pts: [M @ mathutils.Vector(p) for p in pts]  # noqa: E731
+
+    head_pts = FOX_HEAD_LONG if style == "coral" else FOX_HEAD
+    ear_pts = FOX_EAR_WIDE if style == "coral" else FOX_EAR
+    if style == "coral":  # the guardian mask is taller than it is wide (the designs): stretch it, ears ride up with it
+        head_pts = [(x, y, z * 1.22) for x, y, z in head_pts]
+        ear_pts = [(x, y, z + 0.07) for x, y, z in ear_pts]
+    hull(s, face_part, world(head_pts))
+    for sx in (1, -1):
+        ear = [(sx * x, y, z) for x, y, z in ear_pts]
+        hull(s, ear_part, world(ear))
+        # inner ear: a thin plate on the ear's front face, a little smaller and lower than the tip
+        a, b, tip = (mathutils.Vector(ear[0]), mathutils.Vector(ear[1]), mathutils.Vector(ear[4]))
+        n = (b - a).cross(tip - a).normalized()
+        if n.y > 0:
+            n = -n
+        mid = (a + b + tip) / 3
+        inner = [mid + (p - mid) * 0.74 + n * 0.012 for p in (a, b, tip - (tip - mid) * 0.08)]
+        hull(s, inner_part, world(inner + [p + n * 0.03 for p in inner]))
+
+    # marks on the face, found by casting onto the head itself (so they sit on its facets)
+    bm = bmesh.new()
+    for p in head_pts:
+        bm.verts.new(p)
+    bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    bvh = BVHTree.FromBMesh(bm)
+    for sx in (1, -1):
+        if style == "coral":
+            f = _decal_frame(bvh, sx * 0.17, 0.05)  # almond eye slit, outer end up
+            if f:
+                hull(s, "Ink", world(_plate(f, 0.21, 0.04, 0.03, roll_deg=sx * 22)))
+                hull(s, "Ink", world(_plate(f, 0.1, 0.06, 0.03, roll_deg=sx * 22)))  # fuller in the middle
+        else:
+            for k in (1, -1):  # closed smiling eye: a little upside-down V
+                f = _decal_frame(bvh, sx * 0.19 + k * 0.045, 0.07)
+                if f:
+                    hull(s, "Ink", world(_plate(f, 0.1, 0.035, 0.03, roll_deg=-k * 32)))
+    f = _decal_frame(bvh, 0.0, -0.3 if style == "coral" else -0.205)  # nose tip
+    if f:
+        hull(s, "Ink", world(_plate(f, 0.09, 0.06, 0.04)))
+    if diamond:
+        f = _decal_frame(bvh, 0.0, 0.2)  # the medallion mark: a gold diamond with a small flame each side
+        if f:
+            hull(s, "Gold", world(_plate(f, 0.12, 0.12, 0.05, roll_deg=45)))
+        for sx in (1, -1):
+            f = _decal_frame(bvh, sx * 0.085, 0.18)
+            if f:
+                hull(s, "Gold", world(_plate(f, 0.04, 0.11, 0.04, roll_deg=sx * 28)))
+    bm.free()
+
+
+def _fpt(face: str, plane: float, u: float, z: float, out: float = 0.0):
+    """A point on a side face: u = across the face as seen from outside (left -> right), out = distance in front of it."""
+    if face == "front":
+        return (u, -(plane + out), z)
+    if face == "back":
+        return (-u, plane + out, z)
+    if face == "left":
+        return (-(plane + out), -u, z)
+    return (plane + out, u, z)
+
+
+def fplate(s: Skin, part: str, face: str, plane: float, pts, thick: float, out0: float = 0.0):
+    """A flat convex shape (2D points u, z) standing proud of a side face."""
+    hull(s, part, [_fpt(face, plane, u, z, out0) for u, z in pts] + [_fpt(face, plane, u, z, out0 + thick) for u, z in pts])
+
+
+def frect(s: Skin, part: str, face: str, plane: float, u0: float, u1: float, z0: float, z1: float, thick: float, out0: float = 0.0):
+    fplate(s, part, face, plane, ((u0, z0), (u1, z0), (u1, z1), (u0, z1)), thick, out0)
+
+
+def fbar(s: Skin, part: str, face: str, plane: float, a, b, width: float, thick: float, out0: float = 0.0):
+    """A thin bar from 2D point a to b on a face (scroll arms are chains of these)."""
+    (u0, z0), (u1, z1) = a, b
+    du, dz = u1 - u0, z1 - z0
+    ln = math.hypot(du, dz) or 1.0
+    nu, nz = -dz / ln * width / 2, du / ln * width / 2
+    fplate(s, part, face, plane, ((u0 + nu, z0 + nz), (u1 + nu, z1 + nz), (u1 - nu, z1 - nz), (u0 - nu, z0 - nz)), thick, out0)
+
+
+def fdisc(s: Skin, part: str, face: str, plane: float, u: float, z: float, r: float, thick: float, out0: float = 0.0, n: int = 14):
+    fplate(s, part, face, plane, [(u + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n)) for k in range(n)], thick, out0)
+
+
+def kitsune_scroll(s: Skin, face: str, plane: float, u: float, z: float, flip: int = 1, size: float = 1.0, out0: float = 0.03):
+    """The sheet's gold filigree: a diamond in the middle and a curling arm each side (flip -1 = curls downward)."""
+    k = size
+    fplate(s, "Gold", face, plane, ((u, z - 0.09 * k), (u + 0.07 * k, z), (u, z + 0.09 * k), (u - 0.07 * k, z)), 0.04, out0)
+    for sx in (1, -1):
+        pts = []
+        for i in range(8):  # out along the arm, then a tight curl back
+            t = i / 7
+            ang = math.pi * 1.6 * t
+            rad = 0.13 * k * (1 - 0.55 * t)
+            pts.append((u + sx * (0.08 * k + 0.16 * k * t + rad * math.sin(ang) * 0.6), z + flip * (rad * (1 - math.cos(ang)) * 0.55)))
+        for a, b in zip(pts, pts[1:]):
+            fbar(s, "Gold", face, plane, a, b, 0.035 * k, 0.035, out0)
+
+
+def spirit_flame(s: Skin, face: str, plane: float, u: float, z0: float, h: float, w: float, out0: float = 0.02):
+    """A glowing spirit flame: a tall middle tongue, a tongue leaning out each side, and a pale core (Glow -> Neon)."""
+    fplate(s, "Glow", face, plane, ((u - w * 0.22, z0), (u + w * 0.22, z0), (u + w * 0.42, z0 + h * 0.3), (u + w * 0.2, z0 + h * 0.65),
+                                    (u, z0 + h), (u - w * 0.2, z0 + h * 0.65), (u - w * 0.42, z0 + h * 0.3)), 0.03, out0)
+    for sx in (1, -1):
+        fplate(s, "Glow", face, plane, ((u + sx * w * 0.2, z0), (u + sx * w * 0.5, z0 + h * 0.08), (u + sx * w * 0.62, z0 + h * 0.4),
+                                        (u + sx * w * 0.66, z0 + h * 0.68), (u + sx * w * 0.32, z0 + h * 0.3)), 0.03, out0)
+    fplate(s, "GlowCore", face, plane, ((u - w * 0.1, z0 + h * 0.05), (u + w * 0.1, z0 + h * 0.05), (u + w * 0.18, z0 + h * 0.3),
+                                        (u, z0 + h * 0.6), (u - w * 0.18, z0 + h * 0.3)), 0.03, out0 + 0.02)
+
+
+def spirit_tail(s: Skin, sx: int, sy: int, corner: float, z0: float, z1: float, wrap_deg: float = 170.0, width: float = 0.62):
+    """A coral spirit tail twisting round a vertical corner (sheet: "curled spirit-tail reliefs"), with a gold stripe.
+    Pointed at both ends, widest in the middle; it starts on one face and ends on the other."""
+    base = math.atan2(sy, sx)
+    n = 18
+    sections = []
+    for i in range(n + 1):
+        t = i / n
+        phi = base + math.radians(-wrap_deg / 2 + wrap_deg * t) * (1 if sx * sy > 0 else -1)
+        radial = (math.cos(phi), math.sin(phi))
+        tang = (-radial[1], radial[0])
+        w = width * (math.sin(math.pi * t) ** 0.75) + 0.02
+        r0 = 0.07
+        cx, cy = sx * corner + radial[0] * r0, sy * corner + radial[1] * r0
+        z = z0 + (z1 - z0) * t
+        lift = w * 0.22  # the tail's flat face tips up a little, like the twisted ribbon in the render
+        sections.append([(cx + tang[0] * w / 2, cy + tang[1] * w / 2, z + lift), (cx - tang[0] * w / 2, cy - tang[1] * w / 2, z - lift),
+                         (cx + radial[0] * 0.14, cy + radial[1] * 0.14, z), (cx - radial[0] * 0.04, cy - radial[1] * 0.04, z)])
+        sections[-1].append(((cx + radial[0] * 0.1, cy + radial[1] * 0.1, z), tang, w, lift))
+    for a, b in zip(sections, sections[1:]):
+        hull(s, "Coral", a[:4] + b[:4])
+        # the gold stripe: a thin band along the upper edge of the tail, just proud of it
+        if a[4][2] > 0.1 and b[4][2] > 0.1:
+            for lo, hi in ((0.2, 0.3), (-0.38, -0.3)):  # two gold stripes running along the ribbon
+                stripe = []
+                for sec in (a, b):
+                    (px, py, pz), tang, w, lift = sec[4]
+                    for off in (lo, hi):
+                        stripe.append((px + tang[0] * w * off, py + tang[1] * w * off, pz + lift * off * 2 + 0.012))
+                        stripe.append((px + tang[0] * w * off, py + tang[1] * w * off, pz + lift * off * 2 + 0.05))
+                hull(s, "Gold", stripe)
+
+
+def pedestal_kitsune():
+    """Sheet "Kitsune-pedestal-skin.png" (details) + render "Pedestal-kitsuneskin.png" (look)."""
+    import mathutils
+
+    s = Skin("PedestalKitsune")
+    kitsune_mats(s)
+    s.mat("GlowCore", "FFF2CC", emission=0.8)
+    W, P = 2.8, 1.15  # footprint; the column's faces are at +-P
+    # base: a wide cream plinth with a small step, gold band
+    s.box("Cream", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Cream", (2.66, 2.66, 0.1), (0, 0, 0.35))
+    s.box("Gold", (2.5, 2.5, 0.06), (0, 0, 0.43))
+    # column + top: gold band, cream molding, gold band, the cap (top at 4.19; the flush top pieces make it exactly 4.2)
+    s.box("Cream", (2 * P, 2 * P, 3.16), (0, 0, 0.46 + 1.58))
+    s.box("Gold", (2.46, 2.46, 0.06), (0, 0, 3.65))
+    s.box("Cream", (2.56, 2.56, 0.1), (0, 0, 3.73))
+    s.box("Gold", (2.7, 2.7, 0.06), (0, 0, 3.81))
+    s.box("Cream", (2.76, 2.76, 0.35), (0, 0, 3.84 + 0.175))
+    # top: thin teal ring and a gold frame round the one item spot, all flush at Z = 4.2
+    for part, r_in, r_out in (("Teal", 1.13, 1.27), ("Gold", 1.02, 1.13)):
+        for sgn in (1, -1):
+            s.box(part, (2 * r_out, r_out - r_in, 0.02), (0, sgn * (r_in + r_out) / 2, TOP - 0.01))
+            s.box(part, (r_out - r_in, 2 * r_in, 0.02), (sgn * (r_in + r_out) / 2, 0, TOP - 0.01))
+    s.box("Cream", (2.04, 2.04, 0.02), (0, 0, TOP - 0.01))
+    # the four sides: teal panel in a gold frame, gold scrolls top and bottom, spirit flames (glow)
+    for face in ("front", "back", "left", "right"):
+        frect(s, "Gold", face, P, -0.8, 0.8, 0.66, 3.5, 0.02)
+        frect(s, "Teal", face, P, -0.74, 0.74, 0.72, 3.44, 0.03)
+        kitsune_scroll(s, face, P, 0.0, 3.2, flip=-1, size=2.2, out0=0.05)
+        kitsune_scroll(s, face, P, 0.0, 0.95, flip=1, size=2.2, out0=0.05)
+    # sheet front view: molten spirit flames under the medallion, front only (they are the skin's glow)
+    spirit_flame(s, "front", P, 0.0, 1.12, 0.78, 0.8, out0=0.05)
+    # front: the guardian medallion (gold ring, teal inside, a flattened fox mask with the gold forehead mark)
+    # the guardian medallion: a tall gold oval, teal inside
+    fplate(s, "Gold", "front", P, [(0.44 * math.cos(2 * math.pi * k / 18), 2.5 + 0.55 * math.sin(2 * math.pi * k / 18)) for k in range(18)], 0.05, 0.03)
+    fplate(s, "Teal", "front", P, [(0.36 * math.cos(2 * math.pi * k / 18), 2.5 + 0.47 * math.sin(2 * math.pi * k / 18)) for k in range(18)], 0.03, 0.06)
+    kitsune_scroll(s, "front", P, 0.0, 2.08, flip=1, size=0.7, out0=0.09)  # the paw-crest swirl under the mask
+    M = mathutils.Matrix.Translation(_fpt("front", P, 0.0, 2.52, 0.16)) @ mathutils.Matrix.Diagonal((0.62, 0.2, 0.62, 1.0))
+    fox_head(s, M, "coral", diamond=True)
+    # spirit tails twisting round the four vertical corners
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            spirit_tail(s, sx, sy, P, 0.7, 3.35)
+    # guardian heads on the four top corners, looking out diagonally (ears up, inside the 0.15 overhang)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            turn = math.atan2(sx, -sy)
+            M = (mathutils.Matrix.Translation((sx * 1.1, sy * 1.1, TOP + 0.26)) @ mathutils.Matrix.Rotation(turn, 4, "Z")
+                 @ mathutils.Matrix.Scale(0.62, 4))
+            fox_head(s, M, "coral")
+    return s.build()
+
+
+def kitsune_head_test():
+    """Review piece: the coral guardian head (with the forehead diamond) and the cashier's cream head."""
+    import mathutils
+
+    s = Skin("KitsuneHead")
+    kitsune_mats(s)
+    for x, style in ((-1.0, "coral"), (1.0, "cream")):
+        M = mathutils.Matrix.Translation((x, 0, 2.0)) @ mathutils.Matrix.Scale(1.4, 4)
+        fox_head(s, M, style, diamond=(style == "coral"))
+    return s.build()
+
+
 BUILDERS = {
+    "KitsuneHead": kitsune_head_test,
+    "PedestalKitsune": pedestal_kitsune,
     "ShelfSakura": shelf_sakura,
     "PedestalSakura": pedestal_sakura,
     "CashierSakura": cashier_sakura,
@@ -1278,9 +1595,11 @@ def render_preview(path: str, objs, kind: str):
     size = 11.2 if kind == "Shelf" else 2.8
     dist = {"Shelf": 12.5, "Cashier": 10.5}.get(kind, 7.5)
     cam.location = (dist * 0.6, -dist, 2.1 + dist * 0.45)
+    if kind == "Head":  # close, a little to the side and above, like the design renders
+        cam.location = (0.8, -6.2, 2.9)
     target = mathutils.Vector((0, 0, 2.0))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = 55 if kind == "Pedestal" else 50
+    cam.data.lens = 46 if kind == "Pedestal" else 50
     scene.camera = cam
     for o in bpy.data.objects:
         if o.type == "MESH":
@@ -1307,6 +1626,8 @@ def main():
         print(f"SKIN {sid}: {len(objs)} objects, {tris} triangles, size x {hi[0]-lo[0]:.2f} y {hi[1]-lo[1]:.2f} z {lo[2]:.2f}..{hi[2]:.3f}")
     for sid, objs in built.items():
         kind = "Shelf" if sid.startswith("Shelf") else ("Cashier" if sid.startswith("Cashier") else "Pedestal")
+        if sid == "KitsuneHead":
+            kind = "Head"
         render_preview(os.path.join(preview_dir, sid + ".png"), objs, kind)
     if os.environ.get("DF_EXPORT"):
         allobjs = [o for objs in built.values() for o in objs]

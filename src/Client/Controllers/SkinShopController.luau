@@ -15,7 +15,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Stock = require(Shared:WaitForChild("Stock"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
+local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local StockConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stock"))
+local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
@@ -29,17 +31,25 @@ local gui: ScreenGui? = nil
 local window: Frame? = nil
 local list: ScrollingFrame? = nil
 local timerLabel: TextLabel? = nil
--- the 4 tabs: one per kind (what is in stock now) + Owned (use an owned skin, or Classic)
+-- the tabs: one per kind (what is in stock now), Vouchers, and Owned (use an owned skin, or Classic; filter chips All /
+-- Pedestals / Shelves / Cashiers with counts narrow it to one kind)
 local TABS = {
 	{ key = "Pedestal", label = "Pedestals" },
 	{ key = "Shelf", label = "Shelves" },
 	{ key = "Cashier", label = "Cashiers" },
+	{ key = "Voucher", label = "Vouchers" }, -- Robux: buy a voucher, then pick any Epic / Legendary skin
 	{ key = "Owned", label = "Owned" },
 }
-local tab = "Pedestal" -- a kind ("Pedestal" | "Shelf" | "Cashier") or "Owned"
+local tab = "Pedestal" -- a kind ("Pedestal" | "Shelf" | "Cashier"), "Voucher" or "Owned"
 local emptyLabel: TextLabel? = nil
 local shownIndex = -1
 local tabButtons: { [string]: GuiObject } = {}
+-- Owned tab filter (Sean, 2026-11-28): "All" or one kind. The chip row shows only on the Owned tab.
+local ownedFilter = "All"
+local filterRow: Frame? = nil
+local filterButtons: { [string]: GuiObject } = {}
+local LIST_TOP = 90 -- the list's top (px) when no filter row shows; the Owned tab moves it down under the chips
+local FILTER_ROW_H = 32
 
 local function log(...)
 	if DEBUG then
@@ -51,8 +61,12 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- Two stalls sell skins from the same window (Skins Booth and the centre Shelves & Pedestals stall); each opens on its own tab.
+local STALLS = { { model = "SkinStall", startTab = "Cashier" }, { model = "ShelfStall", startTab = "Shelf" } }
+local activeStall = "SkinStall" -- the stall you opened the window at (walking away from it closes the window)
+
 local function stallCounter(): BasePart?
-	local stall = workspace:FindFirstChild("SkinStall")
+	local stall = workspace:FindFirstChild(activeStall)
 	local counter = stall and stall:FindFirstChild("Counter")
 	return if counter and counter:IsA("BasePart") then counter else nil
 end
@@ -169,6 +183,63 @@ local function inUse(kind: string): string
 	return if type(skins) == "table" and type(skins[field]) == "string" then skins[field] else ""
 end
 
+-- "Try" (60 s on your own shop, client only): shelves and pedestals; cashier skins are models and can't be previewed yet
+local function tryable(kind: string): boolean
+	return (kind == "Shelf" or kind == "Pedestal") and others.PreviewController ~= nil
+end
+
+local function tryButton(parent: Instance, skin: any, kind: string)
+	button(parent, "Try", "Try", UDim2.new(0.38, -8, 0, 30), UDim2.new(0, 8, 1, -36), function()
+		local ok, reason = others.PreviewController.Try(kind, skin.id)
+		if ok then
+			SkinShopController.Close()
+		else
+			log("preview refused:", reason)
+		end
+	end)
+end
+
+-- ===== Vouchers tab (Robux): buy a voucher, then pick ANY skin of that rarity (Epic / Legendary); you see the skin first, nothing is random =====
+
+local function vouchersHeld(tier: string): number
+	local v = ClientState.Get("vouchers")
+	return if type(v) == "table" and type(v[tier]) == "number" then v[tier] else 0
+end
+
+local function voucherCard(product: any, order: number)
+	local c = panel(list :: ScrollingFrame, "Voucher_" .. product.id, UDim2.new(), nil)
+	c.LayoutOrder = order
+	text(c, "Name", product.name, UDim2.new(1, -10, 0, 20), UDim2.fromOffset(5, 8), UiTheme.rarityColor(product.tier), UiSkin.FONT_TITLE)
+	text(c, "Held", `You have {vouchersHeld(product.tier)}`, UDim2.new(1, -10, 0, 16), UDim2.fromOffset(5, 34), UiSkin.COLORS.text)
+	text(c, "Blurb", "Pick any " .. product.tier .. " skin", UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 54), UiSkin.COLORS.textDim)
+	local live = product.productId > 0
+	button(c, "Buy", if live then `R$ {product.price}` else "Coming soon", UDim2.new(1, -16, 0, 30), UDim2.new(0, 8, 1, -36), function()
+		if live then
+			Remotes.RequestPurchaseProduct:FireServer(product.id)
+			log("asked to buy", product.id)
+		end
+	end, if live then UiSkin.COLORS.accent else UiSkin.COLORS.textDim)
+end
+
+local function redeemCard(skin: any, order: number)
+	local c = panel(list :: ScrollingFrame, "Redeem_" .. skin.id, UDim2.new(), nil)
+	c.LayoutOrder = order
+	swatch(c, skin, skin.kind)
+	text(c, "Name", skin.name, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 52))
+	text(c, "Rarity", `{skin.rarity} · {skin.kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 70), UiTheme.rarityColor(skin.rarity))
+	if owned(skin.id) then
+		text(c, "State", "Owned", UDim2.new(1, -16, 0, 26), UDim2.new(0, 8, 1, -32), UiSkin.COLORS.good, UiSkin.FONT_TITLE)
+		return
+	end
+	if tryable(skin.kind) then
+		tryButton(c, skin, skin.kind)
+	end
+	button(c, "Redeem", "Redeem", if tryable(skin.kind) then UDim2.new(0.62, -10, 0, 30) else UDim2.new(1, -16, 0, 30), if tryable(skin.kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36), function()
+		Remotes.RequestRedeemVoucher:FireServer(skin.id)
+		log("asked to redeem a voucher for", skin.id)
+	end, UiSkin.COLORS.good)
+end
+
 local function card(skin: any, kind: string, order: number)
 	local c = panel(list :: ScrollingFrame, "Card_" .. (if skin then skin.id else "Classic" .. kind), UDim2.new(), nil)
 	c.LayoutOrder = order
@@ -182,7 +253,10 @@ local function card(skin: any, kind: string, order: number)
 			text(c, "State", "Owned", UDim2.new(1, -16, 0, 26), UDim2.new(0, 8, 1, -32), UiSkin.COLORS.good, UiSkin.FONT_TITLE)
 		else
 			local cash = ClientState.Get("cash") or 0
-			button(c, "Buy", UiTheme.formatCash(skin.price), UDim2.new(1, -16, 0, 30), UDim2.new(0, 8, 1, -36), function()
+			if tryable(kind) then
+				tryButton(c, skin, kind)
+			end
+			button(c, "Buy", UiTheme.formatCash(skin.price), if tryable(kind) then UDim2.new(0.62, -10, 0, 30) else UDim2.new(1, -16, 0, 30), if tryable(kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36), function()
 				Remotes.RequestBuySkin:FireServer(skin.id)
 				log("asked to buy", skin.id)
 			end, if cash >= skin.price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
@@ -234,6 +308,53 @@ local function paintTabs()
 	end
 end
 
+-- How many skins of a kind you own (Classic not counted).
+local function ownedCount(kind: string): number
+	local n = 0
+	for _, skin in Skins.LIST do
+		if skin.kind == kind and owned(skin.id) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The Owned tab's filter chips: gold outline on the chosen one, counts in the labels; hidden on the other tabs, and the
+-- list moves up / down so it never sits under the chips.
+local function paintFilters()
+	local onOwned = tab == "Owned"
+	if filterRow then
+		filterRow.Visible = onOwned
+	end
+	if list then
+		local top = if onOwned then LIST_TOP + FILTER_ROW_H else LIST_TOP
+		list.Position = UDim2.fromOffset(12, top)
+		list.Size = UDim2.new(1, -24, 1, -(top + 10))
+	end
+	if not onOwned then
+		return
+	end
+	local total = 0
+	for key, b in filterButtons do
+		local count = if key == "All" then 0 else ownedCount(key)
+		total += count
+		local label = b:FindFirstChild("Text")
+		if label and label:IsA("TextLabel") and key ~= "All" then
+			label.Text = `{b:GetAttribute("Label")} ({count})`
+		end
+		local stroke = b:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if key == ownedFilter then UiSkin.COLORS.accent else UiSkin.COLORS.edge
+			stroke.Transparency = if key == ownedFilter then 0.15 else UiSkin.COLORS.edgeTransparency
+		end
+	end
+	local all = filterButtons.All
+	local allLabel = all and all:FindFirstChild("Text")
+	if allLabel and allLabel:IsA("TextLabel") then
+		allLabel.Text = `All ({total})`
+	end
+end
+
 local function render()
 	if list == nil then
 		return
@@ -245,7 +366,25 @@ local function render()
 	end
 	local order = 0
 	local empty = ""
-	if tab ~= "Owned" then
+	if tab == "Voucher" then
+		for _, product in Monetization.PRODUCTS do
+			if product.kind == "Voucher" then
+				order += 1
+				voucherCard(product, order)
+			end
+		end
+		-- for each tier you hold a voucher of: every skin you can pick (theme / pass skins are not for vouchers)
+		for _, tier in Monetization.VOUCHER_TIERS do
+			if vouchersHeld(tier) > 0 then
+				for _, skin in Skins.LIST do
+					if skin.rarity == tier and skin.pass == nil then
+						order += 1
+						redeemCard(skin, order)
+					end
+				end
+			end
+		end
+	elseif tab ~= "Owned" then
 		-- a kind's tab: one card per rarity, the real skin if it rolled this restock, else a greyed "?" teaser
 		local kind = tab
 		local index = Stock.restockIndex(now())
@@ -271,17 +410,30 @@ local function render()
 			end
 		end
 	else
-		-- Owned: per kind (same order as the tabs), Classic + every owned skin, each with Use
+		-- Owned: per kind (same order as the tabs), Classic + every owned skin, each with Use; the filter chips pick one kind
 		for _, t in TABS do
 			local kind = t.key
-			if kind ~= "Owned" and kindHasSkins(kind) then
+			if kind ~= "Owned" and kind ~= "Voucher" and kindHasSkins(kind) and (ownedFilter == "All" or ownedFilter == kind) then
 				order += 1
 				card(nil, kind, order)
+				-- Common first, Mythic last (Config.Rarities index, the same order as the stall's cards); same rarity: by name
+				local mine = {}
 				for _, skin in Skins.LIST do
 					if skin.kind == kind and owned(skin.id) then
-						order += 1
-						card(skin, kind, order)
+						table.insert(mine, skin)
 					end
+				end
+				table.sort(mine, function(a, b)
+					local ra = Rarities[a.rarity] and Rarities[a.rarity].index or 99
+					local rb = Rarities[b.rarity] and Rarities[b.rarity].index or 99
+					if ra ~= rb then
+						return ra < rb
+					end
+					return a.name < b.name
+				end)
+				for _, skin in mine do
+					order += 1
+					card(skin, kind, order)
 				end
 			end
 		end
@@ -291,6 +443,7 @@ local function render()
 		emptyLabel.Visible = empty ~= ""
 	end
 	paintTabs()
+	paintFilters()
 end
 
 -- ===== Window =====
@@ -321,7 +474,7 @@ local function build()
 	button(w, "Close", "X", UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 6), SkinShopController.Close)
 	-- 4 tabs side by side (fits a phone: 4 x 128 px)
 	for i, t in TABS do
-		tabButtons[t.key] = button(w, "Tab" .. t.key, t.label, UDim2.fromOffset(120, 34), UDim2.fromOffset(14 + (i - 1) * 128, 46), function()
+		tabButtons[t.key] = button(w, "Tab" .. t.key, t.label, UDim2.fromOffset(96, 34), UDim2.fromOffset(14 + (i - 1) * 102, 46), function()
 			tab = t.key
 			render()
 		end)
@@ -329,6 +482,32 @@ local function build()
 			task.defer(paintTabs) -- after the hover effect's own reset
 		end)
 	end
+	-- Owned tab filter chips: All + one per kind that has skins (same order as the tabs)
+	local row = Instance.new("Frame")
+	row.Name = "OwnedFilters"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(14, LIST_TOP)
+	row.Size = UDim2.new(1, -28, 0, FILTER_ROW_H - 6)
+	row.Visible = false
+	row.Parent = w
+	local chips = { { key = "All", label = "All" } }
+	for _, t in TABS do
+		if t.key ~= "Owned" and t.key ~= "Voucher" and kindHasSkins(t.key) then
+			table.insert(chips, { key = t.key, label = t.label })
+		end
+	end
+	for i, chip in chips do
+		local b = button(row, "Filter" .. chip.key, chip.label, UDim2.fromOffset(112, FILTER_ROW_H - 6), UDim2.fromOffset((i - 1) * 118, 0), function()
+			ownedFilter = chip.key
+			render()
+		end)
+		b:SetAttribute("Label", chip.label)
+		b.MouseLeave:Connect(function()
+			task.defer(paintFilters) -- after the hover effect's own reset
+		end)
+		filterButtons[chip.key] = b
+	end
+	filterRow = row
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
@@ -353,7 +532,10 @@ local function build()
 	gui, window, list = screen, w, scroll
 end
 
-function SkinShopController.Open()
+function SkinShopController.Open(stallName: string?)
+	if type(stallName) == "string" then
+		activeStall = stallName
+	end
 	if gui == nil then
 		build()
 	end
@@ -368,9 +550,15 @@ function SkinShopController.Open()
 		others.ShopController.CloseAll()
 	end
 	tab = TABS[1].key
+	ownedFilter = "All" -- every visit starts with the whole Owned list
+	for _, s in STALLS do
+		if s.model == activeStall then
+			tab = s.startTab -- the stall you walked up to decides the first tab (the centre stall opens on Shelves)
+		end
+	end
 	render();
 	(gui :: ScreenGui).Enabled = true
-	log("opened")
+	log("opened at " .. activeStall)
 end
 
 -- ===== Mythic sparkles follow Settings "Reduce effects" on this screen =====
@@ -418,21 +606,66 @@ end
 
 function SkinShopController.Start()
 	-- the stall's prompt opens the window; walking away closes it
+	for _, s in STALLS do
+		task.spawn(function()
+			local stall = workspace:WaitForChild(s.model, if s.model == "SkinStall" then 60 else 20)
+			local counter = stall and stall:WaitForChild("Counter", 10)
+			local prompt = counter and counter:FindFirstChildWhichIsA("ProximityPrompt", true)
+			if not prompt then
+				warn(`[SkinShopController] Workspace.{s.model}.Counter has no ProximityPrompt: that stall can't be opened`)
+				return
+			end
+			prompt.Triggered:Connect(function()
+				SkinShopController.Open(s.model)
+			end)
+			log("ready: stall prompt hooked: " .. s.model)
+		end)
+	end
+	task.spawn(watchSparkles)
+	-- a floating "Fresh stock in m:ss" sign over the stall (so you can see the restock from the market floor without opening the window)
 	task.spawn(function()
 		local stall = workspace:WaitForChild("SkinStall", 60)
 		local counter = stall and stall:WaitForChild("Counter", 10)
-		local prompt = counter and counter:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if not prompt then
-			warn("[SkinShopController] Workspace.SkinStall.Counter has no ProximityPrompt: the stall can't be opened")
+		if not (counter and counter:IsA("BasePart")) then
 			return
 		end
-		prompt.Triggered:Connect(SkinShopController.Open)
-		log("ready: stall prompt hooked")
+		local board = Instance.new("BillboardGui")
+		board.Name = "RestockSign"
+		board.Adornee = counter
+		board.Size = UDim2.fromOffset(190, 34)
+		board.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
+		board.MaxDistance = 70
+		board.AlwaysOnTop = false
+		board.Parent = counter
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundColor3 = Color3.fromRGB(34, 36, 42)
+		label.BackgroundTransparency = 0.2
+		label.TextScaled = true
+		label.FontFace = UiSkin.FONT_TITLE
+		label.TextColor3 = UiSkin.COLORS.accent
+		label.Parent = board
+		Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
+		local acc = 0
+		RunService.Heartbeat:Connect(function(dt)
+			acc += dt
+			if acc < 0.5 then
+				return
+			end
+			acc = 0
+			local left = math.max(0, math.floor(Stock.secondsLeft(now())))
+			label.Text = string.format("Fresh stock in %d:%02d", left // 60, left % 60)
+		end)
 	end)
-	task.spawn(watchSparkles)
 	-- live data: re-draw when skins or cash change; timer and restock while open
 	ClientState.OnChanged("skins", function()
 		if SkinShopController.IsOpen() then
+			render()
+		end
+	end)
+	ClientState.OnChanged("vouchers", function()
+		if SkinShopController.IsOpen() and tab == "Voucher" then
 			render()
 		end
 	end)

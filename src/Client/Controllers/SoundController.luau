@@ -162,9 +162,16 @@ function SoundController.Play(name: string, at: Instance?)
 	else
 		s.Parent = SoundService
 	end
-	s.Ended:Once(function()
-		s:Destroy()
-	end)
+	if cfg.stopAfter then -- a long library clip used as a short alert: ring only this long
+		task.delay(cfg.stopAfter, function()
+			s:Stop()
+			s:Destroy()
+		end)
+	else
+		s.Ended:Once(function()
+			s:Destroy()
+		end)
+	end
 	s:Play()
 end
 
@@ -303,6 +310,8 @@ function SoundController.Start()
 			SoundController.Play("purchase")
 		elseif kind == "Delivery" then
 			SoundController.Play("delivery")
+		elseif kind == "Robber" then -- the sneaky visitor warning: an audible alarm with the toast
+			SoundController.Play("robberAlert")
 		end
 	end)
 

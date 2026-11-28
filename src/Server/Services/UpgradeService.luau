@@ -8,10 +8,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local DecorStock = require(ReplicatedStorage.Shared.DecorStock)
+local DecorRooms = require(ReplicatedStorage.Shared.Config.DecorRooms)
+local Hours = require(ReplicatedStorage.Shared.Hours)
+local CollectionService = game:GetService("CollectionService")
 
+
+-- Decor is bought at its room's counter in the Warehouse Market (parts tagged DecorStall, attribute Room), while the market is open.
+local function isNearDecorStall(player: Player, room: any): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	for _, part in CollectionService:GetTagged(DecorRooms.TAG) do
+		if part:IsA("BasePart") and part:GetAttribute("Room") == room and (part.Position - root.Position).Magnitude <= DecorRooms.BuyMaxStuds then
+			return true
+		end
+	end
+	return false
+end
 local UpgradeService = {}
 local DEBUG = true
 local log = Log.new("UpgradeService", DEBUG)
@@ -24,7 +43,7 @@ local function notify(player: any, kind: string, text: string)
 	end
 end
 
--- Returns ok, reason ("unknown", "closed", "maxed", "level", "requires", "cash", "saveFailed"), newLevel.
+-- Returns ok, reason ("unknown", "closed", "outOfStock", "maxed", "level", "requires", "cash", "saveFailed"), newLevel.
 function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean, string?, number?)
 	-- 1. exists in Config
 	if not Validate.isConfigId(upgradeId, Upgrades) then
@@ -35,6 +54,14 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 	-- but a hand-made request must be refused here too
 	if (Economy.ClosedUpgradeTabs or {})[def.tab] then
 		return false, "closed", nil
+	end
+	-- 1c. one upgrade switched off (comingSoon = true: the Showroom and Upper Back Room wait for the decor shop)
+	if def.comingSoon then
+		return false, "closed", nil
+	end
+	-- 1d. a decor piece is only sold while it is in the decor stock (the nicer the piece, the rarer: Shared/DecorStock)
+	if DecorStock.isStocked(def) and not DecorStock.inStock(DecorStock.restockIndex(os.time()), upgradeId) then
+		return false, "outOfStock", nil
 	end
 	local data = DataService.Get(player)
 	if data == nil then
@@ -60,13 +87,14 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 
 	-- 5. afford + pay (Spend checks again and can't be raced), then save the new level; refund if saving fails
 	local cost = def.costs[nextLevel]
-	if not EconomyService.Spend(player, cost) then
+	if not EconomyService.Spend(player, cost, "Shop", upgradeId) then
 		return false, "cash", nil
 	end
 	if not DataService.Set(player, "upgrades." .. upgradeId, nextLevel) then
 		EconomyService.AddCash(player, cost, "Refund")
 		return false, "saveFailed", nil
 	end
+	Analytics.Step(player, Analytics.STEP.BoughtUpgrade)
 
 	PlotService.RefreshSlots(player) -- shelves / showroom change which slots are enabled
 	CollectionBookService.RefreshRating(player)
@@ -91,7 +119,46 @@ function UpgradeService.Start()
 		if type(upgradeId) ~= "string" then
 			return
 		end
-		UpgradeService.BuyUpgrade(player, upgradeId)
+		-- decor is only sold at its room's counter in the market (and only while the market is open): the Decor tab is not in the normal window
+		local def = Upgrades[upgradeId]
+		if def and def.tab == DecorRooms.TAB then
+			if not Hours.marketOpen() then
+				Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+				return
+			end
+			if not isNearDecorStall(player, def.room) then
+				Remotes.Notify:FireClient(player, "Info", "Buy decor at its room's counter in the Warehouse Market, upstairs.")
+				return
+			end
+		end
+		local _, reason = UpgradeService.BuyUpgrade(player, upgradeId)
+		if reason == "outOfStock" then
+			Remotes.Notify:FireClient(player, "Info", "That decor is out of stock right now. New stock arrives every few minutes.")
+		end
+	end)
+
+	-- Unequip / reequip a decor piece the player owns (RequestUnequipDecor): it stays bought (the rating keeps counting
+	-- it), only the models in the shop are hidden (PlotService.applyDecor reads decorHidden). It's the player's own shop,
+	-- so it works from anywhere — no cash and no stall check needed.
+	Remotes.RequestUnequipDecor.OnServerEvent:Connect(function(player, upgradeId)
+		if not Validate.rateLimit(player, "RequestUnequipDecor", 5) then
+			return
+		end
+		if type(upgradeId) ~= "string" then
+			return
+		end
+		local def = Upgrades[upgradeId]
+		local data = DataService.Get(player)
+		if def == nil or def.decorSlots == nil or data == nil or (data.upgrades[upgradeId] or 0) < 1 then
+			return -- only a decor piece the player already owns
+		end
+		local nowHidden = (data.decorHidden or {})[upgradeId] ~= true
+		if not DataService.Set(player, "decorHidden." .. upgradeId, if nowHidden then true else nil) then
+			return
+		end
+		PlotService.RefreshSlots(player)
+		notify(player, "Upgrade", if nowHidden then `{def.name} stored away` else `{def.name} back in the shop`)
+		log.info(`unequip toggle {upgradeId} -> {if nowHidden then "hidden" else "shown"}`)
 	end)
 	log.info("Start")
 end

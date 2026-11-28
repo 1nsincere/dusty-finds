@@ -34,12 +34,64 @@ function commands.help()
 	return true, "commands: " .. table.concat(names, ", ")
 end
 
+-- dailyNextDay(player): makes a TEST profile's last daily claim one day earlier, so the next streak day can be claimed now
+-- (dailyNextDay twice in a row = a missed day: the streak resets). dailyReset(player): back to "never claimed".
+function commands.dailyNextDay(player: Player)
+	local daily = S.DataService.GetValue(player, "daily")
+	if type(daily) ~= "table" then
+		return false, "no daily data"
+	end
+	return S.DataService.Set(player, "daily", { lastDay = (daily.lastDay or 0) - 1, streak = daily.streak or 0 }), nil
+end
+
+function commands.dailyReset(player: Player)
+	return S.DataService.Set(player, "daily", { lastDay = 0, streak = 0 }), nil
+end
+
+-- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
+function commands.groupRewardReset(player: Player)
+	return S.DataService.Set(player, "groupRewardClaimed", false), nil
+end
+
 -- giveCash(player, amount)
 function commands.giveCash(player: Player, amount: any)
 	if not Validate.isInteger(amount, 0, 1e9) then
 		return false, "amount must be a whole number 0 - 1,000,000,000"
 	end
 	return S.EconomyService.AddCash(player, amount, "Dev"), nil
+end
+
+-- takeCash(player, amount): removes cash from a TEST profile (never below 0), to undo a giveCash
+function commands.takeCash(player: Player, amount: any)
+	if not Validate.isInteger(amount, 0, 1e9) then
+		return false, "amount must be a whole number 0 - 1,000,000,000"
+	end
+	local cash = S.DataService.GetValue(player, "cash") or 0
+	return S.DataService.Set(player, "cash", math.max(0, cash - amount)), nil
+end
+
+-- setUpgrade(player, upgradeId, level): sets one upgrade level on a TEST profile (0 = not owned), e.g. to undo a test purchase
+function commands.setUpgrade(player: Player, upgradeId: any, level: any)
+	local def = Upgrades[upgradeId]
+	if def == nil or not Validate.isInteger(level, 0, def.maxLevel) then
+		return false, "unknown upgrade or level out of range"
+	end
+	S.DataService.Set(player, "upgrades." .. upgradeId, level)
+	S.PlotService.RefreshSlots(player)
+	return true, nil
+end
+
+-- givePass(player, passId, on): grants (on = true, default) or takes back (false) a Robux pass for testing the perks without paying
+function commands.givePass(player: Player, passId: any, on: any)
+	if type(passId) ~= "string" then
+		return false, "passId must be a string (see Config.Monetization)"
+	end
+	if on == false then
+		local ok = S.DataService.Set(player, "entitlements." .. passId, nil)
+		S.MonetizationService.PublishCosmetics(player)
+		return ok, nil
+	end
+	return S.MonetizationService.Grant(player, passId, true)
 end
 
 -- setLevel(player, level): sets level directly and clears XP (no level-up rewards)
@@ -204,13 +256,26 @@ local ALL_CHECKS = {
 	{ "PlotCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PlotCheck") end, true },
 	{ "DisplayCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DisplayCheck") end },
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
+	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
+	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
+	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },
 	{ "SettingsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SettingsCheck") end },
 	{ "TutorialCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TutorialCheck") end },
+	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
+	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
 	{ "MinigamesCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MinigamesCheck") end },
 	{ "CashierCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CashierCheck") end }, -- Dev 3: till speed/mistake rules
 	{ "StorageShelfCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StorageShelfCheck") end }, -- Dev 3: storage room shelf rule
 	{ "SkinCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SkinCheck") end }, -- Dev 3: skins stall stock + buy / apply / draw
+	{ "LayoutCheck", function() return script.Parent.Parent.Tests:FindFirstChild("LayoutCheck") end }, -- Dev 1: edit-mode layout rules (RequestSaveLayout)
+	{ "PersonalityCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PersonalityCheck") end }, -- Dev 1: customer personalities + haggle roll + buy chance
+	{ "MonetizationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MonetizationCheck") end }, -- Dev 1: Robux passes, tips, VIP choices (fake Marketplace)
+	{ "CollectorCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CollectorCheck") end }, -- Dev 1: collector score, tiers, CollectorService
+	{ "PaintCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PaintCheck") end }, -- Dev 1: paints (buy / apply / draw) + skin wishlist
+	{ "HoursCheck", function() return script.Parent.Parent.Tests:FindFirstChild("HoursCheck") end }, -- Dev 1: game clock, opening hours, shutters
+	{ "VipLoungeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("VipLoungeCheck") end }, -- Dev 1: VIP Lounge gate (collision groups)
+	{ "SeasonCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SeasonCheck") end }, -- Dev 1: seasons (dates) + seasonal decor visibility
 	{ "DevToolsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DevToolsCheck") end, true },
 }
 
@@ -274,6 +339,64 @@ function commands.testAll(player: Player, withE2E: any)
 end
 
 -- maxUpgrades(player): every upgrade to its max level for free (also shows decor and slots)
+-- WP1 test: maxes the upgrades, puts n restored items on shelf slots 1..n and sends n customers in AT ONCE (ignores the arrival timer and
+-- the customer cap) to test the queue at the till. Run: game.ServerStorage.DevTools:Invoke("crowd", player, 6)
+function commands.crowd(player: Player, count: any)
+	local n = math.clamp(tonumber(count) or 6, 1, 8)
+	commands.maxUpgrades(player)
+	task.wait(1.5) -- the newly unlocked shelf slots switch on a moment after the upgrade
+	local itemIds = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock", "SnowGlobe", "RubberDuck", "Teacup", "ToyCar" }
+	local placed = 0
+	for i = 1, n do
+		local uid = S.InventoryService.Add(player, itemIds[i], { state = "Restored" })
+		if uid then
+			S.InventoryService.Update(player, uid, { stars = 3 })
+			if S.DisplayService.PlaceDisplay(player, uid, i) then
+				placed += 1
+			end
+		end
+	end
+	local sent = 0
+	for _ = 1, n do
+		if S.CustomerService.DebugSpawn(player) then
+			sent += 1
+			task.wait(0.6) -- a short gap, so they do not all spawn on the same spot in the same frame
+		end
+	end
+	return true, `{placed} item(s) on shelves, {sent} customer(s) sent`
+end
+
+-- Testing: gives 3 restored items and puts them on shelf slots 1-3, plus one on pedestal 1 (whatever slots are unlocked). Returns how many were placed.
+-- Run: game.ServerStorage.DevTools:Invoke("stockShelves", player)
+function commands.stockShelves(player: Player)
+	local placed = 0
+	local itemIds = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" }
+	for i, itemId in itemIds do
+		local uid = S.InventoryService.Add(player, itemId, { state = "Restored" })
+		if uid then
+			S.InventoryService.Update(player, uid, { stars = 3 })
+			local ok
+			if i <= 3 then
+				ok = S.DisplayService.PlaceDisplay(player, uid, i)
+			else
+				ok = S.DisplayService.PlaceExhibit(player, uid, 1)
+			end
+			if ok then
+				placed += 1
+			end
+		end
+	end
+	return true, `{placed} item(s) placed`
+end
+
+-- WP8: sends one night robber to the player's shop right now (any time of day, any level). Needs 2+ items on shelves / pedestals to steal.
+-- Run: game.ServerStorage.DevTools:Invoke("robber") from the command bar while playing (uses the first player).
+function commands.robber(player: Player)
+	local RobberService = require(script.Parent.RobberService)
+	local visit, reason = RobberService.DebugSpawn(player)
+	return visit ~= nil, reason or "a robber is on the way"
+end
+
 function commands.maxUpgrades(player: Player)
 	for id, def in Upgrades do
 		S.DataService.Set(player, "upgrades." .. id, def.maxLevel)

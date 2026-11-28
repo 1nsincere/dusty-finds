@@ -184,10 +184,13 @@ function SystemsCheck.run()
 		check("Economy: rewards for both levels (150 + 200)", cash(q) == 200 + 150 + 200, cash(q))
 		check("Economy: AddXp rejects bad amounts", Economy.AddXp(q, -1) == false and Economy.AddXp(q, 2.5) == false and Economy.AddXp(q, 0 / 0) == false)
 		local r = newPlayer()
-		Economy.AddXp(r, 1000000)
-		check("Economy: huge XP stops at the cap (level 15, xp 0)", fakeDS.GetValue(r, "level") == 15 and fakeDS.GetValue(r, "xp") == 0)
-		check("Economy: all rewards paid (100 + 50 x (2+...+15) = 6050)", cash(r) == 6050, cash(r))
-		check("Economy: XP at the cap changes nothing", select(2, Economy.AddXp(r, 500)) == 0 and fakeDS.GetValue(r, "level") == 15 and fakeDS.GetValue(r, "xp") == 0)
+		-- the cap and the level-up reward come from the config (MaxLevel was 15, now 50), so these checks follow it
+		local maxLevel = EconomyConfig.MaxLevel
+		local allRewards = 100 + EconomyConfig.LevelUpRewardPerLevel * (maxLevel * (maxLevel + 1) / 2 - 1)
+		Economy.AddXp(r, 1e12) -- far more than every level together
+		check(`Economy: huge XP stops at the cap (level {maxLevel}, xp 0)`, fakeDS.GetValue(r, "level") == maxLevel and fakeDS.GetValue(r, "xp") == 0)
+		check(`Economy: all rewards paid (100 + {EconomyConfig.LevelUpRewardPerLevel} x (2+...+{maxLevel}) = {allRewards})`, cash(r) == allRewards, cash(r))
+		check("Economy: XP at the cap changes nothing", select(2, Economy.AddXp(r, 500)) == 0 and fakeDS.GetValue(r, "level") == maxLevel and fakeDS.GetValue(r, "xp") == 0)
 
 		-- ===== InventoryService =====
 		local i = newPlayer()
@@ -362,9 +365,31 @@ function SystemsCheck.run()
 			return Upgrade.BuyUpgrade(u, "FishTank") and cash(u) == before2 - 3000
 		end)())
 		local poor = newPlayer() -- $100, level 1
-		check("Upgrade: not enough cash refused, cash unchanged", select(2, Upgrade.BuyUpgrade(poor, "Rug")) == "cash" and cash(poor) == 100 and fakeDS.GetValue(poor, "upgrades.Rug") == nil)
-		check("Upgrade: affordable decor works ($80 plant)", Upgrade.BuyUpgrade(poor, "PottedPlants") and cash(poor) == 20 and fakeDS.GetValue(poor, "upgrades.PottedPlants") == 1)
-		check("Upgrade: no data refused", select(2, Upgrade.BuyUpgrade({ UserId = 1, Name = "ghost" }, "Rug")) == "noData")
+		check("Upgrade: not enough cash refused, cash unchanged", select(2, Upgrade.BuyUpgrade(poor, "CozyPlant")) == "cash" and cash(poor) == 100 and fakeDS.GetValue(poor, "upgrades.CozyPlant") == nil)
+		fakeDS.Set(poor, "cash", 300)
+		check("Upgrade: affordable decor works ($300 Common plant, always in stock)", Upgrade.BuyUpgrade(poor, "CozyPlant") and cash(poor) == 0 and fakeDS.GetValue(poor, "upgrades.CozyPlant") == 1)
+		check("Upgrade: no data refused", select(2, Upgrade.BuyUpgrade({ UserId = 1, Name = "ghost" }, "CozyPlant")) == "noData")
+		-- a switched-off upgrade (comingSoon) is refused whatever the level and cash (the Upper Back Room waits for its decor spots)
+		fakeDS.Set(u, "level", 50)
+		fakeDS.Set(u, "cash", 1000000)
+		check("Upgrade: Upper Back Room is comingSoon (refused as closed)", select(2, Upgrade.BuyUpgrade(u, "UpperBackRoom")) == "closed" and fakeDS.GetValue(u, "upgrades.UpperBackRoom") == nil)
+		-- decor stock (Shared/DecorStock): Common always in stock; nicer = rarer
+		do
+			local DS = require(game:GetService("ReplicatedStorage").Shared.DecorStock)
+			local counts = { CozyPlant = 0, CozyLamp = 0, CozyChair = 0, CozyLoveseat = 0 }
+			local N = 600
+			for index = 1, N do
+				for id in counts do
+					if DS.inStock(index, id) then
+						counts[id] += 1
+					end
+				end
+			end
+			check("Decor stock: a Common piece is always in stock", counts.CozyPlant == N, counts.CozyPlant)
+			check("Decor stock: the nicer the piece, the lower its chance (Common > Uncommon > Rare > Epic)", counts.CozyPlant > counts.CozyLamp and counts.CozyLamp > counts.CozyChair and counts.CozyChair > counts.CozyLoveseat, `{counts.CozyLamp}/{counts.CozyChair}/{counts.CozyLoveseat}`)
+			check("Decor stock: an Epic piece is in stock about 18% of restocks (10-27%)", counts.CozyLoveseat > N * 0.10 and counts.CozyLoveseat < N * 0.27, counts.CozyLoveseat)
+			check("Decor stock: the roll is the same every time (pure function of the restock number)", DS.inStock(777, "CozyChair") == DS.inStock(777, "CozyChair"))
+		end
 		-- the decor switch (2026-11-24): a closed tab is refused by the server even if a client asks for it
 		EconomyConfig.ClosedUpgradeTabs = { Decor = true }
 		check("Upgrade: Decor tab closed -> Rug refused, cash unchanged", (function()
@@ -472,12 +497,13 @@ function SystemsCheck.run()
 		local b = newPlayer()
 		fakeDS.Set(b, "cash", 1000)
 		local okBuy, _, boughtUids = Shipment.BuyCrate(b, "Starter")
-		check("Shipment: Starter crate costs $50 and adds 3 Unopened items", okBuy and #boughtUids == 3 and cash(b) == 950)
-		check("Shipment: the 3 items share one box and are Unopened", (function()
+		local starterItems = Crates.Starter.itemCount -- 5 now (was 3)
+		check(`Shipment: Starter crate costs $50 and adds {starterItems} Unopened items`, okBuy and #boughtUids == starterItems and cash(b) == 950)
+		check(`Shipment: the {starterItems} items share one box and are Unopened`, (function()
 			local first = Inventory.Get(b, boughtUids[1])
 			local boxCount = Inventory.CountWaitingBoxes(b)
 			return first.state == "Unopened" and first.crateId == "Starter" and boxCount == 1
-				and Inventory.Get(b, boughtUids[3]).boxId == first.boxId
+				and Inventory.Get(b, boughtUids[starterItems]).boxId == first.boxId
 		end)())
 		check("Shipment: Flea Market needs level 5", select(2, Shipment.BuyCrate(b, "FleaMarket")) == "level" and cash(b) == 950)
 		check("Shipment: Free Delivery can't be bought", select(2, Shipment.BuyCrate(b, "FreeDelivery")) == "free")
@@ -509,7 +535,7 @@ function SystemsCheck.run()
 		check("Shipment: free delivery refused while the first free box still waits", select(2, Shipment.ClaimFreeDelivery(f, t0 + 180)) == "alreadyWaiting")
 		Inventory.Remove(f, firstUid)
 		local claimed, _, claimUids = Shipment.ClaimFreeDelivery(f, t0 + 180)
-		check("Shipment: free delivery after 180 s adds 1 Unopened item", claimed and #claimUids == 1 and fakeDS.GetValue(f, "timers.lastFreeDelivery") == t0 + 180)
+		check("Shipment: free delivery after 180 s adds the crate's items (2 since 2026-11-20), Unopened", claimed and claimUids ~= nil and #claimUids == Crates.FreeDelivery.itemCount and fakeDS.GetValue(f, "timers.lastFreeDelivery") == t0 + 180)
 		check("Shipment: second claim right after is refused", select(2, Shipment.ClaimFreeDelivery(f, t0 + 181)) == "tooSoon")
 		check("Shipment: GrantFirstBox needs loaded data", Shipment.GrantFirstBox({ UserId = 2, Name = "ghost" }) == false)
 
@@ -560,7 +586,7 @@ function SystemsCheck.run()
 		check("AutoSell: Golden items are never auto-sold", goldInfo.autoSold == 0 and Inventory.Get(goldPlayer, goldUid).state == "Dirty")
 
 		-- Crate data sanity: every crate item count matches Config
-		check("Config: Starter crate gives 3 items", Crates.Starter.itemCount == 3)
+		check("Config: Starter crate gives 5 items (was 3, raised 2026-11-20)", Crates.Starter.itemCount == 5)
 	end)
 	EconomyConfig.ClosedUpgradeTabs = savedClosedTabs
 

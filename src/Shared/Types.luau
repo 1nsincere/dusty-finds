@@ -47,6 +47,8 @@ export type PlayerData = {
 		autoSellCommon: boolean, autoSellUncommon: boolean, autoSellRare: boolean, autoSellEpic: boolean,
 	},
 	skins: { owned: { [string]: boolean }, shelf: string, pedestal: string }, -- "" = classic look (SkinService)
+	daily: { lastDay: number, streak: number }, -- daily login rewards (Shared.Daily): last claim's UTC day number, 1..7 (0 = never)
+	groupRewardClaimed: boolean, -- community group reward taken (GroupRewardService); once per account
 }
 
 -- §10.1: one step of an item's restoration recipe

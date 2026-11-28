@@ -77,6 +77,10 @@ local function slotCounts(upgrades: { [string]: number }?)
 	local exhibitCount = Economy.StartingExhibitPedestals
 	if (owned.Showroom or 0) > 0 then
 		exhibitCount = exhibitCount + Upgrades.Showroom.effect.exhibitPedestals
+		-- the Upper Back Room's pedestals (11-14) are reached from the Showroom gallery: they count only together with it
+		if (owned.UpperBackRoom or 0) > 0 then
+			exhibitCount = exhibitCount + Upgrades.UpperBackRoom.effect.exhibitPedestals
+		end
 	end
 	return displayCount, exhibitCount
 end
@@ -100,20 +104,23 @@ local function setDecorVisible(slot: Instance, visible: boolean)
 end
 
 -- Decor comes from Config: an upgrade's `decorSlots` lists the DecorSlots models, slot i shows at level >= i.
-local function applyDecor(plot: Model, upgrades: { [string]: number }?)
+-- A piece the player UNEQUIPPED (data.decorHidden[upgradeId] = true, RequestUnequipDecor) stays bought but is not shown.
+local function applyDecor(plot: Model, upgrades: { [string]: number }?, decorHidden: { [string]: any }?)
 	local folder = plot:FindFirstChild("DecorSlots")
 	if folder == nil then
 		return
 	end
 	local owned = upgrades or {}
+	local unequipped = decorHidden or {}
 	local closed = Economy.ClosedUpgradeTabs or {} -- a switched-off tab (decor until the decor shop) shows nothing
 	for _, def in Upgrades do
 		if def.decorSlots then
 			local level = if closed[def.tab] then 0 else (owned[def.id] or 0)
+			local stored = unequipped[def.id] == true
 			for index, slotName in def.decorSlots do
 				local slot = folder:FindFirstChild(slotName)
 				if slot then
-					setDecorVisible(slot, level >= index)
+					setDecorVisible(slot, level >= index and not stored)
 				end
 			end
 		end
@@ -152,6 +159,17 @@ local function buildExpansion(plot: Model, template: Instance, name: string)
 	if math.abs(scale - 1) > 0.001 then
 		clone:ScaleTo(scale)
 	end
+	-- art that moves with another room (Ace, 2026-11-26: the Showroom's arched gallery wall and rope go to the back of the Upper Back Room):
+	-- MoveWithExpansion = <room> and MoveBy = a template-unit offset. Now that the room is scaled, turn it into the plot-local
+	-- HomeCFrame / ExpansionCFrame pair that applyMovedParts uses.
+	for _, part in clone:GetDescendants() do
+		local by = part:GetAttribute("MoveBy")
+		if part:IsA("BasePart") and typeof(by) == "Vector3" then
+			local home = floor.CFrame:ToObjectSpace(part.CFrame)
+			part:SetAttribute("HomeCFrame", home)
+			part:SetAttribute("ExpansionCFrame", CFrame.new(by * scale) * home)
+		end
+	end
 	for _, folderName in { "Benches", "DecorSlots" } do
 		local source = clone:FindFirstChild(folderName)
 		local target = plot:FindFirstChild(folderName)
@@ -187,9 +205,26 @@ local function applyHiddenArt(plot: Model, ownedRooms: { [string]: boolean })
 	end
 end
 
+-- Walls that open for an expansion (Ace, 2026-11-26): a part with the attribute OpenWithExpansion = <expansion name> does not block
+-- you while that room is owned (the Showroom's invisible rear wall opens onto the Upper Back Room). Its own CanCollide is kept in
+-- the attribute ClosedCanCollide.
+local function applyOpenWalls(plot: Model, ownedRooms: { [string]: boolean })
+	for _, tagged in plot:GetDescendants() do
+		local room = tagged:GetAttribute("OpenWithExpansion")
+		if type(room) == "string" and tagged:IsA("BasePart") then
+			if tagged:GetAttribute("ClosedCanCollide") == nil then
+				tagged:SetAttribute("ClosedCanCollide", tagged.CanCollide)
+			end
+			tagged.CanCollide = if ownedRooms[room] == true then false else tagged:GetAttribute("ClosedCanCollide") == true
+		end
+	end
+end
+
 -- Parts that move with an expansion (Sean, 2026-11-24: pedestal 1 stands downstairs, and upstairs in the gallery once the
 -- Showroom is owned): attribute MoveWithExpansion = <expansion name>, with plot-local CFrame attributes HomeCFrame and
 -- ExpansionCFrame (relative to the plot Floor). The item on it is the same; only where it stands changes.
+-- Also works on a MODEL (Ace, 2026-11-26: the Cozy decor pieces re-arrange themselves when the Back Room is bought, so the shop
+-- always looks arranged): the CFrame is where the model's pivot goes.
 local function applyMovedParts(plot: Model, ownedRooms: { [string]: boolean })
 	local floor = plot:FindFirstChild("Floor")
 	if floor == nil or not floor:IsA("BasePart") then
@@ -197,11 +232,16 @@ local function applyMovedParts(plot: Model, ownedRooms: { [string]: boolean })
 	end
 	for _, part in plot:GetDescendants() do
 		local room = part:GetAttribute("MoveWithExpansion")
-		if type(room) == "string" and part:IsA("BasePart") then
+		if type(room) == "string" and (part:IsA("BasePart") or part:IsA("Model")) then
 			local target = part:GetAttribute(if ownedRooms[room] then "ExpansionCFrame" else "HomeCFrame")
 			if typeof(target) == "CFrame" then
 				local cf = floor.CFrame * target
-				if part.CFrame ~= cf then
+				if part:IsA("Model") then
+					local pivot = part:GetPivot()
+					if (pivot.Position - cf.Position).Magnitude > 0.05 or pivot.LookVector:Dot(cf.LookVector) < 0.999 then
+						part:PivotTo(cf)
+					end
+				elseif part.CFrame ~= cf then
 					part.CFrame = cf
 				end
 			end
@@ -240,6 +280,7 @@ local function applyExpansions(plot: Model, upgrades: { [string]: number }?)
 		end
 	end
 	applyHiddenArt(plot, ownedRooms)
+	applyOpenWalls(plot, ownedRooms)
 	applyMovedParts(plot, ownedRooms)
 	local walls = plot:FindFirstChild("Walls")
 	local backWall = walls and walls:FindFirstChild("BackWall")
@@ -263,12 +304,12 @@ local function applyExpansions(plot: Model, upgrades: { [string]: number }?)
 end
 
 -- Rebuilds everything a plot shows from the owner's upgrades (nil = the empty "For Sale" look).
-local function applySlots(plot: Model, upgrades: { [string]: number }?)
+local function applySlots(plot: Model, upgrades: { [string]: number }?, decorHidden: { [string]: any }?)
 	local displayCount, exhibitCount = slotCounts(upgrades)
 	setSlots(plot:FindFirstChild("DisplaySlots"), displayCount)
 	setSlots(plot:FindFirstChild("ExhibitSlots"), exhibitCount)
 	applyExpansions(plot, upgrades) -- rooms first: they bring their own Bench2 and decor models
-	applyDecor(plot, upgrades)
+	applyDecor(plot, upgrades, decorHidden)
 end
 
 local function teleportToPlot(player: Player, plot: Model)
@@ -296,6 +337,8 @@ local function freePlot(): Model?
 	return nil
 end
 
+local refreshHook: ((Player) -> ())? = nil
+
 -- Gives the player the first free plot (does nothing if they already have one). Returns the plot or nil if full.
 local function assignPlot(player: Player): Model?
 	if plotOf[player] then
@@ -311,7 +354,7 @@ local function assignPlot(player: Player): Model?
 	ownerOf[plot] = player
 	plot:SetAttribute("OwnerUserId", player.UserId)
 	setSign(plot, player.DisplayName)
-	applySlots(plot, DataService.GetValue(player, "upgrades"))
+	applySlots(plot, DataService.GetValue(player, "upgrades"), DataService.GetValue(player, "decorHidden"))
 
 	task.spawn(teleportToPlot, player, plot) -- own thread: it may wait for the character, and DataService calls us inline
 	characterConnections[player] = player.CharacterAdded:Connect(function()
@@ -361,8 +404,16 @@ end
 function PlotService.RefreshSlots(player: Player)
 	local plot = plotOf[player]
 	if plot then
-		applySlots(plot, DataService.GetValue(player, "upgrades"))
+		applySlots(plot, DataService.GetValue(player, "upgrades"), DataService.GetValue(player, "decorHidden"))
+		if refreshHook then
+			refreshHook(player) -- LayoutService puts the saved shelf layout back on top of the default spots
+		end
 	end
+end
+
+-- LayoutService registers here so a purchase never undoes a player's shop layout.
+function PlotService.SetRefreshHook(hook: ((Player) -> ())?)
+	refreshHook = hook
 end
 
 function PlotService.Init(services)

@@ -1,7 +1,9 @@
 -- VisitController.luau (StarterPlayerScripts.Client.Controllers.VisitController)
 -- Purpose: the 👥 Visit window: one row per player on the server (you first, "Go home"); tapping Visit asks the
 -- server (RequestVisit) to put you at that shop's door. Live while open: rows update as players join/leave.
--- Owner: Dev 3 (Sean). Depends on: Shared.Remotes (RequestVisit), UiTheme, Workspace.Plots (OwnerUserId attribute),
+-- At night (shops closed, Workspace attribute ShopOpen) other shops' rows show a Doorbell button instead
+-- (RequestDoorbell; the owner answers on their DoorbellController card, DoorbellService lets you in).
+-- Owner: Dev 3 (Sean). Depends on: Shared.Remotes (RequestVisit, RequestDoorbell), UiTheme, Workspace.Plots (OwnerUserId attribute),
 -- StarterGui.Visit (Window.{Title,CloseButton,InviteButton,List,Empty}, RowTemplate → Name, Info, VisitButton), HUD.TopRight.Visit,
 -- and the other window controllers (Inventory/Shop/Settings/Collection close when Visit opens).
 -- Also hides Counter.LikePrompt where a like cannot work (own shop, empty plot, liked today; ClientState "likes").
@@ -55,12 +57,26 @@ local function requestVisit(userId: number)
 	VisitController.Close() -- you want to see where you landed; the server's toast confirms it
 end
 
+-- Shops are closed at night: the row's button rings the owner's doorbell instead (RequestDoorbell; the owner's
+-- DoorbellController card lets you in, and the server walks you to that shop's door).
+local function requestDoorbell(userId: number)
+	local now = os.clock()
+	if now - lastTap < TAP_COOLDOWN then
+		return
+	end
+	lastTap = now
+	Remotes.RequestDoorbell:FireServer(userId)
+	log("rang the doorbell of", userId)
+	VisitController.Close() -- wait at the door; the owner's answer arrives as a toast
+end
+
 -- Rebuilds every row. Cheap: at most ~6 players per server (one per plot).
 local function drawList()
 	local gui = visitGui
 	if gui == nil then
 		return
 	end
+	local shopsClosed = workspace:GetAttribute("ShopOpen") ~= true -- night: other shops' rows ring instead
 	local window = gui.Window
 	local list = window.List
 	for _, child in list:GetChildren() do
@@ -88,8 +104,10 @@ local function drawList()
 		nameLabel.Text = if isMe then "🏠 Your shop" else player.DisplayName
 		row.Info.Text = if plotName then (plotName:gsub("^Plot(%d+)$", "Plot %1")) else "Setting up shop…"
 		local button = row.VisitButton
-		button.Text = if isMe then "Go home" else "Visit"
-		button.BackgroundColor3 = if isMe then UiTheme.Coral else UiTheme.Teal
+		-- Night: the shops are closed, so another shop's row rings their doorbell instead (the owner decides).
+		local doorbell = (not isMe) and shopsClosed
+		button.Text = if isMe then "Go home" elseif doorbell then "Doorbell" else "Visit"
+		button.BackgroundColor3 = if isMe then UiTheme.Coral elseif doorbell then UiTheme.Golden else UiTheme.Teal
 		button.Active = plotName ~= nil
 		button.AutoButtonColor = plotName ~= nil
 		if plotName == nil then
@@ -97,7 +115,11 @@ local function drawList()
 		end
 		button.Activated:Connect(function()
 			if plotName ~= nil then
-				requestVisit(player.UserId)
+				if doorbell then
+					requestDoorbell(player.UserId)
+				else
+					requestVisit(player.UserId)
+				end
 			end
 		end)
 		row.Visible = true
@@ -282,6 +304,7 @@ function VisitController.Start()
 			end
 		end
 		ClientState.OnChanged("likes", refreshAllLikePrompts)
+		workspace:GetAttributeChangedSignal("ShopOpen"):Connect(redrawIfOpen) -- day / night flips the Visit / Doorbell buttons
 
 		local hud = playerGui:WaitForChild("HUD", 10)
 		local hudButton = hud and hud:FindFirstChild("TopRight") and hud.TopRight:FindFirstChild("Visit")
