@@ -191,7 +191,7 @@ local PLAQUES = {
 		ink = Color3.fromRGB(255, 236, 170), light = Color3.fromRGB(242, 193, 78), deep = Color3.fromRGB(92, 58, 12),
 		plaque = Color3.fromRGB(32, 22, 12), shade = Color3.fromRGB(214, 196, 168), rimMid = Color3.fromRGB(255, 246, 214),
 		sheenEdge = Color3.fromRGB(214, 160, 52), sheenNear = Color3.fromRGB(240, 196, 92),
-		sub = "👑  Dusty Finds  👑", size = Vector2.new(260, 56),
+		sub = "", size = Vector2.new(220, 58), clean = true, -- Sean 2026-11-29: "make it look clean": no box, crown + FOUNDER + gold line
 	},
 }
 local SIMPLE_COLORS = {
@@ -278,6 +278,50 @@ local function buildPlaque(board: BillboardGui, label: TextLabel, look)
 	sub.Parent = board
 end
 
+-- The clean premium look (Founder, Sean 2026-11-29): no box. A small crown on top, the wide gold title with a sweeping shine (the
+-- same "Sheen" gradient animateOneOfOne moves) and a thin gold line under it that fades out at both ends. Reads well on any background
+-- thanks to a soft dark stroke.
+local function buildClean(board: BillboardGui, label: TextLabel, look)
+	local crown = Instance.new("TextLabel")
+	crown.Name = "Crown"
+	crown.BackgroundTransparency = 1
+	crown.AnchorPoint = Vector2.new(0.5, 0)
+	crown.Position = UDim2.fromScale(0.5, 0)
+	crown.Size = UDim2.fromScale(1, 0.3)
+	crown.TextScaled = true
+	crown.Text = "👑"
+	crown.Parent = board
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0.3)
+	label.Size = UDim2.fromScale(1, 0.52)
+	label.TextStrokeTransparency = 0.55
+	local sheen = Instance.new("UIGradient")
+	sheen.Name = "Sheen"
+	sheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, look.sheenEdge),
+		ColorSequenceKeypoint.new(0.42, look.sheenNear),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.58, look.sheenNear),
+		ColorSequenceKeypoint.new(1, look.sheenEdge),
+	})
+	sheen.Parent = label
+	local line = Instance.new("Frame")
+	line.Name = "Line"
+	line.AnchorPoint = Vector2.new(0.5, 0)
+	line.Position = UDim2.fromScale(0.5, 0.86)
+	line.Size = UDim2.new(0.78, 0, 0, 2)
+	line.BackgroundColor3 = look.light
+	line.BorderSizePixel = 0
+	line.Parent = board
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fade.Parent = line
+end
+
 local function syncTitle(player: Player)
 	local head = player.Character and player.Character:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then
@@ -325,7 +369,9 @@ local function syncTitle(player: Player)
 	label.TextStrokeTransparency = if look then 0.45 else 0.4
 	label.Text = shown
 	label.Parent = board
-	if look then
+	if look and look.clean then
+		buildClean(board, label, look)
+	elseif look then
 		buildPlaque(board, label, look)
 	end
 	board.Parent = head
@@ -442,19 +488,50 @@ local function syncDevAura(player: Player)
 end
 
 -- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
--- A few gold glints twinkle around the head and shoulders and a soft gold glow lights the player. Light on purpose (one emitter,
--- ~5 particles a second, one PointLight): premium, not noisy. Reduce effects removes it; hidden beyond Collector.AuraDrawDistance.
-type FounderAura = { emitter: ParticleEmitter, light: PointLight, character: Model }
+-- The gold match of the One of One flame, but calm and regal: a soft GOLD outline traces the avatar (a Highlight, no fill, hidden
+-- behind walls) and slowly breathes between deep gold and pale champagne; small gold motes of light drift up off the body; a few
+-- bright glints twinkle around the head; a warm gold glow lights the player. Reduce effects removes it all; it also hides beyond
+-- Collector.AuraDrawDistance. Light on phones: 1 Highlight, 1 light, ~4 emitters with a handful of particles each.
+type FounderAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model }
 local founderState: { [Player]: FounderAura } = {}
 local FOUNDER_GOLD = Color3.fromRGB(255, 205, 90)
+local FOUNDER_DEEP = Color3.fromRGB(196, 136, 30)
+local FOUNDER_PALE = Color3.fromRGB(255, 240, 196)
+-- body parts that shed rising motes: { part, particles per second, size }
+local MOTE_PARTS = { { "UpperTorso", 4, 0.22 }, { "LowerTorso", 3, 0.2 }, { "LeftUpperArm", 2, 0.18 }, { "RightUpperArm", 2, 0.18 } }
 
 local function removeFounderAura(player: Player)
 	local state = founderState[player]
 	if state then
-		state.emitter:Destroy()
+		state.highlight:Destroy()
 		state.light:Destroy()
+		for _, e in state.emitters do
+			e:Destroy()
+		end
 		founderState[player] = nil
 	end
+end
+
+local function buildMote(part: BasePart, rate: number, size: number): ParticleEmitter
+	local mote = Instance.new("ParticleEmitter")
+	mote.Name = "FounderMotes"
+	mote.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	mote.Shape = Enum.ParticleEmitterShape.Box
+	mote.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface -- they leave from the skin, so they hug the outline
+	mote.EmissionDirection = Enum.NormalId.Top
+	mote.Rate = rate
+	mote.Lifetime = NumberRange.new(1.4, 2.2)
+	mote.Speed = NumberRange.new(0.6, 1.2)
+	mote.SpreadAngle = Vector2.new(15, 15)
+	mote.Acceleration = Vector3.new(0, 1.4, 0) -- drifting up, slowly
+	mote.Drag = 0.4
+	mote.LightEmission = 1
+	mote.LightInfluence = 0
+	mote.Color = ColorSequence.new(FOUNDER_PALE, FOUNDER_GOLD)
+	mote.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(1, 0) })
+	mote.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	mote.Parent = part
+	return mote
 end
 
 local function syncFounderAura(player: Player)
@@ -467,47 +544,68 @@ local function syncFounderAura(player: Player)
 		return
 	end
 	local current = founderState[player]
-	if current and current.character == character and current.emitter.Parent ~= nil then
+	if current and current.character == character and current.highlight.Parent ~= nil then
 		return
 	end
 	removeFounderAura(player)
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "FounderGlints"
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Shape = Enum.ParticleEmitterShape.Sphere
-	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-	emitter.Rate = 5
-	emitter.Lifetime = NumberRange.new(0.8, 1.4)
-	emitter.Speed = NumberRange.new(0.3, 0.8)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Acceleration = Vector3.new(0, 1.2, 0)
-	emitter.LightEmission = 1
-	emitter.LightInfluence = 0
-	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 244, 200), FOUNDER_GOLD)
-	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.32), NumberSequenceKeypoint.new(1, 0) })
-	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
-	emitter.Parent = head
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "FounderOutline"
+	highlight.Adornee = character
+	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
+	highlight.OutlineColor = FOUNDER_DEEP
+	highlight.OutlineTransparency = 0.35
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = character
+	local emitters: { ParticleEmitter } = {}
+	for _, spec in MOTE_PARTS do
+		local part = character:FindFirstChild(spec[1])
+		if part and part:IsA("BasePart") then
+			table.insert(emitters, buildMote(part, spec[2], spec[3]))
+		end
+	end
+	local glints = Instance.new("ParticleEmitter") -- a few bright glints twinkling around the head
+	glints.Name = "FounderGlints"
+	glints.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glints.Shape = Enum.ParticleEmitterShape.Sphere
+	glints.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	glints.Rate = 3
+	glints.Lifetime = NumberRange.new(0.6, 1.1)
+	glints.Speed = NumberRange.new(0.2, 0.5)
+	glints.SpreadAngle = Vector2.new(180, 180)
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Color = ColorSequence.new(Color3.new(1, 1, 1), FOUNDER_GOLD)
+	glints.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	glints.Parent = head
+	table.insert(emitters, glints)
 	local light = Instance.new("PointLight")
 	light.Name = "FounderGlow"
 	light.Color = FOUNDER_GOLD
 	light.Brightness = 0.5
-	light.Range = 8
+	light.Range = 9
 	light.Shadows = false
 	light.Parent = hrp
-	founderState[player] = { emitter = emitter, light = light, character = character :: Model }
+	founderState[player] = { highlight = highlight, emitters = emitters, light = light, character = character :: Model }
 end
 
+-- Every frame: the gold outline breathes (deep gold <-> champagne), the glow follows it, everything hides when far away.
 local function animateFounder(now: number)
 	local mine = root(localPlayer)
 	for player, state in founderState do
 		local hrp = root(player)
-		if hrp == nil or state.emitter.Parent == nil then
+		if hrp == nil or state.highlight.Parent == nil then
 			continue
 		end
 		local near = mine == nil or (hrp.Position - mine.Position).Magnitude <= Collector.AuraDrawDistance
-		state.emitter.Enabled = near
+		state.highlight.Enabled = near
 		state.light.Enabled = near
-		state.light.Brightness = 0.4 + 0.2 * (0.5 + 0.5 * math.sin(now * 1.8 + player.UserId % 7))
+		for _, e in state.emitters do
+			e.Enabled = near
+		end
+		local pulse = 0.5 + 0.5 * math.sin(now * 1.6 + player.UserId % 7)
+		state.highlight.OutlineColor = FOUNDER_DEEP:Lerp(FOUNDER_PALE, pulse * 0.6)
+		state.highlight.OutlineTransparency = 0.2 + 0.3 * (1 - pulse)
+		state.light.Brightness = 0.35 + 0.3 * pulse
 	end
 end
 
