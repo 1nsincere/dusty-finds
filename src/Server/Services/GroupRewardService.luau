@@ -103,6 +103,23 @@ function GroupRewardService.Start()
 			if player.Parent then
 				setInsider(player, ok and isMember == true)
 			end
+			-- the Founder title (Sean 2026-11-29): a group role whose name starts with "Founder" unlocks it (DF_Founder).
+			-- Checked here with Roblox like Insider, never trusted from the client.
+			if ok and isMember == true then
+				local okRole, role = pcall(function()
+					return player:GetRoleInGroupAsync(GroupReward.GroupId)
+				end)
+				if not okRole then
+					okRole, role = pcall(function()
+						return player:GetRoleInGroup(GroupReward.GroupId)
+					end)
+				end
+				local founder = okRole and type(role) == "string" and string.sub(string.lower(role), 1, 7) == "founder"
+				if player.Parent and founder then
+					player:SetAttribute("DF_Founder", true)
+					log.info(player.Name, "wears the Founder title (group role", role .. ")")
+				end
+			end
 		end)
 	end)
 

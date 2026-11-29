@@ -209,6 +209,7 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 - **Level-up reward:** $50 × new level, plus unlock popups ("Flea Market crates unlocked!").
 - **Level cap: 50** (`Economy.MaxLevel`; raised from 15 on 2026-11-20, this doc caught up 2026-11-29).
 - **Likes (social, docs/01 E):** an owner gets **$25 per like**, cash for at most **10 likes per UTC day** (more likes still count, no cash). A visitor can like each shop once per UTC day. Config: `Economy.LikeReward`, `Economy.LikeRewardMaxPerDay`.
+- **Friend boost (2026-11-29, Sean):** every Roblox friend in your server adds **+5%** of each customer sale's price as extra cash, up to **+25%** (5 friends). Free, never sold for Robux. Config: `Economy.FriendBoostPerFriend`, `Economy.FriendBoostMax`; server: `FriendBoostService` + `InventoryService.CompleteSale`.
 
 | Level | Unlock |
 |---|---|

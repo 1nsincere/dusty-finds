@@ -28,6 +28,7 @@ local ORDER = {
 	"UpgradeService",
 	"LayoutService", -- Dev 1: edit mode server side: validates + saves the shop layout, moves shelves / pedestals (after Plot, Display, Upgrade)
 	"ShopSocialService",
+	"FriendBoostService", -- Dev 3: friend boost (+5% sale cash per Roblox friend in the server, max 25%; DF_FriendsHere / DF_FriendBoost)
 	"DoorbellService", -- Dev 1: doorbell for closed shops (RequestDoorbell / answer / kick; guest collision group + sweep)
 	"SettingsService",
 	"TutorialService", -- Sean: saves tutorial.step/done (RequestTutorialStep), checked against Shared.Tutorial

@@ -117,7 +117,7 @@ local function render()
 	local a = attrs()
 	local choice = ClientState.Get("titleChoice") or ""
 	local wearing = Titles.Resolve(choice, lv, a)
-	ui.Wearing.Text = Titles.Display(wearing)
+	ui.Wearing.Text = player:GetAttribute("DF_LevelTitle") or Titles.Display(wearing) -- the server's text (a VIP's own title)
 
 	-- titles: Auto first, then every title (owned ones can be worn, locked ones show the level they need)
 	for _, child in ui.List:GetChildren() do
@@ -125,7 +125,7 @@ local function render()
 			child:Destroy()
 		end
 	end
-	local rows = { { id = "", text = "Auto (newest)", auto = true } }
+	local rows = { { id = "", text = "Auto (best you own)", auto = true } }
 	for _, def in TitleConfig.Special do
 		if Titles.Owns(def, lv, a) then
 			table.insert(rows, def)
@@ -304,7 +304,7 @@ function TitlesController.Start()
 			render()
 		end)
 	end
-	for _, attr in { "DF_Insider", "DeliveriesLocked" } do
+	for _, attr in { "DF_Founder", "DF_OneOfOne", "DF_VIP", "DF_Insider", "DF_LevelTitle", "DeliveriesLocked" } do
 		player:GetAttributeChangedSignal(attr):Connect(render)
 	end
 	task.spawn(addHudButton)

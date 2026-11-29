@@ -23,8 +23,16 @@ Titles.Level = {
 }
 
 -- Special titles you earn another way. `attribute` = the Player attribute that unlocks it (set by its own service).
+-- The ORDER is the Auto order: Auto wears the first special title you own, else your newest level title.
+-- Sean 2026-11-29: one title at a time. Founder, One of One and VIP used to show on top of the chosen title; now they are titles
+-- you wear like any other (only the worn one shows, above the head and in the player list). `hidden` = not listed in the Titles
+-- window until owned (nobody can work towards them there). `display` = the exact text shown (else icon + text).
+-- `style` = the look FlairController / PlayerListController give it.
 Titles.Special = {
-	{ id = "Insider", text = "Shop Insider", icon = "🏷️", attribute = "DF_Insider" }, -- community group (GroupRewardService)
+	{ id = "Founder", text = "Founder", icon = "👑", attribute = "DF_Founder", hidden = true, style = "Founder" }, -- team group role "Founder..." (GroupRewardService)
+	{ id = "OneOfOne", text = "One of One", display = "◆ ONE OF ONE ◆", attribute = "DF_OneOfOne", hidden = true, style = "OneOfOne" }, -- MonetizationService
+	{ id = "VIP", text = "VIP", icon = "★", attribute = "DF_VIP", hidden = true, style = "VIP" }, -- the VIP pass; a VIP's own title text replaces "VIP"
+	{ id = "Insider", text = "Shop Insider", icon = "🏷️", attribute = "DF_Insider", style = "Insider" }, -- community group (GroupRewardService)
 }
 
 -- Milestone boxes: [level] = { crate, capsule? }. capsule = a Time Capsule inside (2 bonus Rare / Epic / Legendary items).

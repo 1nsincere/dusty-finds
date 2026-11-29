@@ -26,6 +26,7 @@ local NOT_COUNTED = { Unopened = true, Displayed = true, Exhibited = true }
 
 local DataService, EconomyService, PlotService, CollectionBookService = nil, nil, nil, nil
 local DisplayService = nil -- optional: tests may run without it
+local FriendBoostService = nil -- optional: tests may run without it (no boost then)
 
 -- uids come from HttpService:GenerateGUID. Only letters, digits and dashes are allowed, because a "." would
 -- change the DataService path ("inventory.<uid>.state").
@@ -260,7 +261,8 @@ end
 -- priceMult (number 0.5-1, optional, server-picked): an accepted haggle; price = round(price x priceMult).
 -- bonusFraction (number, optional, the cashier result from CashierService, Dev 3 2026-11-23): replaces the checkout
 -- bonus with round(price x fraction), clamped to -0.5..0.5; negative = an angry customer pays less. Server-picked only.
--- Returns ok, reason, { price, bonus, tip, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
+-- + the friend boost (FriendBoostService: 5% of the price per friend in the server, max 25%).
+-- Returns ok, reason, { price, bonus, tip, friend, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
 function InventoryService.CompleteSale(player: Player, uid: string, opts: { [string]: any }?): (boolean, string?, { [string]: number }?)
 	opts = opts or {}
 	local item = InventoryService.Get(player, uid)
@@ -298,7 +300,10 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if DisplayService then
 		DisplayService.SyncSlots(player) -- the shelf is empty now: clear its ItemId / Golden / Stars attributes
 	end
-	local total = price + bonus + tip
+	-- the friend boost (Sean 2026-11-29): +5% of the price per Roblox friend in the server, max 25% (FriendBoostService, Config)
+	local friendFraction = if FriendBoostService then FriendBoostService.Fraction(player) else 0
+	local friend = if friendFraction > 0 then math.max(1, math.floor(price * friendFraction + 0.5)) else 0
+	local total = price + bonus + tip + friend
 	EconomyService.AddCash(player, total, "Sale")
 	local sold = DataService.GetValue(player, "stats.sold") or 0
 	DataService.Set(player, "stats.sold", sold + 1)
@@ -311,7 +316,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end
-	return true, nil, { price = price, bonus = bonus, tip = tip, total = total }
+	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, total = total }
 end
 
 function InventoryService.Init(services)
@@ -320,6 +325,7 @@ function InventoryService.Init(services)
 	PlotService = services.PlotService
 	CollectionBookService = services.CollectionBookService
 	DisplayService = services.DisplayService
+	FriendBoostService = services.FriendBoostService
 	log.info("Init")
 end
 

@@ -68,6 +68,21 @@ function ProgressionCheck.run()
 		check("titles: an unknown pick falls back to Auto", Titles.Resolve("Hacker", 22, none).id == "Journeyman")
 		check("titles: Insider can't be worn without the group", Titles.Resolve("Insider", 22, none).id == "Journeyman")
 		check("titles: the display adds the icon", Titles.Display(Titles.Find("Insider")) == "🏷️ Shop Insider" and Titles.Display(Titles.Find("Master")) == "Master Restorer")
+		-- one title at a time (2026-11-29): Founder / One of One / VIP are special titles; Auto = the first one owned, in that order
+		local founder = { DF_Founder = true, DF_OneOfOne = true, DF_VIP = true, DF_Insider = true }
+		check("titles: Auto picks Founder above One of One, VIP and Insider", Titles.Auto(22, founder).id == "Founder")
+		check("titles: Auto picks VIP above Insider", Titles.Auto(22, { DF_VIP = true, DF_Insider = true }).id == "VIP")
+		check("titles: Founder can't be worn without the role", Titles.Resolve("Founder", 50, insider).id == "Insider")
+		check("titles: a founder can still wear a level title", Titles.Resolve("Apprentice", 22, founder).id == "Apprentice")
+		check("titles: the Founder shows with a crown, One of One with its diamonds",
+			Titles.Display(Titles.Find("Founder")) == "👑 Founder" and Titles.Display(Titles.Find("OneOfOne")) == "◆ ONE OF ONE ◆")
+		check("titles: a VIP's own text replaces \"VIP\"", Titles.Display(Titles.Find("VIP"), "Dust Whisperer") == "★ Dust Whisperer"
+			and Titles.Display(Titles.Find("VIP"), "") == "★ VIP")
+		check("titles: styles by id", Titles.Style("Founder") == "Founder" and Titles.Style("Master") == "Level" and Titles.Style(nil) == "Level")
+		-- the friend boost (2026-11-29): 5% a friend, max 25%
+		local FriendBoost = require(game:GetService("ServerScriptService").Server.Services.FriendBoostService)
+		check("friend boost: none alone, 5% a friend, 25% max", FriendBoost.FractionFor(0) == 0 and math.abs(FriendBoost.FractionFor(1) - 0.05) < 1e-9
+			and math.abs(FriendBoost.FractionFor(3) - 0.15) < 1e-9 and math.abs(FriendBoost.FractionFor(9) - 0.25) < 1e-9)
 		local c = Titles.Claimable(37, { ["20"] = true })
 		check("milestones: level 37 with 20 taken can claim 25, 30, 35", #c == 3 and c[1] == 25 and c[3] == 35, #c)
 		check("milestones: below level 20 nothing", #Titles.Claimable(19, {}) == 0)

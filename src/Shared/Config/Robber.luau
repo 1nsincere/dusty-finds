@@ -30,19 +30,20 @@ local Robber = {
 	NpcTemplate = "Teen", -- ServerStorage.NPCs.<name> used as the robber's body (first template is used if missing)
 	DisplayName = "Sneaky Visitor", -- kid friendly: no "robber" word on screen
 
-	-- Shoo with the walis tambo (a proximity prompt on the robber, owner only)
-	ShooHits = 3, -- taps needed (prompt taps and broom bonks count together)
-	ShooCooldown = 0.6, -- seconds between taps (a tap faster than this is ignored)
-	ShooRange = 12, -- studs (the prompt's MaxActivationDistance; the server rechecks distance)
+	-- How many broom bonks send a robber off (it drops the item). Sean 2026-11-29: the "Shoo!" prompt is gone, only the broom works.
+	ShooHits = 3,
 
-	-- The broom you swing (Sean, Dwayne + Ace OK 2026-11-29): the old prompt alone could not catch a robber running at FleeSpeed.
-	-- A Tool in every player's backpack on robber nights (taken away when the shops open). Click / tap to swing; the server checks
-	-- owner, distance and cooldown. Every bonk makes the robber stumble (stand still) for StunSeconds: the window to catch up.
+	-- The broom you swing (Sean, Dwayne + Ace OK 2026-11-29). A Tool in every player's backpack on robber nights (taken away when
+	-- the shops open). Click / tap to swing; the server checks owner, distance and cooldown. Every bonk makes the robber stumble
+	-- (frozen in place) for StunSeconds, and it runs SlowPerHit slower afterwards, so the owner can catch up for the next bonk.
+	-- Sean 2026-11-29 ("it can't be hit"): reach 9 -> 12, stun 1.2 -> 2 s, + the slow-down and the "Get closer!" hint.
 	Broom = {
 		ToolName = "Walis Tambo",
-		Range = 9, -- studs from your root to the robber's root (server check; a little generous for lag)
+		Range = 12, -- studs from your root to the robber's root (server check; generous for lag and a running target)
+		HintRange = 30, -- a swing that misses but is this close says "Get closer!"
 		Cooldown = 0.45, -- seconds between swings
-		StunSeconds = 1.2,
+		StunSeconds = 2,
+		SlowPerHit = 0.85, -- the robber's speed is multiplied by this after each bonk (20 -> 17 -> 14.5)
 	},
 	MarkerMaxDistance = 400, -- studs: the arrow over a robber shows through walls up to this far
 
@@ -54,8 +55,12 @@ local Robber = {
 	FeeMin = 5, -- ...but never less than this
 	Post = {
 		Name = "TanodPost",
-		Position = Vector3.new(-130, 21, -58), -- plaza (upper level), on the scanned walking line the townsfolk use
+		-- Sean 2026-11-29: inside the Depot, at the ticket booth in the middle of the back wall (was the plaza, -130, 21, -58).
+		-- Hidden = the post itself is invisible (the booth is the post); only its label and "Claim lost item" prompt show.
+		Position = Vector3.new(-196, 22, 157),
+		Hidden = true,
 		Label = "Tanod: Lost & Found",
+		Where = "in the Depot", -- used in the messages: "Find the Tanod post <Where>"
 	},
 }
 

@@ -1,14 +1,13 @@
 -- PlayerListController.luau
 -- Purpose: our own player list, shaped like Roblox's own (a slim panel at the top-right with one compact row per player) but in the
--- game's walnut / cream / gold look. Roblox's list is switched off. Each row: headshot, display name, small badges (team role such as
--- Founder / Dev, Premium, Friend) and the player's shop level and rating stars; tap the little house to visit their shop (the existing
+-- game's walnut / cream / gold look. Roblox's list is switched off. Each row: headshot, display name, ONE badge = the title they wear
+-- (Sean 2026-11-29: Founder is a title too, with a gold shine) and the player's shop level and rating stars; tap the little house to visit their shop (the existing
 -- RequestVisit, validated by the server). Always shown in the top-right corner like Roblox's (Sean 2026-11-25: no Players tile any more);
 -- Tab hides / shows it, like Roblox's. Live as players join, leave and level up. HudLayoutController keeps the right rail under it.
 -- Level and rating come from player attributes DF_Level / DF_Rating that the server publishes (EconomyService, CollectionBookService).
 -- Owner: Dev 1 (Ace). Depends on: HudKit, Shared.Config.UiSkin, Shared.Remotes.RequestVisit.
 -- Must start before HudLayoutController (which reads GetPanel to place the right rail).
 
-local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -18,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
+local Titles = require(Shared:WaitForChild("Titles")) -- Style(id): how the worn title looks
 
 local PlayerListController = {}
 local DEBUG = true
@@ -26,10 +26,6 @@ local make = HudKit.make
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
 
-local GROUP_ID = 165295576 -- the team's Roblox group: its role shows as a badge (same group the Credits screen reads)
--- Only these group roles get a badge, spelled exactly as in the group (Sean, 2026-11-25): Members and everyone else get none.
--- Matched by the start of the role name, so "Founder" and "Director" still match if the group renames them slightly.
-local BADGE_ROLES = { "founder", "director" }
 local WIDTH, ROW_H, MAX_ROWS = 260, 42, 3 -- always on screen, so it shows 3 rows and scrolls for the rest (6 players max)
 local VISIT_COOLDOWN = 1.5 -- the server allows one RequestVisit per second
 
@@ -38,9 +34,16 @@ local panel: Frame? = nil
 local list: ScrollingFrame? = nil
 local countLabel: TextLabel? = nil
 local headshots: { [number]: string } = {}
-local roles: { [number]: string | boolean } = {} -- userId -> group role name, or false when not in the team group
-local friends: { [number]: boolean } = {}
 local lastVisit = 0
+
+-- How the worn title's badge looks, by style (Shared.Titles.Style). Founder also gets a gold gradient + moving glint.
+local TITLE_BADGES = {
+	Founder = { color = Color3.fromRGB(255, 255, 255), shine = true },
+	OneOfOne = { color = Color3.fromRGB(170, 145, 205) },
+	VIP = { color = Color3.fromRGB(255, 214, 120) },
+	Insider = { color = Color3.fromRGB(255, 150, 190) },
+	Level = { color = Color3.fromRGB(255, 214, 120), prefix = "🏅 " },
+}
 
 local function log(...)
 	if DEBUG then
@@ -72,49 +75,6 @@ local function loadHeadshot(userId: number, into: ImageLabel)
 			if into.Parent then
 				into.Image = img
 			end
-		end
-	end)
-end
-
--- the team role (async, cached): the group's own role name for Founder / Director (BADGE_ROLES), nothing for anyone else
-local function loadRole(p: Player, then_: () -> ())
-	if roles[p.UserId] ~= nil then
-		return
-	end
-	roles[p.UserId] = false
-	task.spawn(function()
-		local ok, groups = pcall(function()
-			return GroupService:GetGroupsAsync(p.UserId)
-		end)
-		if ok and type(groups) == "table" then
-			for _, g in groups do
-				if g.Id == GROUP_ID and type(g.Role) == "string" and g.Role ~= "" then
-					local lower = string.lower(g.Role)
-					for _, wanted in BADGE_ROLES do
-						if string.sub(lower, 1, #wanted) == wanted then
-							roles[p.UserId] = g.Role -- the group's own spelling, no " / Dev" added
-						end
-					end
-					break
-				end
-			end
-		end
-		then_()
-	end)
-end
-
-local function loadFriend(p: Player, then_: () -> ())
-	if p == player or friends[p.UserId] ~= nil then
-		return
-	end
-	friends[p.UserId] = false
-	task.spawn(function()
-		local ok, isFriend = pcall(function()
-			return player:IsFriendsWith(p.UserId)
-		end)
-		if ok and isFriend then
-			friends[p.UserId] = true
-			then_()
 		end
 	end)
 end
@@ -154,26 +114,27 @@ local function addRow(p: Player, order: number)
 	-- badges under the name: team role, Premium, Friend
 	local tags = make("Frame", { Name = "Tags", BackgroundTransparency = 1, Position = UDim2.fromOffset(46, 23), Size = UDim2.new(1, -150, 0, 15) }, row)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tags)
-	local role = roles[p.UserId]
-	if type(role) == "string" then
-		badge(tags, string.upper(role), C.accent, 1)
-	end
-	if p:GetAttribute("DF_OneOfOne") == true then
-		badge(tags, "◆ 1/1", Color3.fromRGB(170, 145, 205), 2)
-	end
-	if p:GetAttribute("DF_Insider") == true then -- community group member (GroupRewardService)
-		badge(tags, "🏷️ INSIDER", Color3.fromRGB(255, 150, 190), 2)
-	end
-	-- the Restorer title they chose to wear (ProgressionService, Sean 2026-11-29); Insider already has its own badge
+	-- ONE title, the one they wear (Sean, 2026-11-29): ProgressionService's DF_LevelTitle / DF_LevelTitleId. Founder, One of One,
+	-- VIP and Shop Insider are titles too now (Config/Titles.Special), so no separate role / 1/1 / Insider / Premium / Friend badges.
 	local worn = p:GetAttribute("DF_LevelTitle")
-	if type(worn) == "string" and worn ~= "" and p:GetAttribute("DF_LevelTitleId") ~= "Insider" then
-		badge(tags, "🏅 " .. string.upper(worn), Color3.fromRGB(255, 214, 120), 2)
-	end
-	if p.MembershipType == Enum.MembershipType.Premium then
-		badge(tags, "✦ PREMIUM", Color3.fromRGB(63, 220, 200), 3)
-	end
-	if friends[p.UserId] then
-		badge(tags, "♥ FRIEND", Color3.fromRGB(255, 140, 170), 4)
+	if type(worn) == "string" and worn ~= "" then
+		local style = Titles.Style(p:GetAttribute("DF_LevelTitleId"))
+		local look = TITLE_BADGES[style] or TITLE_BADGES.Level
+		local b = badge(tags, (look.prefix or "") .. string.upper(worn), look.color, 1)
+		if look.shine then -- the Founder badge: a gold gradient with a white glint (moved by the shine loop in Start)
+			b.TextColor3 = Color3.fromRGB(58, 36, 8)
+			make("UIGradient", {
+				Name = "Shine",
+				Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 160, 52)),
+					ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 220, 120)),
+					ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 250, 230)),
+					ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 220, 120)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 160, 52)),
+				}),
+			}, b)
+			make("UIStroke", { Color = Color3.fromRGB(120, 78, 14), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		end
 	end
 
 	-- rank: shop level and rating stars (server attributes; hidden until the server has published them)
@@ -204,8 +165,6 @@ local function addRow(p: Player, order: number)
 			log("visit ->", p.Name)
 		end)
 	end
-	loadRole(p, refresh)
-	loadFriend(p, refresh)
 end
 
 function refresh()
@@ -295,7 +254,7 @@ function PlayerListController.Init(controllers)
 end
 
 local function watch(p: Player)
-	for _, attr in { "DF_Level", "DF_Rating", "DF_OneOfOne", "DF_Insider", "DF_LevelTitle" } do
+	for _, attr in { "DF_Level", "DF_Rating", "DF_LevelTitle", "DF_LevelTitleId" } do
 		p:GetAttributeChangedSignal(attr):Connect(function()
 			if gui and gui.Enabled then
 				refresh()
@@ -348,6 +307,20 @@ function PlayerListController.Start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.Tab then
 			PlayerListController.Toggle()
+		end
+	end)
+	-- the Founder badge's glint sweeps across every few seconds (cheap: only badges with a Shine gradient, ~10 times a second)
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			if list and gui and gui.Enabled then
+				local phase = (os.clock() % 3) / 3
+				for _, shine in list:GetDescendants() do
+					if shine:IsA("UIGradient") and shine.Name == "Shine" then
+						shine.Offset = Vector2.new(-1 + 2 * phase, 0)
+					end
+				end
+			end
 		end
 	end)
 	log("ready: Roblox's list is off; ours is always shown top-right (Tab hides / shows it)")

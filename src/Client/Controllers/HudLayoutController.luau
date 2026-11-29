@@ -9,7 +9,7 @@
 -- Existing HUD buttons keep their parent and their click handlers (other controllers connect to them); this controller
 -- only restyles and moves them. Collection / Settings live in the Menu; Supply and My Shop are reached from
 -- the Travel window (Warehouse / My Shop) so their old buttons are hidden, not deleted.
--- Placeholders (no game logic yet): Passes button (toast), Invite "boost" text. Day = in-game days since I joined.
+-- Placeholders (no game logic yet): Passes button (toast). The Invite chip shows the friend boost (FriendBoostService). Day = in-game days since I joined.
 -- Owner: Dev 1 (Ace). Depends on: HudKit, NotificationDock, AutoRunController, HudController (Notify), UiSkin, ClientState,
 -- Shared.Hours, StarterGui.HUD (UI contract docs/03 section 8; new objects are listed there).
 
@@ -322,6 +322,20 @@ local function buildChips(gui: ScreenGui)
 	local inviteFrame: any = invite.Frame
 	inviteFrame.LayoutOrder = 2
 	inviteFrame.Activated:Connect(requestInvite)
+	-- the friend boost (FriendBoostService, Sean 2026-11-29): the server counts my Roblox friends in this server
+	local player = Players.LocalPlayer
+	local function showBoost()
+		local friends = player:GetAttribute("DF_FriendsHere") or 0
+		local percent = player:GetAttribute("DF_FriendBoost") or 0
+		if friends > 0 then
+			invite.SetTexts(if friends == 1 then "1 FRIEND HERE" else `{friends} FRIENDS HERE`, `Boost: +{percent}% sales`)
+		else
+			invite.SetTexts("INVITE A FRIEND", `+{math.floor(Economy.FriendBoostPerFriend * 100 + 0.5)}% sales each`)
+		end
+	end
+	showBoost()
+	player:GetAttributeChangedSignal("DF_FriendBoost"):Connect(showBoost)
+	player:GetAttributeChangedSignal("DF_FriendsHere"):Connect(showBoost)
 
 	task.spawn(function()
 		-- "Day N" = how many game days I have played since I joined (Day 1 on joining, +1 each full day-night cycle). The time shown is the in-game

@@ -54,7 +54,7 @@ function Titles.Unlocked(level: number?, attrs: { [string]: any }?): { { [string
 	return list
 end
 
--- "Auto": a Shop Insider keeps wearing that (as before titles existed); otherwise the newest level title.
+-- "Auto": the first special title owned, in Config order (Founder, One of One, VIP, Shop Insider); otherwise the newest level title.
 function Titles.Auto(level: number?, attrs: { [string]: any }?): { [string]: any }
 	for _, def in Config.Special do
 		if Titles.Owns(def, level, attrs) then
@@ -80,8 +80,19 @@ function Titles.Resolve(choice: string?, level: number?, attrs: { [string]: any 
 end
 
 -- What shows above the head / in the player list: "🏷️ Shop Insider", "Journeyman".
-function Titles.Display(def): string
-	return if def.icon then `{def.icon} {def.text}` else def.text
+-- `custom` = a VIP's own title text (replaces "VIP", keeps the star).
+function Titles.Display(def, custom: string?): string
+	if def.display then
+		return def.display
+	end
+	local text = if def.id == "VIP" and type(custom) == "string" and custom ~= "" then custom else def.text
+	return if def.icon then `{def.icon} {text}` else text
+end
+
+-- The look of a worn title, by id: Config `style` for special titles, "Level" for level titles, "Level" for unknown ids.
+function Titles.Style(id: string?): string
+	local def = Titles.Find(id)
+	return if def and def.style then def.style else "Level"
 end
 
 -- Milestone levels reached and not claimed yet, lowest first. claimed = { ["20"] = true, ... } (string keys, as saved).

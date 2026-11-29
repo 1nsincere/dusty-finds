@@ -129,6 +129,11 @@ local Economy = {
 	LikeReward = 25,
 	LikeRewardMaxPerDay = 10,
 
+	-- Friend boost (Sean 2026-11-29): each Roblox friend in your server adds this share of every customer sale's price as extra
+	-- cash, up to the max (5% each, 5 friends = the 25% max). Free, never sold for Robux (FriendBoostService, InventoryService).
+	FriendBoostPerFriend = 0.05,
+	FriendBoostMax = 0.25,
+
 	-- docs/01_GameDesign.md B8 Restoration quality (final = average of step scores + tool bonus, capped at 100)
 	QualityThreeStarMin = 90, -- >= 90 -> 3 stars (Mint)
 	QualityTwoStarMin = 70, -- >= 70 -> 2 stars (Good), else 1 star (Fair)

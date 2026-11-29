@@ -52,7 +52,7 @@ end
 function ProgressionService.Refresh(player: any)
 	local def = ProgressionService.CurrentTitle(player)
 	if typeof(player) == "Instance" then
-		player:SetAttribute("DF_LevelTitle", Titles.Display(def))
+		player:SetAttribute("DF_LevelTitle", Titles.Display(def, player:GetAttribute("DF_Title"))) -- DF_Title: a VIP's own title text
 		player:SetAttribute("DF_LevelTitleId", def.id)
 	end
 end
@@ -171,6 +171,9 @@ function ProgressionService.Start()
 				ProgressionService.Refresh(player)
 			end)
 		end
+		player:GetAttributeChangedSignal("DF_Title"):Connect(function() -- a VIP changed their own title text
+			ProgressionService.Refresh(player)
+		end)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		knownLevel[player] = nil
