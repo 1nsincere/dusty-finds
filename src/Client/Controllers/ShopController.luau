@@ -152,7 +152,10 @@ local function refreshButtons()
 		if ordering[crateId] then
 			continue
 		end
-		if locked then
+		if crate.comingSoon then -- late-game crates (Config/Crates, 2026-11-29): shown, not sold yet
+			WindowKit.Chunky(button, WindowKit.BUTTON.Disabled, 16, 13)
+			button.Text = "Coming soon"
+		elseif locked then
 			WindowKit.Chunky(button, WindowKit.BUTTON.Disabled, 16, 13)
 			button.Text = `Reach Lv {crate.requiredLevel}`
 		else
@@ -165,7 +168,7 @@ end
 local function onBuy(crateId: string)
 	local crate = Crates[crateId]
 	local level = ClientState.Get("level") or 1
-	if ordering[crateId] or level < crate.requiredLevel then
+	if ordering[crateId] or level < crate.requiredLevel or crate.comingSoon then
 		return
 	end
 	ordering[crateId] = true

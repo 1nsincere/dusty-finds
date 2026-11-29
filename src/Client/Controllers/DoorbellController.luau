@@ -177,7 +177,34 @@ local function buildCard(playerGui: Instance)
 	end)
 end
 
-function DoorbellController.Init(_others)
+-- The doorbell on each shop (DoorbellService builds Plot.Doorbell, Sean 2026-11-29): my own shop's ring prompt stays off
+-- (I can always walk in), and a ring (attribute RangAt on the button) plays the chime there for anyone nearby.
+local others = nil
+local function hookBell(plot: Instance)
+	local bell = plot:WaitForChild("Doorbell", 30)
+	local button = bell and bell:WaitForChild("Button", 10)
+	local prompt = button and button:WaitForChild("RingPrompt", 10)
+	if not (button and prompt and prompt:IsA("ProximityPrompt")) then
+		return
+	end
+	local function hideMine()
+		if plot:GetAttribute("OwnerUserId") == LOCAL_PLAYER.UserId and prompt.Enabled then
+			prompt.Enabled = false -- local only; the server turns it on / off at dusk and dawn, so check again then
+		end
+	end
+	hideMine()
+	prompt:GetPropertyChangedSignal("Enabled"):Connect(hideMine)
+	plot:GetAttributeChangedSignal("OwnerUserId"):Connect(hideMine)
+	button:GetAttributeChangedSignal("RangAt"):Connect(function()
+		local sound = others and others.SoundController
+		if sound and sound.Play then
+			sound.Play("doorbell", button)
+		end
+	end)
+end
+
+function DoorbellController.Init(controllers)
+	others = controllers
 	log("Init")
 end
 
@@ -202,6 +229,12 @@ function DoorbellController.Start()
 				hideCard()
 			end
 		end)
+		local plots = workspace:WaitForChild("Plots", 30)
+		if plots then
+			for _, plot in plots:GetChildren() do
+				task.spawn(hookBell, plot)
+			end
+		end
 		log("ready")
 	end)
 end

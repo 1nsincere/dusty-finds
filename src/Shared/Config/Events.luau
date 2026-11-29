@@ -16,6 +16,9 @@ Events.Schedule = {
 	NightDelaySeconds = 30, -- night events: after closing, so the shutters are down and the last customers are out first
 	CloseMarginSeconds = 15, -- extra room before closing, on top of the event's own warning + length + last orders
 	NoRepeat = true, -- never the same event two days in a row (when there is more than one)
+	-- early alerts (Sean, 2026-11-29: alerts, not an all-day countdown): a day event gets a toast about this long before its
+	-- 1-minute warning chip; a night event gets "Tonight: ..." as the shops close.
+	HeadsUpSeconds = 180,
 }
 
 -- The events. weight = how often it is picked (relative). kind = which rules EventService runs for it.

@@ -259,7 +259,7 @@ function ShipmentService.IsNearSupply(player: Player): boolean
 end
 
 -- Buys a crate with cash. Returns ok, reason, uids.
--- Reasons: unknown, free (use the free delivery), noData, level, tooManyBoxes, cash, addFailed.
+-- Reasons: unknown, free (use the free delivery), comingSoon, noData, level, tooManyBoxes (pile full or not yet cleared), cash, addFailed.
 function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, string?, { string }?)
 	if not Validate.isConfigId(crateId, Crates) then
 		return false, "unknown", nil
@@ -267,6 +267,9 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	local crate = Crates[crateId]
 	if crate.price <= 0 then
 		return false, "free", nil
+	end
+	if crate.comingSoon then -- shown in the Supply window, not sold yet (Config/Crates, 2026-11-29)
+		return false, "comingSoon", nil
 	end
 	local level = DataService.GetValue(player, "level")
 	if type(level) ~= "number" then
@@ -492,6 +495,8 @@ function ShipmentService.Start()
 			notify(player, "Info", "📦 Your delivery spot is full. Open ALL your waiting boxes before ordering more.")
 		elseif not ok and reason == "level" then
 			notify(player, "Info", `Reach level {Crates[crateId].requiredLevel} to order that crate.`)
+		elseif not ok and reason == "comingSoon" then
+			notify(player, "Info", `The {Crates[crateId].name} is coming soon!`)
 		end
 	end)
 

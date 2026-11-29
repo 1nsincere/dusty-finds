@@ -6,7 +6,8 @@
 -- data change) and can be reclaimed for a small fee at the Tanod post until the recovery window ends, then it simply returns.
 -- Owner: Dev 2 (Dwayne) / Dev 1 (Ace). Depends on: Shared.Config.Robber, Shared.Hours, Lib.StolenItems, Lib.AccessGroups, DataService,
 -- InventoryService, DisplayService, EconomyService, PlotService, HoursService, CustomerNpcService (walking helper), Remotes.Notify.
--- No new remotes: shoo and reclaim are server-side ProximityPrompts (validated here).
+-- No new remotes: shoo and reclaim are server-side ProximityPrompts, and the broom (walis tambo Tool, Sean 2026-11-29) is a server
+-- Tool whose Activated fires here: every swing is checked (owner, distance, cooldown); a bonk makes the robber stumble for a moment.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,6 +50,8 @@ type Visit = {
 	fleeing: boolean, -- the dash after a shoo: the walk helpers may move again
 	stolenUid: string?,
 	stolenName: string?,
+	speed: number, -- the speed it should run at when not stumbling (a bonk sets WalkSpeed 0 for a moment)
+	stunUntil: number, -- os.clock() until which it stands still after a bonk
 }
 
 local visits: { [Player]: Visit } = {} -- one robber per shop at a time
@@ -292,7 +295,10 @@ end
 -- Runs away: out through the door and approach, then to the nearest canal (or the street if no canal is in reach), at FleeSpeed.
 -- Returns the kind of place it ran to ("canal" / "street") for the log.
 local function runAway(visit: Visit, door: Vector3?, approach: Vector3?, street: Vector3?, shooDash: boolean?): string
-	visit.humanoid.WalkSpeed = if shooDash then Robber.FleeSpeed * 1.2 else Robber.FleeSpeed
+	visit.speed = if shooDash then Robber.FleeSpeed * 1.2 else Robber.FleeSpeed
+	if shooDash or os.clock() >= visit.stunUntil then -- a stumbling robber gets its speed back when the stun ends
+		visit.humanoid.WalkSpeed = visit.speed
+	end
 	if door then
 		moveDirect(visit, door, 8)
 	end
@@ -324,7 +330,7 @@ local function runVisit(visit: Visit)
 		return Validate.isPlayer(owner) and visit.model.Parent ~= nil and not visit.shooed and os.clock() < deadline
 	end
 
-	notify(owner, "💜 A sneaky visitor is near your shop! Hurry back and shoo them away!")
+	notify(owner, `💜 A sneaky visitor is near your shop! Hurry back, take out your {Robber.Broom.ToolName} and bonk them {Robber.ShooHits} times!`)
 	task.wait(Robber.WarnSeconds) -- a fair warning: the robber loiters in the street while the owner gets back
 	if not alive() then
 		return finish(visit)
@@ -376,26 +382,56 @@ local function runVisit(visit: Visit)
 	finish(visit)
 end
 
--- The owner taps "Shoo!" on the robber (server checks who, how far, how fast). Enough hits: the robber drops the item and runs.
-local function onShoo(visit: Visit, tapper: Player)
+-- A bonk makes the robber stand still for Broom.StunSeconds (a little puff of dust shows it), then it runs on at visit.speed.
+local function stun(visit: Visit)
+	local root = visit.model.PrimaryPart
+	visit.stunUntil = os.clock() + Robber.Broom.StunSeconds
+	visit.humanoid.WalkSpeed = 0
+	if root then
+		local puff = Instance.new("ParticleEmitter")
+		puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		puff.Color = ColorSequence.new(Color3.fromRGB(235, 225, 205))
+		puff.Size = NumberSequence.new(1.2, 2.4)
+		puff.Transparency = NumberSequence.new(0.3, 1)
+		puff.Lifetime = NumberRange.new(0.4, 0.7)
+		puff.Speed = NumberRange.new(4, 7)
+		puff.SpreadAngle = Vector2.new(180, 180)
+		puff.Enabled = false
+		puff.Parent = root
+		puff:Emit(14)
+		task.delay(1, function()
+			puff:Destroy()
+		end)
+	end
+	task.delay(Robber.Broom.StunSeconds, function()
+		if os.clock() >= visit.stunUntil and visit.model.Parent and not (visit.shooed and not visit.fleeing) then
+			visit.humanoid.WalkSpeed = visit.speed
+		end
+	end)
+end
+
+-- One hit on the robber, from the "Shoo!" prompt or a broom bonk (server checks who, how far, how fast; both count together).
+-- Enough hits: the robber drops the item and runs. Returns true when the hit counted.
+local function hitRobber(visit: Visit, tapper: Player, range: number, cooldown: number, word: string): boolean
 	if tapper ~= visit.owner or visit.shooed or not Validate.isPlayer(tapper) then
-		return
+		return false
 	end
 	local root = visit.model.PrimaryPart
 	local character = tapper.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	if not (root and hrp and (hrp.Position - root.Position).Magnitude <= Robber.ShooRange + 6) then
-		return
+	if not (root and hrp and (hrp.Position - root.Position).Magnitude <= range) then
+		return false
 	end
 	local now = os.clock()
-	if now - visit.lastHit < Robber.ShooCooldown then
-		return
+	if now - visit.lastHit < cooldown then
+		return false
 	end
 	visit.lastHit = now
 	visit.hits += 1
 	if visit.hits < Robber.ShooHits then
-		notify(tapper, `Shoo! ({visit.hits}/{Robber.ShooHits})`)
-		return
+		stun(visit)
+		notify(tapper, `{word} ({visit.hits}/{Robber.ShooHits})`)
+		return true
 	end
 	visit.shooed = true
 	visit.humanoid:MoveTo(root.Position)
@@ -413,6 +449,136 @@ local function onShoo(visit: Visit, tapper: Player)
 		runAway(visit, pathPoint(plot, "Door"), pathPoint(plot, "Approach"), pathPoint(plot, "StreetEntry"), true)
 		endVisit(visit)
 	end)
+	return true
+end
+
+local function onShoo(visit: Visit, tapper: Player)
+	hitRobber(visit, tapper, Robber.ShooRange + 6, Robber.ShooCooldown, "Shoo!")
+end
+
+-- ===== The broom (walis tambo Tool) =====
+-- Built in code (a wooden pole + straw bristles), so there is nothing to keep in Studio. The pole runs along the handle's Z axis:
+-- the hand near the top (Z = +1.6), the bristles at the bottom (-Z) end, so it is held bristles-down like a real walis.
+
+local BROOM_ATTRIBUTE = "RobberBroom"
+local lastSwing: { [Player]: number } = {}
+
+local function onSwing(player: Player, tool: Tool)
+	local now = os.clock()
+	if now - (lastSwing[player] or -10) < Robber.Broom.Cooldown then
+		return
+	end
+	lastSwing[player] = now
+	-- the swing itself: Roblox's default Animate script plays its slash when a "toolanim" StringValue appears in the tool
+	local anim = Instance.new("StringValue")
+	anim.Name = "toolanim"
+	anim.Value = "Slash"
+	anim.Parent = tool
+	local visit = visits[player]
+	if visit and visit.model.Parent then
+		hitRobber(visit, player, Robber.Broom.Range, Robber.Broom.Cooldown, "Bonk!")
+	end
+end
+
+local function makeBroom(player: Player): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = Robber.Broom.ToolName
+	tool.ToolTip = "Bonk a sneaky visitor!"
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.Grip = CFrame.new(0, 0, 1.6) * CFrame.fromMatrix(Vector3.zero, Vector3.new(1, 0, 0), Vector3.new(0, 0, 1))
+	tool:SetAttribute(BROOM_ATTRIBUTE, true)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.3, 0.3, 4.6)
+	handle.Color = Color3.fromRGB(150, 105, 60)
+	handle.Material = Enum.Material.Wood
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.Parent = tool
+	local bristles = Instance.new("Part")
+	bristles.Name = "Bristles"
+	bristles.Size = Vector3.new(2, 0.5, 2.3)
+	bristles.Color = Color3.fromRGB(222, 190, 120)
+	bristles.Material = Enum.Material.Fabric
+	bristles.CanCollide = false
+	bristles.CanQuery = false
+	bristles.CanTouch = false
+	bristles.Massless = true
+	bristles.CFrame = handle.CFrame * CFrame.new(0, 0, -(handle.Size.Z / 2 + 1))
+	local tie = Instance.new("Part") -- the red string that ties the straw to the pole
+	tie.Name = "Tie"
+	tie.Size = Vector3.new(0.55, 0.55, 0.25)
+	tie.Color = Color3.fromRGB(190, 50, 50)
+	tie.CanCollide = false
+	tie.CanQuery = false
+	tie.CanTouch = false
+	tie.Massless = true
+	tie.CFrame = handle.CFrame * CFrame.new(0, 0, -(handle.Size.Z / 2 - 0.1))
+	for _, part in { bristles, tie } do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = tool
+	end
+	tool.Activated:Connect(function()
+		onSwing(player, tool)
+	end)
+	return tool
+end
+
+local function findBroom(player: Player): Tool?
+	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		if holder then
+			for _, child in holder:GetChildren() do
+				if child:IsA("Tool") and child:GetAttribute(BROOM_ATTRIBUTE) then
+					return child
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Gives (or takes away) the broom: wanted on a robber night, or while a robber is at this player's shop (testing at any hour).
+local function setBroom(player: Player, wanted: boolean)
+	local broom = findBroom(player)
+	if wanted and broom == nil then
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if backpack and player.Character then
+			makeBroom(player).Parent = backpack
+		end
+	elseif not wanted and broom then
+		broom:Destroy()
+	end
+end
+
+-- An arrow over the robber that shows through walls, so an owner who is away can find them.
+local function addMarker(model: Model)
+	local head = model:FindFirstChild("Head") or model.PrimaryPart
+	if head == nil then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "RobberMarker"
+	gui.Size = UDim2.fromOffset(46, 46)
+	gui.StudsOffset = Vector3.new(0, 3.2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = Robber.MarkerMaxDistance
+	local arrow = Instance.new("TextLabel")
+	arrow.Size = UDim2.fromScale(1, 1)
+	arrow.BackgroundTransparency = 1
+	arrow.Text = "▼"
+	arrow.TextScaled = true
+	arrow.Font = Enum.Font.GothamBlack
+	arrow.TextColor3 = Color3.fromRGB(235, 70, 70)
+	arrow.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+	arrow.TextStrokeTransparency = 0
+	arrow.Parent = gui
+	gui.Parent = head
 end
 
 -- Sends a robber to this owner's shop now. `force` (testing) skips the clock and level checks. Returns the visit or nil + reason.
@@ -439,8 +605,13 @@ function RobberService.Spawn(owner: Player, force: boolean?): (Visit?, string?)
 	if not (model and humanoid) then
 		return nil, "noBody"
 	end
-	local visit: Visit = { owner = owner, plot = plot, model = model, humanoid = humanoid, hits = 0, lastHit = -10, shooed = false, fleeing = false }
+	local visit: Visit = {
+		owner = owner, plot = plot, model = model, humanoid = humanoid, hits = 0, lastHit = -10, shooed = false, fleeing = false,
+		speed = Robber.WalkSpeed, stunUntil = 0,
+	}
 	visits[owner] = visit
+	addMarker(model)
+	setBroom(owner, true) -- the owner always has a broom while their robber is about (also for DevTools robbers in daytime)
 	local prompt = Instance.new("ProximityPrompt") -- the walis tambo: one tap per hit, owner only
 	prompt.ActionText = "Shoo!"
 	prompt.ObjectText = Robber.DisplayName
@@ -502,7 +673,9 @@ local function sweep()
 			planNight(nightId)
 		end
 	end
+	local broomNight = nightId ~= nil and RobberService.IsRobberNight(nightId)
 	for _, player in Players:GetPlayers() do
+		setBroom(player, broomNight or visits[player] ~= nil)
 		for _, back in StolenItems.TakeExpired(player) do
 			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`)
 			log.info(player.Name, "stolen item expired, returned:", back.itemId)
@@ -596,6 +769,7 @@ function RobberService.Start()
 			visit.model:Destroy()
 		end
 		visits[player] = nil
+		lastSwing[player] = nil
 		StolenItems.Clear(player)
 	end)
 	task.spawn(function()
@@ -609,6 +783,8 @@ function RobberService.Start()
 	end)
 	log.info(`Start: robbers every {Robber.EveryNthNight} nights, Tanod post at {Robber.Post.Position}`)
 end
+
+RobberService._makeBroom = makeBroom -- Tests/RobberCheck builds one to check its parts
 
 -- Testing: RobberService.DebugSpawn(player) sends one robber now, whatever the time or level.
 function RobberService.DebugSpawn(player: Player)

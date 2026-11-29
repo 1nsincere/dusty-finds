@@ -192,6 +192,19 @@ function PlotCheck.run()
 		upgradesById[P[1]] = { DisplayShelves = 5 }
 		PlotService.RefreshSlots(P[1])
 		check("Shelves L5 without the Showroom -> back to 12, upstairs hidden", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf5"))
+		-- levels 6-9 (2026-11-29): 6-7 = the ground-floor island (Shelf9-12), 8-9 = the Upper Back Room (Shelf13-16)
+		upgradesById[P[1]] = { DisplayShelves = 6, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L6 -> 30 display, island Shelf9-10 shown, Shelf11 hidden", slotsOn(1, "DisplaySlots") == 30 and shelfShown(1, "Shelf9") and shelfShown(1, "Shelf10") and not shelfShown(1, "Shelf11"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1, BackRoom = 1, UpperBackRoom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 + Upper Back Room -> 48 display, all 16 shelves shown", slotsOn(1, "DisplaySlots") == 48 and shelfShown(1, "Shelf12") and shelfShown(1, "Shelf16"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 without the Upper Back Room -> 36, its shelves hidden", slotsOn(1, "DisplaySlots") == 36 and shelfShown(1, "Shelf12") and not shelfShown(1, "Shelf13"))
+		upgradesById[P[1]] = { DisplayShelves = 7 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L7 without the Showroom -> back to 12", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf9"))
 		upgradesById[P[1]] = { DisplayShelves = 3, Showroom = 1 }
 		PlotService.RefreshSlots(P[1])
 

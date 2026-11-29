@@ -66,6 +66,7 @@ local state = {
 	plannedDay = nil :: number?, -- the game day the schedule below is for
 	plannedAt = nil :: number?, -- server time the next event's warning starts (nil = none left today)
 	plannedEventId = nil :: string?,
+	headsUpSent = false, -- the early alert for the planned event went out (Config Events.Schedule.HeadsUpSeconds)
 	lastEventId = nil :: string?, -- yesterday's event (NoRepeat)
 }
 local stats: { [number]: Row } = {} -- [userId] = what this player did in the current event
@@ -270,6 +271,7 @@ end
 local function planDay(day: number, now: number)
 	state.plannedDay = day
 	state.plannedAt = nil
+	state.headsUpSent = false
 	state.plannedEventId = EventService.PickEvent(rng, state.lastEventId, EventService.IsRobberNight(day))
 	local def = state.plannedEventId and Events.List[state.plannedEventId]
 	if def == nil then
@@ -664,8 +666,49 @@ function EventService.RobberHeadsUp(now: number): boolean
 	return true
 end
 
+-- Early alert for today's planned event (Sean, 2026-11-29: alerts rather than an all-day countdown). A day event: "X is coming
+-- in about N minutes!" HeadsUpSeconds before its warning (skipped if less than a minute is left: the warning chip is about to
+-- show anyway). A night event: "Tonight: X!" once the shops have closed. Returns the text sent (tests), or nil.
+function EventService.EventHeadsUp(now: number): string?
+	if state.phase ~= "Idle" or state.headsUpSent or state.plannedAt == nil or state.plannedEventId == nil then
+		return nil
+	end
+	local def = Events.List[state.plannedEventId]
+	if def == nil then
+		return nil
+	end
+	local text
+	if def.when == "night" then
+		local closeAt = (state.plannedDay or Hours.dayAt(now)) * Hours.CYCLE_SECONDS + (EventService.OffsetOfHour(Hours.SHOP_CLOSE) or 0)
+		if now < closeAt then
+			return nil
+		end
+		text = `🌙 Tonight: {def.icon} {def.name}! It starts soon.`
+	else
+		local left = state.plannedAt - now
+		if left > (Events.Schedule.HeadsUpSeconds or 180) then
+			return nil
+		end
+		state.headsUpSent = true
+		if left < 60 then
+			return nil
+		end
+		local minutes = math.floor(left / 60 + 0.5)
+		text = `{def.icon} {def.name} is coming in about {minutes} minute{if minutes == 1 then "" else "s"}!`
+	end
+	state.headsUpSent = true
+	if not quiet then
+		for _, player in Players:GetPlayers() do
+			Remotes.Notify:FireClient(player, "Info", text)
+		end
+	end
+	info("heads-up:", text)
+	return text
+end
+
 function EventService.Tick(now: number)
 	EventService.RobberHeadsUp(now)
+	EventService.EventHeadsUp(now)
 	if state.phase == "Idle" then
 		local day = Hours.dayAt(now)
 		if state.plannedDay ~= day then
@@ -904,6 +947,7 @@ function EventService._reset(random: Random?, isQuiet: boolean?)
 	lastResults = nil
 	state.phase, state.eventId, state.hot, state.boxes = "Idle", nil, nil, {}
 	state.vip, state.guess, state.stars = false, nil, {}
+	state.headsUpSent = false
 	state.plannedDay, state.plannedAt, state.plannedEventId, state.lastEventId = nil, nil, nil, nil
 	stats = {}
 	charms = {}

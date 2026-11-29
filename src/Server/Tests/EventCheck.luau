@@ -565,6 +565,37 @@ function EventCheck.run()
 		check(`charm rolls: Golden about {Economy.GoldenChance * starDef.goldenMult * 100}% with a charm`,
 			math.abs(goldens / n - Economy.GoldenChance * starDef.goldenMult) < 0.012, goldens / n)
 
+		-- ===== Early alerts (3 minutes ahead for day events, "Tonight" at closing for night events) =====
+		local function planWith(whenWanted: string): boolean
+			for seed = 1, 300 do
+				Service._reset(Random.new(seed), true)
+				Service.Tick(quietDay * C + 10)
+				local planned = Service._state().plannedEventId
+				if planned and (Events.List[planned].when or "day") == whenWanted then
+					return true
+				end
+			end
+			return false
+		end
+		if planWith("day") then
+			local at = Service._state().plannedAt
+			check("alert: nothing long before a day event", Service.EventHeadsUp(at - 400) == nil)
+			local msg = Service.EventHeadsUp(at - 170)
+			check("alert: a day event is announced about 3 minutes ahead", msg ~= nil and string.find(msg, "about 3 minutes", 1, true) ~= nil, msg)
+			check("alert: only once", Service.EventHeadsUp(at - 100) == nil)
+		else
+			check("alert: a seed that plans a day event was found", false)
+		end
+		if planWith("night") then
+			local quietClose = quietDay * C + closeOffset
+			check("alert: a night event isn't announced before closing", Service.EventHeadsUp(quietClose - 5) == nil)
+			local msg = Service.EventHeadsUp(quietClose + 1)
+			check("alert: a night event: \"Tonight: ...\" as the shops close", msg ~= nil and string.find(msg, "Tonight", 1, true) ~= nil, msg)
+			check("alert: tonight's alert only once", Service.EventHeadsUp(quietClose + 5) == nil)
+		else
+			check("alert: a seed that plans a night event was found", false)
+		end
+
 		-- ===== Rank on its own =====
 		local ranked = Service.Rank({
 			a = { userId = 1, name = "Zed", score = 10, count = 1 },

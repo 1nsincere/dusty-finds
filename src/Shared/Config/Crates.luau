@@ -72,6 +72,67 @@ local Crates = {
 		tier = 2,
 		odds = { Common = 20, Uncommon = 25, Rare = 27, Epic = 18, Legendary = 10, Relic = 0, Mythic = 0, Secret = 0 },
 	},
+
+	-- ===== Late-game crates (Sean, Ace OK 2026-11-29; design sheet assets/crate-designs/crate models.png) =====
+	-- Unlocks for levels 18-45. comingSoon = true: shown in the Supply window as "Coming soon", NOT sold (ShipmentService refuses)
+	-- until Dev 2's tier 3 items exist; then set tier = 3 and comingSoon = false. Until then each one stands out by its special
+	-- pulls (Economy RelicChance / MythicChance / SecretChance / TimeCapsuleChance). Prices / odds are a first guess for Ace.
+	-- boxModel: the 3D boxes are still to be built (tools/blender/crates.py); until then the plain "Box" shows.
+	RoyalAuction = {
+		id = "RoyalAuction",
+		name = "Royal Auction Crate",
+		boxModel = "CrateRoyalAuction",
+		price = 15000,
+		requiredLevel = 18,
+		itemCount = 6,
+		tier = 2,
+		comingSoon = true,
+		odds = { Common = 15, Uncommon = 22, Rare = 30, Epic = 21, Legendary = 12, Relic = 0, Mythic = 0, Secret = 0 },
+	},
+	Clockwork = {
+		id = "Clockwork",
+		name = "Clockwork Collector Crate",
+		boxModel = "CrateClockwork",
+		price = 25000,
+		requiredLevel = 24,
+		itemCount = 7,
+		tier = 2,
+		comingSoon = true,
+		odds = { Common = 10, Uncommon = 20, Rare = 32, Epic = 24, Legendary = 14, Relic = 0, Mythic = 0, Secret = 0 },
+	},
+	PorcelainVault = {
+		id = "PorcelainVault",
+		name = "Porcelain & Silk Vault",
+		boxModel = "CratePorcelain",
+		price = 40000,
+		requiredLevel = 30,
+		itemCount = 7,
+		tier = 2,
+		comingSoon = true,
+		odds = { Common = 5, Uncommon = 18, Rare = 33, Epic = 27, Legendary = 17, Relic = 0, Mythic = 0, Secret = 0 },
+	},
+	GrandMuseum = {
+		id = "GrandMuseum",
+		name = "Grand Museum Reliquary",
+		boxModel = "CrateGrandMuseum",
+		price = 65000,
+		requiredLevel = 38,
+		itemCount = 8,
+		tier = 2,
+		comingSoon = true,
+		odds = { Common = 0, Uncommon = 12, Rare = 35, Epic = 32, Legendary = 21, Relic = 0, Mythic = 0, Secret = 0 },
+	},
+	SovereignChest = {
+		id = "SovereignChest",
+		name = "Sovereign Legacy Chest",
+		boxModel = "CrateSovereign",
+		price = 100000,
+		requiredLevel = 45,
+		itemCount = 8,
+		tier = 2,
+		comingSoon = true,
+		odds = { Common = 0, Uncommon = 0, Rare = 35, Epic = 38, Legendary = 27, Relic = 0, Mythic = 0, Secret = 0 }, -- ladder rule: never below Grand Museum
+	},
 }
 
 return Crates

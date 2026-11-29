@@ -61,6 +61,22 @@ Updated 2026-11-25 (Sean, three new crates; values = average sale value at 2★,
 | **Antique Dealer Crate** *(new)* | $800 | Lv 10 | 6 | 2 | 35 / 30 / 20 / 11 / 4 | Relic 0.5%, Mythic 0.15%, Secret 0.04%, Capsule 4% | ~$2,590 | 3.2× |
 | **Estate Sale Crate** *(new)* | $11,000 | Lv 13 | 6 | 2 | 20 / 25 / 27 / 18 / 10 | Relic 1.5%, Mythic 0.4%, Secret 0.1%, Capsule 6% | ~$4,660 | **0.42×** (Sean 2026-11-25: premium chase crate) |
 
+**Late-game crates (Sean, Ace OK 2026-11-29): shown as "Coming soon", not sold yet** (`comingSoon = true` in Config/Crates;
+ShipmentService refuses them). They wait for Dev 2's tier 3 items (then: `tier = 3`, `comingSoon = false`, re-check values).
+Until then each one stands out by a special pull. Designs: `assets/crate-designs/crate models.png`; 3D boxes: `tools/blender/crates.py`.
+Values below are at today's tier 2 items, a first guess for Ace to tune:
+
+| Crate | Price | Unlock | Items | C / U / R / E / L odds | Special pulls (per item) | Expected value | Value ÷ price |
+|---|---|---|---|---|---|---|---|
+| Royal Auction Crate | $15,000 | Lv 18 | 6 | 15 / 22 / 30 / 21 / 12 | **Relic 3%**, Mythic 0.4%, Secret 0.1%, Capsule 7% | ~$5,800 | 0.38× |
+| Clockwork Collector Crate | $25,000 | Lv 24 | 7 | 10 / 20 / 32 / 24 / 14 | Relic 2%, Mythic 0.5%, Secret 0.12%, **Capsule 15%** | ~$7,200 | 0.29× |
+| Porcelain & Silk Vault | $40,000 | Lv 30 | 7 | 5 / 18 / 33 / 27 / 17 | Relic 2.5%, **Mythic 1.2%**, Secret 0.15%, Capsule 8% | ~$8,700 | 0.22× |
+| Grand Museum Reliquary | $65,000 | Lv 38 | 8 | 0 / 12 / 35 / 32 / 21 | **Relic 4%, Mythic 1.5%**, Secret 0.2%, Capsule 10% | ~$12,500 | 0.19× |
+| Sovereign Legacy Chest | $100,000 | Lv 45 | 8 | 0 / 0 / 35 / 38 / 27 | Relic 4%, Mythic 2%, **Secret 0.6%**, Capsule 12% | ~$15,900 | 0.16× |
+
+Note for Ace: with only tier 2 items the value ÷ price drops fast (they are late-game money sinks with a jackpot chance).
+With tier 3 items the values go up; re-tune prices then. Tier 2 has only 1 Epic and 1 Legendary item, which is why these wait.
+
 **Odds ladder rule (Sean, 2026-11-25):** a pricier crate is never worse than a cheaper one on Rare, Epic or Legendary
 (players compare the percentages on the Supply board). Yard Sale was 45/30/16/7/2 and beat Flea Market (55/27/12/5/1) on
 all three, so Yard Sale went to 54/28/12/4/2 and Flea Market to 53/28/12/5/2. Check this rule when adding a crate.
@@ -154,7 +170,7 @@ Max simultaneous customers: 3 (Showroom: 5).
 ### Shop
 | Upgrade | Lv 1 | Lv 2 | Lv 3 | Effect |
 |---|---|---|---|---|
-| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12). **Lv 4: $12,000 (Lv 11), Lv 5: $25,000 (Lv 14)**, each +2 shelves upstairs (+6 slots → 18 → 24), both need the Showroom (`levelRequires`; Sean 2026-11-28, first guess, Ace to tune) |
+| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12). **Lv 4: $12,000 (Lv 11), Lv 5: $25,000 (Lv 14)**, each +2 shelves upstairs (+6 slots → 18 → 24), both need the Showroom (`levelRequires`; Sean 2026-11-28, first guess, Ace to tune). **Lv 6: $28,000 (Lv 15), Lv 7: $35,000 (Lv 17)** = shelf island downstairs (→ 30 → 36); **Lv 8: $45,000 (Lv 20), Lv 9: $55,000 (Lv 23)** = Upper Back Room shelves (→ 42 → 48), need the Upper Back Room (Sean 2026-11-29) |
 | Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40. **Lv 4: $14,000 (Lv 12) → 60, Lv 5: $30,000 (Lv 16) → 80** (2026-11-28) |
 | Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each. The sign changes look: painted / lit (lamps at night) / neon + floating name tag; **Lv 3 also +1 customer inside** (3 → 4, Showroom 5 → 6) |
 | Delivery Van (new) | $1,500 (Lv 4) | $6,000 (Lv 9) | | Boxes waiting 3 → 4 → 5 (a full pile must be opened completely before more arrive); free delivery every 180 → 150 → 120 s |

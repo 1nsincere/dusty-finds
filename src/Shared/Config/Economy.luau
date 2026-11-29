@@ -79,13 +79,19 @@ local Economy = {
 	-- 1) LOST MASTERPIECE: chance per rolled item (by crate id) that the item is a Relic instead. Free Delivery never rolls one.
 	--    About 1 in 500 Flea Market items (the Starter tier has no Relic); Relics are never Golden.
 	-- Antique Dealer + Estate Sale (2026-11-25): about 1 in 200 and 1 in 67 items are Relics.
-	RelicChance = { FleaMarket = 0.002, AntiqueDealer = 0.005, EstateSale = 0.015 },
+	-- late-game crates (2026-11-29, Sean, Ace OK; coming soon): each one's "special": Royal Auction = Relics, Clockwork = Time
+	-- Capsules, Porcelain = Mythics, Grand Museum = Relic + Mythic, Sovereign = Secrets
+	RelicChance = { FleaMarket = 0.002, AntiqueDealer = 0.005, EstateSale = 0.015,
+		RoyalAuction = 0.03, Clockwork = 0.02, PorcelainVault = 0.025, GrandMuseum = 0.04, SovereignChest = 0.04 },
 	-- 1b) MYTHIC and SECRET (2026-11-20): rarer still, checked before the Relic pull. Never Golden.
 	--     About 1 in 1,250 (Mythic) and 1 in 5,000 (Secret) Flea Market items.
-	MythicChance = { FleaMarket = 0.0008, AntiqueDealer = 0.0015, EstateSale = 0.004 },
-	SecretChance = { FleaMarket = 0.0002, AntiqueDealer = 0.0004, EstateSale = 0.001 },
+	MythicChance = { FleaMarket = 0.0008, AntiqueDealer = 0.0015, EstateSale = 0.004,
+		RoyalAuction = 0.004, Clockwork = 0.005, PorcelainVault = 0.012, GrandMuseum = 0.015, SovereignChest = 0.02 },
+	SecretChance = { FleaMarket = 0.0002, AntiqueDealer = 0.0004, EstateSale = 0.001,
+		RoyalAuction = 0.001, Clockwork = 0.0012, PorcelainVault = 0.0015, GrandMuseum = 0.002, SovereignChest = 0.006 },
 	-- 2) TIME CAPSULE: chance per BOUGHT crate that it holds a sealed capsule: extra bonus items with better odds.
-	TimeCapsuleChance = { FleaMarket = 0.03, Starter = 0.015, YardSale = 0.02, AntiqueDealer = 0.04, EstateSale = 0.06 },
+	TimeCapsuleChance = { FleaMarket = 0.03, Starter = 0.015, YardSale = 0.02, AntiqueDealer = 0.04, EstateSale = 0.06,
+		RoyalAuction = 0.07, Clockwork = 0.15, PorcelainVault = 0.08, GrandMuseum = 0.1, SovereignChest = 0.12 },
 	TimeCapsuleBonusItems = 2,
 	TimeCapsuleOdds = { Rare = 60, Epic = 35, Legendary = 5 }, -- percentages, add up to 100
 

@@ -440,6 +440,17 @@ function commands.robber(player: Player)
 	return visit ~= nil, reason or "a robber is on the way"
 end
 
+-- Doorbell: lets the player into shop N (another player's shop) as if its owner pressed "Let them in", to test a guest alone.
+-- Run (at night): game.ServerStorage.DevTools:Invoke("guest", game.Players:GetPlayers()[1], 2)
+function commands.guest(player: Player, plotIndex: any)
+	if type(plotIndex) ~= "number" then
+		return false, "give a plot number, e.g. 2"
+	end
+	local DoorbellService = require(script.Parent.DoorbellService)
+	local ok = DoorbellService.DebugAdmit(player, plotIndex)
+	return ok, if ok then "you are a guest of Plot" .. plotIndex .. ": walk in through the door" else "no such plot / door"
+end
+
 function commands.maxUpgrades(player: Player)
 	for id, def in Upgrades do
 		S.DataService.Set(player, "upgrades." .. id, def.maxLevel)

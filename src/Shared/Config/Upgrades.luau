@@ -41,13 +41,17 @@ local Upgrades = {
 	-- ===== Shop =====
 	DisplayShelves = {
 		id = "DisplayShelves", name = "Display Shelves", tab = "Shop",
-		maxLevel = 5,
-		costs = { 120, 900, 4000, 12000, 25000 },
-		requiredLevel = { 1, 3, 7, 11, 14 },
+		maxLevel = 9,
+		costs = { 120, 900, 4000, 12000, 25000, 28000, 35000, 45000, 55000 },
+		requiredLevel = { 1, 3, 7, 11, 14, 15, 17, 20, 23 },
 		-- +3 slots a level downstairs (3 -> 12); levels 4 and 5 add 2 shelves each UPSTAIRS (+6 slots each, up to 24).
 		-- Upstairs = the Showroom gallery, so those levels need it (levelRequires). Sean, 2026-11-28; prices are a first guess for Ace to tune.
-		effect = { displaySlots = { 6, 9, 12, 18, 24 } },
-		levelRequires = { [4] = "Showroom", [5] = "Showroom" }, -- level -> upgrade that must be owned to buy that level
+		-- Levels 6-9 (Sean, Ace OK 2026-11-29; prices lowered by Sean): 6-7 = a shelf island in the middle of the ground floor
+		-- (Shelf9-12, slots 25-36), 8-9 = 4 shelves in the Upper Back Room (Shelf13-16, slots 37-48). Levels 6-7 also list the Showroom
+		-- only so a shop without it falls back to 12 slots (PlotService.slotCounts walks down past every level whose need is missing;
+		-- buying them needs level 5, which needs the Showroom anyway).
+		effect = { displaySlots = { 6, 9, 12, 18, 24, 30, 36, 42, 48 } },
+		levelRequires = { [4] = "Showroom", [5] = "Showroom", [6] = "Showroom", [7] = "Showroom", [8] = "UpperBackRoom", [9] = "UpperBackRoom" }, -- level -> upgrade that must be owned to buy that level
 		description = "More display slots",
 	},
 	StorageRacks = {
@@ -269,7 +273,7 @@ local Upgrades = {
 	-- six pedestals move into it, and it brings 4 NEW pedestals of its own (11-14). The 4 only count together with the Showroom
 	-- (PlotService.slotCounts). The price and rating points are a first guess, tune them with the economy sim.
 	UpperBackRoom = {
-		comingSoon = true, -- 2026-11-26 (Ace): waits for the decor spots upstairs (it becomes the decor floor); remove this line to sell it
+		-- comingSoon removed 2026-11-29 (Sean): on sale again, it holds pedestals 5-10 and Display Shelves levels 8-9
 		id = "UpperBackRoom", name = "Upper Back Room", tab = "Expansions",
 		maxLevel = 1, costs = { 35000 }, requiredLevel = { 12 },
 		requires = "BackRoom", -- it is built over the Back Room (reach it from the Showroom upstairs)

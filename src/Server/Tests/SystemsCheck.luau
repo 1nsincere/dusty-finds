@@ -407,10 +407,10 @@ function SystemsCheck.run()
 		fakeDS.Set(poor, "cash", 300)
 		check("Upgrade: affordable decor works ($300 Common plant, always in stock)", Upgrade.BuyUpgrade(poor, "CozyPlant") and cash(poor) == 0 and fakeDS.GetValue(poor, "upgrades.CozyPlant") == 1)
 		check("Upgrade: no data refused", select(2, Upgrade.BuyUpgrade({ UserId = 1, Name = "ghost" }, "CozyPlant")) == "noData")
-		-- a switched-off upgrade (comingSoon) is refused whatever the level and cash (the Upper Back Room waits for its decor spots)
+		-- the Upper Back Room is on sale again (Sean 2026-11-29: it holds Display Shelves 8-9): never refused as "closed"
 		fakeDS.Set(u, "level", 50)
 		fakeDS.Set(u, "cash", 1000000)
-		check("Upgrade: Upper Back Room is comingSoon (refused as closed)", select(2, Upgrade.BuyUpgrade(u, "UpperBackRoom")) == "closed" and fakeDS.GetValue(u, "upgrades.UpperBackRoom") == nil)
+		check("Upgrade: Upper Back Room is on sale (not refused as closed)", select(2, Upgrade.BuyUpgrade(u, "UpperBackRoom")) ~= "closed")
 		-- decor stock (Shared/DecorStock): Common always in stock; nicer = rarer
 		do
 			local DS = require(game:GetService("ReplicatedStorage").Shared.DecorStock)
@@ -552,6 +552,17 @@ function SystemsCheck.run()
 		end)())
 		check("Shipment: Flea Market needs level 5", select(2, Shipment.BuyCrate(b, "FleaMarket")) == "level" and cash(b) == 950)
 		check("Shipment: Free Delivery can't be bought", select(2, Shipment.BuyCrate(b, "FreeDelivery")) == "free")
+		-- late-game crates (2026-11-29) are shown as "Coming soon" and not sold yet
+		local soonCount = 0
+		for id, crate in Crates do
+			if crate.comingSoon then
+				soonCount += 1
+				if select(2, Shipment.BuyCrate(b, id)) ~= "comingSoon" then
+					soonCount = -100
+				end
+			end
+		end
+		check("Shipment: the 5 coming-soon crates are refused, no money taken", soonCount == 5 and cash(b) == 950, soonCount)
 		check("Shipment: unknown / bad crate id refused", select(2, Shipment.BuyCrate(b, "Nope")) == "unknown" and select(2, Shipment.BuyCrate(b, 5)) == "unknown")
 		Shipment.BuyCrate(b, "Starter")
 		Shipment.BuyCrate(b, "Starter")

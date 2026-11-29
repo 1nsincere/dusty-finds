@@ -31,9 +31,20 @@ local Robber = {
 	DisplayName = "Sneaky Visitor", -- kid friendly: no "robber" word on screen
 
 	-- Shoo with the walis tambo (a proximity prompt on the robber, owner only)
-	ShooHits = 3, -- taps needed
+	ShooHits = 3, -- taps needed (prompt taps and broom bonks count together)
 	ShooCooldown = 0.6, -- seconds between taps (a tap faster than this is ignored)
 	ShooRange = 12, -- studs (the prompt's MaxActivationDistance; the server rechecks distance)
+
+	-- The broom you swing (Sean, Dwayne + Ace OK 2026-11-29): the old prompt alone could not catch a robber running at FleeSpeed.
+	-- A Tool in every player's backpack on robber nights (taken away when the shops open). Click / tap to swing; the server checks
+	-- owner, distance and cooldown. Every bonk makes the robber stumble (stand still) for StunSeconds: the window to catch up.
+	Broom = {
+		ToolName = "Walis Tambo",
+		Range = 9, -- studs from your root to the robber's root (server check; a little generous for lag)
+		Cooldown = 0.45, -- seconds between swings
+		StunSeconds = 1.2,
+	},
+	MarkerMaxDistance = 400, -- studs: the arrow over a robber shows through walls up to this far
 
 	-- If the robber escapes with the item: it is "Stolen" (server memory only, nothing saved) and waits at the Tanod post.
 	RecoverySeconds = 240,
