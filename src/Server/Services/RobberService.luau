@@ -483,12 +483,48 @@ local function hitRobber(visit: Visit, tapper: Player): string?
 end
 
 -- ===== The broom (walis tambo Tool) =====
--- Built in code (a wooden pole + straw bristles), so there is nothing to keep in Studio. The pole runs along the handle's Z axis:
--- the hand near the top (Z = +1.6), the bristles at the bottom (-Z) end, so it is held bristles-down like a real walis.
+-- Built in code (a wooden handle, a binding and a straw fan), so there is nothing to keep in Studio.
 
 local BROOM_ATTRIBUTE = "RobberBroom"
 local lastSwing: { [Player]: number } = {}
 local lastHint: { [Player]: number } = {} -- the "Get closer!" toast, at most every 2 s
+
+-- How the broom sits in the hand: the pole runs along the handle's Z axis, the hand near the top (Z = +1.0), the straw at the bottom
+-- (-Z), held bristles-down like a real walis. The swing tweens Grip: REST -> BACK (raised) -> SWING (slammed down) -> REST.
+-- Measured in Play (2026-11-29): around the grip's X axis a NEGATIVE turn lifts the broom forward / up, positive drops it down.
+-- 0 = hanging straight down, -90 = pointing forward, -180 = straight up. Sean 2026-11-29: held UPRIGHT (the straw went into the floor
+-- when it pointed down): at rest it stands up, a little forward, straw over the head; a bonk tips it back over the shoulder and
+-- slams it forward to about shoulder height, never near the floor.
+local GRIP_BASE = CFrame.new(0, 0, 1.0) * CFrame.fromMatrix(Vector3.zero, Vector3.new(1, 0, 0), Vector3.new(0, 0, 1))
+local GRIP_REST = GRIP_BASE * CFrame.Angles(math.rad(-155), 0, 0) -- upright, a little forward
+local GRIP_BACK = GRIP_BASE * CFrame.Angles(math.rad(-200), 0, 0) -- tipped back over the shoulder (wind-up)
+local GRIP_SWING = GRIP_BASE * CFrame.Angles(math.rad(-80), 0, 0) -- slammed forward (the bonk)
+local swinging: { [Tool]: boolean } = {}
+
+-- The swing everyone sees (Sean 2026-11-29: "fix the animation"): the broom tips back, sweeps forward hard through the bonk and
+-- eases back to rest (Tool.Grip tweens on the server, so it replicates), plus Roblox's own arm slash (the "toolanim" value).
+local function playSwing(tool: Tool)
+	local anim = Instance.new("StringValue")
+	anim.Name = "toolanim"
+	anim.Value = "Slash"
+	anim.Parent = tool
+	if swinging[tool] then
+		return
+	end
+	swinging[tool] = true
+	task.spawn(function()
+		local back = TweenService:Create(tool, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Grip = GRIP_BACK })
+		back:Play()
+		back.Completed:Wait()
+		local sweep = TweenService:Create(tool, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Grip = GRIP_SWING })
+		sweep:Play()
+		sweep.Completed:Wait()
+		local home = TweenService:Create(tool, TweenInfo.new(0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Grip = GRIP_REST })
+		home:Play()
+		home.Completed:Wait()
+		swinging[tool] = nil
+	end)
+end
 
 local function onSwing(player: Player, tool: Tool)
 	local now = os.clock()
@@ -496,11 +532,7 @@ local function onSwing(player: Player, tool: Tool)
 		return
 	end
 	lastSwing[player] = now
-	-- the swing itself: Roblox's default Animate script plays its slash when a "toolanim" StringValue appears in the tool
-	local anim = Instance.new("StringValue")
-	anim.Name = "toolanim"
-	anim.Value = "Slash"
-	anim.Parent = tool
+	playSwing(tool)
 	local visit = visits[player]
 	if visit and visit.model.Parent then
 		if hitRobber(visit, player) == "far" and now - (lastHint[player] or -10) > 2 then
@@ -510,52 +542,70 @@ local function onSwing(player: Player, tool: Tool)
 	end
 end
 
+local function broomPart(tool: Tool, name: string, size: Vector3, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material
+	if shape then
+		part.Shape = shape
+	end
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = tool
+	return part
+end
+
+-- A walis tambo (soft broom): a slim bamboo-coloured handle, a red-and-gold binding, and a wide fan of straw blades that splay out
+-- (each blade turned a little more), with a few darker tips. Built in code: nothing to keep in Studio. ~12 small parts.
 local function makeBroom(player: Player): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = Robber.Broom.ToolName
 	tool.ToolTip = "Bonk a sneaky visitor!"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.Grip = CFrame.new(0, 0, 1.6) * CFrame.fromMatrix(Vector3.zero, Vector3.new(1, 0, 0), Vector3.new(0, 0, 1))
+	tool.Grip = GRIP_REST
 	tool:SetAttribute(BROOM_ATTRIBUTE, true)
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.3, 0.3, 4.6)
-	handle.Color = Color3.fromRGB(150, 105, 60)
-	handle.Material = Enum.Material.Wood
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.CanTouch = false
-	handle.Massless = true
-	handle.Parent = tool
-	local bristles = Instance.new("Part")
-	bristles.Name = "Bristles"
-	bristles.Size = Vector3.new(2, 0.5, 2.3)
-	bristles.Color = Color3.fromRGB(222, 190, 120)
-	bristles.Material = Enum.Material.Fabric
-	bristles.CanCollide = false
-	bristles.CanQuery = false
-	bristles.CanTouch = false
-	bristles.Massless = true
-	bristles.CFrame = handle.CFrame * CFrame.new(0, 0, -(handle.Size.Z / 2 + 1))
-	local tie = Instance.new("Part") -- the red string that ties the straw to the pole
-	tie.Name = "Tie"
-	tie.Size = Vector3.new(0.55, 0.55, 0.25)
-	tie.Color = Color3.fromRGB(190, 50, 50)
-	tie.CanCollide = false
-	tie.CanQuery = false
-	tie.CanTouch = false
-	tie.Massless = true
-	tie.CFrame = handle.CFrame * CFrame.new(0, 0, -(handle.Size.Z / 2 - 0.1))
-	for _, part in { bristles, tie } do
+	local POLE = 2.6
+	local handle = broomPart(tool, "Handle", Vector3.new(0.26, 0.26, POLE), Color3.fromRGB(196, 150, 92), Enum.Material.Wood)
+	local function attach(part: BasePart, offset: CFrame)
+		part.CFrame = handle.CFrame * offset
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = handle
 		weld.Part1 = part
 		weld.Parent = part
-		part.Parent = tool
 	end
+	local bottom = -POLE / 2
+	-- the binding: a red wrap with a thin gold band on each side, where the straw starts
+	attach(broomPart(tool, "Binding", Vector3.new(0.7, 0.46, 0.46), Color3.fromRGB(196, 48, 48), Enum.Material.Fabric, Enum.PartType.Cylinder),
+		CFrame.new(0, 0, bottom - 0.25) * CFrame.Angles(0, math.rad(90), 0))
+	for i, z in { bottom + 0.12, bottom - 0.62 } do
+		attach(broomPart(tool, "Band" .. i, Vector3.new(0.12, 0.5, 0.5), Color3.fromRGB(232, 184, 72), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder),
+			CFrame.new(0, 0, z) * CFrame.Angles(0, math.rad(90), 0))
+	end
+	-- the straw fan: blades hang from the binding and splay sideways (around the handle's Y axis), longer in the middle
+	local STRAW = { Color3.fromRGB(226, 196, 122), Color3.fromRGB(214, 180, 104), Color3.fromRGB(234, 206, 138) }
+	local angles = { -26, -16, -6, 6, 16, 26 }
+	for i, angle in angles do
+		local length = 1.7 - math.abs(angle) / 80
+		local blade = broomPart(tool, "Straw" .. i, Vector3.new(0.34, 0.16, length), STRAW[(i % #STRAW) + 1], Enum.Material.Fabric)
+		attach(blade, CFrame.new(0, 0, bottom - 0.45) * CFrame.Angles(0, math.rad(angle), 0) * CFrame.new(0, 0, -length / 2))
+	end
+	-- a soft middle bundle so the fan reads as full, not as separate sticks
+	attach(broomPart(tool, "Bundle", Vector3.new(0.9, 0.26, 1.3), Color3.fromRGB(220, 188, 112), Enum.Material.Fabric),
+		CFrame.new(0, 0, bottom - 1.05))
 	tool.Activated:Connect(function()
 		onSwing(player, tool)
+	end)
+	tool.AncestryChanged:Connect(function()
+		if tool.Parent == nil then
+			swinging[tool] = nil
+		end
 	end)
 	return tool
 end
@@ -693,9 +743,8 @@ local function sweep()
 			planNight(nightId)
 		end
 	end
-	local broomNight = nightId ~= nil and RobberService.IsRobberNight(nightId)
 	for _, player in Players:GetPlayers() do
-		setBroom(player, broomNight or visits[player] ~= nil)
+		setBroom(player, visits[player] ~= nil) -- only while a robber is at THEIR shop (Sean 2026-11-29: not the whole night)
 		for _, back in StolenItems.TakeExpired(player) do
 			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`)
 			log.info(player.Name, "stolen item expired, returned:", back.itemId)

@@ -180,7 +180,7 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 	elseif kind == "Floor" then
 		addNamed(list, plot, "Expansion_BackRoom", "Shell", { "Floor" })
 		addNamed(list, plot, "Expansion_Showroom", "UpperFloor", { "FloorMain", "FloorBack", "FloorFront" }) -- the strips beside the stairwell too
-		addNamed(list, plot, "Expansion_UpperBackRoom", "Shell", { "AnnexFloor" }) -- the second floor above the Back Room
+		addNamed(list, plot, "Expansion_UpperBackRoom", "Shell", { "AnnexFloor", "FloorJoin" }) -- the second floor above the Back Room + the strip that joins it to the Showroom floor (2026-11-29)
 		addAll(list, shell and shell:FindFirstChild("Shop_Floor"))
 		local base = plot:FindFirstChild("Floor") -- the plank slab under the floor mesh (shows at the edges)
 		if base and base:IsA("BasePart") then

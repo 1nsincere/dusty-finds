@@ -38,9 +38,9 @@ export type PlayerData = {
 	upgrades: { [string]: number }, -- [upgradeId] = level owned
 	collection: { [string]: CollectionEntry }, -- [itemId]
 	likes: { received: number, givenToday: { [string]: boolean }, rewardedToday: number, day: number },
-	stats: { restored: number, sold: number, earned: number, playSeconds: number },
+	stats: { restored: number, sold: number, earned: number, playSeconds: number, cratesBought: number },
 	timers: { lastFreeDelivery: number },
-	tutorial: { step: number, done: boolean },
+	tutorial: { step: number, done: boolean, rewarded: boolean },
 	settings: {
 		music: boolean, sfx: boolean, reduceEffects: boolean, announcements: boolean,
 		-- auto sell from boxes (Config.Economy.AutoSellRarities), all false by default

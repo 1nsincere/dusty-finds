@@ -549,6 +549,113 @@ end
 
 -- ===== Lifecycle =====
 
+-- ===== The event glow (Sean 2026-11-29): a soft light round the screen edges while an event is on =====
+-- Four gradient strips (top, bottom, left, right) in the event mood's colour (Config/Events.Moods), fading towards the middle so the
+-- screen stays clear. It pulses when the event starts (with the "eventStart" jingle) and again at last orders, then rests faint.
+-- Reduce effects: faint and still. Never takes input (its own ScreenGui, nothing Active).
+local glowGui: ScreenGui? = nil
+local glowStrips: { Frame } = {}
+local glowMood: string? = nil
+local glowPhase: string? = nil
+local warnedKey: string? = nil -- the warning we already chimed for (event id + its end time)
+local glowTween: Tween? = nil
+local glowLevel = Instance.new("NumberValue") -- 1 = invisible; tweened, then copied to every strip
+glowLevel.Value = 1
+
+local function buildGlow(playerGui: Instance)
+	local screen = make("ScreenGui", {
+		Name = "EventGlow", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1, Enabled = false, -- behind the HUD (it tinted the buttons)
+	}, playerGui) :: ScreenGui
+	glowGui = screen
+	local THICK = 0.22 -- of the screen (was 0.16: too thin to notice)
+	local strips = {
+		{ pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(1, THICK), rotation = 90 }, -- top: bright at the top edge
+		{ pos = UDim2.fromScale(0, 1 - THICK), size = UDim2.fromScale(1, THICK), rotation = -90 }, -- bottom
+		{ pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(THICK * 0.6, 1), rotation = 0 }, -- left
+		{ pos = UDim2.fromScale(1 - THICK * 0.6, 0), size = UDim2.fromScale(THICK * 0.6, 1), rotation = 180 }, -- right
+	}
+	for i, s in strips do
+		local frame = make("Frame", { Name = "Edge" .. i, Position = s.pos, Size = s.size, BorderSizePixel = 0, BackgroundTransparency = 0, Active = false }, screen) :: Frame
+		make("UIGradient", {
+			Rotation = s.rotation,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) }),
+		}, frame)
+		table.insert(glowStrips, frame)
+	end
+	glowLevel.Changed:Connect(function(value)
+		for _, strip in glowStrips do
+			strip.BackgroundTransparency = value
+		end
+		screen.Enabled = value < 0.99
+	end)
+end
+
+local function glowTo(target: number, seconds: number, repeats: number?)
+	if glowTween then
+		glowTween:Cancel()
+	end
+	local info = if repeats
+		then TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, repeats, true)
+		else TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	glowTween = TweenService:Create(glowLevel, info, { Value = target })
+	glowTween:Play()
+end
+
+-- Called on every event change: start / last orders pulse, rest, or fade out.
+local function updateGlow()
+	if glowGui == nil then
+		return
+	end
+	local phase = workspace:GetAttribute("EventPhase")
+	local eventId = workspace:GetAttribute("EventId")
+	-- the warning chip appears (about a minute before the start): a chime too, for players who miss the chip (Sean 2026-11-29)
+	if phase == "Warning" then
+		local key = tostring(eventId) .. ":" .. tostring(workspace:GetAttribute("EventPhaseEndsAt"))
+		if key ~= warnedKey then
+			warnedKey = key
+			playSound("eventWarning")
+		end
+	end
+	local def = type(eventId) == "string" and Events.List[eventId] or nil
+	local mood = def and def.mood and Events.Moods[def.mood] and def.mood or nil
+	local on = mood ~= nil and (phase == "Active" or phase == "LastOrders")
+	if not on then
+		if glowMood ~= nil then
+			glowTo(1, 1.5) -- the event is over: fade away
+		end
+		glowMood, glowPhase = nil, nil
+		return
+	end
+	local color = Events.Moods[mood].color
+	for _, strip in glowStrips do
+		strip.BackgroundColor3 = color
+	end
+	if phase == glowPhase and mood == glowMood then
+		return
+	end
+	local calm = ClientState.Get("settings.reduceEffects") == true
+	local idle, pulse = Events.GlowTransparency.idle, Events.GlowTransparency.pulse
+	local starting = glowMood == nil
+	glowMood, glowPhase = mood, phase
+	if starting then
+		playSound("eventStart")
+	end
+	if calm then
+		glowTo(math.min(idle + 0.2, 0.95), 1)
+		return
+	end
+	-- fade in, pulse a few times (start, last orders) between resting and bright, never fully gone, then settle on the resting glow
+	if glowLevel.Value > idle then
+		glowLevel.Value = idle
+	end
+	glowTo(pulse, 0.6, 4)
+	task.delay(0.6 * 5 + 0.1, function()
+		if glowMood == mood and glowPhase == phase then
+			glowTo(idle, 1.2)
+		end
+	end)
+end
+
 function EventBannerController.Init(controllers)
 	others = controllers
 end
@@ -571,9 +678,11 @@ function EventBannerController.Start()
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
 	buildGuess(screen)
+	buildGlow(player:WaitForChild("PlayerGui"))
 	-- the chip, then the Guess the Price window (it needs the current event's config)
 	local function refresh()
 		updateBanner()
+		updateGlow()
 		local eventId = workspace:GetAttribute("EventId")
 		updateGuess(if type(eventId) == "string" then Events.List[eventId] else nil)
 	end

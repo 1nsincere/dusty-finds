@@ -118,6 +118,13 @@ function GroupRewardService.Start()
 				if player.Parent and founder then
 					player:SetAttribute("DF_Founder", true)
 					log.info(player.Name, "wears the Founder title (group role", role .. ")")
+					-- the grand welcome for everyone on the server (FounderArrivalController); a moment later so the joining
+					-- founder's own screen has loaded too
+					task.delay(4, function()
+						if player.Parent then
+							Remotes.FounderArrived:FireAllClients({ userId = player.UserId, name = player.DisplayName })
+						end
+					end)
 				end
 			end
 		end)

@@ -307,6 +307,8 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	end
 	ShipmentService.MaybeAddTimeCapsule(player, crateId, uids)
 	deliveriesLocked(player) -- the box that fills the pile locks it
+	-- the tutorial's "buy a crate" step reads this (Shared/Tutorial, Sean + Ace OK 2026-11-29)
+	DataService.Set(player, "stats.cratesBought", (DataService.GetValue(player, "stats.cratesBought") or 0) + 1)
 	log.info(`bought {crateId}: {#uids} items`)
 	notify(player, "Delivery", "Crate delivered!")
 	return true, nil, uids

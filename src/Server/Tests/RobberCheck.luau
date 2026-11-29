@@ -140,8 +140,8 @@ function RobberCheck.run()
 	check("broom: a short cooldown (quick 3 bonks), each bonk slows it a bit", Broom.Cooldown > 0 and Broom.Cooldown <= 1 and Broom.SlowPerHit > 0.5 and Broom.SlowPerHit < 1)
 	check("broom: a stun long enough to close a gap, shorter than a breach", Broom.StunSeconds >= 0.5 and Broom.StunSeconds < Robber.BreachSeconds)
 	local tool = RobberService._makeBroom and RobberService._makeBroom(nil :: any)
-	check("broom: a Tool with a Handle, the bristles welded on", tool ~= nil and tool:IsA("Tool") and tool:FindFirstChild("Handle") ~= nil
-		and tool:FindFirstChild("Bristles") ~= nil and tool.Bristles:FindFirstChildOfClass("WeldConstraint") ~= nil)
+	check("broom: a Tool with a Handle, the straw fan welded on", tool ~= nil and tool:IsA("Tool") and tool:FindFirstChild("Handle") ~= nil
+		and tool:FindFirstChild("Straw1") ~= nil and tool.Straw1:FindFirstChildOfClass("WeldConstraint") ~= nil)
 	check("broom: can't be dropped, named from Config", tool ~= nil and tool.CanBeDropped == false and tool.Name == Broom.ToolName)
 	if tool then
 		tool:Destroy()

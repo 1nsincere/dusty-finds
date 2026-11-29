@@ -362,6 +362,32 @@ function SettingsController.Start()
 			order += 1
 			buildAutoSellRow(template, window.Toggles, order)
 			contentHeight += SECTION_HEIGHT + ROW_GAP + AUTO_SELL_ROW_HEIGHT
+			-- HELP: replay the new-player tutorial (TutorialController.Replay: hints only, no reward, nothing saved)
+			order += 1
+			buildSection(window.Toggles, order, "HELP")
+			order += 1
+			local replay = Instance.new("TextButton")
+			replay.Name = "ReplayTutorial"
+			replay.LayoutOrder = order
+			replay.Size = UDim2.new(1, 0, 0, 44)
+			replay.BackgroundColor3 = Skin.COLORS.accent
+			replay.FontFace = Skin.FONT_TITLE
+			replay.TextSize = 18
+			replay.TextColor3 = Color3.fromRGB(40, 26, 14)
+			replay.Text = "📖  Replay tutorial"
+			replay.AutoButtonColor = true
+			local replayCorner = Instance.new("UICorner")
+			replayCorner.CornerRadius = UDim.new(0, 12)
+			replayCorner.Parent = replay
+			replay.Parent = window.Toggles
+			replay.Activated:Connect(function()
+				SettingsController.Close()
+				local tutorial = others and others.TutorialController
+				if tutorial and tutorial.Replay then
+					tutorial.Replay()
+				end
+			end)
+			contentHeight += SECTION_HEIGHT + ROW_GAP + 44 + ROW_GAP
 			local listLayout = window.Toggles:FindFirstChildOfClass("UIListLayout")
 			if listLayout then
 				listLayout.Padding = UDim.new(0, ROW_GAP)

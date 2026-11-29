@@ -699,7 +699,7 @@ function EventService.EventHeadsUp(now: number): string?
 	state.headsUpSent = true
 	if not quiet then
 		for _, player in Players:GetPlayers() do
-			Remotes.Notify:FireClient(player, "Info", text)
+			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (UiSkin.TOAST.Event, SoundController)
 		end
 	end
 	info("heads-up:", text)

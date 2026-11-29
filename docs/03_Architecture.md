@@ -282,6 +282,7 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `CashierUpdate` | `{state, due, paid, item, attempts, bills, fastSeconds, fastPercent, maxMistakes, mood?, bonusPercent?}` | The till: state "open" (3D drawer opens), "wrong", "done" (with `mood` Delighted/Happy/Upset/Angry and `bonusPercent`, negative when angry), "closed". Moods also show over the NPC (attributes `CashierPaid`, `Mood` via `CustomerNpcService.SetCashierState`) |
 
 | `EventEnded` | `{ eventId, name, hotCategory?, top = { { userId, name, score, count } }, you = { rank, score, count }? }` | Mini events (Sean, 2026-11-29, `EventService`, Ace OK): fired to every player when an event ends; the Top 3 card. `top` has up to `Config/Events.TopCount` rows (highest score, then highest count); `you` is nil if this player scored nothing. What score / count mean per event is `Config/Events.List[id].results` (Rush Hour: $ earned / customers served; Restoration Contest: step points / items finished; Lost Boxes: boxes found). The event's phases are Workspace attributes (`EventId`, `EventPhase`, `EventPhaseEndsAt`, `EventHotCategory`, `EventBoxesLeft`) plus the Player attribute `EventScore`, not remotes |
+| `FounderArrived` | `{ userId, name }` | Founder arrival (Sean, 2026-11-29, `GroupRewardService`): fired to every player once when a player whose team-group role starts with "Founder" joins (checked with Roblox on the server, `DF_Founder`). `FounderArrivalController` shows the grand welcome (overlay, fanfare, a light pillar on that player). Server to client only: nothing to validate |
 
 ### RemoteFunction
 | Remote | Returns |
@@ -491,7 +492,7 @@ local TEMPLATE = {
                  autoSellCommon = false, autoSellUncommon = false, autoSellRare = false, autoSellEpic = false }, -- auto sell: 2026-11-25
 }
 ```
-The live template (with every field added since, and its version history) is `TEMPLATE` in `src/Server/Services/DataService.luau`; this block shows the original shape. Latest: **version 10** (2026-11-29, Sean, team OK) added `titleChoice = ""` (the Restorer title worn, a `Config/Titles` id; "" = Auto) and `milestonesClaimed = {}` (`{ ["20"] = true }`: milestone boxes already taken). Reconcile fills both for old saves.
+The live template (with every field added since, and its version history) is `TEMPLATE` in `src/Server/Services/DataService.luau`; this block shows the original shape. Latest: **version 11** (2026-11-29, Sean, Ace OK, tutorial 2.0) added `stats.cratesBought` (crates bought with cash: tutorial step 5) and `tutorial.rewarded` (the finish reward was paid, once); version 10 (2026-11-29, Sean, team OK) added `titleChoice = ""` (the Restorer title worn, a `Config/Titles` id; "" = Auto) and `milestonesClaimed = {}` (`{ ["20"] = true }`: milestone boxes already taken). Reconcile fills both for old saves.
 
 ---
 

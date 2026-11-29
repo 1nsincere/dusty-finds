@@ -9,12 +9,25 @@ local Tutorial = {}
 -- Order matters. `hint` is the only text the player reads (short, icon first: docs/01 "no paragraph tutorials").
 -- `target` tells the client where the arrow goes (resolved in TutorialController).
 Tutorial.Steps = {
-	{ id = "opened", hint = "📦 Open the box at your door", target = "DeliveryPoint" },
-	{ id = "restored", hint = "🧽 Restore it at your workbench", target = "Bench" },
-	{ id = "displayed", hint = "🏷️ Put it on a shelf", target = "EmptyShelf" },
-	{ id = "sold", hint = "💰 Wait for a customer. Tap Checkout for a bonus!", target = "Counter" },
+	{ id = "opened", icon = "📦", hint = "Open your free box at the door", target = "DeliveryPoint" },
+	{ id = "restored", icon = "🧽", hint = "Restore it at your workbench (in the storage room)", target = "Bench" },
+	{ id = "displayed", icon = "🏷️", hint = "Put it on a shelf for customers", target = "EmptyShelf" },
+	{ id = "sold", icon = "💰", hint = "Serve your customer at the till", target = "Counter" },
+	-- Tutorial 2.0 (Sean, Ace OK 2026-11-29): two more steps, on HUD buttons (the target glows instead of an arrow)
+	{ id = "bought", icon = "📦", hint = "Buy a new crate at the Warehouse (tap 📍 Travel)", target = "SupplyButton" },
+	{ id = "upgraded", icon = "🔨", hint = "Buy your first upgrade", target = "UpgradesButton" },
 }
-Tutorial.FinishHint = "🎉 Your shop is open! Try 🔨 Upgrades"
+Tutorial.FinishHint = "🎉 Your shop is open! Here is a gift to get you going."
+
+-- The welcome card on a brand new player's first join (TutorialController).
+Tutorial.Welcome = {
+	title = "Welcome to Dusty Finds!",
+	text = "Find dusty treasures, restore them, and sell them in your very own shop.",
+}
+
+-- Paid ONCE by TutorialService when every step is really done (not for a skip). If the delivery spot is full the crate's
+-- price is paid in cash instead, so the reward never gets lost.
+Tutorial.Reward = { cash = 250, crate = "YardSale" }
 
 local function anyItemIn(data: any, states: { [string]: boolean }): boolean
 	if type(data) ~= "table" or type(data.inventory) ~= "table" then
@@ -44,6 +57,20 @@ DONE.displayed = function(data)
 end
 DONE.restored = function(data)
 	return DONE.displayed(data) or stat(data, "restored") > 0 or anyItemIn(data, { Restored = true })
+end
+DONE.bought = function(data)
+	return stat(data, "cratesBought") > 0
+end
+DONE.upgraded = function(data)
+	local upgrades = type(data) == "table" and data.upgrades
+	if type(upgrades) == "table" then
+		for _, level in upgrades do
+			if type(level) == "number" and level > 0 then
+				return true
+			end
+		end
+	end
+	return false
 end
 DONE.opened = function(data)
 	if DONE.restored(data) or anyItemIn(data, { Dirty = true, InProgress = true }) then

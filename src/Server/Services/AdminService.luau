@@ -281,7 +281,7 @@ COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits th
 		return true
 	end)
 	if n > 0 then
-		tell(admin, string.format("Sent %d robber(s). They head for the shop at once: run to the shop, take out the Walis Tambo and bonk them 3 times!", sent))
+		tell(admin, string.format("Sent %d robber(s). They head for the shop at once: run to the shop, take out the Broom and bonk them 3 times!", sent))
 	end
 end }
 

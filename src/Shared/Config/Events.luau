@@ -30,6 +30,7 @@ Events.Schedule = {
 Events.List = {
 	RushHour = {
 		id = "RushHour",
+		mood = "rush", -- screen glow + music (Events.Moods); VIP Rush uses it too
 		kind = "Rush",
 		name = "Rush Hour",
 		icon = "🛎️",
@@ -62,6 +63,7 @@ Events.List = {
 	-- the scheduler picks a daytime event instead.
 	RestorationContest = {
 		id = "RestorationContest",
+		mood = "contest",
 		kind = "Contest",
 		name = "Restoration Contest",
 		icon = "🛠️",
@@ -80,6 +82,7 @@ Events.List = {
 	-- the box stays). Any level may grab any box; no limit per player. Boxes nobody grabbed vanish at the end.
 	LostBoxes = {
 		id = "LostBoxes",
+		mood = "playful",
 		kind = "LostBoxes",
 		name = "Lost Boxes",
 		icon = "📦",
@@ -123,6 +126,7 @@ Events.List = {
 	-- a mistake, angry). Customers come a bit faster so there is till work. Last orders: the line can still be served.
 	CashierChallenge = {
 		id = "CashierChallenge",
+		mood = "rush",
 		kind = "Cashier",
 		name = "Cashier Challenge",
 		icon = "🧾",
@@ -141,6 +145,7 @@ Events.List = {
 	-- give up the difference; the special pulls (Relic, Mythic, Secret) are unchanged). Only while the Warehouse Market is open.
 	LuckyDelivery = {
 		id = "LuckyDelivery",
+		mood = "playful",
 		kind = "Lucky",
 		name = "Lucky Delivery",
 		icon = "🍀",
@@ -161,6 +166,7 @@ Events.List.GuessThePrice = {
 	-- anywhere (RequestGuessPrice). After each round the answer and the closest guess are shown. Points per round =
 	-- 100 minus how far off you were in % (never below 0); the closest guess wins the round.
 	id = "GuessThePrice",
+	mood = "contest",
 	kind = "Guess",
 	name = "Guess the Price",
 	icon = "💰",
@@ -184,6 +190,7 @@ Events.List.ShootingStars = {
 	-- arrives at your delivery spot (bought, free, reward or lost box) has double the Golden chance, one charm per crate.
 	-- Charms live in server memory (they are lost if you leave the game; nothing is saved) and are capped at maxCharms.
 	id = "ShootingStars",
+	mood = "night",
 	kind = "Stars",
 	name = "Shooting Stars",
 	icon = "🌠",
@@ -211,6 +218,18 @@ Events.RobberHeadsUp = {
 }
 
 -- The results card: how many players are ranked on it.
+-- Moods (Sean 2026-11-29): while an event is Active / LastOrders every player gets a soft glow round the screen edges in the mood's
+-- colour (EventBannerController) and the mood's music (SoundController, Config/Sounds.MUSIC["event_" .. mood]), plus a short jingle
+-- when it starts. The glow pulses at the start and again in the last orders. Reduce effects keeps it faint and still; the Music switch
+-- in Settings turns the music off like any other.
+Events.Moods = {
+	rush = { color = Color3.fromRGB(255, 138, 61) }, -- Rush Hour, Cashier Challenge, VIP Rush: warm orange
+	playful = { color = Color3.fromRGB(31, 194, 165) }, -- Lost Boxes, Lucky Delivery: teal
+	contest = { color = Color3.fromRGB(170, 110, 255) }, -- Restoration Contest, Guess the Price: purple
+	night = { color = Color3.fromRGB(120, 170, 255) }, -- Shooting Stars: starlight blue
+}
+Events.GlowTransparency = { idle = 0.3, pulse = 0 } -- the edge glow: resting / brightest (1 = invisible). Sean 2026-11-29: was 0.55 / 0.2, too faint
+
 Events.TopCount = 3
 Events.CardSeconds = 12 -- the card closes by itself after this long (or with its button)
 

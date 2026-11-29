@@ -38,7 +38,7 @@ local Robber = {
 	-- (frozen in place) for StunSeconds, and it runs SlowPerHit slower afterwards, so the owner can catch up for the next bonk.
 	-- Sean 2026-11-29 ("it can't be hit"): reach 9 -> 12, stun 1.2 -> 2 s, + the slow-down and the "Get closer!" hint.
 	Broom = {
-		ToolName = "Walis Tambo",
+		ToolName = "Broom", -- Sean 2026-11-29: was "Walis Tambo"
 		Range = 12, -- studs from your root to the robber's root (server check; generous for lag and a running target)
 		HintRange = 30, -- a swing that misses but is this close says "Get closer!"
 		Cooldown = 0.45, -- seconds between swings

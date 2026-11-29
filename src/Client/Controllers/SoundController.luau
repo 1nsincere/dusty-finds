@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Sounds"))
+local Events = require(Shared:WaitForChild("Config"):WaitForChild("Events")) -- event moods: their music while one is on
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
@@ -312,6 +313,8 @@ function SoundController.Start()
 			SoundController.Play("delivery")
 		elseif kind == "Robber" then -- the sneaky visitor warning: an audible alarm with the toast
 			SoundController.Play("robberAlert")
+		elseif kind == "Event" then -- a mini event is coming (EventService heads-up): a chime, for players who miss the toast
+			SoundController.Play("eventWarning")
 		end
 	end)
 
@@ -338,8 +341,17 @@ function SoundController.Start()
 
 	-- music / ambience follow the day-night clock and whether I'm inside a shop; work loops fade out when progress stops
 	local night, indoors = isNight(), isIndoors()
+	-- a mini event on now (Workspace EventId / EventPhase, EventService): its mood music for everyone (Config/Events.Moods)
+	local function eventMood(): string?
+		local phase = workspace:GetAttribute("EventPhase")
+		local def = Events.List[workspace:GetAttribute("EventId") or ""]
+		if def and def.mood and (phase == "Active" or phase == "LastOrders") and Config.MUSIC["event_" .. def.mood] then
+			return "event_" .. def.mood
+		end
+		return nil
+	end
 	local function wanted(n: boolean, inside: boolean): string
-		return if inside then "shop" elseif n then "night" else "day"
+		return eventMood() or (if inside then "shop" elseif n then "night" else "day")
 	end
 	setAmbience(night, indoors)
 	playMusic(wanted(night, indoors))
