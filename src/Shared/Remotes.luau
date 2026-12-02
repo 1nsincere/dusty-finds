@@ -23,6 +23,7 @@ local CLIENT_TO_SERVER = {
 	"RequestCheckout",
 	"RequestQuickSell",
 	"RequestBuyUpgrade",
+	"RequestUnequipDecor", -- decor: (upgradeId) toggle a decor piece you own between shown in the shop and stored away (server checks you own it; it stays bought)
 	"RequestLikeShop",
 	"RequestVisit",
 	"RequestSaveSettings",
@@ -45,6 +46,9 @@ local CLIENT_TO_SERVER = {
 	"RequestLoadLayoutSlot", -- edit mode: (slot 1-4) put a saved layout slot on your shop; validated like a normal save, all or nothing (LayoutService.LoadSlot)
 	"RequestSaveLayout", -- edit mode: ({ [pieceId] = { x, z, rot, floor } }) the whole moved-pieces layout; server validates all-or-nothing (LayoutService)
 	"RequestDisposeItems", -- inventory: ({ uid, ... }) throw away Dirty items for DisposeFraction of their est. value (server re-checks each)
+	"RequestDoorbell", -- doorbell: (ownerUserId) ring the bell of a closed shop
+	"RequestDoorbellAnswer", -- doorbell: (visitorUserId, accept) owner lets a visitor in or declines
+	"RequestKickVisitor", -- doorbell: (visitorUserId) owner sends a guest back out of their shop
 }
 
 -- Server -> Client notifications
@@ -58,6 +62,7 @@ local SERVER_TO_CLIENT = {
 	"Announcement",
 	"CashierUpdate", -- cashier: { state = "open"|"wrong"|"done"|"closed", due, paid, item, attempts }
 	"AdminPanel", -- admin: the /admin card (command list + what each does; only fired at Shared.Config.Admins ids)
+	"DoorbellPrompt", -- doorbell: { type = "request", visitorName, visitorUserId } / { type = "admitted", ... } (owner's card shows Send out) / { type = "cancel" } (request expired, visit ended)
 }
 
 -- The only RemoteFunction we allow (client asks once for its full data after the profile loads)

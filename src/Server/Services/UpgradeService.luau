@@ -136,6 +136,30 @@ function UpgradeService.Start()
 			Remotes.Notify:FireClient(player, "Info", "That decor is out of stock right now. New stock arrives every few minutes.")
 		end
 	end)
+
+	-- Unequip / reequip a decor piece the player owns (RequestUnequipDecor): it stays bought (the rating keeps counting
+	-- it), only the models in the shop are hidden (PlotService.applyDecor reads decorHidden). It's the player's own shop,
+	-- so it works from anywhere — no cash and no stall check needed.
+	Remotes.RequestUnequipDecor.OnServerEvent:Connect(function(player, upgradeId)
+		if not Validate.rateLimit(player, "RequestUnequipDecor", 5) then
+			return
+		end
+		if type(upgradeId) ~= "string" then
+			return
+		end
+		local def = Upgrades[upgradeId]
+		local data = DataService.Get(player)
+		if def == nil or def.decorSlots == nil or data == nil or (data.upgrades[upgradeId] or 0) < 1 then
+			return -- only a decor piece the player already owns
+		end
+		local nowHidden = (data.decorHidden or {})[upgradeId] ~= true
+		if not DataService.Set(player, "decorHidden." .. upgradeId, if nowHidden then true else nil) then
+			return
+		end
+		PlotService.RefreshSlots(player)
+		notify(player, "Upgrade", if nowHidden then `{def.name} stored away` else `{def.name} back in the shop`)
+		log.info(`unequip toggle {upgradeId} -> {if nowHidden then "hidden" else "shown"}`)
+	end)
 	log.info("Start")
 end
 

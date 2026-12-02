@@ -16,6 +16,13 @@ function AccessGroups.shutterGroup(plotIndex: number): string
 	return "ShopShutter" .. plotIndex
 end
 
+-- The group for a doorbell guest of shop N (DoorbellService): passes only that shop's shutter while they are
+-- near it; collides with every other shutter and the VIP gate as normal. The visitor's real group (owner / VIP /
+-- Default) is restored the moment they walk away, so this never overlaps with characterGroup.
+function AccessGroups.guestGroup(plotIndex: number): string
+	return "ShopGuest" .. plotIndex
+end
+
 -- The group for a character: isVip passes the VIP gate; plotIndex (1-6, or nil) passes that shop's shutter.
 function AccessGroups.characterGroup(isVip: boolean, plotIndex: number?): string
 	if plotIndex == nil then
@@ -37,6 +44,11 @@ function AccessGroups.register()
 	PhysicsService:CollisionGroupSetCollidable(AccessGroups.VIP_GATE, AccessGroups.VIP_MEMBER, false)
 	for j = 1, AccessGroups.PLOT_COUNT do
 		ensure(AccessGroups.shutterGroup(j))
+	end
+	for j = 1, AccessGroups.PLOT_COUNT do -- doorbell guests: pass only the shop they were let into
+		local guest = AccessGroups.guestGroup(j)
+		ensure(guest)
+		PhysicsService:CollisionGroupSetCollidable(AccessGroups.shutterGroup(j), guest, false)
 	end
 	for k = 1, AccessGroups.PLOT_COUNT do
 		local shopOwner = AccessGroups.characterGroup(false, k)

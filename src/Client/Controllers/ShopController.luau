@@ -534,6 +534,11 @@ end
 
 -- Button text + whether it can be pressed. Same order as UpgradeService.BuyUpgrade so the reason matches.
 local function upgradeButtonState(def, owned: number): (string, boolean, boolean)
+	-- A decor piece the player owns every level of: the button becomes an Unequip / Equip toggle. The piece stays
+	-- bought (rating keeps counting it); only the models in the shop are hidden (PlotService.applyDecor, decorHidden).
+	if def.decorSlots and owned >= 1 and owned >= def.maxLevel then
+		return if ClientState.Get("decorHidden." .. def.id) == true then "Equip" else "Unequip", true, true
+	end
 	if owned >= def.maxLevel then
 		return "MAX", false, false
 	end
@@ -645,6 +650,12 @@ local function renderUpgrades()
 		button.Activated:Connect(function()
 			local _, pressable = upgradeButtonState(Upgrades[upgradeId], ownedLevel(upgradeId))
 			if not pressable or buyingUpgrade[upgradeId] then
+				return
+			end
+			-- Maxed decor: the button is the Unequip / Equip toggle; the decorHidden StateChanged re-renders this card.
+			local ownedDef = Upgrades[upgradeId]
+			if ownedDef and ownedDef.decorSlots and ownedLevel(upgradeId) >= ownedDef.maxLevel then
+				Remotes.RequestUnequipDecor:FireServer(upgradeId)
 				return
 			end
 			buyingUpgrade[upgradeId] = true
@@ -772,6 +783,7 @@ local function setUpUpgrades(playerGui: Instance, hud: Instance?)
 	ClientState.OnChanged("upgrades", refreshIfOpen)
 	ClientState.OnChanged("cash", refreshIfOpen)
 	ClientState.OnChanged("level", refreshIfOpen)
+	ClientState.OnChanged("decorHidden", refreshIfOpen) -- unequip / reequip flips a card between Unequip and Equip
 
 	local hudButton = hud and hud:FindFirstChild("LeftButtons") and hud.LeftButtons:FindFirstChild("Upgrades")
 	if hudButton then

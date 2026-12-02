@@ -1,6 +1,12 @@
 # STATUS: what's real right now
 
 
+## 2026-12-02 (Ace + Claude): Restoration particles + per-item VFX for Rare and up, built on disk, NOT in Studio yet, UNTESTED in Play
+- New `Client/Minigames/RestorationFx.luau`: dust (Wipe), rust flakes + sparks (Scrape), shine glints + star ring (Polish), with bursts on spot clear. Hooked into SpotClear, Scrape, Rub.
+- New `Shared/Config/ItemVfx.luau` (rarity presets + each item's accent colours + `fx` style list) and `Client/ItemVfx.luau` (builds it; styles: pulse, orbit, zap, drip, flame, beam, fireflies, notes, bubbles, steam, sand). Hooked in DisplayController (shelves and pedestals only). Off with Reduce effects; max 8 lights.
+- Crate items are 30/30 wrapped in Studio (loose-piece convention); Gramophone Needle and Moon Jar Shard are tiny on screen. `HourglassOfInfiniteDust` has no model in Assets.Items yet.
+- Test: link Script Sync, Play, restore an item (dust/rust/shine), shelve a Legendary+ item and look at it.
+
 ## 2026-11-27 (Ace + Claude): WP8 + WP9 the night robber, built on disk, NOT in Studio yet, UNTESTED
 - Design: `docs/14_Robber_Design.md` (Ace said "use your defaults", plus: a FEW robbers every other night, not one). Numbers: `Shared/Config/Robber.luau`.
 - **When:** every 2nd night (night N starts at closing time of game day N), 1-3 robbers per robber night, each at a different online owner's shop (level >= 3, at least 2 items out), starting at random times (20-150 s after closing). Check runs every 5 s in `Services/RobberService`.

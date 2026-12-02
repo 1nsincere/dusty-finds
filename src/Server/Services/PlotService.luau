@@ -104,20 +104,23 @@ local function setDecorVisible(slot: Instance, visible: boolean)
 end
 
 -- Decor comes from Config: an upgrade's `decorSlots` lists the DecorSlots models, slot i shows at level >= i.
-local function applyDecor(plot: Model, upgrades: { [string]: number }?)
+-- A piece the player UNEQUIPPED (data.decorHidden[upgradeId] = true, RequestUnequipDecor) stays bought but is not shown.
+local function applyDecor(plot: Model, upgrades: { [string]: number }?, decorHidden: { [string]: any }?)
 	local folder = plot:FindFirstChild("DecorSlots")
 	if folder == nil then
 		return
 	end
 	local owned = upgrades or {}
+	local unequipped = decorHidden or {}
 	local closed = Economy.ClosedUpgradeTabs or {} -- a switched-off tab (decor until the decor shop) shows nothing
 	for _, def in Upgrades do
 		if def.decorSlots then
 			local level = if closed[def.tab] then 0 else (owned[def.id] or 0)
+			local stored = unequipped[def.id] == true
 			for index, slotName in def.decorSlots do
 				local slot = folder:FindFirstChild(slotName)
 				if slot then
-					setDecorVisible(slot, level >= index)
+					setDecorVisible(slot, level >= index and not stored)
 				end
 			end
 		end
@@ -301,12 +304,12 @@ local function applyExpansions(plot: Model, upgrades: { [string]: number }?)
 end
 
 -- Rebuilds everything a plot shows from the owner's upgrades (nil = the empty "For Sale" look).
-local function applySlots(plot: Model, upgrades: { [string]: number }?)
+local function applySlots(plot: Model, upgrades: { [string]: number }?, decorHidden: { [string]: any }?)
 	local displayCount, exhibitCount = slotCounts(upgrades)
 	setSlots(plot:FindFirstChild("DisplaySlots"), displayCount)
 	setSlots(plot:FindFirstChild("ExhibitSlots"), exhibitCount)
 	applyExpansions(plot, upgrades) -- rooms first: they bring their own Bench2 and decor models
-	applyDecor(plot, upgrades)
+	applyDecor(plot, upgrades, decorHidden)
 end
 
 local function teleportToPlot(player: Player, plot: Model)
@@ -351,7 +354,7 @@ local function assignPlot(player: Player): Model?
 	ownerOf[plot] = player
 	plot:SetAttribute("OwnerUserId", player.UserId)
 	setSign(plot, player.DisplayName)
-	applySlots(plot, DataService.GetValue(player, "upgrades"))
+	applySlots(plot, DataService.GetValue(player, "upgrades"), DataService.GetValue(player, "decorHidden"))
 
 	task.spawn(teleportToPlot, player, plot) -- own thread: it may wait for the character, and DataService calls us inline
 	characterConnections[player] = player.CharacterAdded:Connect(function()
@@ -401,7 +404,7 @@ end
 function PlotService.RefreshSlots(player: Player)
 	local plot = plotOf[player]
 	if plot then
-		applySlots(plot, DataService.GetValue(player, "upgrades"))
+		applySlots(plot, DataService.GetValue(player, "upgrades"), DataService.GetValue(player, "decorHidden"))
 		if refreshHook then
 			refreshHook(player) -- LayoutService puts the saved shelf layout back on top of the default spots
 		end

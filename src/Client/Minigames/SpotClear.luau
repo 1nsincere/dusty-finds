@@ -4,6 +4,7 @@
 -- The adapter reports through ctx.complete; the view owns resetting/destroying the clone.
 
 local WorkHints = require(script.Parent.WorkHints)
+local RestorationFx = require(script.Parent.RestorationFx)
 
 local SpotClear = {}
 SpotClear.__index = SpotClear
@@ -63,7 +64,9 @@ function SpotClear:OnDrag(hit, _delta, dt)
 	spot.health = math.max(0, spot.health - math.clamp(dt, 0, 0.1) / self.seconds)
 	spot.decal.Transparency = 1 - spot.health
 	self.hints:Set(hit.Instance, spot.health)
+	RestorationFx.Dust(hit.Position, hit.Normal) -- dust puffs under the cloth
 	if spot.health == 0 then
+		RestorationFx.DustBurst(hit.Position, hit.Normal) -- the spot is clean: a big puff
 		hit.Instance.CanQuery = false -- cleared carriers cannot obscure other spots or later Polish rays
 		self.cleared += 1
 		if DEBUG then

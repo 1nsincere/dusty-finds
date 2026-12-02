@@ -68,6 +68,9 @@ Sounds.SFX = {
 	hover = { id = 9113591001, volume = 0.18, pitch = { 1.7, 1.9 } }, -- menu hover: a soft high wooden tick (own sound, so it differs from click)
 	pick = { id = 9125654847, volume = 0.45, pitch = { 1.0, 1.1 } }, -- picked up a loose part
 	wrong = { id = 9125654847, volume = 0.6, pitch = { 0.6, 0.65 } }, -- wrong socket
+	-- the sneaky visitor warning (RobberService "Robber" notify kind): a short red-alert beeping.
+	-- The library clip is 27 s; stopAfter cuts it to 3 s so it rings like a door alarm, not a fire drill.
+	robberAlert = { id = 9118113271, volume = 0.8, pitch = { 1.1, 1.2 }, stopAfter = 3 },
 }
 
 -- Work loops while a restoration minigame is making progress (start on progress, fade out ~0.25 s after it stops).

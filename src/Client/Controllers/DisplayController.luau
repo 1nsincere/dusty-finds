@@ -16,6 +16,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local ItemVfx = require(script.Parent.Parent:WaitForChild("ItemVfx")) -- ambient glow by rarity (Config.ItemVfx)
 local RunService = game:GetService("RunService")
 
 local DisplayController = {}
@@ -83,6 +84,7 @@ local function makeItemVisual(itemId: string, golden: boolean): (Instance, BaseP
 				part.CanTouch = false
 			end
 		end
+		ItemVfx.Attach(model, itemId) -- Rare+ items shimmer; Legendary and up glow (nothing with Reduce effects)
 		local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 		return model, primary :: BasePart
 	end

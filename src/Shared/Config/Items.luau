@@ -1,5 +1,5 @@
 -- Items.luau (ReplicatedStorage.Shared.Config.Items)
--- Purpose: all 26 item definitions (24 + 2 Relics; see the item-mix comment) (docs/02_Economy.md §4, shape from docs/03_Architecture.md §10.1).
+-- Purpose: all 60 item definitions: 30 Phase 1 (tiers 1-2) + 30 Phase 2 (tier 3; see the item-mix comment) (docs/02_Economy.md §4, shape from docs/03_Architecture.md §10.1).
 -- Owner: Dev 1 (Ace). Depends on: nothing (rarity and category names must match Rarities.luau / Economy.Categories).
 -- Recipe step parameters come from the "(...)" notes in docs/02, e.g. "Reassemble (wheel)" -> parts = { "Wheel" }.
 -- Only TinRobot has layers / greenZone / flavor because docs/03 §10.1 gives those; Dev 2 tunes the rest.
@@ -239,6 +239,331 @@ local Items = {
 			{ type = "Replace", parts = { "Chip" } },
 			{ type = "Polish" },
 			{ type = "Test", style = "Play" },
+		},
+	},
+
+	-- ===== Tier 3: Phase 2 (30 items, 2026-11-30). One set of 6 exclusives per late-game crate (Config/Crates): two Epics,
+	-- a Legendary, plus a Mythic, a Secret and a Relic on the special pulls (Economy MythicChance / SecretChance / RelicChance).
+	-- The Commons, Uncommons and Rares stay shared: tier 3 crates inherit the Estate Sale tier 2 pool. baseValue keeps the
+	-- tier ladder (tier 2 = 5x tier 1), so tier 3 = 5x the tier 2 items of the same rarity; the two Epics of a crate sit at
+	-- 4,400 / 4,600 to match their 65 / 35 pull weights (Config/Crates weights).
+	-- Clockwork Collector exclusives
+	BrassPocketSeismograph = {
+		id = "BrassPocketSeismograph", name = "Brass Pocket Seismograph", tier = 3, rarity = "Epic", category = "Electronics", baseValue = 4400,
+		model = "BrassPocketSeismograph",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Needle" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Shake" },
+		},
+	},
+	ClockworkNightingale = {
+		id = "ClockworkNightingale", name = "The Clockwork Nightingale", tier = 3, rarity = "Epic", category = "Music", baseValue = 4600,
+		model = "ClockworkNightingale",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Wing" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	GrandfatherOfTime = {
+		id = "GrandfatherOfTime", name = "The Grandfather of Time", tier = 3, rarity = "Legendary", category = "Decor", baseValue = 11000,
+		model = "GrandfatherOfTime",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Pendulum" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Tick" },
+		},
+	},
+	PerpetualChronosphere = {
+		id = "PerpetualChronosphere", name = "The Perpetual Chronosphere", tier = 3, rarity = "Mythic", category = "Decor", baseValue = 75000,
+		model = "PerpetualChronosphere",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Ring" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	ToymakersBrassHeart = {
+		id = "ToymakersBrassHeart", name = "The Toymaker's Brass Heart", tier = 3, rarity = "Secret", category = "Toys", baseValue = 200000,
+		model = "ToymakersBrassHeart",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Key" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	GrandAutomatonScribe = {
+		id = "GrandAutomatonScribe", name = "The Grand Automaton Scribe", tier = 3, rarity = "Relic", category = "Decor", baseValue = 30000,
+		model = "GrandAutomatonScribe",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Quill" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	-- Royal Auction exclusives
+	CrownTopSwaggerCane = {
+		id = "CrownTopSwaggerCane", name = "The Crown-Top Swagger Cane", tier = 3, rarity = "Epic", category = "Decor", baseValue = 4400,
+		model = "CrownTopSwaggerCane",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Ferrule" } },
+			{ type = "Polish" },
+		},
+	},
+	RoyalHeraldsBugle = {
+		id = "RoyalHeraldsBugle", name = "The Royal Herald's Bugle", tier = 3, rarity = "Epic", category = "Music", baseValue = 4600,
+		model = "RoyalHeraldsBugle",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Mouthpiece" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Play" },
+		},
+	},
+	CoronationChalice = {
+		id = "CoronationChalice", name = "The Coronation Chalice", tier = 3, rarity = "Legendary", category = "Kitchen", baseValue = 11000,
+		model = "CoronationChalice",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Gem" } },
+			{ type = "Polish" },
+		},
+	},
+	CrownOfTheFirstKing = {
+		id = "CrownOfTheFirstKing", name = "Crown of the First King", tier = 3, rarity = "Mythic", category = "Decor", baseValue = 80000,
+		model = "CrownOfTheFirstKing",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Arch" } },
+			{ type = "Polish" },
+		},
+	},
+	LostSignetOfTheUsurper = {
+		id = "LostSignetOfTheUsurper", name = "The Lost Signet of the Usurper", tier = 3, rarity = "Secret", category = "Decor", baseValue = 250000,
+		model = "LostSignetOfTheUsurper",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Stone" } },
+			{ type = "Polish" },
+		},
+	},
+	ImperialFabergeCarriageEgg = {
+		id = "ImperialFabergeCarriageEgg", name = "The Imperial Faberge Carriage Egg", tier = 3, rarity = "Relic", category = "Decor", baseValue = 45000,
+		model = "ImperialFabergeCarriageEgg",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Door" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	-- Porcelain & Silk Vault exclusives
+	CeladonIncenseCenser = {
+		id = "CeladonIncenseCenser", name = "The Celadon Incense Censer", tier = 3, rarity = "Epic", category = "Decor", baseValue = 4400,
+		model = "CeladonIncenseCenser",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Lid" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Shake" },
+		},
+	},
+	LacqueredKotoZither = {
+		id = "LacqueredKotoZither", name = "The Lacquered Koto Zither", tier = 3, rarity = "Epic", category = "Music", baseValue = 4600,
+		model = "LacqueredKotoZither",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "String" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Play" },
+		},
+	},
+	KintsugiMoonJar = {
+		id = "KintsugiMoonJar", name = "The Kintsugi Moon Jar", tier = 3, rarity = "Legendary", category = "Kitchen", baseValue = 11000,
+		model = "KintsugiMoonJar",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Shard" } },
+			{ type = "Polish" },
+		},
+	},
+	VaseOfAThousandKoi = {
+		id = "VaseOfAThousandKoi", name = "The Vase of a Thousand Koi", tier = 3, rarity = "Mythic", category = "Decor", baseValue = 75000,
+		model = "VaseOfAThousandKoi",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Koi" } },
+			{ type = "Polish" },
+		},
+	},
+	ImperialJadeCicada = {
+		id = "ImperialJadeCicada", name = "The Imperial Jade Cicada", tier = 3, rarity = "Secret", category = "Decor", baseValue = 200000,
+		model = "ImperialJadeCicada",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Wing" } },
+			{ type = "Polish" },
+		},
+	},
+	CelestialDragonClepsydra = {
+		id = "CelestialDragonClepsydra", name = "The Celestial Dragon Clepsydra", tier = 3, rarity = "Relic", category = "Decor", baseValue = 30000,
+		model = "CelestialDragonClepsydra",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Valve" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Tick" },
+		},
+	},
+	-- Grand Museum Reliquary exclusives
+	ScarabSunDial = {
+		id = "ScarabSunDial", name = "The Scarab Sun Dial", tier = 3, rarity = "Epic", category = "Decor", baseValue = 4400,
+		model = "ScarabSunDial",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Gnomon" } },
+			{ type = "Polish" },
+		},
+	},
+	AthenianOwlAmphora = {
+		id = "AthenianOwlAmphora", name = "The Athenian Owl Amphora", tier = 3, rarity = "Epic", category = "Decor", baseValue = 4600,
+		model = "AthenianOwlAmphora",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Handle" } },
+			{ type = "Polish" },
+		},
+	},
+	AntikytheraFragment = {
+		id = "AntikytheraFragment", name = "The Antikythera Fragment", tier = 3, rarity = "Legendary", category = "Electronics", baseValue = 11000,
+		model = "AntikytheraFragment",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Gear" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	PharaohsSingingScarabMask = {
+		id = "PharaohsSingingScarabMask", name = "The Pharaoh's Singing Scarab Mask", tier = 3, rarity = "Mythic", category = "Decor", baseValue = 80000,
+		model = "PharaohsSingingScarabMask",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Inlay" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	WhisperingObsidianSkull = {
+		id = "WhisperingObsidianSkull", name = "The Whispering Obsidian Skull", tier = 3, rarity = "Secret", category = "Decor", baseValue = 250000,
+		model = "WhisperingObsidianSkull",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Jaw" } },
+			{ type = "Polish" },
+		},
+	},
+	ArkOfTheStarKeepers = {
+		id = "ArkOfTheStarKeepers", name = "The Ark of the Star Keepers", tier = 3, rarity = "Relic", category = "Decor", baseValue = 45000,
+		model = "ArkOfTheStarKeepers",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Lid" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Switch" },
+		},
+	},
+	-- Sovereign Legacy Chest exclusives
+	PlatinumRubberDuck = {
+		id = "PlatinumRubberDuck", name = "The Platinum Rubber Duck", tier = 3, rarity = "Epic", category = "Toys", baseValue = 4400,
+		model = "PlatinumRubberDuck",
+		recipe = { { type = "Wipe" }, { type = "Scrape" }, { type = "Polish" }, { type = "Test", style = "Shake" } },
+	},
+	SirClankGildedEdition = {
+		id = "SirClankGildedEdition", name = "Sir Clank, Gilded Edition", tier = 3, rarity = "Epic", category = "Toys", baseValue = 4600,
+		model = "SirClankGildedEdition",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Arm" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
+		},
+	},
+	DiamondNeedleGramophone = {
+		id = "DiamondNeedleGramophone", name = "The Diamond-Needle Gramophone", tier = 3, rarity = "Legendary", category = "Music", baseValue = 11000,
+		model = "DiamondNeedleGramophone",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Needle" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Play" },
+		},
+	},
+	RestorersMiniatureShop = {
+		id = "RestorersMiniatureShop", name = "The Restorer's Miniature Shop", tier = 3, rarity = "Mythic", category = "Decor", baseValue = 75000,
+		model = "RestorersMiniatureShop",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Sign" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Switch" },
+		},
+	},
+	HourglassOfInfiniteDust = {
+		id = "HourglassOfInfiniteDust", name = "The Hourglass of Infinite Dust", tier = 3, rarity = "Secret", category = "Decor", baseValue = 200000,
+		model = "HourglassOfInfiniteDust",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Replace", parts = { "Sand" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Shake" },
+		},
+	},
+	SovereignsCrownOrrery = {
+		id = "SovereignsCrownOrrery", name = "The Sovereign's Crown Orrery", tier = 3, rarity = "Relic", category = "Decor", baseValue = 30000,
+		model = "SovereignsCrownOrrery",
+		recipe = {
+			{ type = "Wipe" },
+			{ type = "Scrape" },
+			{ type = "Reassemble", parts = { "Ring" } },
+			{ type = "Polish" },
+			{ type = "Test", style = "Wind" },
 		},
 	},
 }
