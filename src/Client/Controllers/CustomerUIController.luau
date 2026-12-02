@@ -55,7 +55,27 @@ local MOOD_TEXT = {
 	Angry = "😡 I'm leaving!",
 }
 
+local function ownerQuote(model: Model): string?
+	local quote = model:GetAttribute("HaggleQuote")
+	return if LOCAL_PLAYER and model:GetAttribute("OwnerUserId") == LOCAL_PLAYER.UserId and type(quote) == "string" then quote else nil
+end
+
+local function ownerReview(model: Model, viewerUserId: number?, now: number): string?
+	local line = model:GetAttribute("ReviewText")
+	local expiresAt = model:GetAttribute("ReviewExpiresAt")
+	return if viewerUserId and model:GetAttribute("OwnerUserId") == viewerUserId
+		and type(line) == "string" and type(expiresAt) == "number" and now < expiresAt then line else nil
+end
+
 local function bubbleText(model: Model): string
+	local quote = ownerQuote(model)
+	if quote then
+		return quote .. "\nThey may walk away if you decline"
+	end
+	local review = ownerReview(model, LOCAL_PLAYER and LOCAL_PLAYER.UserId, workspace:GetServerTimeNow())
+	if review then
+		return review
+	end
 	local say = model:GetAttribute("Say") -- what the customer says right now (server sets it; empty = nothing)
 	if type(say) == "string" and say ~= "" then
 		return "💬 " .. say
@@ -122,6 +142,7 @@ local function buildBubble(head: BasePart): (BillboardGui, TextLabel, UIScale, U
 	label.Position = UDim2.fromScale(0.05, 0.1)
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
+	label.TextWrapped = true
 	label.TextColor3 = Color3.fromRGB(40, 40, 40)
 	label.Parent = frame
 
@@ -167,12 +188,25 @@ local function addBubble(model: Instance)
 
 	local connections = {}
 	local previousStage
+	local scheduledExpiry: number? = nil
 	local function refresh()
 		local stage = model:GetAttribute("PatienceStage")
 		local fidget = stage == "Fidgeting" and previousStage ~= stage
 		previousStage = stage
 		stroke.Color = if stage == "Irritated" then UiTheme.Coral
 			elseif stage == "Fidgeting" then UiTheme.Golden else UiTheme.Teal
+		gui.Size = if ownerQuote(model) then UDim2.fromScale(5.5, 2.1) else UDim2.fromScale(BUBBLE_WIDTH_STUDS, BUBBLE_HEIGHT_STUDS)
+		local expiresAt = model:GetAttribute("ReviewExpiresAt")
+		local now = workspace:GetServerTimeNow()
+		if type(expiresAt) == "number" and expiresAt > now and expiresAt ~= scheduledExpiry
+			and ownerReview(model, LOCAL_PLAYER and LOCAL_PLAYER.UserId, now) then
+			scheduledExpiry = expiresAt
+			task.delay(expiresAt - now, function()
+				if bubbles[model] and bubbles[model].gui == gui and scheduledExpiry == expiresAt then
+					refresh()
+				end
+			end)
+		end
 		local text = bubbleText(model)
 		if label.Text ~= text then
 			label.Text = text
@@ -187,6 +221,10 @@ local function addBubble(model: Instance)
 	table.insert(connections, model:GetAttributeChangedSignal("ItemId"):Connect(refresh))
 	table.insert(connections, model:GetAttributeChangedSignal("Mood"):Connect(refresh))
 	table.insert(connections, model:GetAttributeChangedSignal("Say"):Connect(refresh))
+	table.insert(connections, model:GetAttributeChangedSignal("HaggleQuote"):Connect(refresh))
+	table.insert(connections, model:GetAttributeChangedSignal("ReviewText"):Connect(refresh))
+	table.insert(connections, model:GetAttributeChangedSignal("ReviewExpiresAt"):Connect(refresh))
+	table.insert(connections, model:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh))
 	table.insert(connections, model:GetAttributeChangedSignal("CashierPaid"):Connect(refresh))
 	bubbles[model] = { gui = gui, connections = connections }
 	log("bubble for", model.Name, label.Text)
@@ -252,4 +290,5 @@ function CustomerUIController.Start()
 	end)
 end
 
+CustomerUIController._ownerReview = ownerReview
 return CustomerUIController

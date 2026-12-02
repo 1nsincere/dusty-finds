@@ -546,8 +546,9 @@ local function renderBoxes()
 
 	local list = waitingBoxes()
 	local keep = {}
+	local maxBoxes = Formulas.maxWaitingBoxes(ClientState.Get("upgrades.DeliveryVan")) -- more with the Delivery Van
 	for slot, box in list do
-		if slot > Economy.MaxWaitingBoxes then
+		if slot > maxBoxes then
 			break
 		end
 		keep[box.boxId] = true
@@ -565,11 +566,14 @@ local function renderBoxes()
 		if openPrompt then
 			openPrompt.ActionText = if boxBlocked(box) then "Inventory full" else "Open"
 		end
-		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pad.
-		local x = if slot == 1 then 0 elseif slot == 2 then -BOX_SPACING else BOX_SPACING
+		-- Slot 1 in the middle, then left, then right. Sit on top of the DeliveryPoint pallet (a single row against the shop's
+		-- front wall, PlotService.applyDeliveryArea). Boxes 4-5 (Delivery Van) are stacked on top, over the gaps of the row.
+		local x = if slot == 1 then 0 elseif slot == 2 then -BOX_SPACING elseif slot == 3 then BOX_SPACING
+			elseif slot == 4 then -BOX_SPACING / 2 else BOX_SPACING / 2
 		local body = model.PrimaryPart
 		local height = body and body.Size.Y or 2
-		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2, 0))
+		local lift = if slot >= 4 then height else 0 -- boxes are about the same size: one box height up
+		model:PivotTo(point.CFrame * CFrame.new(x, point.Size.Y / 2 + height / 2 + lift, 0))
 	end
 	for boxId, model in boxModels do
 		if not keep[boxId] then
@@ -589,16 +593,21 @@ local function freeDeliveryStatus(): (boolean, string)
 		return false, ""
 	end
 	local boxes = waitingBoxes()
+	-- the pile filled up: nothing new arrives until every box is opened (server attribute, ShipmentService.deliveriesLocked)
+	if player:GetAttribute("DeliveriesLocked") == true and #boxes > 0 then
+		return false, `📦 Open all {#boxes} box{if #boxes == 1 then "" else "es"} to order more`
+	end
 	for _, box in boxes do
 		if box.crateId == "FreeDelivery" then
 			return false, "" -- the free box itself is at the door with its own "Open" prompt
 		end
 	end
-	if #boxes >= Economy.MaxWaitingBoxes then
+	local van = ClientState.Get("upgrades.DeliveryVan") -- same numbers as ShipmentService (Formulas)
+	if #boxes >= Formulas.maxWaitingBoxes(van) then
 		return false, "📦 Open your boxes first"
 	end
 	-- Server time, not this PC's clock: os.time() on a PC with a wrong clock would show a wrong countdown.
-	local remaining = Economy.FreeDeliveryIntervalSeconds - (math.floor(workspace:GetServerTimeNow()) - last)
+	local remaining = Formulas.freeDeliverySeconds(van) - (math.floor(workspace:GetServerTimeNow()) - last)
 	if remaining > 0 then
 		return false, string.format("📦 Free box in %d:%02d", remaining // 60, remaining % 60)
 	end

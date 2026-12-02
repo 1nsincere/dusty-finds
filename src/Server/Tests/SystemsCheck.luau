@@ -120,6 +120,10 @@ function SystemsCheck.run()
 	local EconomyConfig = require(ReplicatedStorage.Shared.Config.Economy)
 	local savedClosedTabs = EconomyConfig.ClosedUpgradeTabs
 	EconomyConfig.ClosedUpgradeTabs = {}
+	-- same for the decor shop switch (closed 2026-11-28): open it for the decor purchase checks, checked closed below
+	local DecorRoomsConfig = require(ReplicatedStorage.Shared.Config.DecorRooms)
+	local savedShopOpen = DecorRoomsConfig.SHOP_OPEN
+	DecorRoomsConfig.SHOP_OPEN = true
 
 	local ok, err = pcall(function()
 		local Config = ReplicatedStorage.Shared.Config
@@ -345,9 +349,43 @@ function SystemsCheck.run()
 		check("Upgrade: Brush L2 at level 5 costs $1500", Upgrade.BuyUpgrade(u, "CleaningBrush") and cash(u) == 100000 - 150 - 1500)
 		fakeDS.Set(u, "level", 10)
 		Upgrade.BuyUpgrade(u, "CleaningBrush")
-		check("Upgrade: Brush L4 does not exist (maxed)", select(2, Upgrade.BuyUpgrade(u, "CleaningBrush")) == "maxed")
+		-- Brush got levels 4-5 on 2026-11-29 (Sean, Ace OK): L4 needs player level 22
+		check("Upgrade: Brush L4 needs player level 22", select(2, Upgrade.BuyUpgrade(u, "CleaningBrush")) == "level")
 		check("Upgrade: Fish Tank refused without the Back Room (even at level 10)", select(2, Upgrade.BuyUpgrade(u, "FishTank")) == "requires" and fakeDS.GetValue(u, "upgrades.FishTank") == nil)
 		check("Upgrade: Fountain refused without the Showroom", select(2, Upgrade.BuyUpgrade(u, "Fountain")) == "requires")
+		-- Display Shelves 4-5 are the upstairs shelves (2026-11-28): level 4 needs the Showroom (levelRequires), not just player level 11
+		check("Upgrade: Display Shelves L4 refused without the Showroom, allowed with it ($12000)", (function()
+			local p = newPlayer()
+			fakeDS.Set(p, "cash", 100000)
+			fakeDS.Set(p, "level", 14)
+			fakeDS.Set(p, "upgrades.DisplayShelves", 3)
+			local refused = select(2, Upgrade.BuyUpgrade(p, "DisplayShelves")) == "requires" and cash(p) == 100000
+			fakeDS.Set(p, "upgrades.Showroom", 1)
+			local bought, _, level = Upgrade.BuyUpgrade(p, "DisplayShelves")
+			return refused and bought and level == 4 and cash(p) == 100000 - 12000
+		end)())
+		-- 2026-11-28 upgrades: Repair Toolkit removed (refunded on join), Tester Kit / Delivery Van / Waiting Bench / Display Lights added
+		check("Removed Repair Toolkit L2 is refunded once ($250 + $2000) and cleared", (function()
+			local p = newPlayer()
+			fakeDS.Set(p, "cash", 0)
+			fakeDS.Set(p, "upgrades.RepairToolkit", 2)
+			local first = Upgrade.RefundRemovedUpgrades(p)
+			local second = Upgrade.RefundRemovedUpgrades(p)
+			return first == 2250 and second == 0 and cash(p) == 2250 and fakeDS.GetValue(p, "upgrades.RepairToolkit") == nil
+		end)())
+		local F = require(ReplicatedStorage.Shared.Formulas)
+		check("Delivery Van: boxes 3 -> 4 -> 5, free box 180 -> 150 -> 120 s", F.maxWaitingBoxes(0) == 3 and F.maxWaitingBoxes(1) == 4 and F.maxWaitingBoxes(2) == 5
+			and F.freeDeliverySeconds(0) == 180 and F.freeDeliverySeconds(2) == 120)
+		check("Waiting Bench x1.5 / Display Lights x1.15 / Tester Kit +0.12 at max", F.patienceMult(2) == 1.5 and math.abs(F.displayLightsMult(3) - 1.15) < 1e-9
+			and math.abs(F.testGreenBonus(3) - 0.12) < 1e-9 and F.patienceMult(0) == 1 and F.displayLightsMult(0) == 1)
+		check("Shop Sign L3: +1 customer inside (3 -> 4, Showroom 5 -> 6)", F.maxCustomers(false, 2) == 3 and F.maxCustomers(false, 3) == 4 and F.maxCustomers(true, 3) == 6)
+		check("Display Lights L3: a $12 Rubber Duck (2 stars) sells for $14", (function()
+			local p = newPlayer()
+			local before = Inventory.SalePrice(p, { itemId = "RubberDuck", stars = 2, golden = false }, false)
+			fakeDS.Set(p, "upgrades.DisplayLights", 3)
+			return before == 12 and Inventory.SalePrice(p, { itemId = "RubberDuck", stars = 2, golden = false }, false) == 14
+		end)())
+		check("Storage Racks L5 = 80 slots", F.inventoryCapacity(5) == 80 and F.inventoryCapacity(3) == 40)
 		check("Upgrade: Back Room (first expansion) needs level 4 (ok at 10), $6500", (function()
 			local before2 = cash(u)
 			return Upgrade.BuyUpgrade(u, "BackRoom") and cash(u) == before2 - 6500
@@ -369,10 +407,10 @@ function SystemsCheck.run()
 		fakeDS.Set(poor, "cash", 300)
 		check("Upgrade: affordable decor works ($300 Common plant, always in stock)", Upgrade.BuyUpgrade(poor, "CozyPlant") and cash(poor) == 0 and fakeDS.GetValue(poor, "upgrades.CozyPlant") == 1)
 		check("Upgrade: no data refused", select(2, Upgrade.BuyUpgrade({ UserId = 1, Name = "ghost" }, "CozyPlant")) == "noData")
-		-- a switched-off upgrade (comingSoon) is refused whatever the level and cash (the Upper Back Room waits for its decor spots)
+		-- the Upper Back Room is on sale again (Sean 2026-11-29: it holds Display Shelves 8-9): never refused as "closed"
 		fakeDS.Set(u, "level", 50)
 		fakeDS.Set(u, "cash", 1000000)
-		check("Upgrade: Upper Back Room is comingSoon (refused as closed)", select(2, Upgrade.BuyUpgrade(u, "UpperBackRoom")) == "closed" and fakeDS.GetValue(u, "upgrades.UpperBackRoom") == nil)
+		check("Upgrade: Upper Back Room is on sale (not refused as closed)", select(2, Upgrade.BuyUpgrade(u, "UpperBackRoom")) ~= "closed")
 		-- decor stock (Shared/DecorStock): Common always in stock; nicer = rarer
 		do
 			local DS = require(game:GetService("ReplicatedStorage").Shared.DecorStock)
@@ -398,6 +436,13 @@ function SystemsCheck.run()
 		end)())
 		check("Upgrade: Decor tab closed -> other tabs still sell (Shop Sign)", Upgrade.BuyUpgrade(u, "ShopSign") == true)
 		EconomyConfig.ClosedUpgradeTabs = {}
+		-- the decor shop switch (2026-11-28): closed -> decor refused, cash unchanged
+		DecorRoomsConfig.SHOP_OPEN = false
+		check("Upgrade: decor shop closed -> CozyLamp refused, cash unchanged", (function()
+			local before3 = cash(u)
+			return select(2, Upgrade.BuyUpgrade(u, "CozyLamp")) == "closed" and cash(u) == before3 and fakeDS.GetValue(u, "upgrades.CozyLamp") == nil
+		end)())
+		DecorRoomsConfig.SHOP_OPEN = true
 
 		-- ===== ShipmentService: rolls =====
 		local seeded = Random.new(12345)
@@ -507,6 +552,17 @@ function SystemsCheck.run()
 		end)())
 		check("Shipment: Flea Market needs level 5", select(2, Shipment.BuyCrate(b, "FleaMarket")) == "level" and cash(b) == 950)
 		check("Shipment: Free Delivery can't be bought", select(2, Shipment.BuyCrate(b, "FreeDelivery")) == "free")
+		-- late-game crates (2026-11-29) are shown as "Coming soon" and not sold yet
+		local soonCount = 0
+		for id, crate in Crates do
+			if crate.comingSoon then
+				soonCount += 1
+				if select(2, Shipment.BuyCrate(b, id)) ~= "comingSoon" then
+					soonCount = -100
+				end
+			end
+		end
+		check("Shipment: the 5 coming-soon crates are refused, no money taken", soonCount == 5 and cash(b) == 950, soonCount)
 		check("Shipment: unknown / bad crate id refused", select(2, Shipment.BuyCrate(b, "Nope")) == "unknown" and select(2, Shipment.BuyCrate(b, 5)) == "unknown")
 		Shipment.BuyCrate(b, "Starter")
 		Shipment.BuyCrate(b, "Starter")
@@ -519,6 +575,22 @@ function SystemsCheck.run()
 		Inventory.Remove(b, boughtUids[1])
 		-- (removing one item doesn't clear the box; box still waiting)
 		check("Shipment: removing one item doesn't free a box slot", Inventory.CountWaitingBoxes(b) == 3)
+		-- "clear the delivery spot" rule (Sean, 2026-11-29): a full pile stays locked until EVERY box is gone
+		for _, uid in boughtUids do
+			Inventory.Remove(b, uid)
+		end
+		check("Shipment: a full pile with one box cleared still refuses (locked until clear), no money taken",
+			Inventory.CountWaitingBoxes(b) == 2 and select(2, Shipment.BuyCrate(b, "Starter")) == "tooManyBoxes" and cash(b) == 850)
+		check("Shipment: the free delivery and reward crates wait for a clear spot too", select(2, Shipment.GrantCrate(b, "Starter")) == "tooManyBoxes")
+		local leftover = {}
+		for uid in fakeDS.GetValue(b, "inventory") or {} do
+			table.insert(leftover, uid)
+		end
+		for _, uid in leftover do
+			Inventory.Remove(b, uid)
+		end
+		check("Shipment: once the spot is clear, ordering works again", Shipment.BuyCrate(b, "Starter") == true and cash(b) == 800)
+		check("Shipment: ...and keeps working until the pile is full again", Shipment.BuyCrate(b, "Starter") == true and Shipment.DeliveriesLocked(b) == false)
 
 		-- ===== ShipmentService: first box and free delivery =====
 		local f = newPlayer()
@@ -589,6 +661,7 @@ function SystemsCheck.run()
 		check("Config: Starter crate gives 5 items (was 3, raised 2026-11-20)", Crates.Starter.itemCount == 5)
 	end)
 	EconomyConfig.ClosedUpgradeTabs = savedClosedTabs
+	DecorRoomsConfig.SHOP_OPEN = savedShopOpen
 
 	kit:Destroy()
 	if not ok then

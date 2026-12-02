@@ -134,6 +134,19 @@ function RobberCheck.run()
 		table.insert(lines, "SKIP breach (needs Play with Plot1's shutter)")
 	end
 
+	-- the broom (2026-11-29): sane numbers and a tool that can be held
+	local Broom = Robber.Broom
+	check("broom: a reach of a few strides (8-16 studs), hint range further", Broom.Range >= 8 and Broom.Range <= 16 and Broom.HintRange > Broom.Range, Broom.Range)
+	check("broom: a short cooldown (quick 3 bonks), each bonk slows it a bit", Broom.Cooldown > 0 and Broom.Cooldown <= 1 and Broom.SlowPerHit > 0.5 and Broom.SlowPerHit < 1)
+	check("broom: a stun long enough to close a gap, shorter than a breach", Broom.StunSeconds >= 0.5 and Broom.StunSeconds < Robber.BreachSeconds)
+	local tool = RobberService._makeBroom and RobberService._makeBroom(nil :: any)
+	check("broom: a Tool with a Handle, the straw fan welded on", tool ~= nil and tool:IsA("Tool") and tool:FindFirstChild("Handle") ~= nil
+		and tool:FindFirstChild("Straw1") ~= nil and tool.Straw1:FindFirstChildOfClass("WeldConstraint") ~= nil)
+	check("broom: can't be dropped, named from Config", tool ~= nil and tool.CanBeDropped == false and tool.Name == Broom.ToolName)
+	if tool then
+		tool:Destroy()
+	end
+
 	for _, line in lines do
 		print("[RobberCheck] " .. line)
 	end

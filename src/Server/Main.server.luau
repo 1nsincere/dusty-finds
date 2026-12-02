@@ -28,9 +28,12 @@ local ORDER = {
 	"UpgradeService",
 	"LayoutService", -- Dev 1: edit mode server side: validates + saves the shop layout, moves shelves / pedestals (after Plot, Display, Upgrade)
 	"ShopSocialService",
+	"FriendBoostService", -- Dev 3: friend boost (+5% sale cash per Roblox friend in the server, max 25%; DF_FriendsHere / DF_FriendBoost)
 	"DoorbellService", -- Dev 1: doorbell for closed shops (RequestDoorbell / answer / kick; guest collision group + sweep)
 	"SettingsService",
 	"TutorialService", -- Sean: saves tutorial.step/done (RequestTutorialStep), checked against Shared.Tutorial
+	"DailyRewardService", -- Sean: daily login rewards (RequestClaimDaily; Shared.Daily rules, Config.DailyRewards); after Economy + Shipment
+	"GroupRewardService", -- Sean: community group reward + "Shop Insider" title (RequestClaimGroupReward, DF_Insider); uses SkinService.Grant at claim time
 	"StorageShelfService", -- Sean: storage room shelves show each owner's unrestored items (slot attributes, no remotes)
 	"SkinService", -- Sean: shelf / pedestal skins: buy at the stall (RequestBuySkin), use (RequestApplySkin), draw on every shop
 	"MonetizationService", -- Dev 1: Robux: passes + tip jar (prompt, ownership check, entitlements, theme grants), VIP choices, public cosmetics attributes
@@ -41,6 +44,9 @@ local ORDER = {
 	"GFHouseService", -- Dev 1: ShinShin's House near the playground: door opens only for its owner (UserId lock) or her invited guests
 	"SeasonService", -- Dev 1: seasonal shop decor (Pasko): shown in season, the special pieces only for owners of the pass
 	"CashierService", -- Dev 1: the till at the counter (count out the change; RequestGiveChange / CashierUpdate)
+	"EventService", -- Sean: mini events (Rush Hour): once a day, warning -> rush -> last orders -> Top 3 card (EventEnded); CustomerService reads it
+	"CriticService", -- Sean: Don Kritiko's visit (the tour, scores, pedestal mutations, Critic's Choice); EventService runs the event
+	"ProgressionService", -- Sean: Restorer titles (DF_LevelTitle, RequestSetTitle) + milestone boxes (RequestClaimMilestone); watches DF_Level
 	"RobberService", -- Dev 2 / Dev 1: the night robber (WP8/9): sneaky visitors at a few shops every other night, shoo prompt, Tanod post to reclaim
 	"TravelService", -- Dev 1: Travel menu teleports (RequestTravel; places in Config.Travel)
 	"AdminService", -- Dev 1: live admin chat commands (/admin), only for Config.Admins user ids

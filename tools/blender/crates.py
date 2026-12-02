@@ -45,6 +45,12 @@ BODY = {
     "CrateFlea": (2.6, 2.3, 2.1),
     "CrateAntique": (2.6, 2.4, 2.3),
     "CrateEstate": (3.0, 2.1, 1.55),
+    # late-game crates (2026-11-29, Sean's sheet assets/crate-designs/crate models.png); ornaments on top add height
+    "CrateRoyalAuction": (2.8, 2.1, 1.6),
+    "CrateClockwork": (2.6, 2.2, 1.75),
+    "CratePorcelain": (2.8, 2.1, 1.45),
+    "CrateGrandMuseum": (2.7, 2.2, 1.7),
+    "CrateSovereign": (3.0, 2.2, 1.55),
 }
 
 
@@ -55,7 +61,8 @@ def font(kind: str):
     return _fonts[kind]
 
 
-def hexmat(name: str, hexstr: str, emission: float = 0.0, metallic: float = 0.0, roughness: float = 0.65):
+def hexmat(name: str, hexstr: str, emission: float = 0.0, metallic: float = 0.0, roughness: float = 0.65, alpha: float = 1.0):
+    """alpha < 1 = see-through (the glass domes). Studio ignores this: the Studio wrap makes the "Glass" part transparent."""
     mat = bpy.data.materials.get(name)
     if mat:
         return mat
@@ -71,6 +78,12 @@ def hexmat(name: str, hexstr: str, emission: float = 0.0, metallic: float = 0.0,
         if emission > 0:
             bsdf.inputs["Emission Color"].default_value = rgba
             bsdf.inputs["Emission Strength"].default_value = emission
+        if alpha < 1.0:
+            bsdf.inputs["Alpha"].default_value = alpha
+            if hasattr(mat, "surface_render_method"):
+                mat.surface_render_method = "BLENDED"
+            elif hasattr(mat, "blend_method"):
+                mat.blend_method = "BLEND"
     return mat
 
 
@@ -167,8 +180,10 @@ class Crate:
         o.location = center
         return self.add(part, o)
 
-    def text(self, part, body, kind, size, center, tilt: float = 0.0, extrude: float = 0.014, side: float = 0.0, line: float = 0.85):
-        """Raised lettering on a face. Default = the front (-Y) face; side = extra turn about Z (pi/2 = the +X face)."""
+    def text(self, part, body, kind, size, center, tilt: float = 0.0, extrude: float = 0.014, side: float = 0.0, line: float = 0.85,
+             lean: float = 0.0):
+        """Raised lettering on a face. Default = the front (-Y) face; side = extra turn about Z (pi/2 = the +X face);
+        lean = tipped back by this many radians (lettering on a sloped face, e.g. a paddle leaning on the lid)."""
         cu = bpy.data.curves.new(self._name(part), "FONT")
         cu.body = body
         f = font(kind)
@@ -185,7 +200,7 @@ class Crate:
         _select_only(o)
         bpy.ops.object.convert(target="MESH")
         o = bpy.context.active_object
-        o.rotation_euler = (math.pi / 2, tilt, side)
+        o.rotation_euler = (math.pi / 2 - lean, tilt, side)
         o.location = center
         return self.add(part, o)
 
@@ -669,6 +684,271 @@ def crate_estate():
     return s.build()
 
 
+# ===== late-game crates (2026-11-29, Sean's sheet assets/crate-designs/crate models.png) =====
+
+def crown(s, part, jewel_part, center, r):
+    """A small crown: a round band, five points each tipped with a ball, and a jewel at the front."""
+    x, y, z = center
+    s.cyl(part, r, r * 0.55, (x, y, z + r * 0.275), verts=20, bevel=0.01)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + math.pi / 2
+        px, py = x + math.cos(a) * r * 0.8, y + math.sin(a) * r * 0.8
+        s.box(part, (r * 0.3, r * 0.3, r * 0.7), (px, py, z + r * 0.55 + r * 0.3), rot=(0, 0, a))
+        s.ball(part, r * 0.15, (px, py, z + r * 0.55 + r * 0.7), segments=8, rings=6)
+    s.ball(jewel_part, r * 0.2, (x, y - r * 1.0, z + r * 0.3), segments=8, rings=6)
+
+
+def flower(s, part, center, r, tilt: float = 0.0):
+    """A little five-petal flower on the front (-Y) face (porcelain painting)."""
+    cx, cy, cz = center
+    s.ball(part, r * 0.35, (cx, cy, cz), scale=(1, 0.3, 1), segments=8, rings=5)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + tilt
+        s.ball(part, r * 0.42, (cx + math.cos(a) * r * 0.7, cy, cz + math.sin(a) * r * 0.7), scale=(1, 0.25, 0.6), rot=(0, -a, 0),
+               segments=8, rings=5)
+
+
+# ===== 7. ROYAL AUCTION CRATE: burgundy lacquered wood, gold corners, AUCTION LOT, velvet rope, paddle #77 + gavel =====
+
+def crate_royal_auction():
+    s = Crate("CrateRoyalAuction")
+    s.mat("Body", "6B1E2A", roughness=0.5)
+    s.mat("Grain", "571722", roughness=0.6)
+    s.mat("Gold", "D4A64A", roughness=0.3, metallic=0.9)
+    s.mat("Velvet", "8E1B2C", roughness=0.95)
+    s.mat("Paddle", "EBD9B0", roughness=0.6)
+    s.mat("Wood", "7A4A2A", roughness=0.6)
+    s.mat("Ink", "3A2418", roughness=0.7)
+    W, D, H = BODY["CrateRoyalAuction"]
+    fy = -D / 2
+    s.box("Body", (W, D, H), (0, 0, H / 2), bevel=0.05)
+    for z in (0.32, 0.72, 1.12):  # wood grain lines on the front
+        s.box("Grain", (W - 0.5, 0.02, 0.03), (0, fy - 0.004, z))
+    for sx in (-1, 1):  # chunky gold caps on all eight corners
+        for sy in (-1, 1):
+            for z in (0.15, H - 0.15):
+                s.box("Gold", (0.36, 0.36, 0.32), (sx * (W / 2 - 0.15), sy * (D / 2 - 0.15), z), bevel=0.035)
+    s.text("Gold", "AUCTION LOT", "serif", 0.21, (0, fy - 0.02, H * 0.66), extrude=0.014)
+    # velvet rope swag between two gold hooks
+    hx = W / 2 - 0.42
+    for sx in (-1, 1):
+        s.ball("Gold", 0.075, (sx * hx, fy - 0.08, H * 0.45), segments=10, rings=6)
+    pts = [(-hx + 2 * hx * i / 16, fy - 0.09, H * 0.45 - 0.3 * math.sin(math.pi * i / 16)) for i in range(17)]
+    for i in range(16):
+        s.stick("Velvet", pts[i], pts[i + 1], 0.085)
+    # the bidding paddle leaning back on the lid: a round cream disc with #77, its handle down to the lid
+    lean = 0.35
+    up = mathutils.Vector((0, math.sin(lean), math.cos(lean)))
+    normal = mathutils.Vector((0, -math.cos(lean), math.sin(lean)))
+    disc = mathutils.Vector((-0.5, 0.15, H + 0.85))
+    s.cyl("Paddle", 0.42, 0.05, tuple(disc), rot=(math.pi / 2 - lean, 0, 0), verts=24, bevel=0.012)
+    s.stick("Paddle", tuple(disc - up * 0.38), tuple(disc - up * 0.85), 0.09)
+    s.text("Ink", "#77", "serif", 0.3, tuple(disc + normal * 0.03), extrude=0.01, lean=lean)
+    # gavel lying on the lid
+    head = (0.6, -0.25, H + 0.13)
+    s.cyl("Wood", 0.12, 0.46, head, rot=(0, math.pi / 2, 0), verts=14, bevel=0.01)
+    for dx in (-0.17, 0.17):
+        s.cyl("Gold", 0.125, 0.05, (head[0] + dx, head[1], head[2]), rot=(0, math.pi / 2, 0), verts=14)
+    s.stick("Wood", (head[0], head[1] + 0.08, head[2]), (head[0] + 0.25, head[1] + 0.75, H + 0.05), 0.07)
+    return s.build()
+
+
+# ===== 8. CLOCKWORK COLLECTOR CRATE: dark plank chest, brass brackets, big gear, wind-up key, clock under a glass dome =====
+
+def crate_clockwork():
+    s = Crate("CrateClockwork")
+    s.mat("Body", "6E4A2A", roughness=0.75)
+    s.mat("Plank", "4E3220", roughness=0.8)
+    s.mat("Brass", "C89B4A", roughness=0.3, metallic=0.9)
+    s.mat("Face", "F4ECD8", roughness=0.5)
+    s.mat("Ink", "2B1A12", roughness=0.6)
+    s.mat("Glass", "D8EEF2", roughness=0.05, alpha=0.25)
+    W, D, H = BODY["CrateClockwork"]
+    fy = -D / 2
+    s.box("Body", (W, D, H), (0, 0, H / 2), bevel=0.05)
+    for z in (H * 0.33, H * 0.66):  # plank seams all round
+        s.box("Plank", (W + 0.01, D + 0.01, 0.035), (0, 0, z))
+    for sx in (-1, 1):
+        for sy in (-1, 1):  # brass edges up the four corners
+            s.box("Brass", (0.11, 0.11, H), (sx * (W / 2 - 0.03), sy * (D / 2 - 0.03), H / 2), bevel=0.015)
+        for z in (0.12, H - 0.12):  # L-shaped brackets on the front corners
+            s.box("Brass", (0.32, 0.05, 0.09), (sx * (W / 2 - 0.16), fy - 0.02, z))
+            s.box("Brass", (0.09, 0.05, 0.32), (sx * (W / 2 - 0.05), fy - 0.02, z + (0.12 if z < 1 else -0.12)))
+    # the big gear on the front: rim, ten teeth, dark inside, spokes, hub
+    gc = (0, fy - 0.03, H * 0.47)
+    s.cyl("Brass", 0.42, 0.06, gc, rot=(math.pi / 2, 0, 0), verts=28, bevel=0.01)
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        s.box("Brass", (0.15, 0.06, 0.16), (gc[0] + math.cos(a) * 0.47, gc[1], gc[2] + math.sin(a) * 0.47), rot=(0, math.pi / 2 - a, 0))
+    s.cyl("Plank", 0.3, 0.07, (gc[0], gc[1] - 0.005, gc[2]), rot=(math.pi / 2, 0, 0), verts=24)
+    for i in range(4):
+        a = math.pi * i / 4
+        s.box("Brass", (0.58, 0.075, 0.07), (gc[0], gc[1] - 0.01, gc[2]), rot=(0, a, 0))
+    s.cyl("Brass", 0.1, 0.1, (gc[0], gc[1] - 0.03, gc[2]), rot=(math.pi / 2, 0, 0), verts=16, bevel=0.02)
+    # wind-up key on the right side
+    kz = H * 0.5
+    s.cyl("Brass", 0.05, 0.3, (W / 2 + 0.15, 0, kz), rot=(0, math.pi / 2, 0), verts=10)
+    for dz in (-0.13, 0.13):
+        s.ring("Brass", 0.12, 0.035, (W / 2 + 0.36, 0, kz + dz), rot=(0, math.pi / 2, 0), major_seg=14, minor_seg=5)
+    # the clock on top: brass plinth, a round clock facing the front, under a glass dome
+    s.cyl("Brass", 0.42, 0.12, (0, 0, H + 0.06), verts=24, bevel=0.02)
+    cz = H + 0.12 + 0.3
+    s.cyl("Brass", 0.3, 0.16, (0, 0, cz), rot=(math.pi / 2, 0, 0), verts=24, bevel=0.02)
+    s.cyl("Face", 0.25, 0.02, (0, -0.085, cz), rot=(math.pi / 2, 0, 0), verts=24)
+    for i in range(12):  # hour ticks
+        a = 2 * math.pi * i / 12
+        s.box("Ink", (0.02, 0.01, 0.05), (math.cos(a) * 0.2, -0.097, cz + math.sin(a) * 0.2), rot=(0, math.pi / 2 - a, 0))
+    s.box("Ink", (0.03, 0.01, 0.14), (0, -0.1, cz + 0.06))  # minute hand (12)
+    s.box("Ink", (0.1, 0.01, 0.03), (0.05, -0.1, cz))  # hour hand (3)
+    s.cyl("Brass", 0.05, 0.08, (0, 0, cz + 0.34), verts=10)  # bell on top of the clock
+    s.ball("Glass", 0.46, (0, 0, H + 0.12), scale=(1, 1, 1.35), segments=20, rings=12)
+    s.ball("Brass", 0.06, (0, 0, H + 0.12 + 0.46 * 1.35), segments=8, rings=6)
+    return s.build()
+
+
+# ===== 9. PORCELAIN & SILK VAULT: white porcelain with blue flowers, silver bands, domed lid, jade pendant, silk peeking out =====
+
+def crate_porcelain():
+    s = Crate("CratePorcelain")
+    s.mat("Body", "F6F6F2", roughness=0.2)
+    s.mat("Blue", "2F4FA8", roughness=0.3)
+    s.mat("Silver", "C9CCD2", roughness=0.25, metallic=0.9)
+    s.mat("Jade", "3E8F6A", roughness=0.3)
+    s.mat("Silk", "A8285A", roughness=0.7)
+    W, D, H1 = BODY["CratePorcelain"]
+    R, ZS, GAP = D / 2, 0.55, 0.05
+    fy = -D / 2
+    s.box("Body", (W, D, H1), (0, 0, H1 / 2), bevel=0.08)
+    lid = half_dome(f"{s.id}_lid", W - 0.04, R, ZS, segs=18)
+    lid.location = (0, 0, H1 + GAP)
+    s.add("Body", lid)
+    top = H1 + GAP + R * ZS
+    # silver bands: bottom, top of the body, under the lid; silver feet
+    s.box("Silver", (W + 0.04, D + 0.04, 0.1), (0, 0, 0.05), bevel=0.02)
+    s.box("Silver", (W + 0.04, D + 0.04, 0.09), (0, 0, H1 - 0.03), bevel=0.02)
+    s.box("Silver", (W, D + 0.02, GAP + 0.02), (0, 0, H1 + GAP / 2))
+    # a silk ribbon over the lid and down the front, tied in a bow at the seam
+    for i in range(12):
+        a0, a1 = math.pi * i / 12, math.pi * (i + 1) / 12
+        p0 = mathutils.Vector((0.75, -(R + 0.015) * math.cos(a0), H1 + GAP + (R + 0.015) * math.sin(a0) * ZS))
+        p1 = mathutils.Vector((0.75, -(R + 0.015) * math.cos(a1), H1 + GAP + (R + 0.015) * math.sin(a1) * ZS))
+        d = p1 - p0
+        s.box("Silk", (0.2, 0.025, d.length + 0.01), tuple((p0 + p1) / 2), rot=tuple(d.to_track_quat("Z", "X").to_euler()))
+    s.box("Silk", (0.2, 0.025, H1 * 0.45), (0.75, fy - 0.015, H1 - H1 * 0.225))
+    for sx in (-1, 1):
+        s.ball("Silk", 0.13, (0.75 + sx * 0.14, fy - 0.05, H1 + 0.02), scale=(1, 0.4, 0.6), rot=(0, sx * 0.4, 0), segments=10, rings=6)
+    s.ball("Silk", 0.06, (0.75, fy - 0.07, H1 + 0.02), segments=8, rings=6)
+    # blue painted flowers and a vine across the front, a blue band on the lid
+    for (x, z, r) in ((-0.9, H1 * 0.55, 0.16), (-0.3, H1 * 0.35, 0.12), (0.35, H1 * 0.6, 0.17), (0.95, H1 * 0.38, 0.13)):
+        flower(s, "Blue", (x, fy - 0.01, z), r, tilt=x)
+    vine = [(-1.15 + 0.12 * i, fy - 0.008, H1 * 0.48 + 0.12 * math.sin(i * 0.9)) for i in range(20)]
+    for i in range(19):
+        s.stick("Blue", vine[i], vine[i + 1], 0.025)
+    s.box("Blue", (W - 0.1, D * 0.02 + 0.01, 0.06), (0, fy + 0.12, H1 + GAP + R * ZS * 0.45))
+    # jade disc pendant hanging from a silver loop under the seam
+    s.ring("Silver", 0.05, 0.015, (0, fy - 0.03, H1 - 0.12), rot=(math.pi / 2, 0, 0), major_seg=10, minor_seg=4)
+    s.ring("Jade", 0.11, 0.045, (0, fy - 0.04, H1 - 0.3), rot=(math.pi / 2, 0, 0), major_seg=16, minor_seg=6)
+    s.ball("Silver", 0.06, (0, 0, top + 0.03), segments=8, rings=6)  # knob on the lid
+    return s.build()
+
+
+# ===== 10. GRAND MUSEUM RELIQUARY: cream marble, rose-gold trim, EXHIBIT A plaque, a crown under a glass dome =====
+
+def crate_grand_museum():
+    s = Crate("CrateGrandMuseum")
+    s.mat("Body", "EDE6DA", roughness=0.3)
+    s.mat("Vein", "BFB4A6", roughness=0.35)
+    s.mat("Rose", "D9A08A", roughness=0.3, metallic=0.85)
+    s.mat("Gold", "F2C14E", roughness=0.25, metallic=0.9)
+    s.mat("Velvet", "3A2050", roughness=0.9)
+    s.mat("Jewel", "C8324A", roughness=0.2)
+    s.mat("Ink", "4A2E22", roughness=0.6)
+    s.mat("Glass", "D8EEF2", roughness=0.05, alpha=0.25)
+    W, D, H = BODY["CrateGrandMuseum"]
+    fy = -D / 2
+    s.box("Body", (W, D, H), (0, 0, H / 2), bevel=0.03)
+    for (p0, p1) in (((-1.0, H * 0.2), (-0.4, H * 0.75)), ((0.2, H * 0.15), (0.9, H * 0.55)), ((-0.6, H * 0.85), (0.1, H * 0.95))):
+        s.stick("Vein", (p0[0], fy - 0.004, p0[1]), (p1[0], fy - 0.004, p1[1]), 0.02)  # marble veins
+    # rose-gold plinth band, cornice and corner pilasters
+    s.box("Rose", (W + 0.14, D + 0.14, 0.16), (0, 0, 0.08), bevel=0.02)
+    # cornice: a rose-gold frame round the top edge (the marble top shows inside it)
+    for sy in (-1, 1):
+        s.box("Rose", (W + 0.1, 0.16, 0.12), (0, sy * (D / 2 - 0.03), H - 0.05), bevel=0.02)
+    for sx in (-1, 1):
+        s.box("Rose", (0.16, D + 0.1, 0.12), (sx * (W / 2 - 0.03), 0, H - 0.05), bevel=0.02)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Rose", (0.16, 0.16, H - 0.2), (sx * (W / 2 - 0.02), sy * (D / 2 - 0.02), H / 2), bevel=0.02)
+        s.ring("Rose", 0.13, 0.03, (sx * (W / 2 + 0.06), 0, H * 0.6), rot=(0, math.pi / 2, 0), major_seg=16, minor_seg=5)  # side handles
+    # EXHIBIT A plaque
+    s.box("Rose", (1.0, 0.05, 0.3), (0, fy - 0.03, H * 0.5), bevel=0.03)
+    s.text("Ink", "EXHIBIT A", "serif", 0.15, (0, fy - 0.06, H * 0.495), extrude=0.008)
+    # on top: rose-gold round plinth, dark velvet cushion, a gold crown, all under a glass dome
+    s.cyl("Rose", 0.5, 0.14, (0, 0, H + 0.07), verts=28, bevel=0.02)
+    s.cyl("Velvet", 0.36, 0.08, (0, 0, H + 0.18), verts=24, bevel=0.03)
+    crown(s, "Gold", "Jewel", (0, 0, H + 0.22), 0.2)
+    s.ball("Glass", 0.48, (0, 0, H + 0.14), scale=(1, 1, 1.2), segments=20, rings=12)
+    return s.build()
+
+
+# ===== 11. SOVEREIGN LEGACY CHEST: navy treasure chest, gold trim, leather straps, sun crest, three crowns, glowing seam =====
+
+def crate_sovereign():
+    s = Crate("CrateSovereign")
+    s.mat("Body", "1E2747", roughness=0.5)
+    s.mat("Gold", "F2C14E", roughness=0.3, metallic=0.9)
+    s.mat("GoldDark", "C99A2E", roughness=0.35, metallic=0.9)
+    s.mat("Strap", "5A3A22", roughness=0.6)
+    s.mat("Jewel", "1F7A4F", roughness=0.2)
+    s.mat("Glow", "FFF2CC", emission=4.0)
+    W, D, H1 = BODY["CrateSovereign"]
+    R, ZS, GAP = D / 2, 0.7, 0.07
+    fy = -D / 2
+    s.box("Body", (W, D, H1), (0, 0, H1 / 2), bevel=0.06)
+    lid = half_dome(f"{s.id}_lid", W, R, ZS, segs=18)
+    lid.location = (0, 0, H1 + GAP)
+    s.add("Body", lid)
+    top = H1 + GAP + R * ZS
+
+    def dome_point(x, a, out=0.0):
+        return (x, -(R + out) * math.cos(a), H1 + GAP + (R + out) * math.sin(a) * ZS)
+
+    s.box("Glow", (W - 0.1, D - 0.02, GAP + 0.02), (0, 0, H1 + GAP / 2))  # the treasure glow through the seam
+    s.box("Gold", (W + 0.05, D + 0.05, 0.13), (0, 0, 0.065), bevel=0.02)
+    s.box("Gold", (W + 0.05, D + 0.05, 0.12), (0, 0, H1 - 0.06), bevel=0.02)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Gold", (0.14, 0.14, H1), (sx * (W / 2 - 0.05), sy * (D / 2 - 0.05), H1 / 2), bevel=0.02)
+        for i in range(14):  # gold arc along each end of the lid
+            a0, a1 = math.pi * i / 14, math.pi * (i + 1) / 14
+            s.stick("Gold", dome_point(sx * (W / 2 - 0.06), a0, 0.02), dome_point(sx * (W / 2 - 0.06), a1, 0.02), 0.12)
+    # leather straps over the lid and down the front, gold buckles
+    for x in (-0.95, 0.95):
+        for i in range(12):
+            a0, a1 = math.pi * i / 12, math.pi * (i + 1) / 12
+            p0, p1 = mathutils.Vector(dome_point(x, a0, 0.02)), mathutils.Vector(dome_point(x, a1, 0.02))
+            d = p1 - p0
+            s.box("Strap", (0.28, 0.035, d.length + 0.01), tuple((p0 + p1) / 2), rot=tuple(d.to_track_quat("Z", "X").to_euler()))
+        s.box("Strap", (0.28, 0.035, H1 - 0.35), (x, fy - 0.02, 0.3 + (H1 - 0.35) / 2))
+        s.frame("Gold", 0.34, 0.26, 0.05, 0.05, (x, fy - 0.05, H1 * 0.6))
+    # gold shield crest with a sun, on the body front
+    s.box("Gold", (0.5, 0.06, 0.5), (0, fy - 0.03, H1 * 0.55), bevel=0.06)
+    s.box("Gold", (0.3, 0.06, 0.3), (0, fy - 0.03, H1 * 0.3), rot=(0, math.pi / 4, 0), bevel=0.04)  # the shield's point
+    s.cyl("GoldDark", 0.1, 0.03, (0, fy - 0.07, H1 * 0.55), rot=(math.pi / 2, 0, 0), verts=16)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        s.box("GoldDark", (0.03, 0.02, 0.09), (math.cos(a) * 0.16, fy - 0.07, H1 * 0.55 + math.sin(a) * 0.16), rot=(0, math.pi / 2 - a, 0))
+    # three crowns on the lid: a big one in the middle, a small one at each end
+    crown(s, "Gold", "Jewel", (0, 0, top - 0.02), 0.26)
+    for sx in (-1, 1):
+        crown(s, "Gold", "Jewel", (sx * (W / 2 - 0.3), 0, top - 0.02), 0.15)
+    for x, z, k in ((-1.2, H1 + 0.3, 0.08), (1.25, H1 + 0.45, 0.07), (0.6, top + 0.5, 0.06)):  # sparkles
+        p = (x, fy - 0.25, z)
+        s.box("Glow", (k * 2, 0.02, k * 0.35), p, rot=(0, 0.785, 0))
+        s.box("Glow", (k * 2, 0.02, k * 0.35), p, rot=(0, -0.785, 0))
+    return s.build()
+
+
 BUILDERS = {
     "CrateFree": crate_free,
     "CrateStarter": crate_starter,
@@ -676,6 +956,11 @@ BUILDERS = {
     "CrateFlea": crate_flea,
     "CrateAntique": crate_antique,
     "CrateEstate": crate_estate,
+    "CrateRoyalAuction": crate_royal_auction,
+    "CrateClockwork": crate_clockwork,
+    "CratePorcelain": crate_porcelain,
+    "CrateGrandMuseum": crate_grand_museum,
+    "CrateSovereign": crate_sovereign,
 }
 
 

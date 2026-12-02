@@ -15,6 +15,7 @@ local Validate = require(script.Parent.Parent.Lib.Validate)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- Post.Where: where the Tanod post is, for the "stolen" message
 
 local DisplayService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot go back on display
@@ -97,6 +98,7 @@ function DisplayService.SyncSlots(player: any)
 				part:SetAttribute("ItemId", if item then item.itemId else nil)
 				part:SetAttribute("Golden", if item then item.golden == true else nil)
 				part:SetAttribute("Stars", if item then item.stars else nil)
+				part:SetAttribute("Mutation", if item then item.mutation else nil) -- Don Kritiko (Config/Mutations): its effect on the slot
 			end
 		end
 	end
@@ -234,7 +236,7 @@ end
 
 local MESSAGES = {
 	notRestored = "Only restored items can go on display.",
-	stolen = "That item was taken. Get it back at the Tanod post in the plaza.",
+	stolen = "That item was taken. Get it back at the Tanod post " .. Robber.Post.Where .. ".",
 	slotTaken = "That spot is already used.",
 	slotLocked = "That spot isn't unlocked yet. Buy more shelves in the shop.",
 	reserved = "A customer is looking at that item right now.",

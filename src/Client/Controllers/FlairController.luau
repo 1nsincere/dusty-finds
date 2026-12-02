@@ -15,6 +15,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local Collector = require(Shared:WaitForChild("Config"):WaitForChild("Collector"))
+local GroupReward = require(Shared:WaitForChild("Config"):WaitForChild("GroupReward"))
+local Titles = require(Shared:WaitForChild("Titles")) -- Style(id): how a worn title looks
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local FlairController = {}
@@ -174,47 +176,184 @@ local function placePet(player: Player, entry: any, dt: number, now: number)
 end
 
 -- ===== Title above the head =====
+-- One title at a time (Sean, 2026-11-29): only the title the player WEARS shows (ProgressionService: DF_LevelTitle text +
+-- DF_LevelTitleId), whatever else they own. Its look comes from the title's style (Shared.Titles.Style):
+--   OneOfOne = the stacked platinum plaque, Founder = a gold plaque with a sweeping shine (+ sparkles, see the Founder aura),
+--   VIP = gold text, Insider = the group pink, Level = cream.
+local PLAQUES = {
+	OneOfOne = {
+		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque,
+		shade = Color3.fromRGB(210, 203, 220), rimMid = Color3.fromRGB(240, 238, 250),
+		sheenEdge = Color3.fromRGB(190, 176, 222), sheenNear = Color3.fromRGB(205, 192, 232),
+		sub = "— The —", size = Vector2.new(280, 56),
+	},
+	Founder = {
+		ink = Color3.fromRGB(255, 236, 170), light = Color3.fromRGB(242, 193, 78), deep = Color3.fromRGB(92, 58, 12),
+		plaque = Color3.fromRGB(32, 22, 12), shade = Color3.fromRGB(214, 196, 168), rimMid = Color3.fromRGB(255, 246, 214),
+		sheenEdge = Color3.fromRGB(214, 160, 52), sheenNear = Color3.fromRGB(240, 196, 92),
+		sub = "", size = Vector2.new(220, 58), clean = true, -- Sean 2026-11-29: "make it look clean": no box, crown + FOUNDER + gold line
+	},
+}
+local SIMPLE_COLORS = {
+	VIP = Color3.fromRGB(255, 214, 120),
+	Level = Color3.fromRGB(255, 241, 214),
+}
+
+local function buildPlaque(board: BillboardGui, label: TextLabel, look)
+	local plaque = Instance.new("Frame")
+	plaque.Name = "Plaque"
+	plaque.Size = UDim2.fromScale(1, 1)
+	plaque.BackgroundColor3 = look.plaque
+	plaque.BackgroundTransparency = 0.08
+	plaque.BorderSizePixel = 0
+	plaque.ZIndex = 0
+	plaque.Parent = board
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 9)
+	corner.Parent = plaque
+	local shade = Instance.new("UIGradient")
+	shade.Name = "Shade"
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), look.shade)
+	shade.Parent = plaque
+	local rim = Instance.new("UIStroke")
+	rim.Color = look.light
+	rim.Thickness = 1.5
+	rim.Transparency = 0.08
+	rim.Parent = plaque
+	local rimSheen = Instance.new("UIGradient") -- the rim slowly turns (animated in animateTitles)
+	rimSheen.Name = "RimSheen"
+	rimSheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, look.light),
+		ColorSequenceKeypoint.new(0.5, look.rimMid),
+		ColorSequenceKeypoint.new(1, look.light),
+	})
+	rimSheen.Parent = rim
+	local accent = Instance.new("Frame")
+	accent.Name = "Accent"
+	accent.AnchorPoint = Vector2.new(0.5, 1)
+	accent.Position = UDim2.new(0.5, 0, 1, -2)
+	accent.Size = UDim2.new(0.32, 0, 0, 1)
+	accent.BackgroundColor3 = look.light
+	accent.BorderSizePixel = 0
+	accent.ZIndex = 1
+	accent.Parent = plaque
+	local fade = Instance.new("UIGradient")
+	fade.Name = "Fade"
+	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.45) })
+	fade.Parent = accent
+	local inset = Instance.new("UIPadding")
+	inset.Name = "Inset"
+	inset.PaddingLeft = UDim.new(0, 10)
+	inset.PaddingRight = UDim.new(0, 10)
+	inset.PaddingTop = UDim.new(0, 1)
+	inset.PaddingBottom = UDim.new(0, 1)
+	inset.Parent = label
+	local sheen = Instance.new("UIGradient") -- a bright band sweeps across the lettering every few seconds (animated in animateTitles)
+	sheen.Name = "Sheen"
+	sheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, look.sheenEdge),
+		ColorSequenceKeypoint.new(0.42, look.sheenNear),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.58, look.sheenNear),
+		ColorSequenceKeypoint.new(1, look.sheenEdge),
+	})
+	sheen.Parent = label
+	label.ZIndex = 1
+	-- a stacked title: a small calligraphic line above, the wide title below
+	label.Size = UDim2.fromScale(1, 0.62)
+	label.Position = UDim2.fromScale(0, 0.34)
+	local sub = Instance.new("TextLabel")
+	sub.Name = "The"
+	sub.BackgroundTransparency = 1
+	sub.AnchorPoint = Vector2.new(0.5, 0)
+	sub.Position = UDim2.new(0.5, 0, 0, 3)
+	sub.Size = UDim2.new(0.5, 0, 0.3, 0)
+	sub.TextScaled = true
+	sub.FontFace = TITLE_SUB_FONT
+	sub.Text = look.sub
+	sub.TextColor3 = look.light
+	sub.TextTransparency = 0.05
+	sub.ZIndex = 2
+	sub.Parent = board
+end
+
+-- The clean premium look (Founder, Sean 2026-11-29): no box. A small crown on top, the wide gold title with a sweeping shine (the
+-- same "Sheen" gradient animateOneOfOne moves) and a thin gold line under it that fades out at both ends. Reads well on any background
+-- thanks to a soft dark stroke.
+local function buildClean(board: BillboardGui, label: TextLabel, look)
+	local crown = Instance.new("TextLabel")
+	crown.Name = "Crown"
+	crown.BackgroundTransparency = 1
+	crown.AnchorPoint = Vector2.new(0.5, 0)
+	crown.Position = UDim2.fromScale(0.5, 0)
+	crown.Size = UDim2.fromScale(1, 0.3)
+	crown.TextScaled = true
+	crown.Text = "👑"
+	crown.Parent = board
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0.3)
+	label.Size = UDim2.fromScale(1, 0.52)
+	label.TextStrokeTransparency = 0.55
+	local sheen = Instance.new("UIGradient")
+	sheen.Name = "Sheen"
+	sheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, look.sheenEdge),
+		ColorSequenceKeypoint.new(0.42, look.sheenNear),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.58, look.sheenNear),
+		ColorSequenceKeypoint.new(1, look.sheenEdge),
+	})
+	sheen.Parent = label
+	local line = Instance.new("Frame")
+	line.Name = "Line"
+	line.AnchorPoint = Vector2.new(0.5, 0)
+	line.Position = UDim2.fromScale(0.5, 0.86)
+	line.Size = UDim2.new(0.78, 0, 0, 2)
+	line.BackgroundColor3 = look.light
+	line.BorderSizePixel = 0
+	line.Parent = board
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fade.Parent = line
+end
 
 local function syncTitle(player: Player)
 	local head = player.Character and player.Character:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then
 		return
 	end
-	local title = player:GetAttribute("DF_Title")
-	local vip = player:GetAttribute("DF_VIP") == true
-	local oneOfOne = player:GetAttribute("DF_OneOfOne") == true
+	local text = player:GetAttribute("DF_LevelTitle")
+	local style = Titles.Style(player:GetAttribute("DF_LevelTitleId"))
 	local existing = head:FindFirstChild("FlairTitle")
-	if (type(title) ~= "string" or title == "") and not vip and not oneOfOne then
+	if type(text) ~= "string" or text == "" then
 		if existing then
 			existing:Destroy()
 		end
 		return
 	end
-	local text = if oneOfOne then "◆ ONE OF ONE ◆" else (if vip then "★ " else "") .. (if type(title) == "string" and title ~= "" then title else "VIP")
-	if existing then
+	local look = PLAQUES[style]
+	local shown = if style == "Founder" then string.upper(string.gsub(text, "^👑%s*", "")) else text
+	if existing and existing:GetAttribute("Style") == style then
 		local label = existing:FindFirstChild("Label")
 		if label and label:IsA("TextLabel") then
-			label.Text = text
-			label.TextColor3 = if oneOfOne then ONE_OF_ONE.ink else Color3.fromRGB(255, 214, 120)
-			label.FontFace = if oneOfOne then TITLE_FONT else Font.fromEnum(Enum.Font.GothamBold)
-			label.TextStrokeColor3 = if oneOfOne then ONE_OF_ONE.deep else Color3.fromRGB(20, 17, 15)
-			label.TextStrokeTransparency = if oneOfOne then 0.45 else 0.4
-			existing.Size = UDim2.fromOffset(if oneOfOne then 280 else 180, if oneOfOne then 56 else 24)
-			existing.StudsOffsetWorldSpace = Vector3.new(0, if oneOfOne then 2.6 else 3.1, 0)
-			local plaque = existing:FindFirstChild("Plaque")
-			if plaque and plaque:IsA("Frame") then
-				plaque.BackgroundColor3 = ONE_OF_ONE.plaque
-				local rim = plaque:FindFirstChildOfClass("UIStroke")
-				if rim then rim.Color = ONE_OF_ONE.light end
-			end
+			label.Text = shown
 		end
 		return
 	end
+	if existing then
+		existing:Destroy() -- another style: rebuild
+	end
 	local board = Instance.new("BillboardGui")
 	board.Name = "FlairTitle"
+	board:SetAttribute("Style", style)
 	board.Adornee = head
-	board.Size = UDim2.fromOffset(if oneOfOne then 280 else 180, if oneOfOne then 56 else 24)
-	board.StudsOffsetWorldSpace = Vector3.new(0, if oneOfOne then 2.6 else 3.1, 0)
+	board.Size = if look then UDim2.fromOffset(look.size.X, look.size.Y) else UDim2.fromOffset(180, 24)
+	board.StudsOffsetWorldSpace = Vector3.new(0, if look then 2.6 else 3.1, 0)
 	board.MaxDistance = 60
 	board.AlwaysOnTop = false
 	local label = Instance.new("TextLabel")
@@ -222,89 +361,18 @@ local function syncTitle(player: Player)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
-	label.FontFace = if oneOfOne then TITLE_FONT else Font.fromEnum(Enum.Font.GothamBold)
-	label.TextColor3 = if oneOfOne then ONE_OF_ONE.ink else Color3.fromRGB(255, 214, 120)
-	label.TextStrokeColor3 = if oneOfOne then ONE_OF_ONE.deep else Color3.fromRGB(20, 17, 15)
-	label.TextStrokeTransparency = if oneOfOne then 0.45 else 0.4
-	label.Text = text
+	label.FontFace = if look then TITLE_FONT else Font.fromEnum(Enum.Font.GothamBold)
+	label.TextColor3 = if look then look.ink
+		elseif style == "Insider" then GroupReward.TitleColor
+		else SIMPLE_COLORS[style] or SIMPLE_COLORS.Level
+	label.TextStrokeColor3 = if look then look.deep else Color3.fromRGB(20, 17, 15)
+	label.TextStrokeTransparency = if look then 0.45 else 0.4
+	label.Text = shown
 	label.Parent = board
-	if oneOfOne then
-		local plaque = Instance.new("Frame")
-		plaque.Name = "Plaque"
-		plaque.Size = UDim2.fromScale(1, 1)
-		plaque.BackgroundColor3 = ONE_OF_ONE.plaque
-		plaque.BackgroundTransparency = 0.08
-		plaque.BorderSizePixel = 0
-		plaque.ZIndex = 0
-		plaque.Parent = board
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 9)
-		corner.Parent = plaque
-		local shade = Instance.new("UIGradient")
-		shade.Name = "Shade"
-		shade.Rotation = 90
-		shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(210, 203, 220))
-		shade.Parent = plaque
-		local rim = Instance.new("UIStroke")
-		rim.Color = ONE_OF_ONE.light
-		rim.Thickness = 1
-		rim.Transparency = 0.12
-		rim.Parent = plaque
-		local rimSheen = Instance.new("UIGradient") -- the rim slowly turns: violet to platinum and back (animated in Start)
-		rimSheen.Name = "RimSheen"
-		rimSheen.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, ONE_OF_ONE.light),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 238, 250)),
-			ColorSequenceKeypoint.new(1, ONE_OF_ONE.light),
-		})
-		rimSheen.Parent = rim
-		local accent = Instance.new("Frame")
-		accent.Name = "Accent"
-		accent.AnchorPoint = Vector2.new(0.5, 1)
-		accent.Position = UDim2.new(0.5, 0, 1, -2)
-		accent.Size = UDim2.new(0.32, 0, 0, 1)
-		accent.BackgroundColor3 = ONE_OF_ONE.light
-		accent.BorderSizePixel = 0
-		accent.ZIndex = 1
-		accent.Parent = plaque
-		local fade = Instance.new("UIGradient")
-		fade.Name = "Fade"
-		fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.45) })
-		fade.Parent = accent
-		local inset = Instance.new("UIPadding")
-		inset.Name = "Inset"
-		inset.PaddingLeft = UDim.new(0, 10)
-		inset.PaddingRight = UDim.new(0, 10)
-		inset.PaddingTop = UDim.new(0, 1)
-		inset.PaddingBottom = UDim.new(0, 1)
-		inset.Parent = label
-		local sheen = Instance.new("UIGradient") -- a bright platinum band sweeps across the lettering every few seconds (animated in Start)
-		sheen.Name = "Sheen"
-		sheen.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 176, 222)),
-			ColorSequenceKeypoint.new(0.42, Color3.fromRGB(205, 192, 232)),
-			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(0.58, Color3.fromRGB(205, 192, 232)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 176, 222)),
-		})
-		sheen.Parent = label
-		label.ZIndex = 1
-		-- a stacked title: a small calligraphic "The" above, the wide "ONE OF ONE" below
-		label.Size = UDim2.fromScale(1, 0.62)
-		label.Position = UDim2.fromScale(0, 0.34)
-		local the = Instance.new("TextLabel")
-		the.Name = "The"
-		the.BackgroundTransparency = 1
-		the.AnchorPoint = Vector2.new(0.5, 0)
-		the.Position = UDim2.new(0.5, 0, 0, 3)
-		the.Size = UDim2.new(0.3, 0, 0.3, 0)
-		the.TextScaled = true
-		the.FontFace = TITLE_SUB_FONT
-		the.Text = "— The —"
-		the.TextColor3 = ONE_OF_ONE.light
-		the.TextTransparency = 0.05
-		the.ZIndex = 2
-		the.Parent = board
+	if look and look.clean then
+		buildClean(board, label, look)
+	elseif look then
+		buildPlaque(board, label, look)
 	end
 	board.Parent = head
 end
@@ -383,7 +451,8 @@ end
 local function syncDevAura(player: Player)
 	local character = player.Character
 	local hrp = root(player)
-	local enabled = player:GetAttribute("DF_OneOfOne") == true and not reduceEffects()
+	-- only while the One of One title is WORN (one title at a time, Sean 2026-11-29)
+	local enabled = player:GetAttribute("DF_OneOfOne") == true and player:GetAttribute("DF_LevelTitleId") == "OneOfOne" and not reduceEffects()
 	if not enabled or hrp == nil or character == nil then
 		removeDevAura(player)
 		return
@@ -418,6 +487,128 @@ local function syncDevAura(player: Player)
 	devAuraState[player] = { highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10 }
 end
 
+-- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
+-- The gold match of the One of One flame, but calm and regal: a soft GOLD outline traces the avatar (a Highlight, no fill, hidden
+-- behind walls) and slowly breathes between deep gold and pale champagne; small gold motes of light drift up off the body; a few
+-- bright glints twinkle around the head; a warm gold glow lights the player. Reduce effects removes it all; it also hides beyond
+-- Collector.AuraDrawDistance. Light on phones: 1 Highlight, 1 light, ~4 emitters with a handful of particles each.
+type FounderAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model }
+local founderState: { [Player]: FounderAura } = {}
+local FOUNDER_GOLD = Color3.fromRGB(255, 205, 90)
+local FOUNDER_DEEP = Color3.fromRGB(196, 136, 30)
+local FOUNDER_PALE = Color3.fromRGB(255, 240, 196)
+-- body parts that shed rising motes: { part, particles per second, size }
+local MOTE_PARTS = { { "UpperTorso", 4, 0.22 }, { "LowerTorso", 3, 0.2 }, { "LeftUpperArm", 2, 0.18 }, { "RightUpperArm", 2, 0.18 } }
+
+local function removeFounderAura(player: Player)
+	local state = founderState[player]
+	if state then
+		state.highlight:Destroy()
+		state.light:Destroy()
+		for _, e in state.emitters do
+			e:Destroy()
+		end
+		founderState[player] = nil
+	end
+end
+
+local function buildMote(part: BasePart, rate: number, size: number): ParticleEmitter
+	local mote = Instance.new("ParticleEmitter")
+	mote.Name = "FounderMotes"
+	mote.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	mote.Shape = Enum.ParticleEmitterShape.Box
+	mote.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface -- they leave from the skin, so they hug the outline
+	mote.EmissionDirection = Enum.NormalId.Top
+	mote.Rate = rate
+	mote.Lifetime = NumberRange.new(1.4, 2.2)
+	mote.Speed = NumberRange.new(0.6, 1.2)
+	mote.SpreadAngle = Vector2.new(15, 15)
+	mote.Acceleration = Vector3.new(0, 1.4, 0) -- drifting up, slowly
+	mote.Drag = 0.4
+	mote.LightEmission = 1
+	mote.LightInfluence = 0
+	mote.Color = ColorSequence.new(FOUNDER_PALE, FOUNDER_GOLD)
+	mote.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(1, 0) })
+	mote.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	mote.Parent = part
+	return mote
+end
+
+local function syncFounderAura(player: Player)
+	local character = player.Character
+	local hrp = root(player)
+	local head = character and character:FindFirstChild("Head")
+	local enabled = player:GetAttribute("DF_LevelTitleId") == "Founder" and not reduceEffects()
+	if not enabled or hrp == nil or head == nil or not head:IsA("BasePart") then
+		removeFounderAura(player)
+		return
+	end
+	local current = founderState[player]
+	if current and current.character == character and current.highlight.Parent ~= nil then
+		return
+	end
+	removeFounderAura(player)
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "FounderOutline"
+	highlight.Adornee = character
+	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
+	highlight.OutlineColor = FOUNDER_DEEP
+	highlight.OutlineTransparency = 0.35
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = character
+	local emitters: { ParticleEmitter } = {}
+	for _, spec in MOTE_PARTS do
+		local part = character:FindFirstChild(spec[1])
+		if part and part:IsA("BasePart") then
+			table.insert(emitters, buildMote(part, spec[2], spec[3]))
+		end
+	end
+	local glints = Instance.new("ParticleEmitter") -- a few bright glints twinkling around the head
+	glints.Name = "FounderGlints"
+	glints.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glints.Shape = Enum.ParticleEmitterShape.Sphere
+	glints.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	glints.Rate = 3
+	glints.Lifetime = NumberRange.new(0.6, 1.1)
+	glints.Speed = NumberRange.new(0.2, 0.5)
+	glints.SpreadAngle = Vector2.new(180, 180)
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Color = ColorSequence.new(Color3.new(1, 1, 1), FOUNDER_GOLD)
+	glints.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	glints.Parent = head
+	table.insert(emitters, glints)
+	local light = Instance.new("PointLight")
+	light.Name = "FounderGlow"
+	light.Color = FOUNDER_GOLD
+	light.Brightness = 0.5
+	light.Range = 9
+	light.Shadows = false
+	light.Parent = hrp
+	founderState[player] = { highlight = highlight, emitters = emitters, light = light, character = character :: Model }
+end
+
+-- Every frame: the gold outline breathes (deep gold <-> champagne), the glow follows it, everything hides when far away.
+local function animateFounder(now: number)
+	local mine = root(localPlayer)
+	for player, state in founderState do
+		local hrp = root(player)
+		if hrp == nil or state.highlight.Parent == nil then
+			continue
+		end
+		local near = mine == nil or (hrp.Position - mine.Position).Magnitude <= Collector.AuraDrawDistance
+		state.highlight.Enabled = near
+		state.light.Enabled = near
+		for _, e in state.emitters do
+			e.Enabled = near
+		end
+		local pulse = 0.5 + 0.5 * math.sin(now * 1.6 + player.UserId % 7)
+		state.highlight.OutlineColor = FOUNDER_DEEP:Lerp(FOUNDER_PALE, pulse * 0.6)
+		state.highlight.OutlineTransparency = 0.2 + 0.3 * (1 - pulse)
+		state.light.Brightness = 0.35 + 0.3 * pulse
+	end
+end
+
 -- Every frame: the outline breathes and shifts purple, wisps calm down while running, and the title's shine sweeps.
 local function animateOneOfOne(now: number)
 	local mine = root(localPlayer)
@@ -441,12 +632,12 @@ local function animateOneOfOne(now: number)
 			e.Speed = if moving then NumberRange.new(0.4, 1) else NumberRange.new(0.8, 1.8)
 		end
 	end
-	-- the title: a bright band sweeps across the lettering, the rim slowly turns
+	-- the plaque titles (One of One, Founder): a bright band sweeps across the lettering, the rim slowly turns
 	for _, player in Players:GetPlayers() do
-		if player:GetAttribute("DF_OneOfOne") == true then
-			local head = player.Character and player.Character:FindFirstChild("Head")
-			local board = head and head:FindFirstChild("FlairTitle")
-			local label = board and board:FindFirstChild("Label")
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		local board = head and head:FindFirstChild("FlairTitle")
+		if board and PLAQUES[board:GetAttribute("Style")] then
+			local label = board:FindFirstChild("Label")
 			local sheen = label and label:FindFirstChild("Sheen")
 			if sheen and sheen:IsA("UIGradient") then
 				local phase = (now % 4) / 4
@@ -501,9 +692,12 @@ function FlairController.Start()
 				syncPet(player)
 			end)
 		end
-		for _, name in { "DF_Title", "DF_VIP", "DF_OneOfOne" } do
+		-- only the WORN title shows (DF_LevelTitle / DF_LevelTitleId); its aura follows what is worn
+		for _, name in { "DF_LevelTitle", "DF_LevelTitleId" } do
 			player:GetAttributeChangedSignal(name):Connect(function()
 				syncTitle(player)
+				syncDevAura(player)
+				syncFounderAura(player)
 			end)
 		end
 		player:GetAttributeChangedSignal("DF_OneOfOne"):Connect(function() syncDevAura(player) end)
@@ -511,10 +705,12 @@ function FlairController.Start()
 			task.wait(0.5)
 			syncTitle(player)
 			syncDevAura(player)
+			syncFounderAura(player)
 		end)
 		syncPet(player)
 		syncTitle(player)
 		syncDevAura(player)
+		syncFounderAura(player)
 	end
 	for _, player in Players:GetPlayers() do
 		hook(player)
@@ -523,10 +719,12 @@ function FlairController.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		removePet(player)
 		removeDevAura(player)
+		removeFounderAura(player)
 	end)
 	ClientState.OnChanged("settings.reduceEffects", function()
 		for _, player in Players:GetPlayers() do
-			if player:GetAttribute("DF_OneOfOne") then syncDevAura(player) end
+			syncDevAura(player)
+			syncFounderAura(player)
 		end
 	end)
 	RunService.Heartbeat:Connect(function(dt)
@@ -535,6 +733,7 @@ function FlairController.Start()
 			placePet(player, entry, dt, now)
 		end
 		animateOneOfOne(now)
+		animateFounder(now)
 	end)
 
 	Remotes.ItemRestored.OnClientEvent:Connect(function()

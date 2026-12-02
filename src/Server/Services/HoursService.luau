@@ -234,13 +234,16 @@ function HoursService.IsInsideMarket(position: Vector3): boolean
 end
 
 -- Anyone inside a closed shop who is not its owner is walked out to the street (the shutter stops anyone coming in).
+-- Except a doorbell guest the owner let in (Sean, 2026-11-29: this sweep used to walk them straight back out).
+local DoorbellService = nil
 local function emptyClosedShops()
 	for plot in shutters do
 		local ownerId = plot:GetAttribute("OwnerUserId")
 		local exit = (plot:FindFirstChild("CustomerPath") and plot.CustomerPath:FindFirstChild("Exit")) :: BasePart?
 		for _, player in Players:GetPlayers() do
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root and player.UserId ~= ownerId and HoursService.IsInsideShop(plot, root.Position) then
+			local guest = DoorbellService ~= nil and DoorbellService.IsGuest(player, plot)
+			if root and player.UserId ~= ownerId and not guest and HoursService.IsInsideShop(plot, root.Position) then
 				if exit then
 					(player.Character :: Model):PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
 				end
@@ -333,7 +336,8 @@ function HoursService.Breach(plot: Model, seconds: number): boolean
 	return true
 end
 
-function HoursService.Init(_services)
+function HoursService.Init(services)
+	DoorbellService = services.DoorbellService -- optional: tests may run without it
 	log.info("Init")
 end
 

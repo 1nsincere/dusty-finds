@@ -25,7 +25,7 @@ end
 -- Skins grouped by kind and rarity, in a fixed order (sorted ids) so the roll is the same everywhere.
 local pools: { [string]: { [string]: { string } } } = {}
 for _, skin in Skins.LIST do
-	if skin.pass == nil then -- pass-only theme skins (Config.Monetization) are never in stock
+	if skin.pass == nil and not skin.group then -- pass-only theme skins (Config.Monetization) and the group-only skin are never in stock
 		pools[skin.kind] = pools[skin.kind] or {}
 		pools[skin.kind][skin.rarity] = pools[skin.kind][skin.rarity] or {}
 		table.insert(pools[skin.kind][skin.rarity], skin.id)

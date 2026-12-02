@@ -34,6 +34,25 @@ function commands.help()
 	return true, "commands: " .. table.concat(names, ", ")
 end
 
+-- dailyNextDay(player): makes a TEST profile's last daily claim one day earlier, so the next streak day can be claimed now
+-- (dailyNextDay twice in a row = a missed day: the streak resets). dailyReset(player): back to "never claimed".
+function commands.dailyNextDay(player: Player)
+	local daily = S.DataService.GetValue(player, "daily")
+	if type(daily) ~= "table" then
+		return false, "no daily data"
+	end
+	return S.DataService.Set(player, "daily", { lastDay = (daily.lastDay or 0) - 1, streak = daily.streak or 0 }), nil
+end
+
+function commands.dailyReset(player: Player)
+	return S.DataService.Set(player, "daily", { lastDay = 0, streak = 0 }), nil
+end
+
+-- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
+function commands.groupRewardReset(player: Player)
+	return S.DataService.Set(player, "groupRewardClaimed", false), nil
+end
+
 -- giveCash(player, amount)
 function commands.giveCash(player: Player, amount: any)
 	if not Validate.isInteger(amount, 0, 1e9) then
@@ -238,11 +257,16 @@ local ALL_CHECKS = {
 	{ "DisplayCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DisplayCheck") end },
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
 	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
+	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
+	{ "CriticCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CriticCheck") end }, -- Dev 3: Don Kritiko: score, stars, mutation rolls, Critic Day
+	{ "ProgressionCheck", function() return script.Parent.Parent.Tests:FindFirstChild("ProgressionCheck") end }, -- Dev 3: titles, milestone boxes, XP road, tool levels 4-5
 	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
 	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },
 	{ "SettingsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SettingsCheck") end },
 	{ "TutorialCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TutorialCheck") end },
+	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
+	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
 	{ "MinigamesCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MinigamesCheck") end },
 	{ "CashierCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CashierCheck") end }, -- Dev 3: till speed/mistake rules
 	{ "StorageShelfCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StorageShelfCheck") end }, -- Dev 3: storage room shelf rule
@@ -345,6 +369,15 @@ function commands.crowd(player: Player, count: any)
 	return true, `{placed} item(s) on shelves, {sent} customer(s) sent`
 end
 
+-- event(player, eventId?, warningSeconds?): starts a mini event's warning NOW, whatever the game time (default "RushHour",
+-- default its own warning length; e.g. 10 for a quick test). Only the owner's shop gets the rush if their level is high enough
+-- (Config/Events minLevel). Run: game.ServerStorage.DevTools:Invoke("event", player, "RushHour", 10)
+function commands.event(_player: Player, eventId: any, warningSeconds: any)
+	local id = if type(eventId) == "string" then eventId else "RushHour"
+	local seconds = tonumber(warningSeconds)
+	return S.EventService.StartNow(id, if seconds then math.clamp(seconds, 1, 600) else nil)
+end
+
 -- Testing: gives 3 restored items and puts them on shelf slots 1-3, plus one on pedestal 1 (whatever slots are unlocked). Returns how many were placed.
 -- Run: game.ServerStorage.DevTools:Invoke("stockShelves", player)
 function commands.stockShelves(player: Player)
@@ -368,12 +401,81 @@ function commands.stockShelves(player: Player)
 	return true, `{placed} item(s) placed`
 end
 
+-- stockPedestals(player): fills every EMPTY enabled pedestal with a restored 3-star item (Rare .. Legendary picks), for testing Don
+-- Kritiko's visit and its mutations. Run: game.ServerStorage.DevTools:Invoke("stockPedestals", game.Players:GetPlayers()[1])
+function commands.stockPedestals(player: Player)
+	local plot = S.PlotService.GetPlot(player)
+	local slots = plot and plot:FindFirstChild("ExhibitSlots")
+	if slots == nil then
+		return false, "no plot"
+	end
+	local itemIds = { "Gramophone", "TinRobot", "CopperKettle", "MusicBox", "Jukebox", "PixelBrick", "PocketWatch", "Boombox", "InstantCamera", "Gramophone" }
+	local placed, i = 0, 0
+	for _, slot in slots:GetChildren() do
+		local index = slot:GetAttribute("SlotIndex")
+		if slot:GetAttribute("Enabled") == true and slot:GetAttribute("ItemId") == nil and type(index) == "number" then
+			i += 1
+			local uid = S.InventoryService.Add(player, itemIds[(i - 1) % #itemIds + 1], { state = "Restored" })
+			if uid then
+				S.InventoryService.Update(player, uid, { stars = 3 })
+				if S.DisplayService.PlaceExhibit(player, uid, index) then
+					placed += 1
+				end
+			end
+		end
+	end
+	return true, `{placed} pedestal item(s) placed`
+end
+
+-- stockSlot(player, slotIndex, sendCustomer?): one restored Rubber Duck (3 stars) on display slot N (e.g. 13 = the first upstairs
+-- shelf), and a customer sent in when sendCustomer is true. For testing a single shelf (upstairs paths). Returns the item uid.
+function commands.stockSlot(player: Player, slotIndex: any, sendCustomer: any)
+	if not Validate.isInteger(slotIndex, 1, 64) then
+		return false, "slotIndex must be 1 - 64"
+	end
+	local uid = S.InventoryService.Add(player, "RubberDuck", { state = "Restored" })
+	if uid == nil then
+		return false, "inventory full"
+	end
+	S.InventoryService.Update(player, uid, { stars = 3 })
+	if not S.DisplayService.PlaceDisplay(player, uid, slotIndex) then
+		return false, "could not place on that slot (locked or taken?)"
+	end
+	if sendCustomer == true then
+		S.CustomerService.DebugSpawn(player)
+	end
+	return true, uid
+end
+
+-- clearSlot(player, slotIndex): undoes stockSlot: takes the item off display slot N and deletes it (not sold, no cash).
+function commands.clearSlot(player: Player, slotIndex: any)
+	if not Validate.isInteger(slotIndex, 1, 64) then
+		return false, "slotIndex must be 1 - 64"
+	end
+	local ok, reason, uid = S.DisplayService.RemoveFromSlot(player, "Display", slotIndex)
+	if not ok then
+		return false, reason
+	end
+	return S.InventoryService.Remove(player, uid), uid
+end
+
 -- WP8: sends one night robber to the player's shop right now (any time of day, any level). Needs 2+ items on shelves / pedestals to steal.
 -- Run: game.ServerStorage.DevTools:Invoke("robber") from the command bar while playing (uses the first player).
 function commands.robber(player: Player)
 	local RobberService = require(script.Parent.RobberService)
 	local visit, reason = RobberService.DebugSpawn(player)
 	return visit ~= nil, reason or "a robber is on the way"
+end
+
+-- Doorbell: lets the player into shop N (another player's shop) as if its owner pressed "Let them in", to test a guest alone.
+-- Run (at night): game.ServerStorage.DevTools:Invoke("guest", game.Players:GetPlayers()[1], 2)
+function commands.guest(player: Player, plotIndex: any)
+	if type(plotIndex) ~= "number" then
+		return false, "give a plot number, e.g. 2"
+	end
+	local DoorbellService = require(script.Parent.DoorbellService)
+	local ok = DoorbellService.DebugAdmit(player, plotIndex)
+	return ok, if ok then "you are a guest of Plot" .. plotIndex .. ": walk in through the door" else "no such plot / door"
 end
 
 function commands.maxUpgrades(player: Player)

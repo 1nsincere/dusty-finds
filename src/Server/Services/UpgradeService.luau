@@ -55,6 +55,10 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 	if (Economy.ClosedUpgradeTabs or {})[def.tab] then
 		return false, "closed", nil
 	end
+	-- 1b2. the decor shop is closed (DecorRooms.SHOP_OPEN = false): no new decor, bought decor stays in the shop
+	if def.tab == DecorRooms.TAB and DecorRooms.SHOP_OPEN == false then
+		return false, "closed", nil
+	end
 	-- 1c. one upgrade switched off (comingSoon = true: the Showroom and Upper Back Room wait for the decor shop)
 	if def.comingSoon then
 		return false, "closed", nil
@@ -84,6 +88,11 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 	if def.requires and (data.upgrades[def.requires] or 0) < 1 then
 		return false, "requires", nil
 	end
+	-- 4b. `levelRequires`: one level needs another upgrade (Display Shelves 4-5 stand upstairs, in the Showroom)
+	local levelNeeds = def.levelRequires and def.levelRequires[nextLevel]
+	if levelNeeds and (data.upgrades[levelNeeds] or 0) < 1 then
+		return false, "requires", nil
+	end
 
 	-- 5. afford + pay (Spend checks again and can't be raced), then save the new level; refund if saving fails
 	local cost = def.costs[nextLevel]
@@ -111,7 +120,37 @@ function UpgradeService.Init(services)
 	log.info("Init")
 end
 
+-- An upgrade taken out of the game (Economy.RemovedUpgradeRefunds) is paid back once: every level the player owned, then the
+-- saved level is cleared so it can never be paid twice. Runs on join. Returns the amount refunded.
+function UpgradeService.RefundRemovedUpgrades(player: Player): number
+	local owned = DataService.GetValue(player, "upgrades")
+	if type(owned) ~= "table" then
+		return 0
+	end
+	local total = 0
+	for upgradeId, removed in Economy.RemovedUpgradeRefunds or {} do
+		local level = owned[upgradeId]
+		if type(level) == "number" and level > 0 and Upgrades[upgradeId] == nil then
+			local refund = 0
+			for i = 1, math.min(level, #removed.costs) do
+				refund += removed.costs[i]
+			end
+			-- clear first: if saving fails, nothing is paid (no double refund on the next join)
+			if DataService.Set(player, "upgrades." .. upgradeId, nil) then
+				EconomyService.AddCash(player, refund, "Refund")
+				total += refund
+				log.info(`refunded removed upgrade {upgradeId} level {level}: ${refund}`)
+				notify(player, "Info", `The {removed.name or upgradeId} was removed from the game: you got your ${refund} back.`)
+			end
+		end
+	end
+	return total
+end
+
 function UpgradeService.Start()
+	DataService.OnPlayerLoaded(function(player)
+		UpgradeService.RefundRemovedUpgrades(player)
+	end)
 	Remotes.RequestBuyUpgrade.OnServerEvent:Connect(function(player, upgradeId)
 		if not Validate.rateLimit(player, "RequestBuyUpgrade", 3) then
 			return
@@ -122,6 +161,10 @@ function UpgradeService.Start()
 		-- decor is only sold at its room's counter in the market (and only while the market is open): the Decor tab is not in the normal window
 		local def = Upgrades[upgradeId]
 		if def and def.tab == DecorRooms.TAB then
+			if DecorRooms.SHOP_OPEN == false then
+				Remotes.Notify:FireClient(player, "Info", "The decor shop is coming soon!")
+				return
+			end
 			if not Hours.marketOpen() then
 				Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 				return

@@ -187,6 +187,7 @@ gantt
 - [ ] Tutorial (first 2 minutes)
 - [ ] PC + mobile; sounds and music
 - [ ] Cosmetic-only monetization (a few items, `05_Monetization_QA.md` §K)
+- [ ] Mini events, one per in-game day: Rush Hour (+ VIP Rush), Lost Boxes (+ Golden Box), Cashier Challenge, Lucky Delivery; at night: Restoration Contest, Guess the Price, Shooting Stars (golden charms); robber-night heads-up (Sean, 2026-11-29, `docs/11_Mini_Events_Plan.md`)
 
 ### I2. Wait for updates ⏳
 | Feature | Target |

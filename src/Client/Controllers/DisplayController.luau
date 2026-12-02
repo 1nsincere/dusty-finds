@@ -18,6 +18,10 @@ local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local ItemVfx = require(script.Parent.Parent:WaitForChild("ItemVfx")) -- ambient glow by rarity (Config.ItemVfx)
 local RunService = game:GetService("RunService")
+local Mutations = require(Shared:WaitForChild("Config"):WaitForChild("Mutations")) -- the name prefix of a mutated item
+local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
+local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local RunService = game:GetService("RunService")
 
 local DisplayController = {}
 local DEBUG = true
@@ -250,7 +254,10 @@ local function renderSlot(slot: BasePart)
 	padding.PaddingTop = UDim.new(0.08, 0)
 	padding.PaddingBottom = UDim.new(0.08, 0)
 	padding.Parent = label
-	label.Text = `{if golden then "🌟 " else ""}{def and def.name or itemId}\n{starsText(slot:GetAttribute("Stars"))}`
+	-- a Don Kritiko mutation shows as its icon + name prefix ("✨ Gleaming Tin Robot", Config/Mutations)
+	local mutation = Mutations.BY_ID[slot:GetAttribute("Mutation") or ""]
+	local shownName = Mutations.Name(slot:GetAttribute("Mutation"), def and def.name or itemId)
+	label.Text = `{if mutation then mutation.icon .. " " elseif golden then "🌟 " else ""}{shownName}\n{starsText(slot:GetAttribute("Stars"))}`
 	label.Parent = tag
 
 	visual.Name = "Item_" .. slot.Name
@@ -313,7 +320,7 @@ local function hookSlot(slot: BasePart, plot: Instance, info)
 		end
 	end)
 
-	for _, attribute in { "ItemId", "Golden", "Stars" } do
+	for _, attribute in { "ItemId", "Golden", "Stars", "Mutation" } do
 		slot:GetAttributeChangedSignal(attribute):Connect(function()
 			renderSlot(slot)
 			refresh()

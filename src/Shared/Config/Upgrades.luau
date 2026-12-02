@@ -8,49 +8,58 @@ local Upgrades = {
 	-- ===== Tools =====
 	CleaningBrush = {
 		id = "CleaningBrush", name = "Cleaning Brush", tab = "Tools",
-		maxLevel = 3,
-		costs = { 150, 1500, 8000 },
-		requiredLevel = { 1, 5, 10 },
-		effect = { wipeSpeedMult = { 1.25, 1.5, 1.75 }, scrapeSpeedMult = { 1.25, 1.5, 1.75 } }, -- "Wipe/Scrape +25% per level"
+		-- levels 4-5 (Sean, Ace OK 2026-11-29): late-game steps, deliberately small (+15%, +10%) and dear; the server's minimum
+		-- step time (Economy.MinStepSeconds) still applies, so small items stop getting faster at some point
+		maxLevel = 5,
+		costs = { 150, 1500, 8000, 30000, 75000 },
+		requiredLevel = { 1, 5, 10, 22, 35 },
+		effect = { wipeSpeedMult = { 1.25, 1.5, 1.75, 1.9, 2.0 }, scrapeSpeedMult = { 1.25, 1.5, 1.75, 1.9, 2.0 } }, -- "Wipe/Scrape +25% per level"
 		description = "Scrub %d%% faster",
 	},
-	RepairToolkit = {
-		id = "RepairToolkit", name = "Repair Toolkit", tab = "Tools",
-		maxLevel = 3,
-		costs = { 250, 2000, 9000 },
-		requiredLevel = { 2, 6, 11 },
-		-- L1 hover highlight, L2 correct part glows in Replace, L3 +5 quality
-		effect = {
-			hoverHighlight = { true, true, true },
-			replaceGlow = { false, true, true },
-			qualityBonus = { 0, 0, 5 },
-		},
-		description = "Helpful repair tools",
+	-- Repair Toolkit REMOVED 2026-11-28 (Sean): its L1/L2 effects were never built (every player already gets the repair hints)
+	-- and only L3's +5 quality worked. Owners are refunded on join (UpgradeService.RefundRemovedUpgrades, Economy.RemovedUpgradeRefunds).
+	TesterKit = {
+		id = "TesterKit", name = "Tester Kit", tab = "Tools",
+		maxLevel = 5, -- levels 4-5: Sean, Ace OK 2026-11-29 (small, dear late-game steps)
+		costs = { 300, 2200, 8000, 25000, 60000 },
+		requiredLevel = { 3, 6, 10, 25, 38 },
+		-- the Test step's green zone gets this much wider (fraction of the meter) per level; yellow follows it. Client-side, like the
+		-- other step scores (Minigames/Test.luau, RestorationMoreMinigamesController)
+		-- L3 also +5 quality: it takes over the removed Repair Toolkit's bonus, so Polisher L3 + Tester Kit L3 still reach the +10 cap
+		effect = { testGreenBonus = { 0.04, 0.08, 0.12, 0.14, 0.16 }, qualityBonus = { 0, 0, 5, 5, 5 } }, -- quality stays +5 (cap +10)
+		description = "Wider green zone when testing items",
 	},
 	Polisher = {
 		id = "Polisher", name = "Polisher", tab = "Tools",
-		maxLevel = 3,
-		costs = { 200, 1800, 8500 },
-		requiredLevel = { 2, 5, 10 },
-		effect = { polishSpeedMult = { 1.3, 1.6, 1.9 }, qualityBonus = { 0, 0, 5 } }, -- "+30% speed"; L3 +5 quality
+		maxLevel = 5, -- levels 4-5: Sean, Ace OK 2026-11-29 (small, dear late-game steps)
+		costs = { 200, 1800, 8500, 30000, 75000 },
+		requiredLevel = { 2, 5, 10, 22, 35 },
+		effect = { polishSpeedMult = { 1.3, 1.6, 1.9, 2.05, 2.2 }, qualityBonus = { 0, 0, 5, 5, 5 } }, -- "+30% speed"; L3+ +5 quality
 		description = "Polish %d%% faster",
 	},
 
 	-- ===== Shop =====
 	DisplayShelves = {
 		id = "DisplayShelves", name = "Display Shelves", tab = "Shop",
-		maxLevel = 3,
-		costs = { 120, 900, 4000 },
-		requiredLevel = { 1, 3, 7 },
-		effect = { displaySlots = { 6, 9, 12 } }, -- +3 slots each level, from the starting 3 up to 12
+		maxLevel = 9,
+		costs = { 120, 900, 4000, 12000, 25000, 28000, 35000, 45000, 55000 },
+		requiredLevel = { 1, 3, 7, 11, 14, 15, 17, 20, 23 },
+		-- +3 slots a level downstairs (3 -> 12); levels 4 and 5 add 2 shelves each UPSTAIRS (+6 slots each, up to 24).
+		-- Upstairs = the Showroom gallery, so those levels need it (levelRequires). Sean, 2026-11-28; prices are a first guess for Ace to tune.
+		-- Levels 6-9 (Sean, Ace OK 2026-11-29; prices lowered by Sean): 6-7 = a shelf island in the middle of the ground floor
+		-- (Shelf9-12, slots 25-36), 8-9 = 4 shelves in the Upper Back Room (Shelf13-16, slots 37-48). Levels 6-7 also list the Showroom
+		-- only so a shop without it falls back to 12 slots (PlotService.slotCounts walks down past every level whose need is missing;
+		-- buying them needs level 5, which needs the Showroom anyway).
+		effect = { displaySlots = { 6, 9, 12, 18, 24, 30, 36, 42, 48 } },
+		levelRequires = { [4] = "Showroom", [5] = "Showroom", [6] = "Showroom", [7] = "Showroom", [8] = "UpperBackRoom", [9] = "UpperBackRoom" }, -- level -> upgrade that must be owned to buy that level
 		description = "More display slots",
 	},
 	StorageRacks = {
 		id = "StorageRacks", name = "Storage Racks", tab = "Shop",
-		maxLevel = 3,
-		costs = { 100, 1000, 5000 },
-		requiredLevel = { 1, 4, 8 },
-		effect = { inventoryCapacity = { 16, 24, 40 } }, -- 8 -> 16 -> 24 -> 40
+		maxLevel = 5,
+		costs = { 100, 1000, 5000, 14000, 30000 },
+		requiredLevel = { 1, 4, 8, 12, 16 },
+		effect = { inventoryCapacity = { 16, 24, 40, 60, 80 } }, -- 8 -> 16 -> 24 -> 40 -> 60 -> 80 (levels 4-5 added 2026-11-28, Sean)
 		description = "More inventory space",
 	},
 	ShopSign = {
@@ -58,8 +67,37 @@ local Upgrades = {
 		maxLevel = 3,
 		costs = { 300, 2500, 12000 },
 		requiredLevel = { 2, 6, 12 },
-		effect = { signLevel = { 1, 2, 3 } }, -- customer interval is x0.9 per sign level (Economy.CustomerSpawnSignFactor)
-		description = "Customers arrive 10% faster per level",
+		-- customer interval is x0.9 per sign level (Economy.CustomerSpawnSignFactor). The sign on the shop changes look each level
+		-- (PlotService.applySign: painted, lit, neon); level 3 also lets 1 more customer inside at once (extraCustomers).
+		effect = { signLevel = { 1, 2, 3 }, extraCustomers = { 0, 0, 1 } },
+		description = "A better sign: customers arrive 10% faster per level",
+	},
+	DeliveryVan = {
+		id = "DeliveryVan", name = "Delivery Van", tab = "Shop",
+		maxLevel = 2,
+		costs = { 1500, 6000 },
+		requiredLevel = { 4, 9 },
+		-- more unopened boxes can wait at the door (Economy.MaxWaitingBoxes 3 -> 4 -> 5) and the free delivery comes sooner
+		effect = { maxWaitingBoxes = { 4, 5 }, freeDeliverySeconds = { 150, 120 } },
+		description = "More boxes can wait, free deliveries come sooner",
+	},
+	WaitingBench = {
+		id = "WaitingBench", name = "Comfy Waiting Bench", tab = "Shop",
+		maxLevel = 2,
+		costs = { 800, 4000 },
+		requiredLevel = { 3, 8 },
+		-- customers wait this much longer at the till before leaving (x the Config/CustomerPatience budget)
+		effect = { patienceBonus = { 0.25, 0.5 } },
+		description = "Customers wait longer at the till",
+	},
+	DisplayLights = {
+		id = "DisplayLights", name = "Display Lights", tab = "Shop",
+		maxLevel = 3,
+		costs = { 2000, 7000, 18000 },
+		requiredLevel = { 5, 9, 13 },
+		-- items on display sell for this much more (before the till bonus and tip; the till asks the same price)
+		effect = { salePriceBonus = { 0.05, 0.10, 0.15 } },
+		description = "Shelf items sell for more",
 	},
 
 	-- ===== Decor (one-time purchases in fixed slots; ratingPoints add to the shop rating) =====
@@ -235,7 +273,7 @@ local Upgrades = {
 	-- six pedestals move into it, and it brings 4 NEW pedestals of its own (11-14). The 4 only count together with the Showroom
 	-- (PlotService.slotCounts). The price and rating points are a first guess, tune them with the economy sim.
 	UpperBackRoom = {
-		comingSoon = true, -- 2026-11-26 (Ace): waits for the decor spots upstairs (it becomes the decor floor); remove this line to sell it
+		-- comingSoon removed 2026-11-29 (Sean): on sale again, it holds pedestals 5-10 and Display Shelves levels 8-9
 		id = "UpperBackRoom", name = "Upper Back Room", tab = "Expansions",
 		maxLevel = 1, costs = { 35000 }, requiredLevel = { 12 },
 		requires = "BackRoom", -- it is built over the Back Room (reach it from the Showroom upstairs)

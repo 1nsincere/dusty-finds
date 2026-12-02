@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Config:WaitForChild("Items"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Skin = require(Shared.Config:WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local Minigames = script.Parent.Parent:WaitForChild("Minigames")
@@ -79,6 +80,7 @@ local function runTest(ctx)
 	local step = table.clone(ctx.step)
 	step.rarity = rarityOf(ctx.uid)
 	step.center = 0.5 -- the green zone is always in the middle of the meter (Ace, 2026-11-26); the recipe's own `center` is ignored
+	step.greenBonus = Formulas.testGreenBonus(ClientState.Get("upgrades.TesterKit")) -- Tester Kit upgrade: a wider green zone
 	local closed = false
 	local pendingScore: number? = nil
 	local game_
@@ -153,6 +155,9 @@ local function runTest(ctx)
 	layout.Padding = UDim.new(0, 3)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	-- by LayoutOrder (1..28): the default sorts by Name (Cell1, Cell10, Cell11 ... Cell2 ...), which scattered the light and the green
+	-- cells across the meter while the ▼ marker moved in order, so the two never lined up (fixed 2026-11-28)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = window
 	local cellWidth = (560 - 24 - 3 * (TEST_CELLS - 1)) / TEST_CELLS
 	for i = 1, TEST_CELLS do

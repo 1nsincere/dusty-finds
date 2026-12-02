@@ -17,6 +17,7 @@ local Stock = require(Shared:WaitForChild("Stock"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local StockConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stock"))
+local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
@@ -30,7 +31,8 @@ local gui: ScreenGui? = nil
 local window: Frame? = nil
 local list: ScrollingFrame? = nil
 local timerLabel: TextLabel? = nil
--- the 4 tabs: one per kind (what is in stock now) + Owned (use an owned skin, or Classic)
+-- the tabs: one per kind (what is in stock now), Vouchers, and Owned (use an owned skin, or Classic; filter chips All /
+-- Pedestals / Shelves / Cashiers with counts narrow it to one kind)
 local TABS = {
 	{ key = "Pedestal", label = "Pedestals" },
 	{ key = "Shelf", label = "Shelves" },
@@ -42,6 +44,12 @@ local tab = "Pedestal" -- a kind ("Pedestal" | "Shelf" | "Cashier"), "Voucher" o
 local emptyLabel: TextLabel? = nil
 local shownIndex = -1
 local tabButtons: { [string]: GuiObject } = {}
+-- Owned tab filter (Sean, 2026-11-28): "All" or one kind. The chip row shows only on the Owned tab.
+local ownedFilter = "All"
+local filterRow: Frame? = nil
+local filterButtons: { [string]: GuiObject } = {}
+local LIST_TOP = 90 -- the list's top (px) when no filter row shows; the Owned tab moves it down under the chips
+local FILTER_ROW_H = 32
 
 local function log(...)
 	if DEBUG then
@@ -300,6 +308,53 @@ local function paintTabs()
 	end
 end
 
+-- How many skins of a kind you own (Classic not counted).
+local function ownedCount(kind: string): number
+	local n = 0
+	for _, skin in Skins.LIST do
+		if skin.kind == kind and owned(skin.id) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The Owned tab's filter chips: gold outline on the chosen one, counts in the labels; hidden on the other tabs, and the
+-- list moves up / down so it never sits under the chips.
+local function paintFilters()
+	local onOwned = tab == "Owned"
+	if filterRow then
+		filterRow.Visible = onOwned
+	end
+	if list then
+		local top = if onOwned then LIST_TOP + FILTER_ROW_H else LIST_TOP
+		list.Position = UDim2.fromOffset(12, top)
+		list.Size = UDim2.new(1, -24, 1, -(top + 10))
+	end
+	if not onOwned then
+		return
+	end
+	local total = 0
+	for key, b in filterButtons do
+		local count = if key == "All" then 0 else ownedCount(key)
+		total += count
+		local label = b:FindFirstChild("Text")
+		if label and label:IsA("TextLabel") and key ~= "All" then
+			label.Text = `{b:GetAttribute("Label")} ({count})`
+		end
+		local stroke = b:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if key == ownedFilter then UiSkin.COLORS.accent else UiSkin.COLORS.edge
+			stroke.Transparency = if key == ownedFilter then 0.15 else UiSkin.COLORS.edgeTransparency
+		end
+	end
+	local all = filterButtons.All
+	local allLabel = all and all:FindFirstChild("Text")
+	if allLabel and allLabel:IsA("TextLabel") then
+		allLabel.Text = `All ({total})`
+	end
+end
+
 local function render()
 	if list == nil then
 		return
@@ -355,17 +410,30 @@ local function render()
 			end
 		end
 	else
-		-- Owned: per kind (same order as the tabs), Classic + every owned skin, each with Use
+		-- Owned: per kind (same order as the tabs), Classic + every owned skin, each with Use; the filter chips pick one kind
 		for _, t in TABS do
 			local kind = t.key
-			if kind ~= "Owned" and kindHasSkins(kind) then
+			if kind ~= "Owned" and kind ~= "Voucher" and kindHasSkins(kind) and (ownedFilter == "All" or ownedFilter == kind) then
 				order += 1
 				card(nil, kind, order)
+				-- Common first, Mythic last (Config.Rarities index, the same order as the stall's cards); same rarity: by name
+				local mine = {}
 				for _, skin in Skins.LIST do
 					if skin.kind == kind and owned(skin.id) then
-						order += 1
-						card(skin, kind, order)
+						table.insert(mine, skin)
 					end
+				end
+				table.sort(mine, function(a, b)
+					local ra = Rarities[a.rarity] and Rarities[a.rarity].index or 99
+					local rb = Rarities[b.rarity] and Rarities[b.rarity].index or 99
+					if ra ~= rb then
+						return ra < rb
+					end
+					return a.name < b.name
+				end)
+				for _, skin in mine do
+					order += 1
+					card(skin, kind, order)
 				end
 			end
 		end
@@ -375,6 +443,7 @@ local function render()
 		emptyLabel.Visible = empty ~= ""
 	end
 	paintTabs()
+	paintFilters()
 end
 
 -- ===== Window =====
@@ -413,6 +482,32 @@ local function build()
 			task.defer(paintTabs) -- after the hover effect's own reset
 		end)
 	end
+	-- Owned tab filter chips: All + one per kind that has skins (same order as the tabs)
+	local row = Instance.new("Frame")
+	row.Name = "OwnedFilters"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(14, LIST_TOP)
+	row.Size = UDim2.new(1, -28, 0, FILTER_ROW_H - 6)
+	row.Visible = false
+	row.Parent = w
+	local chips = { { key = "All", label = "All" } }
+	for _, t in TABS do
+		if t.key ~= "Owned" and t.key ~= "Voucher" and kindHasSkins(t.key) then
+			table.insert(chips, { key = t.key, label = t.label })
+		end
+	end
+	for i, chip in chips do
+		local b = button(row, "Filter" .. chip.key, chip.label, UDim2.fromOffset(112, FILTER_ROW_H - 6), UDim2.fromOffset((i - 1) * 118, 0), function()
+			ownedFilter = chip.key
+			render()
+		end)
+		b:SetAttribute("Label", chip.label)
+		b.MouseLeave:Connect(function()
+			task.defer(paintFilters) -- after the hover effect's own reset
+		end)
+		filterButtons[chip.key] = b
+	end
+	filterRow = row
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
@@ -455,6 +550,7 @@ function SkinShopController.Open(stallName: string?)
 		others.ShopController.CloseAll()
 	end
 	tab = TABS[1].key
+	ownedFilter = "All" -- every visit starts with the whole Owned list
 	for _, s in STALLS do
 		if s.model == activeStall then
 			tab = s.startTab -- the stall you walked up to decides the first tab (the centre stall opens on Shelves)
@@ -519,7 +615,26 @@ function SkinShopController.Start()
 				warn(`[SkinShopController] Workspace.{s.model}.Counter has no ProximityPrompt: that stall can't be opened`)
 				return
 			end
+			-- the centre Shelves & Pedestals stall can be closed for now (Config/Stock.ShelfStallOpen = false)
+			local closed = s.model == "ShelfStall" and StockConfig.ShelfStallOpen == false
+			if closed then
+				-- HoursService (server) puts its own text back each time the market opens; keep "Coming soon" over it ("Closed" at night stays)
+				local function comingSoon()
+					if prompt.ActionText ~= "Closed" and prompt.ActionText ~= "Coming soon" then
+						prompt.ActionText = "Coming soon"
+					end
+				end
+				comingSoon()
+				prompt:GetPropertyChangedSignal("ActionText"):Connect(comingSoon)
+			end
 			prompt.Triggered:Connect(function()
+				if closed then
+					local hud = others and others.HudController
+					if hud and hud.Notify then
+						hud.Notify("Info", "Shelves & Pedestals is coming soon! Skins are at the Skins Booth.")
+					end
+					return
+				end
 				SkinShopController.Open(s.model)
 			end)
 			log("ready: stall prompt hooked: " .. s.model)

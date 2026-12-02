@@ -18,6 +18,7 @@ local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local DoorbellService = {}
+local HoursService = nil
 local DEBUG = true
 local log = Log.new("DoorbellService", DEBUG)
 
@@ -149,16 +150,23 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 	log.info(visitor.Name, "admitted to", plot.Name)
 end
 
-function DoorbellService.Init(_services)
-	log.info("Init")
-end
+-- ===== The doorbell on each shop (Sean, 2026-11-29) =====
+-- A small brass plate with a red button on the street side of every shop, beside the shutter. Built here in code (Ace's
+-- facade art is never edited). Its ProximityPrompt "Ring" works only while the shops are closed; pressing it does the same
+-- as the Visit window's Doorbell button. Each ring sets the attribute RangAt on the button so clients play the chime there
+-- (SoundController, so the player's Sound effects switch is respected). The owner's client hides the prompt on their own shop.
+local BELL = {
+	side = -7.9, -- studs from the door centre, sideways: on the wall just past the door frame, the side away from the sign stand
+	height = 4.8, -- above the floor top
+	out = 1.0, -- fallback distance in front of the door line if no wall is found (the shutter's street face is at ~0.75)
+	promptDistance = 8,
+	serverDistance = 14, -- the server's own distance check (a bit more than the prompt, for lag)
+}
+local bells: { [Model]: BasePart } = {} -- plot -> its button
 
-function DoorbellService.Start()
-	-- A visitor rings a closed shop's doorbell.
-	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId)
-		if not Validate.rateLimit(visitor, "RequestDoorbell", 2) or not Validate.isInteger(ownerUserId) then
-			return
-		end
+-- The shared ring (Visit window button or the doorbell on the shop). Returns nothing; tells the visitor what happened.
+local function ring(visitor: Player, ownerUserId: number)
+	do
 		if Workspace:GetAttribute("ShopOpen") == true then
 			notify(visitor, "The shops are open right now — just walk in!")
 			return
@@ -193,7 +201,167 @@ function DoorbellService.Start()
 		pending[owner] = { visitor = visitor, visitorUserId = visitor.UserId, expiresAt = nowClock + PROMPT_EXPIRY }
 		Remotes.DoorbellPrompt:FireClient(owner, { type = "request", visitorName = visitor.DisplayName, visitorUserId = visitor.UserId })
 		notify(visitor, "You rang " .. owner.DisplayName .. "'s doorbell. They have a moment to answer.")
+		local button = bells[plot]
+		if button then
+			button:SetAttribute("RangAt", Workspace:GetServerTimeNow()) -- clients nearby play the chime
+		end
 		log.info(visitor.Name, "rang", plot.Name)
+	end
+end
+
+-- Builds (or rebuilds) the doorbell beside one shop's door. Its look: a brass plate, a red push button and a tiny
+-- "🔔" sign, all anchored and not solid.
+local function buildBell(plot: Model)
+	local floor = plot:FindFirstChild("Floor")
+	local path = plot:FindFirstChild("CustomerPath")
+	local door = path and path:FindFirstChild("Door")
+	local approach = path and path:FindFirstChild("Approach")
+	if not (floor and floor:IsA("BasePart") and door and door:IsA("BasePart") and approach and approach:IsA("BasePart")) then
+		return
+	end
+	local old = plot:FindFirstChild("Doorbell")
+	if old then
+		old:Destroy()
+	end
+	local outDir = ((approach.Position - door.Position) * Vector3.new(1, 0, 1)).Unit
+	local sideDir = outDir:Cross(Vector3.yAxis) -- along the shop front
+	local floorTop = floor.Position.Y + floor.Size.Y / 2
+	local spot = door.Position * Vector3.new(1, 0, 1) + sideDir * BELL.side + outDir * BELL.out + Vector3.new(0, floorTop + BELL.height, 0)
+	-- sit flat on whatever wall / door frame is there: look from the street back at the shop
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { plot }
+	local from = spot + outDir * 6
+	local hit = Workspace:Raycast(from, -outDir * 10, params)
+	if hit and hit.Instance.Transparency < 0.9 then
+		spot = hit.Position + outDir * 0.08
+	end
+	local facing = CFrame.lookAt(spot, spot + outDir) -- front (-Z) faces the street
+
+	local model = Instance.new("Model")
+	model.Name = "Doorbell"
+	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = facing * offset
+		part.Color = color
+		part.Material = material
+		if shape then
+			part.Shape = shape
+		end
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = model
+		return part
+	end
+	local plate = piece("Plate", Vector3.new(0.9, 1.3, 0.15), CFrame.identity, Color3.fromRGB(201, 155, 74), Enum.Material.Metal)
+	-- a cylinder's round faces are on its X axis: turn it so they face the street
+	local button = piece("Button", Vector3.new(0.18, 0.5, 0.5), CFrame.new(0, -0.15, -0.12) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.fromRGB(205, 52, 52), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	plate.CanQuery = false
+	local sign = Instance.new("SurfaceGui")
+	sign.Face = Enum.NormalId.Front
+	sign.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sign.PixelsPerStud = 60
+	local icon = Instance.new("TextLabel")
+	icon.BackgroundTransparency = 1
+	icon.Size = UDim2.fromScale(1, 0.4)
+	icon.Text = "🔔"
+	icon.TextScaled = true
+	icon.Parent = sign
+	sign.Parent = plate
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "RingPrompt"
+	prompt.ActionText = "Ring doorbell"
+	prompt.ObjectText = "Closed shop"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = BELL.promptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = button
+	prompt.Triggered:Connect(function(visitor)
+		local ownerUserId = plot:GetAttribute("OwnerUserId")
+		local character = visitor.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if type(ownerUserId) ~= "number" or root == nil or (root.Position - button.Position).Magnitude > BELL.serverDistance then
+			return
+		end
+		if not Validate.rateLimit(visitor, "RequestDoorbell", 2) then
+			return
+		end
+		ring(visitor, ownerUserId)
+	end)
+	model.PrimaryPart = plate
+	model.Parent = plot
+	bells[plot] = button
+end
+
+-- The prompt is on only at night and only on a shop someone owns (the owner's client hides it on their own shop).
+local function refreshBells()
+	local closed = Workspace:GetAttribute("ShopOpen") ~= true
+	for plot, button in bells do
+		local prompt = button:FindFirstChild("RingPrompt")
+		if prompt and prompt:IsA("ProximityPrompt") then
+			local ownerUserId = plot:GetAttribute("OwnerUserId")
+			local owner = if type(ownerUserId) == "number" then Players:GetPlayerByUserId(ownerUserId) else nil
+			prompt.Enabled = closed and owner ~= nil
+			prompt.ObjectText = if owner then owner.DisplayName .. "'s shop" else "Empty shop"
+		end
+	end
+end
+
+-- Testing (DevTools `guest`, Studio only): lets `visitor` into shop N as if its owner said yes (messages go to the visitor).
+function DoorbellService.DebugAdmit(visitor: Player, plotIndex: number): boolean
+	local plots = Workspace:FindFirstChild("Plots")
+	local plot = plots and plots:FindFirstChild("Plot" .. plotIndex)
+	local info = plot and doorInfo(plot)
+	if not (plot and plot:IsA("Model") and info) then
+		return false
+	end
+	admit(visitor, plot, plotIndex, visitor, info)
+	return true
+end
+
+-- True while this player is a doorbell guest of this shop (the owner let them in). HoursService's night sweep leaves them inside.
+function DoorbellService.IsGuest(player: Player, plot: Instance): boolean
+	local grant = grants[player]
+	return grant ~= nil and grant.plot == plot
+end
+
+function DoorbellService.Init(services)
+	HoursService = services.HoursService -- IsInsideShop: a guest deep inside (upstairs, back room) is still visiting
+	log.info("Init")
+end
+
+function DoorbellService.Start()
+	-- The doorbells on the shops
+	local plots = Workspace:FindFirstChild("Plots")
+	if plots then
+		for k = 1, AccessGroups.PLOT_COUNT do
+			local plot = plots:FindFirstChild("Plot" .. k)
+			if plot and plot:IsA("Model") then
+				buildBell(plot)
+				plot:GetAttributeChangedSignal("OwnerUserId"):Connect(refreshBells)
+			end
+		end
+	end
+	refreshBells()
+	Workspace:GetAttributeChangedSignal("ShopOpen"):Connect(refreshBells)
+	Players.PlayerAdded:Connect(refreshBells)
+	Players.PlayerRemoving:Connect(function()
+		task.defer(refreshBells)
+	end)
+
+	-- A visitor rings a closed shop's doorbell from the Visit window.
+	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId)
+		if not Validate.rateLimit(visitor, "RequestDoorbell", 2) or not Validate.isInteger(ownerUserId) then
+			return
+		end
+		ring(visitor, ownerUserId)
 	end)
 
 	-- The owner answers the card: let them in or decline.
@@ -277,7 +445,8 @@ function DoorbellService.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				if shopsOpen or visitor.Parent == nil or character ~= grant.character or root == nil then
 					revoke(grant, false)
-				elseif (root.Position - grant.doorCenter).Magnitude > LEAVE_DISTANCE then
+				elseif (root.Position - grant.doorCenter).Magnitude > LEAVE_DISTANCE
+					and not (HoursService and HoursService.IsInsideShop(grant.plot, root.Position)) then -- upstairs / back rooms are farther than 60 studs
 					revoke(grant, false) -- walked away: their normal group is back
 				elseif root.CollisionGroup ~= grant.group then
 					setGroup(character, grant.group) -- another service reset it (e.g. a VIP refresh); they are still near

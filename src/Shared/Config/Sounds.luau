@@ -27,6 +27,28 @@ Sounds.MUSIC = {
 		{ id = 102651414325854, name = "Sax Tocando MPB N° 17" },
 		{ id = 9044636195, name = "Salute-In-Jazz" },
 	},
+	-- mini event music (Sean 2026-11-29, Config/Events.Moods): plays for everyone while an event is on, then the normal music returns.
+	-- All APM Music (Roblox-licensed), picked by their descriptions.
+	event_rush = {
+		{ id = 1842185278, name = "Happy Moves" }, -- quirky jolly pop
+		{ id = 1842314686, name = "Team Work (a)" }, -- energy, action and achievement
+	},
+	event_playful = {
+		{ id = 1839885864, name = "Silly Things" }, -- whimsical, lighthearted
+		{ id = 1841004403, name = "Feels Easy (a)" },
+	},
+	event_contest = {
+		{ id = 1840083247, name = "Time To Answer" }, -- tension with ticking
+		{ id = 1839853328, name = "Open Question (a)" }, -- simple repetitive motif
+	},
+	event_night = {
+		{ id = 1836657352, name = "Floating On Air 60" },
+		{ id = 1836590460, name = "Spellbound 60" },
+	},
+	event_critic = { -- Don Kritiko's visit: posh and elegant
+		{ id = 9046646748, name = "Solo Harpsichord - Cavatina (Style Of Mozart)" },
+		{ id = 9045322252, name = "Moonlight Dance" }, -- piano and strings
+	},
 	crossfade = 4, -- seconds
 	nightFrom = 18.5, -- clock hours: night playlist + night ambience between these
 	nightTo = 5.5,
@@ -71,6 +93,12 @@ Sounds.SFX = {
 	-- the sneaky visitor warning (RobberService "Robber" notify kind): a short red-alert beeping.
 	-- The library clip is 27 s; stopAfter cuts it to 3 s so it rings like a door alarm, not a fire drill.
 	robberAlert = { id = 9118113271, volume = 0.8, pitch = { 1.1, 1.2 }, stopAfter = 3 },
+	-- a mini event starts (EventBannerController): a short bright funk sting (APM "J Funk (sting)", 4 s)
+	eventStart = { id = 1839982934, volume = 0.7 },
+	-- a mini event is coming (the heads-up toast + the 1-minute warning chip): bright chimes (APM "Space Chimes"), cut to 3 s
+	eventWarning = { id = 1839901334, volume = 0.7, stopAfter = 3 },
+	-- the Founder joins the server (FounderArrivalController): a short royal fanfare (APM "Four Short Fanfare Bridges 3")
+	founderFanfare = { id = 1838583668, volume = 0.8 },
 }
 
 -- Work loops while a restoration minigame is making progress (start on progress, fade out ~0.25 s after it stops).

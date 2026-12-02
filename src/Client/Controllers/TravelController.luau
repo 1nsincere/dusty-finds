@@ -36,7 +36,7 @@ local PLACE_STYLE = {
 	Warehouse = { art = "Crate", color = Color3.fromRGB(31, 194, 165) },
 	Museum = { art = "Museum", color = Color3.fromRGB(255, 138, 61) },
 	Jeepney = { art = "Jeepney", color = Color3.fromRGB(255, 200, 58) },
-	TODA = { art = "Tricycle", color = Color3.fromRGB(145, 104, 255) },
+	Depot = { art = "Depot", color = Color3.fromRGB(242, 160, 60) }, -- a flat Depot building icon (tools/blender/depot_icon.py)
 }
 
 local COLUMNS = 2

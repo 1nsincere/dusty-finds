@@ -160,6 +160,53 @@ function PlotCheck.run()
 		PlotService.RefreshSlots(P[1])
 		check("Shelves L3 + Showroom -> 12 display, 10 exhibit (4 downstairs + 6 upstairs)", slotsOn(1, "DisplaySlots") == 12 and slotsOn(1, "ExhibitSlots") == 10, slotsOn(1, "ExhibitSlots"))
 		check("another plot's slots are unaffected", slotsOn(2, "DisplaySlots") == 3 and slotsOn(2, "ExhibitSlots") == 4)
+		-- upstairs shelves (2026-11-28): Display Shelves 4 = Shelf5-6, 5 = Shelf7-8, only with the Showroom; locked ones are hidden
+		local function shelfShown(i: number, name: string): boolean
+			local shelf = plot(i).Shelves:FindFirstChild(name)
+			return shelf ~= nil and shelf.Transparency < 1 and shelf.CanCollide
+		end
+		check("every plot has Shelf5-8 and Slot13-24 (upstairs, HideWhenLocked)", (function()
+			for i = 1, 6 do
+				for s = 5, 8 do
+					local shelf = plot(i).Shelves:FindFirstChild("Shelf" .. s)
+					if shelf == nil or shelf:GetAttribute("HideWhenLocked") ~= true then
+						return false, `Plot{i} Shelf{s}`
+					end
+				end
+				for n = 13, 24 do
+					local slot = plot(i).DisplaySlots:FindFirstChild("Slot" .. n)
+					if slot == nil or slot:GetAttribute("SlotIndex") ~= n or slot:GetAttribute("HideWhenLocked") ~= true then
+						return false, `Plot{i} Slot{n}`
+					end
+				end
+			end
+			return true
+		end)())
+		check("Shelves L3: upstairs shelves hidden", not shelfShown(1, "Shelf5") and not shelfShown(1, "Shelf8") and shelfShown(1, "Shelf4"))
+		upgradesById[P[1]] = { DisplayShelves = 4, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L4 + Showroom -> 18 display, Shelf5-6 shown, Shelf7-8 hidden", slotsOn(1, "DisplaySlots") == 18 and shelfShown(1, "Shelf5") and shelfShown(1, "Shelf6") and not shelfShown(1, "Shelf7"))
+		upgradesById[P[1]] = { DisplayShelves = 5, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L5 + Showroom -> 24 display, all 8 shelves shown", slotsOn(1, "DisplaySlots") == 24 and shelfShown(1, "Shelf8"))
+		upgradesById[P[1]] = { DisplayShelves = 5 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L5 without the Showroom -> back to 12, upstairs hidden", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf5"))
+		-- levels 6-9 (2026-11-29): 6-7 = the ground-floor island (Shelf9-12), 8-9 = the Upper Back Room (Shelf13-16)
+		upgradesById[P[1]] = { DisplayShelves = 6, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L6 -> 30 display, island Shelf9-10 shown, Shelf11 hidden", slotsOn(1, "DisplaySlots") == 30 and shelfShown(1, "Shelf9") and shelfShown(1, "Shelf10") and not shelfShown(1, "Shelf11"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1, BackRoom = 1, UpperBackRoom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 + Upper Back Room -> 48 display, all 16 shelves shown", slotsOn(1, "DisplaySlots") == 48 and shelfShown(1, "Shelf12") and shelfShown(1, "Shelf16"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 without the Upper Back Room -> 36, its shelves hidden", slotsOn(1, "DisplaySlots") == 36 and shelfShown(1, "Shelf12") and not shelfShown(1, "Shelf13"))
+		upgradesById[P[1]] = { DisplayShelves = 7 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L7 without the Showroom -> back to 12", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf9"))
+		upgradesById[P[1]] = { DisplayShelves = 3, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
 
 		-- decor
 		check("no decor owned: everything hidden on an owned plot", (function()
