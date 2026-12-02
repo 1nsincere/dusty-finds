@@ -20,6 +20,7 @@ export type ItemInstance = {
 	acquiredAt: number, -- os.time()
 	crateId: string?, -- crate it came from (set by ShipmentService; used to count waiting boxes)
 	boxId: string?, -- groups the items of one crate purchase into one "box" (max Economy.MaxWaitingBoxes waiting)
+	mutation: string?, -- Don Kritiko's mutation (Config/Mutations id; data v12, Sean + Ace OK 2026-11-29): sale price x, name prefix, effect
 }
 
 export type CollectionEntry = {

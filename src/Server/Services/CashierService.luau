@@ -115,7 +115,7 @@ function CashierService.IsOpenFor(player: Player, customerId: string): boolean
 end
 
 -- Opens the till for the customer at the front of the queue. Returns false if that customer has nothing to pay for.
-function CashierService.Open(player: Player, customerId: string): boolean
+function CashierService.Open(player: Player, customerId: string, admit: ((number) -> boolean)?): boolean
 	local customer = (CustomerService.GetCustomers(player) or {})[customerId]
 	local item = customer and customer.uid and InventoryService.Get(player, customer.uid)
 	if not item or type(item.stars) ~= "number" then
@@ -129,7 +129,13 @@ function CashierService.Open(player: Player, customerId: string): boolean
 		return false
 	end
 	local def = Items[item.itemId]
-	local till = { customerId = customerId, due = due, paid = pickPayment(due), attempts = 0, itemName = def and def.name or item.itemId, openedAt = os.clock() }
+	local paid = pickPayment(due)
+	local openedAt = os.clock()
+	-- The server-side admission callback may remove the customer. Stop before publishing the till.
+	if admit and not admit(openedAt) then
+		return false
+	end
+	local till = { customerId = customerId, due = due, paid = paid, attempts = 0, itemName = def and def.name or item.itemId, openedAt = openedAt }
 	tills[player] = till
 	send(player, "open", till)
 	npcState(customerId, till.paid, nil)
@@ -138,9 +144,9 @@ function CashierService.Open(player: Player, customerId: string): boolean
 end
 
 -- Closes the till without selling (owner walked away / closed the window / customer left).
-function CashierService.Close(player: Player, notify: boolean?)
+function CashierService.Close(player: Player, notify: boolean?, expectedCustomerId: string?)
 	local till = tills[player]
-	if till then
+	if till and (expectedCustomerId == nil or till.customerId == expectedCustomerId) then
 		tills[player] = nil
 		npcState(till.customerId, nil, nil) -- the bubble goes back to the item; any mood stays
 		if notify ~= false then

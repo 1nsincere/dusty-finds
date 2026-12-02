@@ -20,6 +20,8 @@ local TweenService = game:GetService("TweenService")
 local Log = require(script.Parent.Parent.Lib.Log)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Customers = require(ReplicatedStorage.Shared.Config.Customers)
+local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
+local Haggling = require(ReplicatedStorage.Shared.Config.CustomerHaggling)
 local Patience = require(ReplicatedStorage.Shared.Config.CustomerPatience)
 local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
 
@@ -27,7 +29,7 @@ local CustomerNpcService = {}
 local DEBUG = true
 local log = Log.new("CustomerNpcService", DEBUG)
 
-local CustomerService, PlotService = nil, nil
+local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
 
 local WALK_TIMEOUT = 6 -- seconds per waypoint
@@ -45,6 +47,11 @@ local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle, used 
 local WALK_FALLBACK = "rbxassetid://913402848" -- Roblox default R15 walk
 local WALK_ANIM_SPEED = 16 -- the walk animation matches a WalkSpeed of 16; slower NPCs step slower so feet do not skate
 
+type HaggleQuote = { regular: number, offered: number, uid: string }
+
+type ReviewContext = { typeId: string, finalCashierMood: string? }
+type ReviewEntry = { visitId: string, typeId: string, reason: string, mood: string, tone: string, text: string }
+
 type Npc = {
 	id: string,
 	player: Player,
@@ -61,6 +68,7 @@ type Npc = {
 	patienceExpired: boolean?,
 	atCounter: boolean, -- front of the queue and standing at the counter: Checkout prompt is on
 	haggle: number?, -- the discount (fraction) this customer asks for at the till, if it haggles
+	haggleQuote: HaggleQuote?,
 	haggleOpen: boolean?, -- asked, waiting for the owner's Accept / Decline: the Checkout prompt is replaced by those two
 	claim: Vector3?, -- the spot this customer is walking to / standing at in the shop, so nobody else picks the same one (claimSpot)
 	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
@@ -467,33 +475,69 @@ local function frontNpc(player: Player): Npc?
 	return id and npcs[id] or nil
 end
 
+local resolveHaggle: (Player, Npc, HaggleQuote, boolean, Random?) -> boolean
+
+local function quoteHaggle(npc: Npc): HaggleQuote?
+	local record = CustomerService.GetCustomers(npc.player)[npc.id]
+	local item = record and record.uid and InventoryService and InventoryService.Get(npc.player, record.uid)
+	if not item or type(item.stars) ~= "number" or not npc.haggle then
+		return nil
+	end
+	local regular = InventoryService.SalePrice(npc.player, item, record.wishMatched)
+	if regular <= 0 then
+		return nil
+	end
+	return { regular = regular, offered = math.max(1, math.floor(regular * (1 - npc.haggle) + 0.5)), uid = record.uid }
+end
+
+local function clearHaggle(npc: Npc)
+	if npc.haggleOpen or npc.haggleQuote then
+		npc.haggleOpen = false
+		npc.haggleQuote = nil
+		npc.model:SetAttribute("HaggleQuote", nil)
+	end
+end
+
 local function refreshPrompt(player: Player)
 	local plot = PlotService.GetPlot(player)
 	local counter = plot and plot:FindFirstChild("Counter")
 	local prompt = counter and counter:FindFirstChild("CheckoutPrompt")
-	if not (prompt and prompt:IsA("ProximityPrompt")) then
+	if not (counter and prompt and prompt:IsA("ProximityPrompt")) then
 		return
 	end
 	local front = frontNpc(player)
 	local ready = front ~= nil and front.atCounter and not front.gone
-	local haggling = ready and front.haggleOpen == true
-	prompt.Enabled = ready and not haggling
+	local quote = if ready and front and front.haggleOpen then front.haggleQuote else nil
+	prompt.Enabled = ready and not quote
 	prompt.ActionText = "Checkout"
 	prompt.ObjectText = if front then front.typeId else ""
-	-- a haggler asks first: Accept / Decline instead of Checkout until the owner answers
-	for _, name in { "HaggleYes", "HaggleNo" } do
-		local answer = counter and counter:FindFirstChild(name)
-		if answer and answer:IsA("ProximityPrompt") then
-			answer.Enabled = haggling
-			answer.ObjectText = if front then front.typeId else ""
-			if name == "HaggleYes" and front and front.haggle then
-				answer.ActionText = string.format("Accept -%d%%", math.floor(front.haggle * 100 + 0.5))
-			end
+	for _, spec in {
+		{ "HaggleYes", "Accept", Enum.KeyCode.F, Enum.KeyCode.ButtonX, -80, true },
+		{ "HaggleNo", "Decline", Enum.KeyCode.G, Enum.KeyCode.ButtonY, 80, false },
+	} do
+		local previous = counter:FindFirstChild(spec[1])
+		if previous then
+			previous:Destroy()
+		end
+		if front and quote then
+			-- Bind each native prompt to the offer it showed. A queued old input cannot answer a successor.
+			local answer = prompt:Clone()
+			answer.Name = spec[1]
+			answer.ActionText = if spec[6] then string.format("Accept $%d", quote.offered) else "Decline"
+			answer.KeyboardKeyCode = spec[3]
+			answer.GamepadKeyCode = spec[4]
+			answer.UIOffset = Vector2.new(spec[5], 0)
+			answer.Enabled = true
+			answer:SetAttribute("OwnerUserId", player.UserId)
+			answer.Triggered:Connect(function(tapper: Player)
+				if plot:GetAttribute("OwnerUserId") == tapper.UserId then
+					resolveHaggle(tapper, front, quote, spec[6], nil)
+				end
+			end)
+			answer.Parent = counter
 		end
 	end
 end
-
-local resolveHaggle: (Player, boolean) -> () -- set below, once `say` exists
 
 local function removeFromQueue(npc: Npc)
 	local queue = queues[npc.player]
@@ -504,6 +548,19 @@ local function removeFromQueue(npc: Npc)
 	npc.atCounter = false
 end
 
+local function openTill(npc: Npc)
+	if not CashierService.IsOpenFor(npc.player, npc.id) then
+		CashierService.Open(npc.player, npc.id, function(openedAt: number)
+			if not CustomerNpcService._tickTill(npc, openedAt) then
+				return false
+			end
+			-- _tickTill settled waiting exactly to the cashier's opening timestamp.
+			npc.beingServed = true
+			return true
+		end)
+	end
+end
+
 local function hookCheckoutPrompt(plot: Instance)
 	local counter = plot:FindFirstChild("Counter")
 	local prompt = counter and counter:FindFirstChild("CheckoutPrompt")
@@ -512,40 +569,22 @@ local function hookCheckoutPrompt(plot: Instance)
 		return
 	end
 	prompt.Enabled = false
-	-- Haggling (2026-11-25): two extra prompts on the same counter, only on while the customer at the front is asking for a discount.
-	for _, spec in { { "HaggleYes", "Accept", Enum.KeyCode.F, Enum.KeyCode.ButtonX, -80, true }, { "HaggleNo", "Decline", Enum.KeyCode.G, Enum.KeyCode.ButtonY, 80, false } } do
-		local answer = prompt:Clone()
-		answer.Name = spec[1]
-		answer.ActionText = spec[2]
-		answer.KeyboardKeyCode = spec[3]
-		answer.GamepadKeyCode = spec[4]
-		answer.UIOffset = Vector2.new(spec[5], 0)
-		answer.Enabled = false
-		answer.Parent = counter
-		answer.Triggered:Connect(function(tapper: Player)
-			if plot:GetAttribute("OwnerUserId") == tapper.UserId then
-				resolveHaggle(tapper, spec[6])
-			end
-		end)
-	end
 	prompt.Triggered:Connect(function(tapper: Player)
 		-- Only the shop owner can check out their own customers; visitors' taps are ignored.
 		if plot:GetAttribute("OwnerUserId") ~= tapper.UserId then
 			return
 		end
 		local front = frontNpc(tapper)
-		if front == nil or not front.atCounter or front.gone then
-			return
-		end
-		if not CustomerNpcService._tickTill(front, os.clock()) then
+		if front == nil or not front.atCounter or front.gone or front.haggleOpen then
 			return
 		end
 		-- Cashier (Ace): open the till; the sale happens when the owner gives the right change (CashierService).
 		-- Without the CashierService the old instant checkout still works.
 		if CashierService then
-			if not CashierService.IsOpenFor(tapper, front.id) then
-				CashierService.Open(tapper, front.id)
-			end
+			openTill(front)
+			return
+		end
+		if not CustomerNpcService._tickTill(front, os.clock()) then
 			return
 		end
 		front.atCounter = false
@@ -644,32 +683,52 @@ local function randomIn(range: { number }): number
 	return Random.new():NextNumber(range[1], range[2])
 end
 
--- The owner answered a haggle. Accept: the sale is at the lower price (till and payment both use it). Decline: the customer may
--- leave without buying (chance = discount x HaggleLeaveFactor), otherwise it pays full price but never tips.
-function resolveHaggle(owner: Player, accept: boolean)
-	local front = frontNpc(owner)
-	if not (front and front.atCounter and not front.gone and front.haggleOpen) then
+local function declineChance(typeId: string, discount: number): number
+	return math.clamp(discount * (Haggling.DeclineFactorByType[typeId] or Haggling.DefaultDeclineFactor), 0, 1)
+end
+
+local function publishHaggle(npc: Npc, quote: HaggleQuote?)
+	if not quote then
+		clearHaggle(npc)
 		return
 	end
-	front.haggleOpen = false
+	npc.haggleQuote = quote
+	npc.model:SetAttribute("HaggleQuote", string.format("Regular $%d · Offer $%d", quote.regular, quote.offered))
+end
+
+function resolveHaggle(owner: Player, front: Npc, quote: HaggleQuote, accept: boolean, rng: Random?): boolean
+	if frontNpc(owner) ~= front or not front.atCounter or not front.haggleOpen or front.haggleQuote ~= quote then
+		return false
+	end
+	if not CustomerNpcService._tickTill(front, os.clock()) then
+		return false
+	end
+	local current = quoteHaggle(front)
+	if not current or current.uid ~= quote.uid or current.regular ~= quote.regular or current.offered ~= quote.offered then
+		publishHaggle(front, current)
+		refreshPrompt(owner)
+		return false
+	end
+	clearHaggle(front)
 	local ask = front.haggle or 0
 	if accept then
 		CustomerService.SetPriceMult(owner, front.id, 1 - ask)
 		say(front, Lines.deal, 2.5)
 		log.info(front.id, "haggle accepted:", ask)
-	elseif Random.new():NextNumber() < ask * Economy.HaggleLeaveFactor then
+	elseif (rng or Random.new()):NextNumber() < declineChance(front.typeId, ask) then
 		say(front, Lines.refused, 2.5)
 		front.atCounter = false
 		refreshPrompt(owner)
 		log.info(front.id, "haggle declined: the customer left")
 		CustomerService.Leave(owner, front.id, "haggled")
-		return
+		return true
 	else
 		CustomerService.SetNoTip(owner, front.id)
 		say(front, Lines.grumble, 2.5)
 		log.info(front.id, "haggle declined: the customer pays full price")
 	end
 	refreshPrompt(owner)
+	return true
 end
 
 -- Browse the shelves, choose an item and decide (buy / think / pass). Returns true when the customer wants to pay.
@@ -756,6 +815,7 @@ function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: 
 		npc.patienceExpired = true
 		npc.atCounter = false
 		refreshPrompt(npc.player)
+		clearHaggle(npc)
 		CustomerService.Leave(npc.player, npc.id, "rigMissing")
 		return false
 	end
@@ -770,6 +830,7 @@ function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: 
 		npc.model:SetAttribute("PatienceStage", nil)
 		refreshPrompt(npc.player)
 		log.info(npc.id, "gave up waiting for service")
+		clearHaggle(npc)
 		CustomerService.Leave(npc.player, npc.id, "impatient")
 		return false
 	end
@@ -859,6 +920,9 @@ local function runVisit(npc: Npc, plot: Instance)
 	local counter = plot:FindFirstChild("Counter")
 	if counter and counter:IsA("BasePart") then
 		faceToward(npc, counter.Position)
+	end
+	if npc.haggleOpen then
+		publishHaggle(npc, quoteHaggle(npc))
 	end
 	refreshPrompt(npc.player)
 	local waited, nextHello = 0, randomIn(Economy.QueueHelloSeconds)
@@ -996,11 +1060,80 @@ local function onSpawn(player: Player, customer)
 end
 
 -- CustomerService calls this (own thread) whenever a customer is gone, with the reason (see its header).
-local function removeNpc(npc: Npc, reason: string)
+local reviewHistory: { [number]: { ReviewEntry } } = {}
+local reviewRandom = Random.new()
+
+local function clearReviews(player: Player)
+	if type(player.UserId) == "number" then
+		reviewHistory[player.UserId] = nil
+	end
+end
+
+-- Server-only accessor for an approved diagnostic caller. Return detached entries.
+function CustomerNpcService.GetRecentReviews(ownerUserId: number): { ReviewEntry }
+	local result = {}
+	for _, entry in reviewHistory[ownerUserId] or {} do
+		table.insert(result, table.clone(entry))
+	end
+	return result
+end
+
+local function recordReview(player: Player, customerId: string, reason: string, npc: Npc?, context: ReviewContext?, now: number, random: Random?)
+	local ownerUserId = player.UserId
+	if type(ownerUserId) ~= "number" or (typeof(player) == "Instance" and player.Parent ~= Players) then
+		return
+	end
+	local typeId = if npc then npc.typeId elseif context then context.typeId else nil
+	local outcome = Reviews.Outcomes[reason]
+	if not typeId or not outcome then
+		return
+	end
+	local mood = if npc then npc.patienceStage or outcome.defaultMood else outcome.defaultMood
+	local tone = outcome.tone
+	if reason == "paid" then
+		-- The existing callback lacks a terminal context. A live Mood attribute can be stale.
+		local finalMood = context and context.typeId == typeId and context.finalCashierMood
+		local paidTone = finalMood and Reviews.PaidTones[finalMood]
+		if not (finalMood and paidTone) then
+			return
+		end
+		mood, tone = finalMood, paidTone
+	end
+	local typePools = Reviews.ByType[typeId]
+	local typeOutcome = typePools and typePools[reason]
+	local pool = (typeOutcome and (typeOutcome[mood] or typeOutcome.default))
+		or (outcome.moods and outcome.moods[mood]) or outcome.default
+	local line = pool[(random or reviewRandom):NextInteger(1, #pool)]
+	local history = reviewHistory[ownerUserId]
+	if not history then
+		history = {}
+		reviewHistory[ownerUserId] = history
+	end
+	for _, prior in history do
+		if prior.visitId == customerId then
+			return
+		end
+	end
+	table.insert(history, { visitId = customerId, typeId = typeId, reason = reason, mood = mood, tone = tone, text = line })
+	if #history > Reviews.HistoryLimit then
+		table.remove(history, 1)
+	end
+	if npc and npc.model.Parent and npc.model.Parent == npc.customerFolder then
+		npc.model:SetAttribute("ReviewExpiresAt", now + Reviews.DisplaySeconds)
+		npc.model:SetAttribute("ReviewText", line)
+	end
+end
+
+local function removeNpc(npc: Npc, reason: string, context: ReviewContext?, now: number?)
 	if npc.gone then
 		return
 	end
 	npc.gone = true
+	recordReview(npc.player, npc.id, reason, npc, context, now or workspace:GetServerTimeNow(), nil)
+	clearHaggle(npc)
+	if CashierService then
+		CashierService.Close(npc.player, true, npc.id)
+	end
 	npc.model:SetAttribute("PatienceStage", nil)
 	npc.model:SetAttribute("AtCounter", nil)
 	log.info(npc.id, "removed:", reason)
@@ -1016,10 +1149,12 @@ local function removeNpc(npc: Npc, reason: string)
 	walkOut(npc, reason == "pathBlocked")
 end
 
-local function onRemoved(_player: Player, customerId: string, reason: string)
+local function onRemoved(player: Player, customerId: string, reason: string, context: ReviewContext?)
 	local npc = npcs[customerId]
 	if npc then
-		removeNpc(npc, reason)
+		removeNpc(npc, reason, context)
+	elseif context then
+		recordReview(player, customerId, reason, nil, context, workspace:GetServerTimeNow(), nil)
 	end
 end
 
@@ -1051,6 +1186,7 @@ function CustomerNpcService.Init(services)
 	CustomerService = services.CustomerService
 	PlotService = services.PlotService
 	CashierService = services.CashierService
+	InventoryService = services.InventoryService
 	log.info("Init")
 end
 
@@ -1069,6 +1205,7 @@ function CustomerNpcService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
+		clearReviews(player)
 	end)
 
 	CustomerService.SetSpawnHandler(onSpawn)
@@ -1086,6 +1223,13 @@ CustomerNpcService._joinQueue = joinQueue
 CustomerNpcService._queueIndex = queueIndex
 CustomerNpcService._removeNpc = removeNpc
 CustomerNpcService._setCashierState = setCashierState
+CustomerNpcService._openTill = openTill
+CustomerNpcService._clearReviews = clearReviews
+CustomerNpcService._recordReview = recordReview
+CustomerNpcService._quoteHaggle = quoteHaggle
+CustomerNpcService._publishHaggle = publishHaggle
+CustomerNpcService._resolveHaggle = resolveHaggle
+CustomerNpcService._declineChance = declineChance
 CustomerNpcService._startAnimations = startAnimations -- RobberService gives its NPC the same walk / idle animations
 
 return CustomerNpcService

@@ -258,6 +258,7 @@ local ALL_CHECKS = {
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
 	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
 	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
+	{ "CriticCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CriticCheck") end }, -- Dev 3: Don Kritiko: score, stars, mutation rolls, Critic Day
 	{ "ProgressionCheck", function() return script.Parent.Parent.Tests:FindFirstChild("ProgressionCheck") end }, -- Dev 3: titles, milestone boxes, XP road, tool levels 4-5
 	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
 	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
@@ -398,6 +399,32 @@ function commands.stockShelves(player: Player)
 		end
 	end
 	return true, `{placed} item(s) placed`
+end
+
+-- stockPedestals(player): fills every EMPTY enabled pedestal with a restored 3-star item (Rare .. Legendary picks), for testing Don
+-- Kritiko's visit and its mutations. Run: game.ServerStorage.DevTools:Invoke("stockPedestals", game.Players:GetPlayers()[1])
+function commands.stockPedestals(player: Player)
+	local plot = S.PlotService.GetPlot(player)
+	local slots = plot and plot:FindFirstChild("ExhibitSlots")
+	if slots == nil then
+		return false, "no plot"
+	end
+	local itemIds = { "Gramophone", "TinRobot", "CopperKettle", "MusicBox", "Jukebox", "PixelBrick", "PocketWatch", "Boombox", "InstantCamera", "Gramophone" }
+	local placed, i = 0, 0
+	for _, slot in slots:GetChildren() do
+		local index = slot:GetAttribute("SlotIndex")
+		if slot:GetAttribute("Enabled") == true and slot:GetAttribute("ItemId") == nil and type(index) == "number" then
+			i += 1
+			local uid = S.InventoryService.Add(player, itemIds[(i - 1) % #itemIds + 1], { state = "Restored" })
+			if uid then
+				S.InventoryService.Update(player, uid, { stars = 3 })
+				if S.DisplayService.PlaceExhibit(player, uid, index) then
+					placed += 1
+				end
+			end
+		end
+	end
+	return true, `{placed} pedestal item(s) placed`
 end
 
 -- stockSlot(player, slotIndex, sendCustomer?): one restored Rubber Duck (3 stars) on display slot N (e.g. 13 = the first upstairs

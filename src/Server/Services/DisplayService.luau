@@ -98,6 +98,7 @@ function DisplayService.SyncSlots(player: any)
 				part:SetAttribute("ItemId", if item then item.itemId else nil)
 				part:SetAttribute("Golden", if item then item.golden == true else nil)
 				part:SetAttribute("Stars", if item then item.stars else nil)
+				part:SetAttribute("Mutation", if item then item.mutation else nil) -- Don Kritiko (Config/Mutations): its effect on the slot
 			end
 		end
 	end

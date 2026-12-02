@@ -218,6 +218,24 @@ Events.RobberHeadsUp = {
 }
 
 -- The results card: how many players are ranked on it.
+-- Don Kritiko's visit (Sean, Ace OK 2026-11-29; Config/Critic): the MAJOR event. Never picked at random (weight 0): the scheduler
+-- plans it on every Critic Day (game day % Critic.EveryNthDay == 0), BY DAY only (no `when`: inside shop hours). 5-minute warning so players
+-- can prepare their pedestals; the Active part is his tour (CriticService), which ends the event early once every shop is judged.
+-- Score = his score out of 100 for your shop, count = his stars. Top 3 card + "Critic's Choice" for the best shop.
+Events.List.CriticVisit = {
+	id = "CriticVisit",
+	mood = "critic",
+	kind = "Critic",
+	name = "Don Kritiko's Visit",
+	icon = "🎩",
+	weight = 0,
+	minLevel = 1,
+	warningSeconds = 300,
+	lengthSeconds = 420, -- the longest his tour may take (6 shops x ~45 s, with time to spare); usually it ends sooner
+	lastOrdersSeconds = 0,
+	results = { score = "points", count = "★" },
+}
+
 -- Moods (Sean 2026-11-29): while an event is Active / LastOrders every player gets a soft glow round the screen edges in the mood's
 -- colour (EventBannerController) and the mood's music (SoundController, Config/Sounds.MUSIC["event_" .. mood]), plus a short jingle
 -- when it starts. The glow pulses at the start and again in the last orders. Reduce effects keeps it faint and still; the Music switch
@@ -227,6 +245,7 @@ Events.Moods = {
 	playful = { color = Color3.fromRGB(31, 194, 165) }, -- Lost Boxes, Lucky Delivery: teal
 	contest = { color = Color3.fromRGB(170, 110, 255) }, -- Restoration Contest, Guess the Price: purple
 	night = { color = Color3.fromRGB(120, 170, 255) }, -- Shooting Stars: starlight blue
+	critic = { color = Color3.fromRGB(255, 205, 90) }, -- Don Kritiko's visit: gold
 }
 Events.GlowTransparency = { idle = 0.3, pulse = 0 } -- the edge glow: resting / brightest (1 = invisible). Sean 2026-11-29: was 0.55 / 0.2, too faint
 

@@ -245,6 +245,9 @@ Titles unlock by level; the player picks which owned title to wear in the **Titl
 | 45 | Legendary Curator | Estate Sale Crate |
 | 50 | Living Legend | Estate Sale Crate + Time Capsule |
 
+### 7d. Don Kritiko's mutations (2026-11-29, Sean, Ace OK; `Config/Mutations`, `Config/Critic`)
+Every 3rd game day (never a robber night) the critic scores each shop out of 100 and gives 1-5 stars; the stars roll mutations on that shop's pedestal items. Mutations multiply the sale price: Polished Gleam x1.25, Antique Patina x1.5, Starlit x2, Critic's Masterpiece x3 (5 stars only). Up to 1 / 1 / 2 / 3 / 3 items roll at 1-5 stars, with a 25 / 50 / 60 / 70 / 85% chance each. Only an upgrade replaces an existing mutation; an item is never made worse. Free, never sold for Robux.
+
 ### 7c. Tool levels 4-5 (2026-11-29, Sean, Ace OK): small, dear late-game steps
 | Tool | L4 | L5 |
 |---|---|---|

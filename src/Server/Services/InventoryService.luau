@@ -15,6 +15,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local Mutations = require(ReplicatedStorage.Shared.Config.Mutations) -- item.mutation: sale price multiplier
 
 local InventoryService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot be sold
@@ -146,11 +147,13 @@ local function validField(name: string, value: any): boolean
 		return Validate.isInteger(value, 1, 3)
 	elseif name == "slot" then
 		return Validate.isInteger(value, 1, 64)
+	elseif name == "mutation" then -- Don Kritiko's mutations (CriticService; Config/Mutations ids only)
+		return type(value) == "string" and Mutations.BY_ID[value] ~= nil
 	end
 	return false -- uid, itemId, golden, acquiredAt, crateId, boxId can't be changed after creation
 end
 
--- Changes allowed fields of one item: state, stepIndex, stepScores, stars, slot.
+-- Changes allowed fields of one item: state, stepIndex, stepScores, stars, slot, mutation.
 -- All-or-nothing: every field is checked before anything is written. Returns ok, reason.
 function InventoryService.Update(player: Player, uid: string, changes: { [string]: any }): (boolean, string?)
 	local item = InventoryService.Get(player, uid)
@@ -251,6 +254,7 @@ function InventoryService.SalePrice(player: Player, item: { [string]: any }, wis
 		return price
 	end
 	local mult = Formulas.displayLightsMult(DataService.GetValue(player, "upgrades.DisplayLights"))
+	mult *= Mutations.Mult(item.mutation) -- a mutated item (Don Kritiko) sells for more: x1.25 .. x3 (Config/Mutations)
 	return math.max(1, math.floor(price * mult + 0.5))
 end
 

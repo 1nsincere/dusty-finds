@@ -93,6 +93,24 @@ local function myEmptySlots(): number
 	return 0
 end
 
+-- Don Kritiko's warning: how many of my pedestals have an item on them.
+local function myFilledPedestals(): number
+	local plots = workspace:FindFirstChild("Plots")
+	for _, plot in (if plots then plots:GetChildren() else {}) do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then
+			local slots = plot:FindFirstChild("ExhibitSlots")
+			local filled = 0
+			for _, slot in (if slots then slots:GetChildren() else {}) do
+				if slot:GetAttribute("Enabled") == true and slot:GetAttribute("ItemId") ~= nil then
+					filled += 1
+				end
+			end
+			return filled
+		end
+	end
+	return 0
+end
+
 -- ===== The event chip (top row, next to the Day / Invite chips) =====
 -- Sean, 2026-11-29: the first big banner covered the middle of the screen, so the countdown now lives in the HUD's top chip
 -- row (HudLayoutController's HudTop.TopChips, like the Inventory full chip). Coral so it stands out; tapping it during the
@@ -208,6 +226,16 @@ local function chipLine(def, phase: string, hot: any): string
 			return if player:GetAttribute("DeliveriesLocked") == true then "Delivery spot full: open your boxes first!" else "Rare+ x2 soon · head to the Warehouse!"
 		end
 		return `Rare+ x{def.rareMult or 2} at the Warehouse · your finds: {myScore}`
+	elseif def.kind == "Critic" then -- Don Kritiko (CriticService publishes CriticShopName: the shop he is in now)
+		if phase == "Warning" then
+			local pedestals = myFilledPedestals()
+			return if pedestals > 0 then `Polish your pedestals! {plural(pedestals, "item")} on show` else "Put your best items on your pedestals!"
+		end
+		local at = workspace:GetAttribute("CriticShopName")
+		if type(at) == "string" and at ~= "" then
+			return if at == player.DisplayName then "🎩 He is in YOUR shop now! Go greet him!" else `🎩 Visiting {at}'s shop`
+		end
+		return if myScore > 0 then `Your verdict: {string.rep("★", math.clamp(tonumber(player:GetAttribute("CriticStars")) or 0, 0, 5))}` else "On his way…"
 	elseif def.kind == "LostBoxes" then
 		if phase == "Warning" then
 			return if player:GetAttribute("DeliveriesLocked") == true then "Delivery spot full: open your boxes!" else "Boxes soon around town · make room!"
@@ -304,6 +332,8 @@ local function formatResult(def, score: number, count: number): string
 		return `{scoreText} · {plural(count, "crate")}`
 	elseif results.count == "rounds" then
 		return `{scoreText} · {plural(count, "round")} won`
+	elseif results.count == "★" then -- Don Kritiko: his stars for the shop
+		return `{string.rep("★", math.clamp(count, 0, 5))} · {scoreText}`
 	end
 	return scoreText
 end

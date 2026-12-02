@@ -112,7 +112,9 @@ function EventCheck.run()
 				check(`window ({id}): starts FirstDelaySeconds after opening, ends before closing with the margin`,
 					math.abs(earliest - (open + Events.Schedule.FirstDelaySeconds)) < 0.01
 						and latest + Service.TotalSeconds(def) + Events.Schedule.CloseMarginSeconds <= close + 0.01)
-				check(`window ({id}): over 10 real minutes of possible start times`, latest - earliest > 600, latest - earliest)
+				-- Don Kritiko (a 5-min warning + a long tour) needs less slack: over 5 min; the short events over 10
+				local need = if def.kind == "Critic" then 300 else 600
+				check(`window ({id}): over {need / 60} real minutes of possible start times`, latest - earliest > need, latest - earliest)
 			end
 		end
 
@@ -140,9 +142,9 @@ function EventCheck.run()
 		check("schedule: 300 random days all start inside their event's window (day events before closing, night before morning)", allInside)
 		local all = true
 		for id in Events.List do
-			all = all and picked[id] == true
+			all = all and (picked[id] == true or Events.List[id].weight == 0) -- weight 0 = planned, not random (Don Kritiko on Critic Days)
 		end
-		check("schedule: every event gets picked", all)
+		check("schedule: every random event gets picked", all)
 		check("schedule: a night event never lands on a robber night", not nightOnRobber)
 		check("schedule: the Restoration Contest always starts while the shops are closed", not contestAtDay
 			and Events.List.RestorationContest.when == "night")

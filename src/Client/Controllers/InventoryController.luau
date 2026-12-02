@@ -28,6 +28,7 @@ local Config = Shared:WaitForChild("Config")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Items = require(Config:WaitForChild("Items"))
+local Mutations = require(Config:WaitForChild("Mutations")) -- Don Kritiko's mutations: the name prefix
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local UiSkin = require(Config:WaitForChild("UiSkin"))
@@ -421,7 +422,7 @@ local function updateDetails()
 	if plaque then
 		(plaque:FindFirstChild("Glow") :: ImageLabel).ImageColor3 = color
 	end
-	details.ItemName.Text = (def and def.name or item.itemId) .. (if item.golden then " 🌟" else "")
+	details.ItemName.Text = Mutations.Name(item.mutation, def and def.name or item.itemId) .. (if item.golden then " 🌟" else "") -- + Don Kritiko's prefix
 	details.Rarity.Text = string.upper(rarity) .. (if item.golden then " · GOLDEN" else "")
 	WindowKit.Badge(details.Rarity, color, 11)
 	-- "Kitchen · needs 3 steps" (design); restored items show their stars instead
@@ -589,7 +590,7 @@ local function buildCard(item, order: number): ImageButton
 		dirt(art)
 	end
 	text(card, {
-		Name = "ItemName", Text = def and def.name or item.itemId, Position = UDim2.fromOffset(2, 44), Size = UDim2.fromOffset(CARD.X - 4, 15),
+		Name = "ItemName", Text = Mutations.Name(item.mutation, def and def.name or item.itemId), Position = UDim2.fromOffset(2, 44), Size = UDim2.fromOffset(CARD.X - 4, 15),
 		TextSize = 10.5, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5,
 	})
 	-- the state line

@@ -45,6 +45,10 @@ Sounds.MUSIC = {
 		{ id = 1836657352, name = "Floating On Air 60" },
 		{ id = 1836590460, name = "Spellbound 60" },
 	},
+	event_critic = { -- Don Kritiko's visit: posh and elegant
+		{ id = 9046646748, name = "Solo Harpsichord - Cavatina (Style Of Mozart)" },
+		{ id = 9045322252, name = "Moonlight Dance" }, -- piano and strings
+	},
 	crossfade = 4, -- seconds
 	nightFrom = 18.5, -- clock hours: night playlist + night ambience between these
 	nightTo = 5.5,

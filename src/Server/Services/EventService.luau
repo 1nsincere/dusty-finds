@@ -25,6 +25,7 @@ local DayNight = require(ReplicatedStorage.Shared.Config.DayNight)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- EveryNthNight: night events never share a night with the robber
+local Critic = require(ReplicatedStorage.Shared.Config.Critic) -- EveryNthDay: Don Kritiko's visit (Critic Day)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local ShootingStars = require(script.Parent.Parent.Events.ShootingStars)
@@ -44,6 +45,7 @@ local DEBUG = true
 local log = Log.new("EventService", DEBUG)
 
 local DataService, EconomyService, CustomerService, ShipmentService = nil, nil, nil, nil
+local CriticService = nil -- Don Kritiko's tour (optional: tests run without it)
 local rng = Random.new()
 
 type Row = { userId: number, name: string, score: number, count: number }
@@ -139,6 +141,12 @@ end
 -- the night after day N closes, a robber every Robber.EveryNthNight nights). Night events never run then.
 function EventService.IsRobberNight(day: number): boolean
 	return day % Robber.EveryNthNight == 0
+end
+
+-- Don Kritiko's day: every Critic.EveryNthDay-th game day (3, 6, 9...). Sean 2026-11-29: he visits by DAY only (a day event,
+-- planned inside shop hours), so a robber that night does not matter (that rule skipped every 6th day).
+function EventService.IsCriticDay(day: number): boolean
+	return day % Critic.EveryNthDay == 0
 end
 
 -- Weighted random event id; never `lastId` again when another event exists (NoRepeat); never a night event when
@@ -273,6 +281,10 @@ local function planDay(day: number, now: number)
 	state.plannedAt = nil
 	state.headsUpSent = false
 	state.plannedEventId = EventService.PickEvent(rng, state.lastEventId, EventService.IsRobberNight(day))
+	-- Critic Day (Sean 2026-11-29): Don Kritiko's visit replaces the random pick every Critic.EveryNthDay-th day (by day)
+	if EventService.IsCriticDay(day) and Events.List.CriticVisit then
+		state.plannedEventId = "CriticVisit"
+	end
 	local def = state.plannedEventId and Events.List[state.plannedEventId]
 	if def == nil then
 		return
@@ -561,6 +573,8 @@ local function startActive(now: number)
 		guessTick(def, now) -- round 1 shows straight away
 	elseif def.kind == "Stars" then
 		starTick(def, now)
+	elseif def.kind == "Critic" and CriticService and not quiet then
+		CriticService.StartTour(state.runId) -- Don Kritiko walks shop to shop (his scores come back through RecordCritic)
 	end
 	-- events that speed up customers (Rush Hour, Cashier Challenge): the next arrival comes soon, not after the normal (long)
 	-- wait that was already running
@@ -619,6 +633,7 @@ local function finish()
 			end
 		end
 		player:SetAttribute("EventScore", nil)
+		player:SetAttribute("CriticStars", nil)
 		Remotes.EventEnded:FireClient(player, {
 			eventId = state.eventId,
 			name = eventName(def),
@@ -626,6 +641,12 @@ local function finish()
 			top = top,
 			you = you,
 		})
+	end
+	if def.kind == "Critic" and CriticService and not quiet then
+		local okChoice, err = pcall(CriticService.TourEnded, ranked[1] and ranked[1].userId) -- the best shop: Critic's Choice
+		if not okChoice then
+			log.warn("Critic's Choice failed:", tostring(err))
+		end
 	end
 	info(`{state.eventId} ended: {#ranked} player(s) scored`)
 	state.lastEventId = state.eventId
@@ -732,6 +753,8 @@ function EventService.Tick(now: number)
 				guessTick(current(), now)
 			elseif kind == "Stars" then
 				starTick(current(), now)
+			elseif kind == "Critic" and CriticService and CriticService.TourDone(state.runId) then
+				state.phaseEndsAt = now -- every shop is judged: straight to the results
 			end
 		end
 		if now < state.phaseEndsAt then
@@ -745,6 +768,21 @@ function EventService.Tick(now: number)
 			finish()
 		end
 	end
+end
+
+-- ===== Don Kritiko (used by CriticService) =====
+
+-- His verdict for one shop: score = his points out of 100, count = his stars. Only during his visit (Active). Returns true if counted.
+function EventService.RecordCritic(player: any, score: number, stars: number): boolean
+	local def = current()
+	if state.phase ~= "Active" or def == nil or def.kind ~= "Critic" then
+		return false
+	end
+	addScore(player, math.max(0, math.floor(score)), math.clamp(math.floor(stars), 1, 5))
+	if not quiet and Validate.isPlayer(player) then
+		player:SetAttribute("CriticStars", math.clamp(math.floor(stars), 1, 5))
+	end
+	return true
 end
 
 -- ===== Rush Hour + Cashier Challenge (used by CustomerService) =====
@@ -926,6 +964,10 @@ function EventService.StartNow(eventId: string, warningSeconds: number?): (boole
 	if Events.List[eventId] == nil then
 		return false, "unknown event"
 	end
+	-- Don Kritiko only visits while the shops are open (Sean 2026-11-29), even when started by hand (DevTools / admin)
+	if Events.List[eventId].kind == "Critic" and not Hours.shopOpen(Hours.now()) then
+		return false, "Don Kritiko only visits while the shops are open (daytime)"
+	end
 	if state.phase ~= "Idle" then
 		return false, "an event is already running"
 	end
@@ -967,6 +1009,7 @@ function EventService.Init(services)
 	EconomyService = services.EconomyService
 	CustomerService = services.CustomerService
 	ShipmentService = services.ShipmentService
+	CriticService = services.CriticService
 	log.info("Init")
 end
 
