@@ -34,6 +34,7 @@ local ORDER = {
 	"CustomerUIController",
 	"SettingsController",
 	"VisitController", -- Sean: 👥 Visit window (RequestVisit)
+	"DoorbellController", -- Dev 1: the owner's doorbell card (DoorbellPrompt request / admitted / cancel; answer + kick)
 	"TutorialController",
 	"RoofController", -- Dev 1: hides the roof of the shop you are standing in (environment pass)
 	"CameraWallController", -- Dev 1: keeps the third-person camera inside the shop walls (no seeing through them)
@@ -50,11 +51,15 @@ local ORDER = {
 	"PlayerListController", -- Dev 1: our own player list (Roblox's is switched off); Players HUD tile / Tab key. Needs HudSkinController first, HudLayoutController after
 	"SprintController", -- Dev 1: hold Shift / lightning button to sprint
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
+	"DailyRewardController", -- Sean: Daily reward Menu cell + red dot + 7-day window (RequestClaimDaily); before HudLayoutController, which places the cell
+	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
+	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
 	"StorageShelfController", -- Sean: draws unrestored items on every shop's storage room shelves (StorageShelfService)
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController
 	"LayoutSlotsController", -- Dev 1: "Shop layouts" window (Saved Layouts pass / VIP slots); opened from Edit Mode's Layouts button
+	"DecorStallController", -- Dev 1: decor counters in the market rooms (parts tagged DecorStall): open the Decor tab for that room; after ShopController
 	"CollectorsCornerController", -- Dev 1: Collector's Corner window (Robux passes, VIP choices, tip jar); Workspace.CollectorsCorner.Counter prompt
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)
 	"AuraController", -- Dev 1: collector auras (sparkles + glow by collector tier, DF_CollectorTier); Reduce effects turns them off
@@ -62,6 +67,9 @@ local ORDER = {
 	"PaintShopController", -- Dev 1: Paint Bar window (wall / floor paints, always in stock; Workspace.PaintCounter prompt)
 	"SkinShopController", -- Sean: skins stall window (stock, restock timer, buy) + your skins (apply); sparkles off with Reduce effects
 	"SkinModelController", -- Sean: draws model skins (Assets.Skins) over the shelf / pedestal blocks on this screen, with light + aura
+	"EventBannerController", -- Sean: mini events (Rush Hour): top banner with countdown + the Top 3 results card (EventEnded)
+	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
+	"CriticController", -- Sean: Don Kritiko's verdict card (CriticVerdict) + mutation effects on the slots
 	"MainMenuController", -- Sean: title menu after the loading screen (PLAY / Settings / Updates / Credits); last: hides the HUD until PLAY
 }
 

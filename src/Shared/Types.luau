@@ -20,6 +20,7 @@ export type ItemInstance = {
 	acquiredAt: number, -- os.time()
 	crateId: string?, -- crate it came from (set by ShipmentService; used to count waiting boxes)
 	boxId: string?, -- groups the items of one crate purchase into one "box" (max Economy.MaxWaitingBoxes waiting)
+	mutation: string?, -- Don Kritiko's mutation (Config/Mutations id; data v12, Sean + Ace OK 2026-11-29): sale price x, name prefix, effect
 }
 
 export type CollectionEntry = {
@@ -38,15 +39,19 @@ export type PlayerData = {
 	upgrades: { [string]: number }, -- [upgradeId] = level owned
 	collection: { [string]: CollectionEntry }, -- [itemId]
 	likes: { received: number, givenToday: { [string]: boolean }, rewardedToday: number, day: number },
-	stats: { restored: number, sold: number, earned: number, playSeconds: number },
+	stats: { restored: number, sold: number, earned: number, playSeconds: number, cratesBought: number },
 	timers: { lastFreeDelivery: number },
-	tutorial: { step: number, done: boolean },
+	tutorial: { step: number, done: boolean, rewarded: boolean },
 	settings: {
 		music: boolean, sfx: boolean, reduceEffects: boolean, announcements: boolean,
 		-- auto sell from boxes (Config.Economy.AutoSellRarities), all false by default
 		autoSellCommon: boolean, autoSellUncommon: boolean, autoSellRare: boolean, autoSellEpic: boolean,
 	},
 	skins: { owned: { [string]: boolean }, shelf: string, pedestal: string }, -- "" = classic look (SkinService)
+	daily: { lastDay: number, streak: number }, -- daily login rewards (Shared.Daily): last claim's UTC day number, 1..7 (0 = never)
+	groupRewardClaimed: boolean, -- community group reward taken (GroupRewardService); once per account
+	titleChoice: string, -- the Restorer title worn (Config/Titles id; "" = Auto: the newest one)
+	milestonesClaimed: { [string]: boolean }, -- milestone boxes taken: { ["20"] = true } (ProgressionService)
 }
 
 -- §10.1: one step of an item's restoration recipe

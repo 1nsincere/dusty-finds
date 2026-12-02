@@ -25,6 +25,10 @@ local Stock = {
 
 	-- How close (studs) a player must be to the stall to buy (the window can be opened from the stall only).
 	BuyMaxStuds = 20,
+
+	-- The centre "Shelves & Pedestals" stall in the Warehouse (Workspace.ShelfStall) on / off (Sean, 2026-11-28: closed, "Coming soon").
+	-- Off = its prompt says Coming soon and the server only sells skins at the Skins Booth (which still has every tab).
+	ShelfStallOpen = false,
 }
 
 return Stock

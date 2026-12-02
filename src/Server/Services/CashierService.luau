@@ -6,7 +6,7 @@
 -- bonus (customer upset); the CashierMaxMistakes-th wrong change = the customer gets angry, pays 10% less and leaves.
 -- Owner: Dev 1 (Ace), speed/mistake rules Dev 3 (Sean). Depends on: CustomerService (GetCustomers, Checkout),
 -- InventoryService.Get, PlotService.GetPlot, CustomerNpcService.SetCashierState (optional, mood bubbles),
--- Shared.Formulas.sellPrice, Shared.Config.Economy (Cashier*), Shared.Config.Items, Remotes RequestGiveChange /
+-- InventoryService.SalePrice (sell price + Display Lights), Shared.Config.Economy (Cashier*), Shared.Config.Items, Remotes RequestGiveChange /
 -- RequestCloseCashier / CashierUpdate / Notify, Lib/Validate.
 -- CustomerNpcService calls Open() from the counter prompt and IsOpenFor() while the customer waits (no auto-checkout
 -- while the owner is at the till for that customer). The client never decides any money: it only sends a count.
@@ -16,7 +16,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Formulas = require(Shared:WaitForChild("Formulas"))
 local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
 local Log = require(script.Parent.Parent.Lib.Log)
@@ -27,6 +26,7 @@ local DEBUG = true
 local log = Log.new("CashierService", DEBUG)
 
 local CustomerService, InventoryService, PlotService, CustomerNpcService
+local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Cashier Challenge scores till checkouts
 
 type Till = { customerId: string, due: number, paid: number, attempts: number, itemName: string, openedAt: number }
 local TILL_TIMEOUT = 60 -- seconds a till may stay open before it closes by itself
@@ -115,13 +115,13 @@ function CashierService.IsOpenFor(player: Player, customerId: string): boolean
 end
 
 -- Opens the till for the customer at the front of the queue. Returns false if that customer has nothing to pay for.
-function CashierService.Open(player: Player, customerId: string): boolean
+function CashierService.Open(player: Player, customerId: string, admit: ((number) -> boolean)?): boolean
 	local customer = (CustomerService.GetCustomers(player) or {})[customerId]
 	local item = customer and customer.uid and InventoryService.Get(player, customer.uid)
 	if not item or type(item.stars) ~= "number" then
 		return false
 	end
-	local due = Formulas.sellPrice(item.itemId, item.stars, item.golden, customer.wishMatched)
+	local due = InventoryService.SalePrice(player, item, customer.wishMatched) -- same price as CompleteSale (Display Lights included)
 	if type(customer.priceMult) == "number" then
 		due = math.max(1, math.floor(due * customer.priceMult + 0.5)) -- an accepted haggle: same rounding as InventoryService.CompleteSale
 	end
@@ -129,7 +129,13 @@ function CashierService.Open(player: Player, customerId: string): boolean
 		return false
 	end
 	local def = Items[item.itemId]
-	local till = { customerId = customerId, due = due, paid = pickPayment(due), attempts = 0, itemName = def and def.name or item.itemId, openedAt = os.clock() }
+	local paid = pickPayment(due)
+	local openedAt = os.clock()
+	-- The server-side admission callback may remove the customer. Stop before publishing the till.
+	if admit and not admit(openedAt) then
+		return false
+	end
+	local till = { customerId = customerId, due = due, paid = paid, attempts = 0, itemName = def and def.name or item.itemId, openedAt = openedAt }
 	tills[player] = till
 	send(player, "open", till)
 	npcState(customerId, till.paid, nil)
@@ -138,9 +144,9 @@ function CashierService.Open(player: Player, customerId: string): boolean
 end
 
 -- Closes the till without selling (owner walked away / closed the window / customer left).
-function CashierService.Close(player: Player, notify: boolean?)
+function CashierService.Close(player: Player, notify: boolean?, expectedCustomerId: string?)
 	local till = tills[player]
-	if till then
+	if till and (expectedCustomerId == nil or till.customerId == expectedCustomerId) then
 		tills[player] = nil
 		npcState(till.customerId, nil, nil) -- the bubble goes back to the item; any mood stays
 		if notify ~= false then
@@ -185,6 +191,13 @@ local function giveChange(player: Player, amount: number)
 			message = "✅ Right change, but the customer was upset: no bonus."
 		end
 		Remotes.Notify:FireClient(player, "Info", message)
+		-- Cashier Challenge (Sean, 2026-11-29, Ace OK): the till's mood scores points; best effort, never breaks the sale
+		if EventService then
+			local counted, err = pcall(EventService.RecordTill, player, verdict.mood)
+			if not counted then
+				log.warn("event RecordTill failed:", tostring(err))
+			end
+		end
 	end
 	log.info(player.Name, "gave change", amount, "mood:", verdict.mood, "bonus:", verdict.fraction, "sale:", ok, reason or "", result and result.total or "")
 end
@@ -194,6 +207,7 @@ function CashierService.Init(services)
 	InventoryService = services.InventoryService
 	PlotService = services.PlotService
 	CustomerNpcService = services.CustomerNpcService
+	EventService = services.EventService -- mini events (Cashier Challenge); nil in tests
 	log.info("Init")
 end
 

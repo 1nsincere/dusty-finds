@@ -50,10 +50,20 @@ Workspace
 │   └── Plot1/                   -- Model, PrimaryPart = Floor (40x40 studs). Plot1 is the master; Plot2-6 are copies
 │       ├── Floor (Part), Walls/, Shelves/  -- greybox geometry, not used by code
 │       ├── Spawn (Part)         -- invisible, NOT a SpawnLocation; owner is teleported here / visit point
-│       ├── Sign (Part) → SurfaceGui → OwnerName (TextLabel, default "For Sale")
+│       ├── Sign (Part) → SurfaceGui → OwnerName (TextLabel, default "For Sale"). PlotService.applySign restyles it by Shop Sign level
+│       │     and builds Sign.SignExtras (lamp "Bulb"s, NeonStrip, SignTag billboard) + SurfaceGui.SignFrame; don't name your own children that
+│       ├── DeliveryPoint (Part) → DeliveryArea (Model, built by PlotService.applyDeliveryArea at start: pallet, tape, DELIVERIES sign,
+│       │     KeepOut slab with PathfindingModifier "DeliveryArea"). At start the point is MOVED to plot-local (-11, -23.7) by the front
+│       │     wall, made invisible and raised to the pallet top so boxes sit on it; customers' paths avoid it (CustomerNpcService Costs)
+│       ├── SignStand (Model, PlotService.applySignStand: A-frame outside the door) / WaitingBench (Model, applyWaitingBench, when owned)
 │       ├── Counter (Part) → CheckoutPrompt, QuickSellPrompt, LikePrompt (ProximityPrompts)
 │       ├── Benches/Bench1 (Part) → ItemAnchor (Part), CameraPoint (Part, faces the anchor), Prompt
-│       ├── DisplaySlots/Slot1..Slot12 (Part + attributes SlotIndex, Enabled; 1-3 Enabled at start. While holding an item the server also sets ItemId (string), Golden (bool), Stars (number), so visitors can draw it)
+│       ├── DisplaySlots/Slot1..Slot24 (Part + attributes SlotIndex, Enabled, Piece = its shelf; 1-3 Enabled at start. While holding an item the server also sets ItemId (string), Golden (bool), Stars (number), so visitors can draw it).
+│       │     Slot13-24 stand on the upstairs shelves (2026-11-28): HideWhenLocked + VisibleTransparency 0.5 (the look when on)
+│       ├── Shelves/Shelf1..Shelf8 (Part, attributes PieceKind = "Shelf", PieceId, DefaultCFrame (plot-local); child Attachment StandSpot = where
+│       │     customers stand). Shelf5-8 are upstairs in the Showroom gallery (2 facing pairs) with HideWhenLocked + UnlockSlot = their first
+│       │     slot (13/16/19/22): hidden until that slot is on (Display Shelves 4-5, Showroom owned). Customers reach them via
+│       │     CustomerNpcService.followPathViaStairs (the pathfinder can't do the long stairs in one go)
 │       ├── ExhibitSlots/Exhibit1..Exhibit4 (Part + attributes SlotIndex, Enabled; 1 Enabled at start; same ItemId / Golden / Stars attributes while holding an item)
 │       ├── DecorSlots/<DecorId> (Model + attribute DecorId; parts Transparency 1 + CanCollide false until bought)
 │       │                        -- PottedPlant1, PottedPlant2, Rug, WallPosters, PendantLamps, NeonSign
@@ -255,6 +265,9 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RequestSaveSettings` | `settings: table` | Dev 1 (server), Dev 3 (screen) | known keys (`music`, `sfx`, `reduceEffects`, `announcements`, and `autoSell<Rarity>` for each rarity in `Economy.AutoSellRarities`: Common, Uncommon, Rare, Epic), booleans only, all-or-nothing, rate limit 2/s |
 | `RequestTutorialStep` | `stepId` | Dev 3 | known id (a `Shared.Tutorial` step id, "done" or "skip"); order = the step must already be true in saved data ("done" = all steps); rate limit 2/s |
 | `RequestGiveChange` | `amount` | Dev 1 | integer 0..Economy.CashierMaxChange; an open till (CashierService) for this player; near own Counter (InteractMaxStuds + 4); rate limit 4/s. Right change (paid - due) completes the sale via CustomerService.Checkout with `CashierService.Judge`: fast first try +25%, first try +10%, after a mistake 0%; wrong = attempts + 1, CashierUpdate "wrong"; the `CashierMaxMistakes`-th wrong = sale at -10% (angry). Any amount may be sent (Dev 3, 2026-11-23) |
+| `RequestGuessPrice` | `amount` | Dev 3 | Mini events (Sean, 2026-11-29, Ace OK): only while a Guess the Price round is open; a whole number 0..`Config/Events.GuessThePrice.maxGuess`; one guess per player per round (later ones refused); rate limit 2/s. The round item, answer and winner are Workspace attributes (`EventRound*`), not remotes |
+| `RequestSetTitle` | `titleId` (or `""` = Auto) | Dev 3 | Titles (Sean, 2026-11-29, team OK; ProgressionService): a string of at most 40 characters; a known id (`Config/Titles`) the player owns (level reached / unlock attribute such as `DF_Insider`); rate limit 3/s. Saves `titleChoice`, sets the Player attributes `DF_LevelTitle` / `DF_LevelTitleId` |
+| `RequestClaimMilestone` | `level` | Dev 3 | Titles: a whole number that is a milestone in `Config/Titles.Milestones`; the player has reached it; not in `milestonesClaimed`; the crate goes through `ShipmentService.GrantCrate`, so the delivery spot must have room (refused = nothing saved); rate limit 2/s |
 | `RequestCloseCashier` | — | Dev 1 | closes the player's own till only; rate limit 4/s |
 | `RequestTravel` | `placeId` | Dev 1 | known id in Config.Travel (string ≤ 32); 4 s cooldown; alive, not seated, no restoration session; rate limit 2/s; server picks the landing spot |
 | `RequestBuySkin` | `skinId` | Dev 3 | known id in Config.Skins; data loaded; not owned yet; in stock in the current restock (Shared.Stock, server clock); within Config.Stock.BuyMaxStuds of Workspace.SkinStall.Counter; Spend price (refund if the save fails); rate limit 2/s |
@@ -282,6 +295,10 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `SaleMade` | `amount, wishMatched, tip` | Coins and `+$` popup |
 | `Announcement` | `text, rarity` | Server-wide rare find (also posted via TextChatService) |
 | `CashierUpdate` | `{state, due, paid, item, attempts, bills, fastSeconds, fastPercent, maxMistakes, mood?, bonusPercent?}` | The till: state "open" (3D drawer opens), "wrong", "done" (with `mood` Delighted/Happy/Upset/Angry and `bonusPercent`, negative when angry), "closed". Moods also show over the NPC (attributes `CashierPaid`, `Mood` via `CustomerNpcService.SetCashierState`) |
+
+| `EventEnded` | `{ eventId, name, hotCategory?, top = { { userId, name, score, count } }, you = { rank, score, count }? }` | Mini events (Sean, 2026-11-29, `EventService`, Ace OK): fired to every player when an event ends; the Top 3 card. `top` has up to `Config/Events.TopCount` rows (highest score, then highest count); `you` is nil if this player scored nothing. What score / count mean per event is `Config/Events.List[id].results` (Rush Hour: $ earned / customers served; Restoration Contest: step points / items finished; Lost Boxes: boxes found). The event's phases are Workspace attributes (`EventId`, `EventPhase`, `EventPhaseEndsAt`, `EventHotCategory`, `EventBoxesLeft`) plus the Player attribute `EventScore`, not remotes |
+| `FounderArrived` | `{ userId, name }` | Founder arrival (Sean, 2026-11-29, `GroupRewardService`): fired to every player once when a player whose team-group role starts with "Founder" joins (checked with Roblox on the server, `DF_Founder`). `FounderArrivalController` shows the grand welcome (overlay, fanfare, a light pillar on that player). Server to client only: nothing to validate |
+| `CriticVerdict` | `{ stars, score, parts = { exhibit, full, tidy, style, present, greet }, review, mutations = { { itemId, mutation, name, mult } } }` | Don Kritiko (Sean, 2026-11-29, Ace OK, `CriticService`): fired to a shop's owner when he finishes judging it; `CriticController` shows the verdict card. Server to client only. The greeting is a server-side ProximityPrompt on him (no remote) |
 
 ### RemoteFunction
 | Remote | Returns |
@@ -325,11 +342,13 @@ HUD.UIScale  -- HudController sets Scale by screen size
 -- HUD v2 (2026-11-25, Figma "Main HUD — Final Proposal"; HudLayoutController, HudKit, NotificationDock, AutoRunController):
 --   HUD.LeftButtons / HUD.TopRight are now FULL-SCREEN transparent containers; every button inside is placed by
 --   absolute Position (no UIListLayout). Button names + parents are unchanged, so controllers keep finding them.
---   Visible tiles: LeftButtons.{Inventory, Menu(new), Travel, Sprint(phones only)}, TopRight.{Visit, GamePasses(new, placeholder)}.
+--   Visible tiles: LeftButtons.{Inventory, Menu(new), Upgrades (under Inventory, since 2026-11-28), Travel, Sprint(phones only)},
+--   TopRight.{Visit, GamePasses(new, placeholder)}.
 --   Under the player list (PlayerGui.PlayerList, always shown top-right, 3 rows then it scrolls; no Players tile since
 --   2026-11-25; PlayerListController.GetPanel) the right-hand tiles form a reverse L: GamePasses + Travel in a row, Visit under Travel
---   Menu flyout (opens to the right of the Menu tile): LeftButtons.MenuPanel (3 x 2) + five cells: LeftButtons.{AutoRun(new), Upgrades, EditShop, Collection} and
---   TopRight.Settings (stays in TopRight, drawn as a cell; 2026-11-25)
+--   Menu flyout (opens to the right of the Menu tile): LeftButtons.MenuPanel (3 x 2) + five cells: LeftButtons.{AutoRun(new), Collection, Group, Daily} and
+--   TopRight.Settings (stays in TopRight, drawn as a cell; 2026-11-25). Slot (2, 1) is free (Upgrades left the Menu 2026-11-28).
+--   Tapping any tile closes the Menu flyout.
 --   Hidden (not deleted): LeftButtons.{Supply, MyShop}: reached from the Travel window (Warehouse / My Shop)
 --   HUD.StatusPlate (new: cash, level, stars, XP) replaces MoneyPill / RatingPill / XPBar, which stay but are hidden
 --   Button look = Df* child layers (DfFace, DfLip, DfIcon...), built by HudKit.SkinTile; do not name your own children "Df*"
@@ -350,6 +369,8 @@ Restoration.{Hint,StepChips,Progress,ExitButton,FinishCard}   (ScreenGui Display
   -- Dev 2 calls RestorationUIController.SetProgress(0..1) / SetHint(text); Exit calls RestorationController.Exit() if it exists
 Upgrades.Window.{Title,Cash,CloseButton,Tabs,List}  Tabs.{Tools,Shop,Decor,Expansions} (= Config `tab`)
 Upgrades.UpgradeTemplate (hidden) → Glow (UIStroke), Icon, Title, Dots (→ Dot1..Dot3), Effect, BuyButton
+  -- since 2026-11-28 NOT cloned: ShopController builds the cards in code (Window gets DfFigma, List children are
+  -- <upgradeId> Frames → Card → Art, UpgradeName, Level1..N, EffectTitle, Effect, BuyButton). Each tab gets a DfCount badge.
 Supply.Window.{Title,Cash,CloseButton,List}   -- Cash: "💰 $N" pill, live (windows cover HUD money on phones)
 Supply.CrateTemplate (hidden) → Name, Info, Odds (→ RowTemplate), BuyButton   -- one card per Config crate with price > 0
 Collection.Book.{Title,CloseButton,PageLabel,PrevButton,NextButton,Grid}   -- Grid: UIGridLayout 4×3, one page per item tier
@@ -487,6 +508,7 @@ local TEMPLATE = {
                  autoSellCommon = false, autoSellUncommon = false, autoSellRare = false, autoSellEpic = false }, -- auto sell: 2026-11-25
 }
 ```
+The live template (with every field added since, and its version history) is `TEMPLATE` in `src/Server/Services/DataService.luau`; this block shows the original shape. Latest: **version 12** (2026-11-29, Sean, Ace OK, Don Kritiko) lets an item carry `mutation` (a `Config/Mutations` id; nothing to fill for old saves); version 11 (2026-11-29, Sean, Ace OK, tutorial 2.0) added `stats.cratesBought` (crates bought with cash: tutorial step 5) and `tutorial.rewarded` (the finish reward was paid, once); version 10 (2026-11-29, Sean, team OK) added `titleChoice = ""` (the Restorer title worn, a `Config/Titles` id; "" = Auto) and `milestonesClaimed = {}` (`{ ["20"] = true }`: milestone boxes already taken). Reconcile fills both for old saves.
 
 ---
 

@@ -4,7 +4,8 @@
 -- Owner: Dev 1 (Ace) for these server rules (agreed with Sean so only one person edits this file). Sean's
 -- CustomerNpcService (models, walking, counter queue, Checkout prompt, 8 s auto-checkout) calls these functions and
 -- reacts through SetSpawnHandler / SetRemovedHandler. Depends on: DataService, DisplayService, InventoryService,
--- CollectionBookService, Shared.Config (Customers, Economy, Items, Rarities), Shared.Formulas.
+-- CollectionBookService, Shared.Config (Customers, Economy, Items, Rarities), Shared.Formulas, EventService (mini events:
+-- Rush Hour arrivals, cap, hot wish and sale counting; optional, nil in tests).
 --
 -- The flow, for one customer (everything per player/shop):
 --   TrySpawn   -> a customer record exists (counts towards the cap)           -> spawn handler is called
@@ -35,6 +36,7 @@ local DEBUG = true
 local log = Log.new("CustomerService", DEBUG)
 
 local DataService, DisplayService, InventoryService, CollectionBookService = nil, nil, nil, nil
+local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): Rush Hour changes arrivals, the cap and wishes. nil in tests.
 
 -- Safety net: a customer that nobody finished (NPC destroyed, script error) is removed after this long so it can't
 -- block the shop's customer cap forever. Longer than any normal visit (walk + browse + 8 s checkout).
@@ -51,7 +53,13 @@ type Customer = {
 	wishMatched: boolean,
 	noTip: boolean?, -- a declined haggler who stayed: pays full price but never tips
 	priceMult: number?, -- a haggle the owner accepted: the sale price is multiplied by this (0.5-1)
+	eventRun: number?, -- arrived during a mini event (Rush Hour): its sale counts for the event's Top 3 (EventService.RecordSale)
 }
+
+-- What a running mini event changes for this shop right now (EventService.CustomerMods), or nil.
+local function eventMods(player: any)
+	return if EventService then EventService.CustomerMods(player) else nil
+end
 
 local customers: { [any]: { [string]: Customer } } = {} -- [Player][customerId] = Customer
 local nextSpawnAt: { [any]: number } = {} -- [Player] = clock time of the next allowed arrival
@@ -115,9 +123,13 @@ function CustomerService.PickType(random: Random?): string
 end
 
 -- A wish category. 70% of the time one of the categories on display right now (so it can be satisfied), otherwise any.
--- `available` is DisplayService.GetAvailable(player).
-function CustomerService.PickWish(available: { { [string]: any } }, random: Random?): string
+-- `available` is DisplayService.GetAvailable(player). During a mini event with a hot category, `hot` = { category, chance }:
+-- that share of customers wish for the hot category instead.
+function CustomerService.PickWish(available: { { [string]: any } }, random: Random?, hot: { category: string?, chance: number }?): string
 	local rng = random or Random.new()
+	if hot and hot.category and table.find(Economy.Categories, hot.category) and rng:NextNumber() < hot.chance then
+		return hot.category
+	end
 	local onDisplay: { string } = {}
 	local seen: { [string]: boolean } = {}
 	for _, entry in available do
@@ -167,18 +179,47 @@ function CustomerService.PickItem(typeId: string, wish: string, available: { { [
 	return pool[rng:NextInteger(1, #pool)], false
 end
 
--- Most customers inside the shop at once: 3, or 5 with the Showroom (docs/02 §5).
+-- Most customers inside the shop at once: 3, or 5 with the Showroom (docs/02 §5); Shop Sign level 3 lets one more in.
 function CustomerService.MaxCustomers(player: any): number
-	if (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0 then
-		return Economy.MaxCustomersShowroom
-	end
-	return Economy.MaxCustomers
+	local hasShowroom = (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0
+	local mods = eventMods(player) -- Rush Hour lets a few more in
+	return Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign")) + (if mods then mods.extraCustomers else 0)
+end
+
+-- How much longer this shop's customers wait at the till (Comfy Waiting Bench; 1 = normal). CustomerNpcService multiplies
+-- the Config/CustomerPatience budget by it.
+function CustomerService.PatienceMult(player: any): number
+	return Formulas.patienceMult(DataService.GetValue(player, "upgrades.WaitingBench"))
 end
 
 -- Seconds between arrivals for this shop (Shop Sign level and rating stars).
 function CustomerService.SpawnInterval(player: any): number
 	local sign = DataService.GetValue(player, "upgrades.ShopSign") or 0
-	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player))
+	local mods = eventMods(player) -- Rush Hour: customers come much faster
+	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1)
+end
+
+-- Mini events (EventService): when Rush Hour starts, the next arrival comes within `seconds` instead of after the normal
+-- wait that was already running.
+function CustomerService.HurryArrivals(player: any, seconds: number)
+	local soon = os.clock() + seconds
+	if nextSpawnAt[player] == nil or nextSpawnAt[player] > soon then
+		nextSpawnAt[player] = soon
+	end
+end
+
+-- VIP Rush (mini event): every new customer is this type (a Collector), or nil = the normal weighted pick.
+local function eventType(player: any): string?
+	local mods = eventMods(player)
+	local typeId = mods and mods.typeId
+	return if typeId and CustomerTypes[typeId] then typeId else nil
+end
+
+-- A new customer's wish and event tag: the hot category during Rush Hour, and the run id so its sale counts.
+local function wishAndRun(player: any, available, rng: Random): (string, number?)
+	local mods = eventMods(player)
+	local hot = if mods then { category = mods.hotCategory, chance = mods.hotWishChance } else nil
+	return CustomerService.PickWish(available, rng, hot), if mods then mods.runId else nil
 end
 
 -- Lets a customer in if: the shop has something for sale, there is room, and the arrival timer has elapsed.
@@ -200,18 +241,60 @@ function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (
 	end
 	local rng = random or Random.new()
 	counter += 1
+	local typeId = eventType(player) or CustomerService.PickType(rng) -- type first, then wish: seeded tests depend on this order
+	local wish, eventRun = wishAndRun(player, available, rng)
 	local customer: Customer = {
 		id = "C" .. counter,
-		typeId = CustomerService.PickType(rng),
-		wish = CustomerService.PickWish(available, rng),
+		typeId = typeId,
+		wish = wish,
 		spawnedAt = time,
 		uid = nil,
 		wishMatched = false,
+		eventRun = eventRun,
 	}
 	customers[player] = customers[player] or {}
 	customers[player][customer.id] = customer
 	nextSpawnAt[player] = time + CustomerService.SpawnInterval(player)
 	log.info(`{customer.typeId} ({customer.wish}) arrives at {player.Name}'s shop`)
+	return customer, nil
+end
+
+-- TESTING ONLY (DevTools "crowd"): lets a customer in right now, ignoring the arrival timer and the customer cap, so a queue of 6
+-- can be tested. Same record as TrySpawn; it does not move the next arrival time. Needs something for sale like TrySpawn does.
+function CustomerService.DebugSpawn(player: any): (Customer?, string?)
+	if DataService.GetValue(player, "inventory") == nil then
+		return nil, "noData"
+	end
+	local available = DisplayService.GetAvailable(player)
+	if #available == 0 then
+		return nil, "noItems"
+	end
+	local rng = Random.new()
+	counter += 1
+	local typeId = eventType(player) or CustomerService.PickType(rng)
+	local wish, eventRun = wishAndRun(player, available, rng)
+	local customer: Customer = {
+		id = "C" .. counter,
+		typeId = typeId,
+		wish = wish,
+		spawnedAt = os.clock(),
+		uid = nil,
+		wishMatched = false,
+		eventRun = eventRun,
+	}
+	customers[player] = customers[player] or {}
+	customers[player][customer.id] = customer
+	log.info(`[debug] {customer.typeId} ({customer.wish}) arrives at {player.Name}'s shop`)
+	local handler = spawnHandler
+	if handler then
+		task.spawn(function() -- the body (CustomerNpcService), exactly as Tick does it
+			local ok, err = pcall(handler, player, customer)
+			if not ok then
+				log.warn("spawn handler failed:", tostring(err))
+				removeCustomer(player, customer.id, "spawnFailed")
+			end
+		end)
+	end
 	return customer, nil
 end
 
@@ -337,6 +420,9 @@ function CustomerService.Checkout(player: any, customerId: any, tapped: boolean,
 	if customer.uid == nil then
 		return false, "noItem", nil
 	end
+	-- the item's category, read before the sale removes it (a mini event's hot-category bonus needs it)
+	local soldItem = if customer.eventRun then InventoryService.Get(player, customer.uid) else nil
+	local soldDef = soldItem and Items[soldItem.itemId]
 	local ok, reason, result = InventoryService.CompleteSale(player, customer.uid, {
 		wishMatched = customer.wishMatched,
 		checkout = tapped == true,
@@ -349,6 +435,13 @@ function CustomerService.Checkout(player: any, customerId: any, tapped: boolean,
 	removeCustomer(player, customer.id, if ok then "paid" else "failed") -- also releases the reservation
 	if not ok then
 		return false, reason, nil
+	end
+	if customer.eventRun and EventService and result then
+		-- the sale is already paid: an error in the event's counting must never undo or break it
+		local counted, err = pcall(EventService.RecordSale, player, customer.eventRun, result.total, result.price, soldDef and soldDef.category)
+		if not counted then
+			log.warn("event RecordSale failed:", tostring(err))
+		end
 	end
 	return true, nil, result
 end
@@ -426,6 +519,7 @@ function CustomerService.Init(services)
 	DisplayService = services.DisplayService
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
+	EventService = services.EventService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 

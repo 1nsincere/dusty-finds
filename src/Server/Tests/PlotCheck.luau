@@ -160,6 +160,53 @@ function PlotCheck.run()
 		PlotService.RefreshSlots(P[1])
 		check("Shelves L3 + Showroom -> 12 display, 10 exhibit (4 downstairs + 6 upstairs)", slotsOn(1, "DisplaySlots") == 12 and slotsOn(1, "ExhibitSlots") == 10, slotsOn(1, "ExhibitSlots"))
 		check("another plot's slots are unaffected", slotsOn(2, "DisplaySlots") == 3 and slotsOn(2, "ExhibitSlots") == 4)
+		-- upstairs shelves (2026-11-28): Display Shelves 4 = Shelf5-6, 5 = Shelf7-8, only with the Showroom; locked ones are hidden
+		local function shelfShown(i: number, name: string): boolean
+			local shelf = plot(i).Shelves:FindFirstChild(name)
+			return shelf ~= nil and shelf.Transparency < 1 and shelf.CanCollide
+		end
+		check("every plot has Shelf5-8 and Slot13-24 (upstairs, HideWhenLocked)", (function()
+			for i = 1, 6 do
+				for s = 5, 8 do
+					local shelf = plot(i).Shelves:FindFirstChild("Shelf" .. s)
+					if shelf == nil or shelf:GetAttribute("HideWhenLocked") ~= true then
+						return false, `Plot{i} Shelf{s}`
+					end
+				end
+				for n = 13, 24 do
+					local slot = plot(i).DisplaySlots:FindFirstChild("Slot" .. n)
+					if slot == nil or slot:GetAttribute("SlotIndex") ~= n or slot:GetAttribute("HideWhenLocked") ~= true then
+						return false, `Plot{i} Slot{n}`
+					end
+				end
+			end
+			return true
+		end)())
+		check("Shelves L3: upstairs shelves hidden", not shelfShown(1, "Shelf5") and not shelfShown(1, "Shelf8") and shelfShown(1, "Shelf4"))
+		upgradesById[P[1]] = { DisplayShelves = 4, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L4 + Showroom -> 18 display, Shelf5-6 shown, Shelf7-8 hidden", slotsOn(1, "DisplaySlots") == 18 and shelfShown(1, "Shelf5") and shelfShown(1, "Shelf6") and not shelfShown(1, "Shelf7"))
+		upgradesById[P[1]] = { DisplayShelves = 5, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L5 + Showroom -> 24 display, all 8 shelves shown", slotsOn(1, "DisplaySlots") == 24 and shelfShown(1, "Shelf8"))
+		upgradesById[P[1]] = { DisplayShelves = 5 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L5 without the Showroom -> back to 12, upstairs hidden", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf5"))
+		-- levels 6-9 (2026-11-29): 6-7 = the ground-floor island (Shelf9-12), 8-9 = the Upper Back Room (Shelf13-16)
+		upgradesById[P[1]] = { DisplayShelves = 6, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L6 -> 30 display, island Shelf9-10 shown, Shelf11 hidden", slotsOn(1, "DisplaySlots") == 30 and shelfShown(1, "Shelf9") and shelfShown(1, "Shelf10") and not shelfShown(1, "Shelf11"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1, BackRoom = 1, UpperBackRoom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 + Upper Back Room -> 48 display, all 16 shelves shown", slotsOn(1, "DisplaySlots") == 48 and shelfShown(1, "Shelf12") and shelfShown(1, "Shelf16"))
+		upgradesById[P[1]] = { DisplayShelves = 9, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L9 without the Upper Back Room -> 36, its shelves hidden", slotsOn(1, "DisplaySlots") == 36 and shelfShown(1, "Shelf12") and not shelfShown(1, "Shelf13"))
+		upgradesById[P[1]] = { DisplayShelves = 7 }
+		PlotService.RefreshSlots(P[1])
+		check("Shelves L7 without the Showroom -> back to 12", slotsOn(1, "DisplaySlots") == 12 and not shelfShown(1, "Shelf9"))
+		upgradesById[P[1]] = { DisplayShelves = 3, Showroom = 1 }
+		PlotService.RefreshSlots(P[1])
 
 		-- decor
 		check("no decor owned: everything hidden on an owned plot", (function()
@@ -333,7 +380,11 @@ function PlotCheck.run()
 			do
 				local e11 = p4.ExhibitSlots:FindFirstChild("Exhibit11")
 				local lp11 = e11 and p4.Floor.CFrame:PointToObjectSpace(e11.Position)
-				check("Upper Back Room + Showroom: 14 exhibit pedestals, the 4 new ones (11-14) are shown, solid and stand in the Upper Back Room", slotsOn(4, "ExhibitSlots") == 14 and e11 ~= nil and e11:GetAttribute("Enabled") == true and e11.Transparency == 0 and e11.CanCollide == true and lp11 ~= nil and lp11.Z > 20 * k4 and lp11.Z < 44 * k4, slotsOn(4, "ExhibitSlots"))
+				-- the Upper Back Room's pedestal count comes from Config (0 since 2026-11-26: it is the decor floor); the old 11-14 are only shown when it gives some
+				local UpgradesCfg = require(game:GetService("ReplicatedStorage").Shared.Config.Upgrades)
+				local ubrPedestals = UpgradesCfg.UpperBackRoom.effect.exhibitPedestals
+				local wantTotal = 4 + UpgradesCfg.Showroom.effect.exhibitPedestals + ubrPedestals
+				check("Upper Back Room + Showroom: exhibit pedestals follow Config (" .. wantTotal .. "); 11-14 shown only if the Upper Back Room gives pedestals", slotsOn(4, "ExhibitSlots") == wantTotal and e11 ~= nil and (e11:GetAttribute("Enabled") == true) == (ubrPedestals > 0) and (ubrPedestals == 0 or (e11.Transparency == 0 and e11.CanCollide == true and lp11 ~= nil and lp11.Z > 20 * k4 and lp11.Z < 44 * k4)), slotsOn(4, "ExhibitSlots"))
 				upgradesById[P[4]] = { BackRoom = 1, UpperBackRoom = 1 }
 				PlotService.RefreshSlots(P[4])
 				check("Upper Back Room without the Showroom: no extra pedestals (they are reached from the Showroom), 11-14 stay hidden", slotsOn(4, "ExhibitSlots") == 4 and p4.ExhibitSlots.Exhibit11:GetAttribute("Enabled") == false and p4.ExhibitSlots.Exhibit11.Transparency == 1 and p4.ExhibitSlots.Exhibit11.CanCollide == false)

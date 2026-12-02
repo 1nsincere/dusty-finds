@@ -115,7 +115,7 @@ function PlotTargets.paintPart(part: BasePart, color: Color3, material: Enum.Mat
 		end
 	else
 		part.Color = color
-		if material then
+		if material and part:GetAttribute("DecorSlot") == nil then -- decor pieces keep their own material (colour only)
 			part.Material = material
 		end
 	end
@@ -180,7 +180,7 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 	elseif kind == "Floor" then
 		addNamed(list, plot, "Expansion_BackRoom", "Shell", { "Floor" })
 		addNamed(list, plot, "Expansion_Showroom", "UpperFloor", { "FloorMain", "FloorBack", "FloorFront" }) -- the strips beside the stairwell too
-		addNamed(list, plot, "Expansion_UpperBackRoom", "Shell", { "AnnexFloor" }) -- the second floor above the Back Room
+		addNamed(list, plot, "Expansion_UpperBackRoom", "Shell", { "AnnexFloor", "FloorJoin" }) -- the second floor above the Back Room + the strip that joins it to the Showroom floor (2026-11-29)
 		addAll(list, shell and shell:FindFirstChild("Shop_Floor"))
 		local base = plot:FindFirstChild("Floor") -- the plank slab under the floor mesh (shows at the edges)
 		if base and base:IsA("BasePart") then
@@ -203,6 +203,18 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 			addAll(list, upper and upper:FindFirstChild("Shop_UpAccent"))
 			addAll(list, decor and decor:FindFirstChild("Shop_Accent"))
 			addAll(list, room and room:FindFirstChild("BackRoom_UpAccent", true))
+		end
+	end
+	if kind == "Trim" or kind == "Accent" then
+		-- decor pieces (Plot.DecorSlots models, e.g. the Cozy Living set) take the shop's paint too: their parts named Trim / Accent
+		-- (attribute DecorSlot) change colour only, so cushions and wood always match the shop (the part's material is kept)
+		local decorSlots = plot:FindFirstChild("DecorSlots")
+		if decorSlots then
+			for _, d in decorSlots:GetDescendants() do
+				if d:IsA("BasePart") and d:GetAttribute("DecorSlot") == kind then
+					table.insert(list, d)
+				end
+			end
 		end
 	end
 	return list

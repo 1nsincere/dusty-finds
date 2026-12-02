@@ -5,6 +5,7 @@
 -- Interface: Scrape.new(model, stepConfig, onProgress, onComplete), :OnPointerDown(hit), :OnDrag(hit, delta, dt), :OnPointerUp(), :Destroy().
 
 local WorkHints = require(script.Parent.WorkHints)
+local RestorationFx = require(script.Parent.RestorationFx)
 
 local Scrape = {}
 Scrape.__index = Scrape
@@ -84,6 +85,9 @@ function Scrape:OnDrag(hit, delta: Vector2?, _dt)
 		end
 		if spot.left == 0 then
 			self.cleared += 1
+			RestorationFx.RustBurst(hit.Position, hit.Normal) -- the spot is clear: a shower of flakes
+		else
+			RestorationFx.Rust(hit.Position, hit.Normal) -- one layer: flakes and sparks
 		end
 		self.onProgress(self.removed / self.totalLayers, self.cleared, self.total)
 		if self.removed == self.totalLayers then

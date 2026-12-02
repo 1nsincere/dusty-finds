@@ -23,6 +23,7 @@ local CLIENT_TO_SERVER = {
 	"RequestCheckout",
 	"RequestQuickSell",
 	"RequestBuyUpgrade",
+	"RequestUnequipDecor", -- decor: (upgradeId) toggle a decor piece you own between shown in the shop and stored away (server checks you own it; it stays bought)
 	"RequestLikeShop",
 	"RequestVisit",
 	"RequestSaveSettings",
@@ -45,6 +46,14 @@ local CLIENT_TO_SERVER = {
 	"RequestLoadLayoutSlot", -- edit mode: (slot 1-4) put a saved layout slot on your shop; validated like a normal save, all or nothing (LayoutService.LoadSlot)
 	"RequestSaveLayout", -- edit mode: ({ [pieceId] = { x, z, rot, floor } }) the whole moved-pieces layout; server validates all-or-nothing (LayoutService)
 	"RequestDisposeItems", -- inventory: ({ uid, ... }) throw away Dirty items for DisposeFraction of their est. value (server re-checks each)
+	"RequestDoorbell", -- doorbell: (ownerUserId) ring the bell of a closed shop
+	"RequestDoorbellAnswer", -- doorbell: (visitorUserId, accept) owner lets a visitor in or declines
+	"RequestKickVisitor", -- doorbell: (visitorUserId) owner sends a guest back out of their shop
+	"RequestClaimDaily", -- daily reward: () claim today's login reward (DailyRewardService works out the day, streak and reward from saved data)
+	"RequestClaimGroupReward", -- group reward: () claim the one-time community group reward (GroupRewardService checks membership with Roblox)
+	"RequestGuessPrice", -- mini events: (amount) my guess for this Guess the Price round (EventService: integer 0..maxGuess, one per round, only while a round is open)
+	"RequestSetTitle", -- titles: (titleId or "" for Auto) the Restorer title to wear (ProgressionService: known id, owned by level / attribute)
+	"RequestClaimMilestone", -- titles: (level) take a milestone box (ProgressionService: a milestone, reached, not taken, delivery spot has room)
 }
 
 -- Server -> Client notifications
@@ -58,6 +67,10 @@ local SERVER_TO_CLIENT = {
 	"Announcement",
 	"CashierUpdate", -- cashier: { state = "open"|"wrong"|"done"|"closed", due, paid, item, attempts }
 	"AdminPanel", -- admin: the /admin card (command list + what each does; only fired at Shared.Config.Admins ids)
+	"DoorbellPrompt", -- doorbell: { type = "request", visitorName, visitorUserId } / { type = "admitted", ... } (owner's card shows Send out) / { type = "cancel" } (request expired, visit ended)
+	"EventEnded", -- mini events: { eventId, name, hotCategory?, top = { { userId, name, score, count } x up to 3 }, you = { rank, score, count }? } (EventService; how score / count show: Config/Events results)
+	"FounderArrived", -- the Founder joined: { userId, name } to everyone (GroupRewardService, Sean 2026-11-29); FounderArrivalController shows the grand welcome
+	"CriticVerdict", -- Don Kritiko judged MY shop: { stars, score, parts, review, mutations = { { itemId, mutation, name, mult } } } (CriticService)
 }
 
 -- The only RemoteFunction we allow (client asks once for its full data after the profile loads)

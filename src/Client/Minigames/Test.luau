@@ -14,16 +14,18 @@ local SWEEP_SECONDS = 1.1 -- one way
 local MISS_PENALTY = 10
 local MIN_SCORE = 50
 
--- Where the zones are on the 0..1 bar: green is centred at `center`, yellow wraps it.
-function Test.zones(rarity: string?, center: number?)
-	local width = GREEN_WIDTH[rarity or "Common"] or GREEN_WIDTH.Common
+-- Where the zones are on the 0..1 bar: green is centred at `center`, yellow wraps it. `bonus` widens green (the Tester Kit
+-- upgrade, Formulas.testGreenBonus), capped so green never fills more than half the meter.
+function Test.zones(rarity: string?, center: number?, bonus: number?)
+	local width = (GREEN_WIDTH[rarity or "Common"] or GREEN_WIDTH.Common) + math.clamp(tonumber(bonus) or 0, 0, 0.2)
+	width = math.min(width, 0.5)
 	local c = center or 0.5
 	return { greenFrom = c - width / 2, greenTo = c + width / 2, yellowFrom = c - width / 2 - YELLOW_EXTRA, yellowTo = c + width / 2 + YELLOW_EXTRA }
 end
 
 function Test.new(_model, stepConfig: { [string]: any }, onProgress, onComplete)
 	local self = setmetatable({
-		zone = Test.zones(stepConfig.rarity, stepConfig.center),
+		zone = Test.zones(stepConfig.rarity, stepConfig.center, stepConfig.greenBonus),
 		needle = 0, direction = 1, misses = 0, stopped = false,
 		onProgress = onProgress, onComplete = onComplete,
 		destroyed = false, completed = false,

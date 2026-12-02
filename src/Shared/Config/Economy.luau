@@ -13,7 +13,11 @@ local Economy = {
 	FreeDeliveryIntervalSeconds = 180, -- 1 Tier-1 item every 3 minutes
 	FreeDeliveryMaxWaiting = 1,
 	FirstBoxItemId = "RubberDuck", -- guaranteed tutorial box at the door
-	MaxWaitingBoxes = 3, -- docs/01 B1: at most 3 unopened boxes (one box = one crate purchase or one free delivery)
+	MaxWaitingBoxes = 3, -- docs/01 B1: at most 3 unopened boxes (one box = one crate purchase or one free delivery); the Delivery Van raises it
+	-- Upgrades taken out of the game: what each owned level cost, paid back once on join (UpgradeService.RefundRemovedUpgrades)
+	RemovedUpgradeRefunds = {
+		RepairToolkit = { name = "Repair Toolkit", costs = { 250, 2000, 9000 } }, -- removed 2026-11-28 (its level 1-2 effects were never built)
+	},
 	InteractMaxStuds = 25, -- how close the character must be to a counter / delivery point for a request
 	SupplyMaxStuds = 20, -- how close the character must be to the Warehouse supply counter to buy crates (RequestBuyCrate); the HUD box button and plot boards only point there
 
@@ -75,13 +79,19 @@ local Economy = {
 	-- 1) LOST MASTERPIECE: chance per rolled item (by crate id) that the item is a Relic instead. Free Delivery never rolls one.
 	--    About 1 in 500 Flea Market items (the Starter tier has no Relic); Relics are never Golden.
 	-- Antique Dealer + Estate Sale (2026-11-25): about 1 in 200 and 1 in 67 items are Relics.
-	RelicChance = { FleaMarket = 0.002, AntiqueDealer = 0.005, EstateSale = 0.015 },
+	-- late-game crates (2026-11-29, Sean, Ace OK; coming soon): each one's "special": Royal Auction = Relics, Clockwork = Time
+	-- Capsules, Porcelain = Mythics, Grand Museum = Relic + Mythic, Sovereign = Secrets
+	RelicChance = { FleaMarket = 0.002, AntiqueDealer = 0.005, EstateSale = 0.015,
+		RoyalAuction = 0.03, Clockwork = 0.02, PorcelainVault = 0.025, GrandMuseum = 0.04, SovereignChest = 0.04 },
 	-- 1b) MYTHIC and SECRET (2026-11-20): rarer still, checked before the Relic pull. Never Golden.
 	--     About 1 in 1,250 (Mythic) and 1 in 5,000 (Secret) Flea Market items.
-	MythicChance = { FleaMarket = 0.0008, AntiqueDealer = 0.0015, EstateSale = 0.004 },
-	SecretChance = { FleaMarket = 0.0002, AntiqueDealer = 0.0004, EstateSale = 0.001 },
+	MythicChance = { FleaMarket = 0.0008, AntiqueDealer = 0.0015, EstateSale = 0.004,
+		RoyalAuction = 0.004, Clockwork = 0.005, PorcelainVault = 0.012, GrandMuseum = 0.015, SovereignChest = 0.02 },
+	SecretChance = { FleaMarket = 0.0002, AntiqueDealer = 0.0004, EstateSale = 0.001,
+		RoyalAuction = 0.001, Clockwork = 0.0012, PorcelainVault = 0.0015, GrandMuseum = 0.002, SovereignChest = 0.006 },
 	-- 2) TIME CAPSULE: chance per BOUGHT crate that it holds a sealed capsule: extra bonus items with better odds.
-	TimeCapsuleChance = { FleaMarket = 0.03, Starter = 0.015, YardSale = 0.02, AntiqueDealer = 0.04, EstateSale = 0.06 },
+	TimeCapsuleChance = { FleaMarket = 0.03, Starter = 0.015, YardSale = 0.02, AntiqueDealer = 0.04, EstateSale = 0.06,
+		RoyalAuction = 0.07, Clockwork = 0.15, PorcelainVault = 0.08, GrandMuseum = 0.1, SovereignChest = 0.12 },
 	TimeCapsuleBonusItems = 2,
 	TimeCapsuleOdds = { Rare = 60, Epic = 35, Legendary = 5 }, -- percentages, add up to 100
 
@@ -98,17 +108,31 @@ local Economy = {
 	-- Upgrade tabs switched off (Sean + Ace, 2026-11-24): decor will be sold in a decor shop once the edit mode exists.
 	-- A closed tab is hidden in the Upgrades window, refused by UpgradeService, and its decor models stay hidden.
 	-- Levels already bought stay saved and keep their rating points. Remove the entry to switch the tab back on.
-	ClosedUpgradeTabs = { Decor = true },
+	ClosedUpgradeTabs = {}, -- Decor opened 2026-11-26 (the Cozy Living set); the old greybox decor items are comingSoon in Config/Upgrades
 
 	-- §7 XP and levels
 	MaxLevel = 50, -- was 15 (2026-11-20)
-	XpBase = 40, -- XP from level L to L+1 = round(XpBase x L^XpExponent)
+	XpBase = 40, -- XP from level L to L+1 = round(XpBase x L^XpExponent) up to level XpLinearFrom - 1
 	XpExponent = 1.6,
+	-- From level 15 on (Sean, Ace OK 2026-11-29) each level costs XpLinearStep more than the one before, instead of the steep
+	-- curve: level 50 needs ~250,000 XP in total (was ~392,000). Levels 1-14 are unchanged.
+	XpLinearFrom = 15,
+	XpLinearStep = 220,
+	-- Extra XP sources (Sean, Ace OK 2026-11-29): selling an item gives this share of the XP its restore gave (min 1);
+	-- a mini event's Top 3 and everyone else who scored get these.
+	SaleXpFraction = 0.2,
+	EventXp = { 200, 120, 60 }, -- 1st, 2nd, 3rd
+	EventXpTakingPart = 20,
 	LevelUpRewardPerLevel = 50, -- cash = 50 x new level
 
 	-- §7 Likes (docs/02 §7, docs/01 E). 1 like per shop per visitor per UTC day; the owner's cash is capped per day.
 	LikeReward = 25,
 	LikeRewardMaxPerDay = 10,
+
+	-- Friend boost (Sean 2026-11-29): each Roblox friend in your server adds this share of every customer sale's price as extra
+	-- cash, up to the max (5% each, 5 friends = the 25% max). Free, never sold for Robux (FriendBoostService, InventoryService).
+	FriendBoostPerFriend = 0.05,
+	FriendBoostMax = 0.25,
 
 	-- docs/01_GameDesign.md B8 Restoration quality (final = average of step scores + tool bonus, capped at 100)
 	QualityThreeStarMin = 90, -- >= 90 -> 3 stars (Mint)

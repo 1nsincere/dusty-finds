@@ -76,7 +76,7 @@ function ConfigCheck.run()
 		check(`item {itemId}: has all required fields`, #missing == 0, "missing " .. table.concat(missing, ", "))
 		check(`item {itemId}: id matches its key`, item.id == itemId)
 		check(`item {itemId}: baseValue is a positive number`, type(item.baseValue) == "number" and item.baseValue > 0)
-		check(`item {itemId}: tier is 1 or 2`, item.tier == 1 or item.tier == 2)
+		check(`item {itemId}: tier is 1, 2 or 3`, item.tier == 1 or item.tier == 2 or item.tier == 3)
 
 		local badStep = nil
 		if type(item.recipe) ~= "table" or #item.recipe == 0 then
@@ -95,17 +95,28 @@ function ConfigCheck.run()
 		check(`item {itemId}: category {tostring(item.category)} exists`, contains(Economy.Categories, item.category))
 	end
 
-	-- 4. Every crate has at least one item of each rarity it can roll (odds above 0) in its tier
+	-- 4. Every crate has at least one item of each rarity it can roll (odds above 0): from its curated pool if it has
+	-- one, otherwise from its tier (Phase 2, 2026-11-30: the tier 3 pools inherit the tier 2 Commons / Uncommons / Rares)
 	for _, crateId in sortedKeys(Crates) do
 		local crate = Crates[crateId]
 		local missing = {}
 		for rarity, pct in crate.odds do
 			if pct > 0 then
 				local found = false
-				for _, item in Items do
-					if item.tier == crate.tier and item.rarity == rarity then
-						found = true
-						break
+				if crate.pool ~= nil then
+					for _, itemId in crate.pool do
+						local def = Items[itemId]
+						if def ~= nil and def.rarity == rarity then
+							found = true
+							break
+						end
+					end
+				else
+					for _, item in Items do
+						if item.tier == crate.tier and item.rarity == rarity then
+							found = true
+							break
+						end
 					end
 				end
 				if not found then
@@ -115,10 +126,65 @@ function ConfigCheck.run()
 		end
 		table.sort(missing)
 		check(
-			`crate {crateId}: tier {crate.tier} has an item for every rarity it can roll`,
+			`crate {crateId}: has an item for every rarity it can roll`,
 			#missing == 0,
 			"no item for " .. table.concat(missing, ", ")
 		)
+	end
+
+	-- 4b. Curated pools (2026-11-30 crate partitioning): every pool id is a real item (any tier: pools are cross-tier
+	-- since Phase 2), and the pool covers every rarity the crate can roll plus the special pulls it has chances for
+	for _, crateId in sortedKeys(Crates) do
+		local crate = Crates[crateId]
+		if crate.pool ~= nil then
+			local bad = {}
+			for _, itemId in crate.pool do
+				if Items[itemId] == nil then
+					table.insert(bad, itemId)
+				end
+			end
+			check(
+				`crate {crateId}: pool ids are real items`,
+				#bad == 0,
+				table.concat(bad, ", ")
+			)
+			check(`crate {crateId}: pool is not empty`, #crate.pool > 0)
+			local needRarities = {}
+			for rarity, pct in crate.odds do
+				if pct > 0 then
+					needRarities[rarity] = true
+				end
+			end
+			if Economy.RelicChance[crateId] ~= nil then
+				needRarities.Relic = true
+			end
+			if Economy.MythicChance ~= nil and Economy.MythicChance[crateId] ~= nil then
+				needRarities.Mythic = true
+			end
+			if Economy.SecretChance ~= nil and Economy.SecretChance[crateId] ~= nil then
+				needRarities.Secret = true
+			end
+			local missingCov = {}
+			for rarity in needRarities do
+				local found = false
+				for _, itemId in crate.pool do
+					local def = Items[itemId]
+					if def ~= nil and def.rarity == rarity then
+						found = true
+						break
+					end
+				end
+				if not found then
+					table.insert(missingCov, rarity)
+				end
+			end
+			table.sort(missingCov)
+			check(
+				`crate {crateId}: pool covers every rarity it can roll and its special pulls`,
+				#missingCov == 0,
+				"no item for " .. table.concat(missingCov, ", ")
+			)
+		end
 	end
 
 	-- 5. Upgrade costs and requiredLevel lists are as long as maxLevel
@@ -146,6 +212,17 @@ function ConfigCheck.run()
 		-- `requires` = another upgrade that must be owned first (UpgradeService must check it, not just the level)
 		if up.requires ~= nil then
 			check(`upgrade {upgradeId}: requires "{up.requires}", which is an existing upgrade`, Upgrades[up.requires] ~= nil)
+		end
+		-- `levelRequires` = { [level] = upgrade id } that must be owned to buy that one level (Display Shelves 4-5 need the Showroom)
+		if up.levelRequires ~= nil then
+			check(`upgrade {upgradeId}: levelRequires names real levels and existing upgrades`, (function()
+				for level, needed in up.levelRequires do
+					if type(level) ~= "number" or level < 1 or level > up.maxLevel or Upgrades[needed] == nil then
+						return false
+					end
+				end
+				return true
+			end)())
 		end
 		-- `decorSlots` = plot DecorSlots models this upgrade shows (one per level, names unique across all upgrades)
 		if up.decorSlots ~= nil then
@@ -183,19 +260,22 @@ function ConfigCheck.run()
 			and Upgrades.Fountain.requires == "Showroom"
 	)
 
-	-- 6. Item counts: 20 total, 12 in tier 1, 8 in tier 2
-	local total, tier1, tier2 = 0, 0, 0
+	-- 6. Item counts (Phase 2, 2026-11-30): 60 total = 30 Phase 1 (tiers 1-2) + 30 Phase 2 (tier 3, 6 exclusives per crate)
+	local total, tier1, tier2, tier3 = 0, 0, 0, 0
 	for _, item in Items do
 		total += 1
 		if item.tier == 1 then
 			tier1 += 1
 		elseif item.tier == 2 then
 			tier2 += 1
+		elseif item.tier == 3 then
+			tier3 += 1
 		end
 	end
-	check("item count is 30 (24 + 2 Relics + 2 Mythic + 2 Secret)", total == 30, `found {total}`)
+	check("item count is 60 (30 Phase 1 + 30 Phase 2)", total == 60, `found {total}`)
 	check("tier 1 has 15 items", tier1 == 15, `found {tier1}`)
 	check("tier 2 has 15 items (9 + 2 Relics + 4 Mythic/Secret)", tier2 == 15, `found {tier2}`)
+	check("tier 3 has 30 items (6 exclusives x 5 late-game crates)", tier3 == 30, `found {tier3}`)
 
 	-- 6b. Special pulls (Relics + Time Capsule): Relic never in a crate's odds, chances are sane, relics exist for the tiers that roll them
 	check("no crate lists Relic in its odds above 0", (function()
@@ -242,6 +322,35 @@ function ConfigCheck.run()
 	end)())
 	check("Free Delivery never rolls a Relic or a capsule", Economy.RelicChance.FreeDelivery == nil and Economy.TimeCapsuleChance.FreeDelivery == nil)
 
+	-- Extra: conditions (Config/Conditions, the crate condition axis) are consistent
+	local Conditions = require(Config:WaitForChild("Conditions"))
+	for _, cond in Conditions.LIST do
+		check(`condition {cond.id}: has all required fields`, cond.id ~= nil and cond.name ~= nil and cond.icon ~= nil and cond.mult ~= nil and cond.weight ~= nil)
+		check(`condition {cond.id}: mult is between 1 and 3 (never beats the critic's Masterpiece)`, type(cond.mult) == "number" and cond.mult >= 1 and cond.mult < 3)
+		check(`condition {cond.id}: weight is positive`, type(cond.weight) == "number" and cond.weight > 0)
+		local badStep = nil
+		for i, step in cond.extraSteps do
+			if type(step) ~= "table" or not contains(Economy.StepTypes, step.type) then
+					badStep = `extra step {i} has type {tostring(type(step) == "table" and step.type or step)}`
+					break
+				end
+		end
+		check(`condition {cond.id}: extra steps only use the six allowed types`, badStep == nil, badStep)
+	end
+	local condIds = {}
+	for _, cond in Conditions.LIST do
+		table.insert(condIds, cond.id)
+	end
+	check("condition ids are unique", (function()
+		for i, id in condIds do
+				if table.find(condIds, id, i + 1) then
+					return false
+				end
+			end
+			return true
+		end)())
+	check("condition chance is between 0 and 1", type(Conditions.CHANCE) == "number" and Conditions.CHANCE > 0 and Conditions.CHANCE < 1)
+
 	-- Extra: rarities and customers are consistent
 	local seenIndexes, dupIndex = {}, false
 	for _, rarity in Rarities do
@@ -250,7 +359,7 @@ function ConfigCheck.run()
 		end
 		seenIndexes[rarity.index] = true
 	end
-	check("rarities have 6 different index values", not dupIndex and #sortedKeys(Rarities) == 6)
+	check("rarities have 8 different index values (Mythic + Secret added 2026-11-20)", not dupIndex and #sortedKeys(Rarities) == 8)
 	for _, customerId in sortedKeys(Customers) do
 		local c = Customers[customerId]
 		check(

@@ -137,13 +137,13 @@ function SkinCheck.run()
 	check("stock: a common shelf skin is always in stock", commons == runs, commons)
 	local everySkin = true
 	for _, skin in Skins.LIST do
-		if not seen[skin.id] and skin.pass == nil then -- pass-only theme skins are never in stock
+		if not seen[skin.id] and skin.pass == nil and not skin.group then -- pass-only theme skins and the group skin are never in stock
 			everySkin = false
 		end
 	end
 	check("stock: every skin that is sold shows up sometimes (4000 restocks); pass-only theme skins never do", everySkin and (function()
 		for _, skin in Skins.LIST do
-			if skin.pass and seen[skin.id] then
+			if (skin.pass or skin.group) and seen[skin.id] then
 				return false
 			end
 		end

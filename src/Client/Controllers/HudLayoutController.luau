@@ -1,16 +1,15 @@
 -- HudLayoutController.luau
 -- Purpose: puts the HUD into the Figma "Main HUD — Final Proposal" layout and look, at runtime:
 --   * status plate (cash, level, stars, XP) replaces MoneyPill / RatingPill / XPBar (those stay, hidden, so nothing breaks)
---   * left rail: Inventory + Menu; right side, under the player list (top-right corner, PlayerListController), a
+--   * left rail: Inventory + Menu, Upgrades under Inventory (Sean, 2026-11-28); right side, under the player list (top-right corner, PlayerListController), a
 --     "reverse L": Passes + Travel in a row, Visit under Travel; Sprint on phones (layout by Sean, 2026-11-25)
---   * Menu flyout (opens to the right of the Menu tile): Auto Run (a real on/off switch), Upgrades, Edit Mode, Collection,
---     Settings
+--   * Menu flyout (opens to the right of the Menu tile): Auto Run (a real on/off switch), Collection, Group, Settings, Daily
 --   * top-center chips: Day / time and Invite a Friend; green "AUTO RUN" pill while Auto Run is on
 --   * the notification dock (NotificationDock) in a second ScreenGui "HudTop"
 -- Existing HUD buttons keep their parent and their click handlers (other controllers connect to them); this controller
--- only restyles and moves them. Upgrades / Collection / Edit Mode live in the Menu; Supply and My Shop are reached from
+-- only restyles and moves them. Collection / Settings live in the Menu; Supply and My Shop are reached from
 -- the Travel window (Warehouse / My Shop) so their old buttons are hidden, not deleted.
--- Placeholders (no game logic yet): Passes button (toast), Invite "boost" text. Day = in-game days since I joined.
+-- Placeholders (no game logic yet): Passes button (toast). The Invite chip shows the friend boost (FriendBoostService). Day = in-game days since I joined.
 -- Owner: Dev 1 (Ace). Depends on: HudKit, NotificationDock, AutoRunController, HudController (Notify), UiSkin, ClientState,
 -- Shared.Hours, StarterGui.HUD (UI contract docs/03 section 8; new objects are listed there).
 
@@ -44,6 +43,12 @@ local others: { [string]: any } = {}
 -- tiles (Passes, Travel, Visit) start just under it (placeRightRail), and Settings moved into the Menu.
 local TILES = {
 	Inventory = { art = "Inventory", label = "Inventory", tile = "Inventory", pos = UDim2.fromOffset(12, 84) },
+	-- Upgrades left the Menu for its own tile under Inventory (Sean, 2026-11-28): players reach for it often. Gold, so it
+	-- doesn't read as a second Menu (orange) right beside it.
+	Upgrades = {
+		art = "Upgrades", label = "Upgrades", pos = UDim2.fromOffset(12, 154),
+		colors = { face = Color3.fromRGB(255, 184, 46), lip = Color3.fromRGB(201, 122, 10) },
+	},
 	Travel = { art = "Travel", label = "Travel", tile = "Travel", pos = UDim2.new(1, -74, 0, 76) },
 	Visit = { art = "Visit", label = "Visit Shops", tile = "Visit", pos = UDim2.new(1, -74, 0, 146) },
 	Sprint = { art = "Sprint", label = "Sprint", tile = "Sprint", pos = UDim2.new(1, -172, 1, -76) },
@@ -59,12 +64,18 @@ local RAIL_STEP = 70 -- tile height + gap (reference px)
 local RAIL_COL = 68 -- tile width + gap (reference px)
 local RAIL_GAP = 22 -- space between the player list and the first row ("a little bit lower")
 -- Menu flyout cells: button name -> grid slot (col, row), label, icon, medallion colour.
+-- Upgrades moved out to a tile under Inventory (2026-11-28); the rest shifted up so the free slot is the last one, (2, 1).
 local CELLS = {
 	AutoRun = { slot = Vector2.new(0, 0), label = "Auto Run", art = "AutoRun", color = Color3.fromRGB(63, 167, 255), toggle = true },
-	Upgrades = { slot = Vector2.new(1, 0), label = "Upgrades", art = "Upgrades", color = Color3.fromRGB(255, 138, 61) },
-	Collection = { slot = Vector2.new(0, 1), label = "Collection", art = "Collection", color = Color3.fromRGB(31, 194, 165) },
+	Collection = { slot = Vector2.new(1, 0), label = "Collection", art = "Collection", color = Color3.fromRGB(31, 194, 165) },
 	-- HUD.TopRight.Settings stays in TopRight (SettingsController hooks it there); it is only drawn as a Menu cell
-	Settings = { slot = Vector2.new(1, 1), label = "Settings", art = "Settings", color = Color3.fromRGB(134, 163, 181) },
+	Settings = { slot = Vector2.new(0, 1), label = "Settings", art = "Settings", color = Color3.fromRGB(134, 163, 181) },
+	-- HUD.LeftButtons.Daily / .Group are made by DailyRewardController / GroupRewardController (Sean, 2026-11-28). Slot (2, 1)
+	-- is free: Edit Mode (turned off) can go there if it comes back.
+	Daily = { slot = Vector2.new(1, 1), label = "Daily", art = "Crate", color = Color3.fromRGB(255, 92, 140) },
+	Group = { slot = Vector2.new(2, 0), label = "Group", art = "Visit", color = Color3.fromRGB(145, 104, 255) },
+	-- HUD.LeftButtons.Titles is made by TitlesController (Sean, 2026-11-29): Restorer titles + milestone boxes
+	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }
@@ -195,13 +206,18 @@ local function placeButton(button: Instance)
 	local tile = TILES[name]
 	if tile then
 		skinned[button] = true
-		local colors = Skin.TILE[tile.tile]
+		local colors = tile.colors or Skin.TILE[tile.tile]
 		HudKit.SkinTile(button, { label = tile.label, art = tile.art, face = colors.face, lip = colors.lip })
 		button.AnchorPoint = Vector2.zero
 		button.Position = tile.pos
 		button.LayoutOrder = 0
 		button.ZIndex = 3
 		button.Visible = if name == "Sprint" then isPhone() else true
+		if name ~= "Sprint" then
+			button.Activated:Connect(function()
+				setMenuOpen(false) -- opening a window from a tile shouldn't leave the Menu flyout open behind it
+			end)
+		end
 		if (name == "Travel" or name == "Visit") and placeRightRail then
 			placeRightRail()
 		end
@@ -306,6 +322,20 @@ local function buildChips(gui: ScreenGui)
 	local inviteFrame: any = invite.Frame
 	inviteFrame.LayoutOrder = 2
 	inviteFrame.Activated:Connect(requestInvite)
+	-- the friend boost (FriendBoostService, Sean 2026-11-29): the server counts my Roblox friends in this server
+	local player = Players.LocalPlayer
+	local function showBoost()
+		local friends = player:GetAttribute("DF_FriendsHere") or 0
+		local percent = player:GetAttribute("DF_FriendBoost") or 0
+		if friends > 0 then
+			invite.SetTexts(if friends == 1 then "1 FRIEND HERE" else `{friends} FRIENDS HERE`, `Boost: +{percent}% sales`)
+		else
+			invite.SetTexts("INVITE A FRIEND", `+{math.floor(Economy.FriendBoostPerFriend * 100 + 0.5)}% sales each`)
+		end
+	end
+	showBoost()
+	player:GetAttributeChangedSignal("DF_FriendBoost"):Connect(showBoost)
+	player:GetAttributeChangedSignal("DF_FriendsHere"):Connect(showBoost)
 
 	task.spawn(function()
 		-- "Day N" = how many game days I have played since I joined (Day 1 on joining, +1 each full day-night cycle). The time shown is the in-game

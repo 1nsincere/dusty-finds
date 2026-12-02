@@ -2,7 +2,7 @@
 -- Purpose: the SERVER rules of restoration (docs/01 B8, docs/03 §5/§7, docs/Restoration_Contract.md): start a session,
 -- check each reported step (session, order, minimum duration, score 0-100), work out quality stars, finish the item.
 -- Owner: Dev 1 (Ace) for these rules (agreed with Dwayne); the minigames and RestorationController are Dev 2 (Dwayne).
--- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas.
+-- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas, EventService (Restoration Contest; optional).
 -- Rejections reach the client through `Notify` (Info text) plus a fresh `RestoreSession` (resync). All of it goes through
 -- one function (`reply`), so switching to a dedicated RestoreResult remote later, if the team approves it, is a one-place change.
 
@@ -24,6 +24,17 @@ local DEBUG = true
 local log = Log.new("RestorationService", DEBUG)
 
 local DataService, InventoryService, CollectionBookService, EconomyService, PlotService = nil, nil, nil, nil, nil
+local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Restoration Contest counts accepted steps. nil in tests.
+
+-- Tells the Restoration Contest about a step that was just accepted and saved. Best effort: never breaks restoring.
+local function reportToEvent(player: Player, score: number, finished: boolean)
+	if EventService then
+		local ok, err = pcall(EventService.RecordRestoreStep, player, score, finished)
+		if not ok then
+			log.warn("event RecordRestoreStep failed:", tostring(err))
+		end
+	end
+end
 
 -- One active session per player (docs/06 U5: one restoration at a time). Held only in memory: progress itself is
 -- saved in the item (stepIndex, stepScores) after every step, so leaving mid-restore loses nothing but the current step.
@@ -206,6 +217,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 		session.scores = scores
 		session.stepIndex += 1
 		session.stepStartedAt = time
+		reportToEvent(player, scores[#scores], false)
 		return true, nil, { finished = false, stepIndex = session.stepIndex }
 	end
 
@@ -250,6 +262,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 	if Validate.isPlayer(player) then
 		Remotes.ItemRestored:FireClient(player, uid, stars, value)
 	end
+	reportToEvent(player, scores[#scores], true)
 	return true, nil, { finished = true, stars = stars, xp = xp, value = value, average = average }
 end
 
@@ -271,6 +284,7 @@ function RestorationService.Init(services)
 	CollectionBookService = services.CollectionBookService
 	EconomyService = services.EconomyService
 	PlotService = services.PlotService
+	EventService = services.EventService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 

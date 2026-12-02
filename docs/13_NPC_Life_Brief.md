@@ -134,3 +134,34 @@ Each package is done when: a Studio test (Play + 2 players) passes, the new `*Ch
 > see Roblox Studio: tell Dwayne exactly what to test and what output to paste back. Do not change the player data template, remotes or shared config
 > schemas without asking Ace first. If something in the brief does not match the code, stop and say so. At the end of each package list what changed,
 > how to test it, what could still be wrong, and which docs to update.
+
+---
+
+## 6. Status: what was built (2026-11-27, Ace + Claude, from the Studio playtests)
+
+> Honest summary. "Tested" means seen in Studio Play with one player (Studio MCP). Nothing here has had the 2-player or phone pass yet.
+> Details and numbers: `docs/STATUS.md` (2026-11-27 entries), `docs/14_Robber_Design.md`, `Shared/Config/{Robber,TownPoints,Townsfolk}.luau`.
+
+| WP | State | What exists |
+|---|---|---|
+| WP1 queue + paths | **Done, tested** | `CustomerNpcService`: a blocked route retries once then `Leave("pathBlocked")` and fades in place (no teleport). Customers claim their shop spot (`claimSpot`): two never stand on the same spot (smallest gap 2.0 studs, was 0.2). Pathfinding with agent params (not authored nodes): it copes with edit-mode shelf moves. Queue spots 2.5 studs apart behind `CounterSpot`. Tests: `CustomerQueueCheck` 15/15; `DevTools "crowd"` sends 6 at once. NOT tested: 2 shops side by side (2 players), a player blocking the door. |
+| WP2 patience | **Done** (before this session) | `Config/CustomerPatience`, stages calm / fidgeting / irritated, `Leave("impatient")`. |
+| WP3 haggling | **Done** (before this session) | Decline can make the customer leave (`HaggleLeaveFactor`). |
+| WP4 reviews | **Skipped on purpose** (Ace) | Not built. |
+| WP5 town walks | **Done, tested** | `Shared/TownGraph`: ONE waypoint graph built from the scanned `Config/Townsfolk` routes (shared corners = junctions) plus a few `Spurs`; walkers wander it (there and back). Stops at 12 named points (`Config/TownPoints`): 6 plaza food carts, 2 park benches and 4 stores. They turn to face the cart, wait, and say a line (bubbles only within 50 studs, off on phones / Reduce effects). Same for every player (deterministic from server time). Plaza routes 17 and 18 no longer walk through the Fishball and Pandesal carts. Walker count 30 (was 36), 8 on phones. No per-frame pathfinding. Test: `TownGraphCheck` 26/26. |
+| WP6 vendors | **Done, tested** | A vendor NPC behind each cart and in each store: calls out every 18 s, says "Heto na po!" when a walker stops, present only during market hours (`Hours.marketOpen`). Cosmetic only, no economy. |
+| WP7 stores | **Done as a light version, partly tested** | SariSari (walk in by the door to the counter), Panaderia (west side), Sulit Mart and Kainan ni Bida (open-fronted malls on the entrance corridor, y 0.8, new walker route 35 with 2 guaranteed walkers via `Reserved`). A shopkeeper inside each, walkers walk IN and stop at the counter. Raycast-checked ground and clearance; seen in Play: SariSari and Panaderia vendors inside, a walker in the SariSari doorway. NOT done: real interiors with browsing customers, a cashier till, the shopkeepers' exact counter spots for Sulit and Kainan (guessed: check by eye), no NPC buys from player shops. |
+| WP8 robber | **Done, tested (one player)** | `RobberService`: every 2nd night, 1-3 "Sneaky Visitors" at different online shops (level >= 3, 2+ items out). They SPRINT straight to the shop (no loitering), the shutter lifts, a weighted item is taken (pedestal 3 : shelf 1), and they run to the nearest canal (speed 20: the owner must sprint). "Shoo!" prompt x3 returns the item. If it escapes the item is Stolen (server memory only, NO data change) until it is reclaimed at the Tanod post for 15% of its quick-sell price (min $5) or after 240 s / 420 s for Epic+. No new remotes. Test chat command `/robber [night|day]`. Tests: `RobberCheck` 29/29. NOT tested: a 2nd player, phones. There is no rating penalty (no clean hook). |
+| WP9 shutter | **Done, tested** | `HoursService.Breach(plot, seconds)` lifts the slab, the shutter stays solid for everyone else, visitors still cannot enter, `HoursCheck` rules unchanged (the robber is in the owner's collision group). |
+
+### Decisions taken (so nobody re-argues them)
+- Stolen item = server-memory set, item stays in the saved inventory: crash or rejoin gives it back, no schema change (Dwayne's idea, `docs/14`).
+- Recovery windows are REAL seconds (the game day is 30 minutes, so "game minutes" would be far too short).
+- Ambient town life is client-side and deterministic (cheap on phones, identical for everyone); the robber and customers are server-side.
+- The walkers' stops use the scanned walking lines only (a point with no scanned line near it gets no stop).
+
+### What is still open
+1. A 2-player and a phone pass for everything above (Definition of Done in CLAUDE.md section 8).
+2. Check by eye: shopkeepers' spots inside Sulit Mart and Kainan ni Bida, the Panaderia counter, and that nobody stands inside a counter.
+3. WP4 reviews (skipped) and real store interiors with browsing customers (WP7 full version).
+4. A rating penalty for robberies, if wanted.

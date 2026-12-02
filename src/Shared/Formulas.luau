@@ -7,6 +7,7 @@
 local Config = script.Parent:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Items = require(Config:WaitForChild("Items"))
+local Rarities = require(Config:WaitForChild("Rarities"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 
@@ -90,14 +91,32 @@ function Formulas.qualityStars(averageScore: number, toolBonus: number?): number
 	return 1
 end
 
--- XP needed to go from `level` to level + 1: round(XpBase x level^XpExponent).
+-- XP needed to go from `level` to level + 1: round(XpBase x level^XpExponent) below Economy.XpLinearFrom; from there each
+-- level costs XpLinearStep more than the one before (2026-11-29: a gentler road to level 50).
 -- Level below 1 or missing counts as 1. At or above MaxLevel nothing is needed or possible: returns math.huge.
 function Formulas.xpToNext(level: number): number
 	local lv = math.max(1, math.floor(cleanNumber(level, 1)))
 	if lv >= Economy.MaxLevel then
 		return math.huge
 	end
+	local from = Economy.XpLinearFrom
+	if from and lv >= from then
+		local last = round(Economy.XpBase * (from - 1) ^ Economy.XpExponent) -- the last curve level (14)
+		return last + (lv - from + 1) * (Economy.XpLinearStep or 0)
+	end
 	return round(Economy.XpBase * lv ^ Economy.XpExponent)
+end
+
+-- XP for selling a restored item (2026-11-29): Economy.SaleXpFraction of the XP restoring it gave (tier 2 counts double),
+-- at least 1. 0 for an unknown item.
+function Formulas.saleXp(itemId: string): number
+	local def = Items[itemId]
+	local rarity = def and Rarities[def.rarity]
+	if rarity == nil then
+		return 0
+	end
+	local restoreXp = rarity.xpPerRestore * (if def.tier == 2 then Economy.Tier2XpMult else 1)
+	return math.max(1, math.floor(restoreXp * (Economy.SaleXpFraction or 0) + 0.5))
 end
 
 -- Shop rating stars (1-5) from rating points (decor + expansions + exhibits).
@@ -125,6 +144,48 @@ function Formulas.inventoryCapacity(storageLevel: number, entitlements: any?): n
 		base += Monetization.BY_PASS.BigStorage.storageSlots
 	end
 	return base
+end
+
+-- One level's value from an upgrade effect list (level 0 or a missing entry = nil). Upgrades config only.
+local function effectAt(upgradeId: string, key: string, level: any): any
+	local def = Upgrades[upgradeId]
+	local values = def and def.effect and def.effect[key]
+	local lvl = math.floor(cleanNumber(level, 0))
+	if type(values) ~= "table" or lvl <= 0 then
+		return nil
+	end
+	return values[math.min(lvl, #values)]
+end
+
+-- Unopened boxes that may wait at the door: Economy.MaxWaitingBoxes, more with the Delivery Van (server + box UI).
+function Formulas.maxWaitingBoxes(vanLevel: number?): number
+	return effectAt("DeliveryVan", "maxWaitingBoxes", vanLevel) or Economy.MaxWaitingBoxes
+end
+
+-- Seconds between free deliveries: Economy.FreeDeliveryIntervalSeconds, sooner with the Delivery Van.
+function Formulas.freeDeliverySeconds(vanLevel: number?): number
+	return effectAt("DeliveryVan", "freeDeliverySeconds", vanLevel) or Economy.FreeDeliveryIntervalSeconds
+end
+
+-- Sale price multiplier from Display Lights (1 = none). Used by the sale and by the till, so both ask the same price.
+function Formulas.displayLightsMult(lightsLevel: number?): number
+	return 1 + (effectAt("DisplayLights", "salePriceBonus", lightsLevel) or 0)
+end
+
+-- How much longer customers wait at the till with the Comfy Waiting Bench (1 = normal).
+function Formulas.patienceMult(benchLevel: number?): number
+	return 1 + (effectAt("WaitingBench", "patienceBonus", benchLevel) or 0)
+end
+
+-- Extra Test-step green width from the Tester Kit (0 = none).
+function Formulas.testGreenBonus(kitLevel: number?): number
+	return effectAt("TesterKit", "testGreenBonus", kitLevel) or 0
+end
+
+-- Most customers inside a shop at once: 3 (5 with the Showroom), +1 with Shop Sign level 3.
+function Formulas.maxCustomers(hasShowroom: boolean, signLevel: number?): number
+	local base = if hasShowroom then Economy.MaxCustomersShowroom else Economy.MaxCustomers
+	return base + (effectAt("ShopSign", "extraCustomers", signLevel) or 0)
 end
 
 -- Chance (0-1) that a customer tips: 5% + 5% x rating stars (docs/02 §5), plus the customer type's own bonus.

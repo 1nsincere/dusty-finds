@@ -7,6 +7,7 @@
 -- Owner: Dev 2 (Dwayne), polish pass by Dev 1 (Ace). Depends on: disposable Model.PolishSurfaces and explicit movement tuning.
 
 local Debris = game:GetService("Debris")
+local RestorationFx = require(script.Parent.RestorationFx)
 local RunService = game:GetService("RunService")
 
 local Rub = {}
@@ -189,6 +190,7 @@ function Rub:Refresh()
 		if s.shine >= 0.999 and not s.done then
 			s.done = true
 			sparkle(part, 18)
+			RestorationFx.ShineBurst(part.Position + Vector3.new(0, part.Size.Y / 2, 0), Vector3.yAxis) -- star ring on the finished surface
 			if s.hint then
 				s.hint:Destroy()
 				s.hint = nil
@@ -242,6 +244,7 @@ function Rub:OnDrag(hit, delta, _dt)
 		-- each reachable surface needs its share of the total rubbing; all of them together make the whole step
 		s.own = math.min(1, s.own + credit / (self.tuning.requiredTravel / self.reachableCount))
 	end
+	RestorationFx.Shine(hit.Position, hit.Normal) -- glints under the pad while you rub
 	local progress = self:Refresh()
 	local milestone = math.floor(progress * 4)
 	if milestone > self.milestone then

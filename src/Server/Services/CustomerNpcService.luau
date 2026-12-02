@@ -20,24 +20,37 @@ local TweenService = game:GetService("TweenService")
 local Log = require(script.Parent.Parent.Lib.Log)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Customers = require(ReplicatedStorage.Shared.Config.Customers)
+local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
+local Haggling = require(ReplicatedStorage.Shared.Config.CustomerHaggling)
+local Patience = require(ReplicatedStorage.Shared.Config.CustomerPatience)
 local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
 
 local CustomerNpcService = {}
 local DEBUG = true
 local log = Log.new("CustomerNpcService", DEBUG)
 
-local CustomerService, PlotService = nil, nil
+local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
 
-local WALK_TIMEOUT = 6 -- seconds per waypoint; after that the NPC is placed there so it can never get stuck
+local WALK_TIMEOUT = 6 -- seconds per waypoint
+local WALK_ATTEMPTS = 2 -- recompute once from the rig's current position
 local BROWSE_PAUSE = 1.5 -- looks around at each browse point
 local SHELF_PAUSE = 2 -- looks at the item it picked
 local QUEUE_GAP = 2.5 -- studs between customers waiting at the counter
+local SIT_FALLBACK = "rbxassetid://2506281703" -- Roblox default R15 sit, used if a model has no Animate.sit
+local SIT_LIFT = 0.45 -- studs: root centre above (seat top + half the root's height) while sitting; what a real Roblox Seat
+-- does for our Kid / Teen / Grandpa rigs (measured in a playtest 2026-11-29: 0.41-0.49)
+local SIT_BACK = 0 -- studs: + = further back into the seat
 local LIFT = Vector3.new(0, 3, 0) -- path markers sit on the floor; a placed model stands above them
 local FADE_TIME = 0.6 -- customers fade in/out on the street instead of popping
 local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle, used if a model has no Animate.idle
 local WALK_FALLBACK = "rbxassetid://913402848" -- Roblox default R15 walk
 local WALK_ANIM_SPEED = 16 -- the walk animation matches a WalkSpeed of 16; slower NPCs step slower so feet do not skate
+
+type HaggleQuote = { regular: number, offered: number, uid: string }
+
+type ReviewContext = { typeId: string, finalCashierMood: string? }
+type ReviewEntry = { visitId: string, typeId: string, reason: string, mood: string, tone: string, text: string }
 
 type Npc = {
 	id: string,
@@ -47,9 +60,20 @@ type Npc = {
 	humanoid: Humanoid,
 	gone: boolean, -- CustomerService removed it (paid, left, timeout...): stop the visit, walk out
 	leaving: boolean, -- the walk out has started (only once)
+	customerFolder: Folder,
+	tillSampleAt: number?,
+	beingServed: boolean?,
+	waitedForService: number?,
+	patienceStage: string?,
+	patienceExpired: boolean?,
 	atCounter: boolean, -- front of the queue and standing at the counter: Checkout prompt is on
 	haggle: number?, -- the discount (fraction) this customer asks for at the till, if it haggles
+	haggleQuote: HaggleQuote?,
 	haggleOpen: boolean?, -- asked, waiting for the owner's Accept / Decline: the Checkout prompt is replaced by those two
+	claim: Vector3?, -- the spot this customer is walking to / standing at in the shop, so nobody else picks the same one (claimSpot)
+	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
+	standY: number?, -- root height when it sat down, to stand back up at
+	sitTrack: AnimationTrack?,
 }
 
 local npcs: { [string]: Npc } = {} -- [customerId] = Npc
@@ -134,9 +158,167 @@ local function queuePoint(plot: Instance, index: number): Vector3?
 	return spot + back * QUEUE_GAP * (index - 1)
 end
 
+-- Two customers must not stand on the same spot (WP1): the shelf spots and browse points are single points, so a second customer
+-- heading for a spot someone else holds is nudged to a free bit of floor beside it. A nudge is only used where nothing solid is at
+-- chest height (not inside a shelf or wall); with no free place nearby the customer just takes the spot anyway.
+local SPOT_GAP = 2.2 -- studs between customers standing in the shop
+local NUDGES = {
+	Vector3.new(SPOT_GAP, 0, 0), Vector3.new(-SPOT_GAP, 0, 0), Vector3.new(0, 0, SPOT_GAP), Vector3.new(0, 0, -SPOT_GAP),
+	Vector3.new(SPOT_GAP, 0, SPOT_GAP), Vector3.new(-SPOT_GAP, 0, -SPOT_GAP), Vector3.new(SPOT_GAP, 0, -SPOT_GAP), Vector3.new(-SPOT_GAP, 0, SPOT_GAP),
+}
+local function spotIsTaken(npc: Npc, candidate: Vector3): boolean
+	for _, other in npcs do
+		if other ~= npc and other.player == npc.player and other.claim then
+			local flat = Vector3.new(other.claim.X - candidate.X, 0, other.claim.Z - candidate.Z)
+			if flat.Magnitude < SPOT_GAP - 0.2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local function spotIsOpenFloor(candidate: Vector3): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if folder then { folder } else {}
+	for _, part in workspace:GetPartBoundsInRadius(candidate + Vector3.new(0, 3.2, 0), 1.3, params) do
+		if part.CanCollide then
+			return false
+		end
+	end
+	return true
+end
+local function claimSpot(npc: Npc, point: Vector3): Vector3
+	local choice = point
+	if spotIsTaken(npc, point) then
+		for _, nudge in NUDGES do
+			local candidate = point + nudge
+			if not spotIsTaken(npc, candidate) and spotIsOpenFloor(candidate) then
+				choice = candidate
+				break
+			end
+		end
+	end
+	npc.claim = choice
+	return choice
+end
+
+-- ===== The till line (Sean, 2026-11-29) =====
+-- Places 1-2 stand straight behind the till (1 pays, 2 is next, so the till is never left empty while someone walks over).
+-- With the Comfy Waiting Bench, places 3 and 4 sit on its seats (PlotService puts WaitingBench.SeatSpot1/2 on it). Everyone
+-- else stands in a line that bends sideways along the counter, towards the door's side: the old straight line ran back
+-- across the walk from the door to the Showroom stairs and blocked customers going upstairs.
+local function benchSeats(plot: Instance): { BasePart }
+	local bench = plot:FindFirstChild("WaitingBench")
+	local seats = {}
+	for i = 1, 2 do
+		local seat = bench and bench:FindFirstChild("SeatSpot" .. i)
+		if seat and seat:IsA("BasePart") then
+			table.insert(seats, seat)
+		end
+	end
+	-- customer 3 takes the seat nearest the line, so the next one to stand up has the shortest walk
+	local second = queuePoint(plot, 2)
+	if second then
+		table.sort(seats, function(a, b)
+			return (a.Position - second).Magnitude < (b.Position - second).Magnitude
+		end)
+	end
+	return seats
+end
+
+-- Where line place `index` is: a floor point to walk to, plus the seat to sit on there (nil = stand).
+local function linePlace(plot: Instance, index: number): (Vector3?, BasePart?)
+	local first, second = queuePoint(plot, 1), queuePoint(plot, 2)
+	if index <= 2 or first == nil or second == nil then
+		return queuePoint(plot, index), nil
+	end
+	local seats = benchSeats(plot)
+	local seat = seats[index - 2]
+	if seat then
+		local front = seat.CFrame * Vector3.new(0, 0, -1.8) -- just in front of the seat, on the floor
+		return Vector3.new(front.X, first.Y, front.Z), seat
+	end
+	local back = second - first
+	local side = Vector3.new(-back.Z, 0, back.X).Unit
+	local door = pathPoint(plot, "Door")
+	if door and (door - second):Dot(side) < 0 then
+		side = -side
+	end
+	local spot = second + side * QUEUE_GAP * (index - 2 - #seats)
+	if spotIsOpenFloor(spot) then
+		return spot, nil
+	end
+	return queuePoint(plot, index), nil -- something stands there (a shelf moved in edit mode): the old straight line
+end
+
+-- Sitting is done by hand (anchor + sit animation), not with a Roblox Seat: a Seat grabs anyone who touches it, so players
+-- walking past would sit down and take the customers' places.
+local function sitDown(npc: Npc, seat: BasePart)
+	local root = npc.model.PrimaryPart
+	if npc.gone or npc.seated or root == nil or npc.model.Parent == nil then
+		return
+	end
+	npc.seated = true
+	npc.standY = root.Position.Y
+	root.Anchored = true
+	npc.model:PivotTo(seat.CFrame * CFrame.new(0, root.Size.Y / 2 + SIT_LIFT, SIT_BACK))
+	if npc.sitTrack == nil then
+		local animator = npc.humanoid:FindFirstChildOfClass("Animator")
+		if animator then
+			local ok, track = pcall(function()
+				-- the model's own Animate.sit if an artist put one there, else Roblox's default R15 sit
+				local animate = npc.model:FindFirstChild("Animate")
+				local holder = animate and animate:FindFirstChild("sit")
+				local animation = holder and holder:FindFirstChildWhichIsA("Animation")
+				if animation == nil then
+					animation = Instance.new("Animation")
+					animation.AnimationId = SIT_FALLBACK
+				end
+				return animator:LoadAnimation(animation)
+			end)
+			if ok then
+				track.Looped = true
+				track.Priority = Enum.AnimationPriority.Action -- over the idle
+				npc.sitTrack = track
+			end
+		end
+	end
+	if npc.sitTrack then
+		npc.sitTrack:Play(0.2)
+	end
+	npc.model:SetAttribute("Seated", true)
+	log.info(npc.id, "sits on the waiting bench")
+end
+
+local function standUp(npc: Npc)
+	if not npc.seated then
+		return
+	end
+	npc.seated = false
+	npc.model:SetAttribute("Seated", nil)
+	if npc.sitTrack then
+		npc.sitTrack:Stop(0.2)
+	end
+	local root = npc.model.PrimaryPart
+	if root then
+		-- step off forward (clear of the bench) at standing height, then let the humanoid walk again
+		local front = root.CFrame * CFrame.new(0, 0, -1.8)
+		local y = npc.standY or front.Position.Y
+		npc.model:PivotTo(CFrame.new(Vector3.new(front.Position.X, y, front.Position.Z)) * front.Rotation)
+		root.Anchored = false
+	end
+end
+
 -- One straight MoveTo with a timeout. Returns reached, cancelled.
 local function moveStep(npc: Npc, target: Vector3, isExit: boolean?): (boolean, boolean)
 	local humanoid = npc.humanoid
+	if npc.gone and not isExit then
+		return false, true
+	end
+	if humanoid.Parent == nil or humanoid.Health <= 0 then
+		return false, false
+	end
 	local finished, success = false, false
 	local connection = humanoid.MoveToFinished:Connect(function(ok)
 		finished, success = true, ok
@@ -154,20 +336,36 @@ local function moveStep(npc: Npc, target: Vector3, isExit: boolean?): (boolean, 
 end
 
 -- Walks around furniture with the Roblox pathfinder (shelves can stand anywhere since edit mode, upstairs too). Returns
--- "reached", "cancelled" or "failed" (no path / blocked): the caller then falls back to the straight walk.
+-- "reached", "cancelled" or "failed" (no path / blocked).
 local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 	local root = npc.model.PrimaryPart
-	if root == nil then
+	if npc.gone and not isExit then
+		return "cancelled"
+	end
+	if root == nil or npc.humanoid.Parent == nil or npc.humanoid.Health <= 0 then
 		return "failed"
 	end
-	local path = PathfindingService:CreatePath({ AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 6 })
+	-- Costs: the delivery corner's invisible PathfindingModifier (PlotService.applyDeliveryArea) is never walked through
+	local path = PathfindingService:CreatePath({
+		AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 6,
+		Costs = { DeliveryArea = math.huge },
+	})
 	local ok = pcall(function()
 		path:ComputeAsync(root.Position, target)
 	end)
+	if npc.gone and not isExit then
+		return "cancelled"
+	end
 	if not ok or path.Status ~= Enum.PathStatus.Success then
 		return "failed"
 	end
 	local waypoints = path:GetWaypoints()
+	if #waypoints < 2 then
+		-- A degenerate path only counts if the rig is already at the marker.
+		local delta = root.Position - target
+		return if Vector2.new(delta.X, delta.Z).Magnitude <= 1 and math.abs(delta.Y - LIFT.Y) <= 2
+			then "reached" else "failed"
+	end
 	for i = 2, #waypoints do
 		local reached, cancelled = moveStep(npc, waypoints[i].Position, isExit)
 		if cancelled then
@@ -180,25 +378,73 @@ local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 	return "reached"
 end
 
--- Walks to a point. Returns false if the visit was cancelled on the way (unless this IS the walk out).
-local function walkTo(npc: Npc, target: Vector3, isExit: boolean?): boolean
-	local humanoid = npc.humanoid
-	if humanoid.Parent == nil or humanoid.Health <= 0 then
-		return false
+-- The Roblox pathfinder often finds no path over the Showroom's long staircase as a whole (stair foot -> upstairs fails) although
+-- every piece works (door -> top step, top step -> upstairs). So when a direct path to the OTHER floor fails, walk it in legs:
+-- to the stair foot, up (or down) the stairs, then on to the target (Sean, 2026-11-28: the upstairs shelves need it).
+local FLOOR_CHANGE = 8 -- studs of height that mean "the other floor"
+local function stairEnds(npc: Npc): (Vector3?, Vector3?)
+	local plot = PlotService.GetPlot(npc.player)
+	local room = plot and plot:FindFirstChild("Expansion_Showroom")
+	local stairs = room and room:FindFirstChild("Stairs", true)
+	if stairs == nil then
+		return nil, nil
 	end
-	local pathResult = followPath(npc, target, isExit)
-	if pathResult == "reached" then
-		return true
-	elseif pathResult == "cancelled" then
-		return false
+	local bottom, top = nil, nil
+	for _, step in stairs:GetChildren() do
+		if step:IsA("BasePart") and string.match(step.Name, "^Step%d+$") then
+			local surface = step.Position + Vector3.new(0, step.Size.Y / 2 + 0.1, 0)
+			if bottom == nil or surface.Y < bottom.Y then
+				bottom = surface
+			end
+			if top == nil or surface.Y > top.Y then
+				top = surface
+			end
+		end
 	end
-	-- no path (or it got stuck): the old straight walk, and as a last resort the customer is placed at the point
-	local reached, cancelled = moveStep(npc, target, isExit)
-	if not reached and not cancelled and npc.model.Parent then
-		npc.model:PivotTo(CFrame.new(target + LIFT))
-		log.info(npc.id, "was placed at a waypoint it couldn't reach")
+	return bottom, top
+end
+
+local function followPathViaStairs(npc: Npc, target: Vector3, isExit: boolean?): string
+	local result = followPath(npc, target, isExit)
+	local root = npc.model.PrimaryPart
+	if result ~= "failed" or root == nil or math.abs(target.Y - root.Position.Y) < FLOOR_CHANGE then
+		return result
 	end
-	return not cancelled
+	local bottom, top = stairEnds(npc)
+	if bottom == nil or top == nil then
+		return result
+	end
+	local goingUp = target.Y > root.Position.Y
+	for _, leg in { if goingUp then bottom else top, if goingUp then top else bottom, target } do
+		local legResult = followPath(npc, leg, isExit)
+		if legResult ~= "reached" then
+			return legResult
+		end
+	end
+	return "reached"
+end
+
+-- A blocked visit leaves through CustomerService and releases its reservation.
+-- A blocked exit ends in place because its customer record is already gone.
+local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath): boolean
+	local route = attemptPath or followPathViaStairs
+	for _ = 1, WALK_ATTEMPTS do
+		if npc.gone and not isExit then
+			return false
+		end
+		local result = route(npc, target, isExit)
+		if (npc.gone and not isExit) or result == "cancelled" then
+			return false
+		end
+		if result == "reached" then
+			return true
+		end
+	end
+	log.info(npc.id, "route blocked after", WALK_ATTEMPTS, "attempts", if isExit then "(exit)" else "(visit)")
+	if not isExit then
+		CustomerService.Leave(npc.player, npc.id, "pathBlocked")
+	end
+	return false
 end
 
 local function waitWhileHere(npc: Npc, seconds: number): boolean
@@ -214,34 +460,81 @@ end
 
 -- ===== Checkout prompt (one per plot, on the counter) =====
 
+local function joinQueue(npc: Npc)
+	queues[npc.player] = queues[npc.player] or {}
+	table.insert(queues[npc.player], npc.id)
+end
+
+local function queueIndex(npc: Npc): number?
+	return table.find(queues[npc.player] or {}, npc.id)
+end
+
 local function frontNpc(player: Player): Npc?
 	local queue = queues[player]
 	local id = queue and queue[1]
 	return id and npcs[id] or nil
 end
 
+local resolveHaggle: (Player, Npc, HaggleQuote, boolean, Random?) -> boolean
+
+local function quoteHaggle(npc: Npc): HaggleQuote?
+	local record = CustomerService.GetCustomers(npc.player)[npc.id]
+	local item = record and record.uid and InventoryService and InventoryService.Get(npc.player, record.uid)
+	if not item or type(item.stars) ~= "number" or not npc.haggle then
+		return nil
+	end
+	local regular = InventoryService.SalePrice(npc.player, item, record.wishMatched)
+	if regular <= 0 then
+		return nil
+	end
+	return { regular = regular, offered = math.max(1, math.floor(regular * (1 - npc.haggle) + 0.5)), uid = record.uid }
+end
+
+local function clearHaggle(npc: Npc)
+	if npc.haggleOpen or npc.haggleQuote then
+		npc.haggleOpen = false
+		npc.haggleQuote = nil
+		npc.model:SetAttribute("HaggleQuote", nil)
+	end
+end
+
 local function refreshPrompt(player: Player)
 	local plot = PlotService.GetPlot(player)
 	local counter = plot and plot:FindFirstChild("Counter")
 	local prompt = counter and counter:FindFirstChild("CheckoutPrompt")
-	if not (prompt and prompt:IsA("ProximityPrompt")) then
+	if not (counter and prompt and prompt:IsA("ProximityPrompt")) then
 		return
 	end
 	local front = frontNpc(player)
 	local ready = front ~= nil and front.atCounter and not front.gone
-	local haggling = ready and front.haggleOpen == true
-	prompt.Enabled = ready and not haggling
+	local quote = if ready and front and front.haggleOpen then front.haggleQuote else nil
+	prompt.Enabled = ready and not quote
 	prompt.ActionText = "Checkout"
 	prompt.ObjectText = if front then front.typeId else ""
-	-- a haggler asks first: Accept / Decline instead of Checkout until the owner answers
-	for _, name in { "HaggleYes", "HaggleNo" } do
-		local answer = counter and counter:FindFirstChild(name)
-		if answer and answer:IsA("ProximityPrompt") then
-			answer.Enabled = haggling
-			answer.ObjectText = if front then front.typeId else ""
-			if name == "HaggleYes" and front and front.haggle then
-				answer.ActionText = string.format("Accept -%d%%", math.floor(front.haggle * 100 + 0.5))
-			end
+	for _, spec in {
+		{ "HaggleYes", "Accept", Enum.KeyCode.F, Enum.KeyCode.ButtonX, -80, true },
+		{ "HaggleNo", "Decline", Enum.KeyCode.G, Enum.KeyCode.ButtonY, 80, false },
+	} do
+		local previous = counter:FindFirstChild(spec[1])
+		if previous then
+			previous:Destroy()
+		end
+		if front and quote then
+			-- Bind each native prompt to the offer it showed. A queued old input cannot answer a successor.
+			local answer = prompt:Clone()
+			answer.Name = spec[1]
+			answer.ActionText = if spec[6] then string.format("Accept $%d", quote.offered) else "Decline"
+			answer.KeyboardKeyCode = spec[3]
+			answer.GamepadKeyCode = spec[4]
+			answer.UIOffset = Vector2.new(spec[5], 0)
+			answer.Enabled = true
+			answer:SetAttribute("OwnerUserId", player.UserId)
+			answer.Triggered:Connect(function(tapper: Player)
+				if plot:GetAttribute("OwnerUserId") == tapper.UserId then
+					resolveHaggle(tapper, front, quote, spec[6], nil)
+				end
+			end)
+			answer.Parent = counter
 		end
 	end
 end
@@ -255,6 +548,19 @@ local function removeFromQueue(npc: Npc)
 		table.remove(queue, index)
 	end
 	npc.atCounter = false
+end
+
+local function openTill(npc: Npc)
+	if not CashierService.IsOpenFor(npc.player, npc.id) then
+		CashierService.Open(npc.player, npc.id, function(openedAt: number)
+			if not CustomerNpcService._tickTill(npc, openedAt) then
+				return false
+			end
+			-- _tickTill settled waiting exactly to the cashier's opening timestamp.
+			npc.beingServed = true
+			return true
+		end)
+	end
 end
 
 local function hookCheckoutPrompt(plot: Instance)
@@ -287,15 +593,19 @@ local function hookCheckoutPrompt(plot: Instance)
 			return
 		end
 		local front = frontNpc(tapper)
-		if front == nil or not front.atCounter or front.gone then
+		if front == nil or not front.atCounter or front.gone or front.haggleOpen then
+			return
+		end
+		if not CustomerNpcService._tickTill(front, os.clock()) then
 			return
 		end
 		-- Cashier (Ace): open the till; the sale happens when the owner gives the right change (CashierService).
 		-- Without the CashierService the old instant checkout still works.
 		if CashierService then
-			if not CashierService.IsOpenFor(tapper, front.id) then
-				CashierService.Open(tapper, front.id)
-			end
+			openTill(front)
+			return
+		end
+		if not CustomerNpcService._tickTill(front, os.clock()) then
 			return
 		end
 		front.atCounter = false
@@ -325,24 +635,34 @@ local function fade(model: Model, visible: boolean)
 	end
 end
 
-local function walkOut(npc: Npc)
+local function walkOut(npc: Npc, fadeInPlace: boolean?)
 	if npc.leaving then
 		return
 	end
 	npc.leaving = true
+	standUp(npc) -- a customer giving up on the bench gets up first
+	npc.claim = nil -- the spot is free for the next customer
 	removeFromQueue(npc)
 	refreshPrompt(npc.player)
 	local plot = PlotService.GetPlot(npc.player)
 	local exit = plot and pathPoint(plot, "Exit")
-	if exit and npc.model.Parent then
-		walkTo(npc, exit, true)
+	if not fadeInPlace and exit and npc.model.Parent then
+		fadeInPlace = not walkTo(npc, exit, true)
 	end
-	-- back out to the street the way they came, then fade away
+	-- An unreachable leg ends the walk instead of skipping to a later marker.
 	local approach = plot and pathPoint(plot, "Approach")
 	local street = plot and pathPoint(plot, "StreetEntry")
-	if approach and street and npc.model.Parent then
-		walkTo(npc, approach, true)
-		walkTo(npc, street, true)
+	if not fadeInPlace and approach and street and npc.model.Parent then
+		if walkTo(npc, approach, true) then
+			walkTo(npc, street, true)
+		end
+		fadeInPlace = true
+	end
+	if fadeInPlace and npc.model.Parent then
+		local root = npc.model.PrimaryPart
+		if root and npc.humanoid.Parent then
+			npc.humanoid:MoveTo(root.Position)
+		end
 		fade(npc.model, false)
 		task.wait(FADE_TIME)
 	end
@@ -384,32 +704,52 @@ local function randomIn(range: { number }): number
 	return Random.new():NextNumber(range[1], range[2])
 end
 
--- The owner answered a haggle. Accept: the sale is at the lower price (till and payment both use it). Decline: the customer may
--- leave without buying (chance = discount x HaggleLeaveFactor), otherwise it pays full price but never tips.
-function resolveHaggle(owner: Player, accept: boolean)
-	local front = frontNpc(owner)
-	if not (front and front.atCounter and not front.gone and front.haggleOpen) then
+local function declineChance(typeId: string, discount: number): number
+	return math.clamp(discount * (Haggling.DeclineFactorByType[typeId] or Haggling.DefaultDeclineFactor), 0, 1)
+end
+
+local function publishHaggle(npc: Npc, quote: HaggleQuote?)
+	if not quote then
+		clearHaggle(npc)
 		return
 	end
-	front.haggleOpen = false
+	npc.haggleQuote = quote
+	npc.model:SetAttribute("HaggleQuote", string.format("Regular $%d · Offer $%d", quote.regular, quote.offered))
+end
+
+function resolveHaggle(owner: Player, front: Npc, quote: HaggleQuote, accept: boolean, rng: Random?): boolean
+	if frontNpc(owner) ~= front or not front.atCounter or not front.haggleOpen or front.haggleQuote ~= quote then
+		return false
+	end
+	if not CustomerNpcService._tickTill(front, os.clock()) then
+		return false
+	end
+	local current = quoteHaggle(front)
+	if not current or current.uid ~= quote.uid or current.regular ~= quote.regular or current.offered ~= quote.offered then
+		publishHaggle(front, current)
+		refreshPrompt(owner)
+		return false
+	end
+	clearHaggle(front)
 	local ask = front.haggle or 0
 	if accept then
 		CustomerService.SetPriceMult(owner, front.id, 1 - ask)
 		say(front, Lines.deal, 2.5)
 		log.info(front.id, "haggle accepted:", ask)
-	elseif Random.new():NextNumber() < ask * Economy.HaggleLeaveFactor then
+	elseif (rng or Random.new()):NextNumber() < declineChance(front.typeId, ask) then
 		say(front, Lines.refused, 2.5)
 		front.atCounter = false
 		refreshPrompt(owner)
 		log.info(front.id, "haggle declined: the customer left")
 		CustomerService.Leave(owner, front.id, "haggled")
-		return
+		return true
 	else
 		CustomerService.SetNoTip(owner, front.id)
 		say(front, Lines.grumble, 2.5)
 		log.info(front.id, "haggle declined: the customer pays full price")
 	end
 	refreshPrompt(owner)
+	return true
 end
 
 -- Browse the shelves, choose an item and decide (buy / think / pass). Returns true when the customer wants to pay.
@@ -423,7 +763,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	local browseMult = personality.browseMult or 1
 	-- a window shopper looks at more shelves for longer, a kid rushes through
 	for _ = 1, math.min(#points, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2)) do
-		if not walkTo(npc, points[rng:NextInteger(1, #points)]) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
+		if not walkTo(npc, claimSpot(npc, points[rng:NextInteger(1, #points)])) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
 			return false
 		end
 	end
@@ -434,7 +774,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	end
 	npc.model:SetAttribute("ItemId", choice.itemId)
 	local stand = standPointForSlot(plot, choice.slot)
-	if stand and not walkTo(npc, stand) then
+	if stand and not walkTo(npc, claimSpot(npc, stand)) then
 		return false
 	end
 	-- look at the item (turn to the shelf slot), say something, take a moment: never an instant sale
@@ -466,7 +806,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 		npc.model:SetAttribute("ItemId", nil)
 		CustomerService.Reconsider(npc.player, npc.id)
 		local wander = points[rng:NextInteger(1, math.max(1, #points))]
-		if wander and not walkTo(npc, wander) then
+		if wander and not walkTo(npc, claimSpot(npc, wander)) then
 			return false
 		end
 		if not waitWhileHere(npc, randomIn(Economy.ThinkAwaySeconds)) then
@@ -487,6 +827,60 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	return false
 end
 
+-- One cumulative budget per visit. Call only for completed waiting intervals.
+function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: boolean): boolean
+	if npc.gone or npc.patienceExpired or not CustomerService.GetCustomers(npc.player)[npc.id] then
+		return false
+	end
+	if npc.model.Parent ~= npc.customerFolder then
+		npc.patienceExpired = true
+		npc.atCounter = false
+		refreshPrompt(npc.player)
+		clearHaggle(npc)
+		CustomerService.Leave(npc.player, npc.id, "rigMissing")
+		return false
+	end
+	-- the Comfy Waiting Bench upgrade stretches every customer's patience (CustomerService.PatienceMult)
+	local limit = (Patience.Seconds[npc.typeId] or Patience.DefaultSeconds) * CustomerService.PatienceMult(npc.player)
+	local elapsed = (npc.waitedForService or 0) + (if waiting then seconds else 0)
+	npc.waitedForService = elapsed
+	if elapsed >= limit then
+		npc.patienceExpired = true
+		npc.atCounter = false
+		npc.model:SetAttribute("AtCounter", nil)
+		npc.model:SetAttribute("PatienceStage", nil)
+		refreshPrompt(npc.player)
+		log.info(npc.id, "gave up waiting for service")
+		clearHaggle(npc)
+		CustomerService.Leave(npc.player, npc.id, "impatient")
+		return false
+	end
+	local stage = if elapsed >= limit * Patience.IrritatedAt then "Irritated"
+		elseif elapsed >= limit * Patience.FidgetingAt then "Fidgeting" else "Calm"
+	if npc.patienceStage ~= stage then
+		npc.patienceStage = stage
+		npc.model:SetAttribute("PatienceStage", stage)
+	end
+	return true
+end
+
+-- Charge the old state up to the transition, even when a till opens and closes between polls.
+local function settleTill(npc: Npc, now: number)
+	local previous = npc.tillSampleAt
+	if previous and not npc.beingServed then
+		npc.waitedForService = (npc.waitedForService or 0) + (now - previous)
+	end
+	npc.tillSampleAt = now
+end
+
+function CustomerNpcService._tickTill(npc: Npc, now: number): boolean
+	if npc.gone or npc.patienceExpired then
+		return false
+	end
+	settleTill(npc, now)
+	return CustomerNpcService._updatePatience(npc, 0, false)
+end
+
 local function runVisit(npc: Npc, plot: Instance)
 	-- Walk in from the street (only if this plot has the street markers).
 	local approach = pathPoint(plot, "Approach")
@@ -502,25 +896,39 @@ local function runVisit(npc: Npc, plot: Instance)
 	end
 
 	-- Queue at the counter, moving up as the people in front are served.
-	queues[npc.player] = queues[npc.player] or {}
-	table.insert(queues[npc.player], npc.id)
-	local walkedToIndex = nil
+	joinQueue(npc)
+	npc.claim = nil -- off the shelf spot: the queue has its own spacing
+	local walkedTo = nil -- the line place this customer last walked to (index + seat), so it only moves when that changes
 	while not npc.gone do
-		local index = table.find(queues[npc.player] or {}, npc.id)
+		local index = queueIndex(npc)
 		if index == nil then
+			standUp(npc)
 			return
 		end
-		if index ~= walkedToIndex then
-			local spot = queuePoint(plot, index)
-			if spot and not walkTo(npc, spot) then
+		local spot, seat = linePlace(plot, index)
+		local key = string.format("%d:%s", index, if seat then seat:GetFullName() else "stand")
+		if key ~= walkedTo then
+			standUp(npc) -- the line moved up (or the bench went): get up before walking
+			if not spot then
+				CustomerService.Leave(npc.player, npc.id, "pathBlocked")
 				return
 			end
-			walkedToIndex = index
+			if not walkTo(npc, spot) then
+				return
+			end
+			if seat then
+				sitDown(npc, seat)
+			end
+			walkedTo = key
+			log.info(npc.id, "reached queue position", index, if seat then "(sitting)" else "")
 		end
 		if index == 1 then
 			break
 		end
-		task.wait(0.25)
+		local waited = task.wait(Patience.PollSeconds)
+		if not CustomerNpcService._updatePatience(npc, waited, true) then
+			return
+		end
 	end
 	if npc.gone then
 		return
@@ -534,9 +942,15 @@ local function runVisit(npc: Npc, plot: Instance)
 	if counter and counter:IsA("BasePart") then
 		faceToward(npc, counter.Position)
 	end
+	if npc.haggleOpen then
+		publishHaggle(npc, quoteHaggle(npc))
+	end
 	refreshPrompt(npc.player)
 	local waited, nextHello = 0, randomIn(Economy.QueueHelloSeconds)
-	local patience = (Economy.QueuePatienceSeconds or 90) * ((Customers[npc.typeId] or {}).patienceMult or 1)
+	if not CustomerNpcService._updatePatience(npc, 0, true) then
+		return
+	end
+	npc.tillSampleAt = os.clock()
 	local nextAsk = 0.5 -- a haggler asks right away, then repeats until answered
 	local function ask()
 		local pct = math.floor((npc.haggle or 0) * 100 + 0.5)
@@ -544,18 +958,15 @@ local function runVisit(npc: Npc, plot: Instance)
 		say(npc, { string.format(template, pct) }, 4)
 	end
 	while not npc.gone do
-		if CashierService ~= nil and CashierService.IsOpenFor(npc.player, npc.id) then
-			waited = 0 -- the owner is on it
+		local serving = CashierService ~= nil and CashierService.IsOpenFor(npc.player, npc.id)
+		if not CustomerNpcService._tickTill(npc, os.clock()) then
+			return
+		end
+		if serving then
+			waited = 0 -- preserve the existing greeting cadence when the owner opens the till
 		else
 			waited += 0.25
-			if waited >= patience then
-				say(npc, Lines.gone, 2.5)
-				npc.atCounter = false
-				refreshPrompt(npc.player)
-				log.info(npc.id, "gave up waiting at the till")
-				CustomerService.Leave(npc.player, npc.id, "impatient")
-				return
-			elseif npc.haggleOpen then
+			if npc.haggleOpen then
 				if waited >= nextAsk then
 					ask()
 					nextAsk = waited + randomIn(Economy.HaggleRepeatSeconds)
@@ -565,7 +976,7 @@ local function runVisit(npc: Npc, plot: Instance)
 				nextHello = waited + randomIn(Economy.QueueHelloSeconds)
 			end
 		end
-		task.wait(0.25)
+		task.wait(Patience.PollSeconds)
 	end
 end
 
@@ -658,6 +1069,7 @@ local function onSpawn(player: Player, customer)
 		player = player,
 		typeId = customer.typeId,
 		model = model,
+		customerFolder = folder,
 		humanoid = humanoid,
 		gone = false,
 		leaving = false,
@@ -669,35 +1081,123 @@ local function onSpawn(player: Player, customer)
 end
 
 -- CustomerService calls this (own thread) whenever a customer is gone, with the reason (see its header).
-local function onRemoved(_player: Player, customerId: string, reason: string)
-	local npc = npcs[customerId]
-	if npc == nil then
+local reviewHistory: { [number]: { ReviewEntry } } = {}
+local reviewRandom = Random.new()
+
+local function clearReviews(player: Player)
+	if type(player.UserId) == "number" then
+		reviewHistory[player.UserId] = nil
+	end
+end
+
+-- Server-only accessor for an approved diagnostic caller. Return detached entries.
+function CustomerNpcService.GetRecentReviews(ownerUserId: number): { ReviewEntry }
+	local result = {}
+	for _, entry in reviewHistory[ownerUserId] or {} do
+		table.insert(result, table.clone(entry))
+	end
+	return result
+end
+
+local function recordReview(player: Player, customerId: string, reason: string, npc: Npc?, context: ReviewContext?, now: number, random: Random?)
+	local ownerUserId = player.UserId
+	if type(ownerUserId) ~= "number" or (typeof(player) == "Instance" and player.Parent ~= Players) then
+		return
+	end
+	local typeId = if npc then npc.typeId elseif context then context.typeId else nil
+	local outcome = Reviews.Outcomes[reason]
+	if not typeId or not outcome then
+		return
+	end
+	local mood = if npc then npc.patienceStage or outcome.defaultMood else outcome.defaultMood
+	local tone = outcome.tone
+	if reason == "paid" then
+		-- The existing callback lacks a terminal context. A live Mood attribute can be stale.
+		local finalMood = context and context.typeId == typeId and context.finalCashierMood
+		local paidTone = finalMood and Reviews.PaidTones[finalMood]
+		if not (finalMood and paidTone) then
+			return
+		end
+		mood, tone = finalMood, paidTone
+	end
+	local typePools = Reviews.ByType[typeId]
+	local typeOutcome = typePools and typePools[reason]
+	local pool = (typeOutcome and (typeOutcome[mood] or typeOutcome.default))
+		or (outcome.moods and outcome.moods[mood]) or outcome.default
+	local line = pool[(random or reviewRandom):NextInteger(1, #pool)]
+	local history = reviewHistory[ownerUserId]
+	if not history then
+		history = {}
+		reviewHistory[ownerUserId] = history
+	end
+	for _, prior in history do
+		if prior.visitId == customerId then
+			return
+		end
+	end
+	table.insert(history, { visitId = customerId, typeId = typeId, reason = reason, mood = mood, tone = tone, text = line })
+	if #history > Reviews.HistoryLimit then
+		table.remove(history, 1)
+	end
+	if npc and npc.model.Parent and npc.model.Parent == npc.customerFolder then
+		npc.model:SetAttribute("ReviewExpiresAt", now + Reviews.DisplaySeconds)
+		npc.model:SetAttribute("ReviewText", line)
+	end
+end
+
+local function removeNpc(npc: Npc, reason: string, context: ReviewContext?, now: number?)
+	if npc.gone then
 		return
 	end
 	npc.gone = true
-	log.info(customerId, "removed:", reason)
-	if reason == "playerLeft" or reason == "spawnFailed" then
+	recordReview(npc.player, npc.id, reason, npc, context, now or workspace:GetServerTimeNow(), nil)
+	clearHaggle(npc)
+	if CashierService then
+		CashierService.Close(npc.player, true, npc.id)
+	end
+	npc.model:SetAttribute("PatienceStage", nil)
+	npc.model:SetAttribute("AtCounter", nil)
+	log.info(npc.id, "removed:", reason)
+	if reason == "playerLeft" or reason == "spawnFailed" or reason == "rigMissing" then
 		removeFromQueue(npc)
-		npcs[customerId] = nil
+		refreshPrompt(npc.player)
+		npcs[npc.id] = nil
 		if npc.model.Parent then
 			npc.model:Destroy()
 		end
 		return
 	end
-	walkOut(npc)
+	walkOut(npc, reason == "pathBlocked")
+end
+
+local function onRemoved(player: Player, customerId: string, reason: string, context: ReviewContext?)
+	local npc = npcs[customerId]
+	if npc then
+		removeNpc(npc, reason, context)
+	elseif context then
+		recordReview(player, customerId, reason, nil, context, workspace:GetServerTimeNow(), nil)
+	end
 end
 
 -- ===== Cash register bubbles (called by CashierService) =====
 -- Attributes on the NPC model, shown by CustomerUIController for everyone: CashierPaid = what the customer handed over
 -- while the till is open (nil = closed), Mood = "Delighted" | "Happy" | "Upset" | "Angry" (kept while they walk out).
-function CustomerNpcService.SetCashierState(customerId: string, paid: number?, mood: string?)
-	local npc = npcs[customerId]
-	if npc == nil or npc.model.Parent == nil then
-		return
+local function setCashierState(npc: Npc, paid: number?, mood: string?, now: number)
+	local serving = paid ~= nil
+	if npc.tillSampleAt and not npc.gone and not npc.patienceExpired and serving ~= (npc.beingServed == true) then
+		settleTill(npc, now)
+		npc.beingServed = serving
 	end
 	npc.model:SetAttribute("CashierPaid", paid)
 	if mood ~= nil then
 		npc.model:SetAttribute("Mood", mood)
+	end
+end
+
+function CustomerNpcService.SetCashierState(customerId: string, paid: number?, mood: string?)
+	local npc = npcs[customerId]
+	if npc and npc.model.Parent == npc.customerFolder then
+		setCashierState(npc, paid, mood, os.clock())
 	end
 end
 
@@ -707,6 +1207,7 @@ function CustomerNpcService.Init(services)
 	CustomerService = services.CustomerService
 	PlotService = services.PlotService
 	CashierService = services.CashierService
+	InventoryService = services.InventoryService
 	log.info("Init")
 end
 
@@ -725,11 +1226,31 @@ function CustomerNpcService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
+		clearReviews(player)
 	end)
 
 	CustomerService.SetSpawnHandler(onSpawn)
 	CustomerService.SetRemovedHandler(onRemoved)
 	log.info("Start: customers can walk in")
 end
+
+-- The in-memory check supplies path outcomes without starting live NPCs.
+CustomerNpcService._walkTo = walkTo
+CustomerNpcService._claimSpot = claimSpot
+CustomerNpcService._npcs = npcs -- the in-memory check adds fake customers to test claimSpot
+CustomerNpcService._queuePoint = queuePoint
+CustomerNpcService._linePlace = linePlace
+CustomerNpcService._joinQueue = joinQueue
+CustomerNpcService._queueIndex = queueIndex
+CustomerNpcService._removeNpc = removeNpc
+CustomerNpcService._setCashierState = setCashierState
+CustomerNpcService._openTill = openTill
+CustomerNpcService._clearReviews = clearReviews
+CustomerNpcService._recordReview = recordReview
+CustomerNpcService._quoteHaggle = quoteHaggle
+CustomerNpcService._publishHaggle = publishHaggle
+CustomerNpcService._resolveHaggle = resolveHaggle
+CustomerNpcService._declineChance = declineChance
+CustomerNpcService._startAnimations = startAnimations -- RobberService gives its NPC the same walk / idle animations
 
 return CustomerNpcService

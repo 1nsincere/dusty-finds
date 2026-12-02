@@ -237,6 +237,54 @@ COMMANDS.maxupgrades = { usage = "/maxupgrades <who>", run = function(admin, a)
 	tell(admin, string.format("Max upgrades for %d player(s)", n))
 end }
 
+-- WP8 testing: /robber [who] [night|day]  (who = me | a name | all; sends a test robber to THEIR shop, stocks their shelves if empty)
+-- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
+-- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
+COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)
+	local who, mode = a[1], string.lower(a[2] or "")
+	if who and (string.lower(who) == "night" or string.lower(who) == "day") then
+		who, mode = "me", string.lower(who) -- "/robber night" = for me, at night
+	end
+	if mode == "day" then
+		workspace:SetAttribute("PHHourOverride", nil)
+		return tell(admin, "Clock back to normal.")
+	end
+	if mode == "night" then
+		workspace:SetAttribute("PHHourOverride", 20)
+		tell(admin, "It's 8 PM now: shops are closed. Type /robber day to undo.")
+	end
+	local sent = 0
+	local n = each(admin, who, function(p)
+		local out = 0
+		for _, item in S.DataService.GetValue(p, "inventory") or {} do
+			if item.state == "Displayed" or item.state == "Exhibited" then
+				out += 1
+			end
+		end
+		if out < 2 then
+			local ids = { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" }
+			for i, itemId in ids do
+				local uid = S.InventoryService.Add(p, itemId, { state = "Restored" })
+				if uid then
+					S.InventoryService.Update(p, uid, { stars = 3 })
+					if i <= 3 then S.DisplayService.PlaceDisplay(p, uid, i) else S.DisplayService.PlaceExhibit(p, uid, 1) end
+				end
+			end
+			tell(p, "Put 4 items on your shelves for the robber to find.")
+		end
+		local visit, reason = S.RobberService.DebugSpawn(p)
+		if visit == nil then
+			tell(admin, p.Name .. ": no robber (" .. tostring(reason) .. ")")
+			return false
+		end
+		sent += 1
+		return true
+	end)
+	if n > 0 then
+		tell(admin, string.format("Sent %d robber(s). They head for the shop at once: run to the shop, take out the Broom and bonk them 3 times!", sent))
+	end
+end }
+
 COMMANDS["goto"] = { usage = "/goto <who>  (you go to them)", run = function(admin, a)
 	local target = targets(admin, a[1])[1]
 	local root = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
@@ -422,7 +470,48 @@ COMMANDS.unpass = { usage = "/unpass <who> <passId>  (takes the pass flag back; 
 	tell(admin, string.format("Took the %s pass from %d player(s)", id, n))
 end }
 
-COMMANDS.skins = { usage = "/skins  (list skin ids)", run = function(admin)
+-- Sean 2026-11-29: give AND put on a whole shop theme in one go: its 4 paints (walls, floor, trim, accent) and, for a pass theme,
+-- the pass with its matching shelf / pedestal / counter skins. Name = a Config/Themes id or part of it ("arcade", "RetroArcade").
+COMMANDS.theme = { usage = "/theme <who> <theme>  (gives + uses a whole shop look, e.g. /theme me arcade; ids in Config/Themes)", run = function(admin, a)
+	local Themes = require(Config:WaitForChild("Themes"))
+	local Monetization = require(Config:WaitForChild("Monetization"))
+	local word = string.lower(a[2] or "")
+	local theme = nil
+	for _, t in Themes.LIST or Themes do
+		if type(t) == "table" and type(t.id) == "string" and word ~= "" then
+			local id, name = string.lower(t.id), string.lower(t.name or "")
+			if id == word or string.find(id, word, 1, true) or string.find(name, word, 1, true) then
+				theme = t
+				break
+			end
+		end
+	end
+	if theme == nil then return tell(admin, COMMANDS.theme.usage) end
+	local pass = theme.pass and Monetization.BY_PASS[theme.pass]
+	local n = each(admin, a[1], function(p)
+		if pass then
+			if not S.MonetizationService.Grant(p, pass.id, true) then -- the pass: its paints + skins become owned
+				return false
+			end
+		end
+		for _, slot in Themes.SLOTS do
+			local paintId = theme.looks and theme.looks[slot]
+			if type(paintId) == "string" and paintId ~= "" and not S.PaintService.Grant(p, paintId, false) then
+				return false
+			end
+		end
+		if not S.PaintService.ApplyTheme(p, theme.id) then
+			return false
+		end
+		for _, skinId in (pass and pass.grants and pass.grants.skins) or {} do
+			S.SkinService.Grant(p, skinId, true) -- and use it
+		end
+		return true
+	end)
+	tell(admin, string.format("Put the %s theme on %d player(s)' shop", theme.name or theme.id, n))
+end }
+
+COMMANDS.skins ={ usage = "/skins  (list skin ids)", run = function(admin)
 	local Skins = require(Config:WaitForChild("Skins"))
 	local byRarity = {}
 	for _, skin in Skins.LIST do

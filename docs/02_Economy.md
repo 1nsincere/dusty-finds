@@ -61,6 +61,22 @@ Updated 2026-11-25 (Sean, three new crates; values = average sale value at 2★,
 | **Antique Dealer Crate** *(new)* | $800 | Lv 10 | 6 | 2 | 35 / 30 / 20 / 11 / 4 | Relic 0.5%, Mythic 0.15%, Secret 0.04%, Capsule 4% | ~$2,590 | 3.2× |
 | **Estate Sale Crate** *(new)* | $11,000 | Lv 13 | 6 | 2 | 20 / 25 / 27 / 18 / 10 | Relic 1.5%, Mythic 0.4%, Secret 0.1%, Capsule 6% | ~$4,660 | **0.42×** (Sean 2026-11-25: premium chase crate) |
 
+**Late-game crates (Sean, Ace OK 2026-11-29): shown as "Coming soon", not sold yet** (`comingSoon = true` in Config/Crates;
+ShipmentService refuses them). They wait for Dev 2's tier 3 items (then: `tier = 3`, `comingSoon = false`, re-check values).
+Until then each one stands out by a special pull. Designs: `assets/crate-designs/crate models.png`; 3D boxes: `tools/blender/crates.py`.
+Values below are at today's tier 2 items, a first guess for Ace to tune:
+
+| Crate | Price | Unlock | Items | C / U / R / E / L odds | Special pulls (per item) | Expected value | Value ÷ price |
+|---|---|---|---|---|---|---|---|
+| Royal Auction Crate | $15,000 | Lv 18 | 6 | 15 / 22 / 30 / 21 / 12 | **Relic 3%**, Mythic 0.4%, Secret 0.1%, Capsule 7% | ~$5,800 | 0.38× |
+| Clockwork Collector Crate | $25,000 | Lv 24 | 7 | 10 / 20 / 32 / 24 / 14 | Relic 2%, Mythic 0.5%, Secret 0.12%, **Capsule 15%** | ~$7,200 | 0.29× |
+| Porcelain & Silk Vault | $40,000 | Lv 30 | 7 | 5 / 18 / 33 / 27 / 17 | Relic 2.5%, **Mythic 1.2%**, Secret 0.15%, Capsule 8% | ~$8,700 | 0.22× |
+| Grand Museum Reliquary | $65,000 | Lv 38 | 8 | 0 / 12 / 35 / 32 / 21 | **Relic 4%, Mythic 1.5%**, Secret 0.2%, Capsule 10% | ~$12,500 | 0.19× |
+| Sovereign Legacy Chest | $100,000 | Lv 45 | 8 | 0 / 0 / 35 / 38 / 27 | Relic 4%, Mythic 2%, **Secret 0.6%**, Capsule 12% | ~$15,900 | 0.16× |
+
+Note for Ace: with only tier 2 items the value ÷ price drops fast (they are late-game money sinks with a jackpot chance).
+With tier 3 items the values go up; re-tune prices then. Tier 2 has only 1 Epic and 1 Legendary item, which is why these wait.
+
 **Odds ladder rule (Sean, 2026-11-25):** a pricier crate is never worse than a cheaper one on Rare, Epic or Legendary
 (players compare the percentages on the Supply board). Yard Sale was 45/30/16/7/2 and beat Flea Market (55/27/12/5/1) on
 all three, so Yard Sale went to 54/28/12/4/2 and Flea Market to 53/28/12/5/2. Check this rule when adding a crate.
@@ -132,6 +148,12 @@ price = baseValue × qualityMult × variantMult × wishMult + tip
 Customer spawn interval: **30 s × 0.9^(Shop Sign level)**, then by rating: 1★ ×1.0 · 2★ ×0.9 · 3★ ×0.8 · 4★ ×0.7 · 5★ ×0.6 (minimum 10 s).
 Max simultaneous customers: 3 (Showroom: 5).
 
+**Rush Hour** (mini event, once per in-game day, `Config/Events`, 2026-11-29): for 150 s, shops of level 3+ players get arrivals **×0.3** as far apart and **+2** customers inside. One random **hot category**: 60% of rush customers wish for it, and selling an item of that category to a rush customer pays **+20% of its price** on top (paid by `EventService`, counted for the Top 3).
+
+**Lucky Delivery** (mini event, 2026-11-29, `Config/Events.LuckyDelivery`): for 180 s while the Warehouse Market is open, crates bought roll **Rare and up x2** (`ShipmentService.LuckyOdds`: e.g. Starter Rare+ 15% -> 30%; Common/Uncommon give up the difference; Relic/Mythic/Secret unchanged). **Lost Boxes** gives one free crate per paid crate tier (5 boxes, any level may grab), and one of them is a **Golden Box** that always holds a Time Capsule (2 bonus Rare/Epic/Legendary items).
+
+**Golden charms** (Shooting Stars mini event, 2026-11-29): every star caught = 1 charm (max 5, server memory only). A charm doubles the Golden chance (2% -> 4% per item) of the next crate that arrives, one charm per crate. **VIP Rush** (25% of Rush Hours): Collectors only, every sale +25% of its price. **Guess the Price** pays no money (points only).
+
 ---
 
 ## 6. Upgrades, decor, expansions
@@ -140,15 +162,22 @@ Max simultaneous customers: 3 (Showroom: 5).
 | Upgrade | Lv 1 | Lv 2 | Lv 3 | Effect per level |
 |---|---|---|---|---|
 | Cleaning Brush | $150 (Lv 1) | $1,500 (Lv 5) | $8,000 (Lv 10) | Wipe/Scrape +25% speed |
-| Repair Toolkit | $250 (Lv 2) | $2,000 (Lv 6) | $9,000 (Lv 11) | L1 hover highlight · L2 correct part glows in Replace · L3 +5 quality |
+| Tester Kit (new 2026-11-28) | $300 (Lv 3) | $2,200 (Lv 6) | $8,000 (Lv 10) | Test step green zone +4 / +8 / +12% wider; L3 +5 quality (took over the Repair Toolkit's bonus) |
 | Polisher | $200 (Lv 2) | $1,800 (Lv 5) | $8,500 (Lv 10) | Polish +30% speed; L3 +5 quality |
+
+> **Repair Toolkit removed 2026-11-28 (Sean):** its L1/L2 effects were never built (the repair hints are free for everyone) and only L3's +5 quality worked. Owners are refunded on join (`Economy.RemovedUpgradeRefunds`, `UpgradeService.RefundRemovedUpgrades`): $250 / $2,250 / $11,250 for L1 / L2 / L3.
 
 ### Shop
 | Upgrade | Lv 1 | Lv 2 | Lv 3 | Effect |
 |---|---|---|---|---|
-| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12) |
-| Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40 |
-| Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each |
+| Display Shelves | $120 (Lv 1) | $900 (Lv 3) | $4,000 (Lv 7) | +3 display slots each (3 → 12). **Lv 4: $12,000 (Lv 11), Lv 5: $25,000 (Lv 14)**, each +2 shelves upstairs (+6 slots → 18 → 24), both need the Showroom (`levelRequires`; Sean 2026-11-28, first guess, Ace to tune). **Lv 6: $28,000 (Lv 15), Lv 7: $35,000 (Lv 17)** = shelf island downstairs (→ 30 → 36); **Lv 8: $45,000 (Lv 20), Lv 9: $55,000 (Lv 23)** = Upper Back Room shelves (→ 42 → 48), need the Upper Back Room (Sean 2026-11-29) |
+| Storage Racks | $100 (Lv 1) | $1,000 (Lv 4) | $5,000 (Lv 8) | Capacity 8 → 16 → 24 → 40. **Lv 4: $14,000 (Lv 12) → 60, Lv 5: $30,000 (Lv 16) → 80** (2026-11-28) |
+| Shop Sign | $300 (Lv 2) | $2,500 (Lv 6) | $12,000 (Lv 12) | −10% customer interval each. The sign changes look: painted / lit (lamps at night) / neon + floating name tag; **Lv 3 also +1 customer inside** (3 → 4, Showroom 5 → 6) |
+| Delivery Van (new) | $1,500 (Lv 4) | $6,000 (Lv 9) | | Boxes waiting 3 → 4 → 5 (a full pile must be opened completely before more arrive); free delivery every 180 → 150 → 120 s |
+| Comfy Waiting Bench (new) | $800 (Lv 3) | $4,000 (Lv 8) | | Customers wait +25% / +50% longer at the till (x Config/CustomerPatience) |
+| Display Lights (new) | $2,000 (Lv 5) | $7,000 (Lv 9) | $18,000 (Lv 13) | Shelf items sell for +5 / +10 / +15% (before till bonus and tip; the till asks the same price) |
+
+New-upgrade prices are a first guess (Sean, 2026-11-28): Ace to tune with the economy sim.
 
 ### Decor (one-time, fixed slots, rating points)
 > **Switched off 2026-11-24 (Sean + Ace):** decor will be sold in a decor shop once the shop edit mode exists. Until then `Economy.ClosedUpgradeTabs = { Decor = true }`: the Decor tab is hidden, the server refuses decor purchases (reason `"closed"`), and decor models are not shown. Decor already bought stays saved and **keeps its rating points**. The table below is the old price list, kept for the decor shop.
@@ -177,10 +206,12 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 ---
 
 ## 7. XP and levels
-- XP to go from level *L* to *L+1* = **round(40 × L^1.6)**. Cumulative: Lv 5 ≈ 760 XP · Lv 10 ≈ 5,350 · Lv 15 ≈ 16,100.
+- XP to go from level *L* to *L+1* = **round(40 × L^1.6)** for levels 1-14. **From level 15 (2026-11-29, Sean, Ace OK):** each level costs **220 XP more** than the one before (`Economy.XpLinearFrom`, `XpLinearStep`; Lv 14→15 = 2,948, Lv 49→50 = 10,428). Cumulative: Lv 5 ≈ 760 · Lv 10 ≈ 5,350 · Lv 15 ≈ 16,100 · Lv 20 ≈ 33,000 · Lv 30 ≈ 83,400 · Lv 40 ≈ 155,800 · **Lv 50 ≈ 250,200** (was ≈ 392,000 on the steep curve).
+- **XP sources:** restoring (by rarity, tier 2 ×2), **selling** an item = 20% of the XP its restore gave (`Economy.SaleXpFraction`, min 1), **mini events**: 1st 200 · 2nd 120 · 3rd 60 · anyone else who scored 20 (`Economy.EventXp`, `EventXpTakingPart`).
 - **Level-up reward:** $50 × new level, plus unlock popups ("Flea Market crates unlocked!").
-- **MVP level cap: 15** (raised with each content update).
+- **Level cap: 50** (`Economy.MaxLevel`; raised from 15 on 2026-11-20, this doc caught up 2026-11-29).
 - **Likes (social, docs/01 E):** an owner gets **$25 per like**, cash for at most **10 likes per UTC day** (more likes still count, no cash). A visitor can like each shop once per UTC day. Config: `Economy.LikeReward`, `Economy.LikeRewardMaxPerDay`.
+- **Friend boost (2026-11-29, Sean):** every Roblox friend in your server adds **+5%** of each customer sale's price as extra cash, up to **+25%** (5 friends). Free, never sold for Robux. Config: `Economy.FriendBoostPerFriend`, `Economy.FriendBoostMax`; server: `FriendBoostService` + `InventoryService.CompleteSale`.
 
 | Level | Unlock |
 |---|---|
@@ -189,8 +220,44 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 | 4 | Back Room |
 | 5 | **Flea Market Crate**, Brush 2, Polisher 2 |
 | 10 | **Showroom** (second floor), Brush 3, Polisher 3 |
-| 12 | Sign 3 (Antique Dealer crate in Update 1) |
-| 15 | Cap: "Master Restorer" title |
+| 10 | Antique Dealer Crate |
+| 12 | Sign 3 |
+| 13 | Estate Sale Crate |
+| 14 | Display Shelves 5 |
+| 16 | Storage Racks 5 |
+| 22 | Brush 4, Polisher 4 |
+| 25 | Tester Kit 4 |
+| 35 | Brush 5, Polisher 5 |
+| 38 | Tester Kit 5 |
+
+### 7b. Restorer titles and milestone boxes (2026-11-29, Sean, team OK; `Config/Titles`)
+Titles unlock by level; the player picks which owned title to wear in the **Titles** window (Menu), saved as `titleChoice` ("" = Auto: the newest one; group members' Auto stays "Shop Insider"). Milestone boxes are claimed in the same window and need room at the delivery spot (saved in `milestonesClaimed`).
+
+| Level | Title | Milestone box |
+|---|---|---|
+| 1 | Novice Cleaner | |
+| 5 | Apprentice | |
+| 10 | Tinkerer | |
+| 15 | Restorer | |
+| 20 | Journeyman | Flea Market Crate |
+| 25 | Craftsman | Antique Dealer Crate |
+| 30 | Expert Restorer | Antique Dealer Crate |
+| 35 | Master Restorer | Estate Sale Crate |
+| 40 | Grand Curator | Estate Sale Crate |
+| 45 | Legendary Curator | Estate Sale Crate |
+| 50 | Living Legend | Estate Sale Crate + Time Capsule |
+
+### 7d. Don Kritiko's mutations (2026-11-29, Sean, Ace OK; `Config/Mutations`, `Config/Critic`)
+Every 3rd game day (never a robber night) the critic scores each shop out of 100 and gives 1-5 stars; the stars roll mutations on that shop's pedestal items. Mutations multiply the sale price: Polished Gleam x1.25, Antique Patina x1.5, Starlit x2, Critic's Masterpiece x3 (5 stars only). Up to 1 / 1 / 2 / 3 / 3 items roll at 1-5 stars, with a 25 / 50 / 60 / 70 / 85% chance each. Only an upgrade replaces an existing mutation; an item is never made worse. Free, never sold for Robux.
+
+### 7c. Tool levels 4-5 (2026-11-29, Sean, Ace OK): small, dear late-game steps
+| Tool | L4 | L5 |
+|---|---|---|
+| Cleaning Brush (wipe / scrape speed) | ×1.9 · $30,000 · Lv 22 | ×2.0 · $75,000 · Lv 35 |
+| Polisher (polish speed) | ×2.05 · $30,000 · Lv 22 | ×2.2 · $75,000 · Lv 35 |
+| Tester Kit (green zone) | +14% · $25,000 · Lv 25 | +16% · $60,000 · Lv 38 |
+
+Quality bonus stays at most +10 (Polisher L3+ +5, Tester Kit L3+ +5). The server's minimum step time (`Economy.MinStepSeconds`) still applies, so small items stop getting faster once a step hits it.
 
 ---
 

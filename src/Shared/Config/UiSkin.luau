@@ -49,6 +49,9 @@ UiSkin.ART = {
 	Museum = "rbxassetid://91274018182999",
 	Jeepney = "rbxassetid://81083504240271",
 	Tricycle = "rbxassetid://97712318006066",
+	-- the Depot building (Sean 2026-11-29; drawn by tools/blender/depot_icon.py -> assets/ui/icons/depot.png). Uses the tricycle
+	-- icon until the PNG is uploaded: then put its id here.
+	Depot = "rbxassetid://97712318006066",
 	Bell = "rbxassetid://132161914391331",
 	Music = "rbxassetid://99530388756609",
 	Speaker = "rbxassetid://121606148900391",
@@ -110,6 +113,7 @@ UiSkin.TOAST = {
 	Upgrade = { color = Color3.fromRGB(61, 190, 90), lip = Color3.fromRGB(30, 122, 54), art = "Upgrades" },
 	Sale = { color = Color3.fromRGB(31, 194, 165), lip = Color3.fromRGB(11, 127, 108), art = "Cash" },
 	Info = { color = Color3.fromRGB(134, 163, 181), lip = Color3.fromRGB(70, 101, 122), art = "Menu" },
+	Event = { color = Color3.fromRGB(255, 138, 61), lip = Color3.fromRGB(196, 86, 24), art = "Bell" }, -- a mini event is coming (chime: SFX.eventWarning)
 }
 
 UiSkin.CORNER = 10 -- px

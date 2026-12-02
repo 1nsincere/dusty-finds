@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 6, -- 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 12, -- 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	xp = 0,
 	level = 1,
@@ -35,9 +35,9 @@ local TEMPLATE = {
 	upgrades = {}, -- [upgradeId] = level owned
 	collection = {}, -- [itemId] = { found, bestStars, golden }
 	likes = { received = 0, givenToday = {}, rewardedToday = 0, day = 0 },
-	stats = { restored = 0, sold = 0, earned = 0, playSeconds = 0 },
+	stats = { restored = 0, sold = 0, earned = 0, playSeconds = 0, cratesBought = 0 }, -- cratesBought: crates bought with cash (tutorial step 5)
 	timers = { lastFreeDelivery = 0 },
-	tutorial = { step = 0, done = false },
+	tutorial = { step = 0, done = false, rewarded = false }, -- rewarded: the finish reward was paid (only once)
 	-- autoSell<Rarity> (Sean, Ace OK 2026-11-25): Config.Economy.AutoSellRarities, all OFF; Reconcile adds them to old saves.
 	settings = {
 		music = true, sfx = true, reduceEffects = false, announcements = true,
@@ -62,6 +62,18 @@ local TEMPLATE = {
 	-- saved shop layouts (Saved Layouts pass 3 slots, VIP +1; LayoutService.SaveSlot / LoadSlot): layoutSlots["1"] = a copy of `layout`
 	-- (same shape: { [pieceId] = { x, z, rot, floor } }); string keys "1".."4". Empty until the player saves one.
 	layoutSlots = {},
+	-- decor the player UNEQUIPPED (2026-11-27): { [upgradeId] = true }. The piece stays bought (rating keeps
+	-- counting it); only the models in the shop are hidden (PlotService.applyDecor). Reequipping removes the key.
+	decorHidden = {},
+	-- daily login rewards (2026-11-28, Sean; DailyRewardService + Shared.Daily): lastDay = reward day number of the last claim
+	-- (whole UTC days since 1970, 0 = never), streak = the day of the week claimed then (1..7, 0 = never). Missed day = Day 1.
+	daily = { lastDay = 0, streak = 0 },
+	-- community group reward taken (2026-11-28, Sean; GroupRewardService): once per account. Reconcile gives old saves false.
+	groupRewardClaimed = false,
+	-- Restorer titles (v10, 2026-11-29, Sean, team OK; ProgressionService + Config/Titles): the title id the player picked to
+	-- wear ("" = Auto, the newest one), and the milestone boxes already taken: { ["20"] = true, ... } (string keys).
+	titleChoice = "",
+	milestonesClaimed = {},
 }
 
 local store = nil

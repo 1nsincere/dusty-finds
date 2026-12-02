@@ -12,7 +12,7 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TweenService = game:GetService("TweenService")
 
 local DEBUG = true
-local SKIP_AFTER = 16 -- seconds before the Skip button shows (after the minimum time)
+local SKIP_AFTER = 0 -- seconds before the Skip button shows (0 = straight away); Skip works during the minimum time too
 local MAX_WAIT = 40 -- the screen closes by itself after this, whatever happens
 local MIN_SHOW = 15 -- a fast join still shows the screen for 15 s (Sean, 2026-11-25): about two full box animations
 local UNPACK_MAX = 12 -- the last step (shop, HUD and skin art downloading) gives up after this
@@ -52,7 +52,7 @@ local SOUNDS = {
 	open = { id = 9114054266, volume = 0.6 }, -- lid pops off ("boxOpen")
 	reveal = { id = 9120217544, volume = 0.45, pitch = { 1.1, 1.2 } }, -- the find rises
 	wipe = { id = 9113597285, volume = 0.35 }, -- a rag pass (restoration "Wipe"), soft
-	restored = { id = 9044739323, volume = 0.45, pitch = { 1.05, 1.05 } }, -- sparkle + RESTORED!
+	restored = { id = 77566342592571, volume = 0.45, pitch = { 1.0, 1.1 } }, -- sparkle + RESTORED!
 	thud = { id = 9113591001, volume = 0.4, pitch = { 0.5, 0.55 } }, -- the lid drops back on
 	click = { id = 9125654847, volume = 0.35, pitch = { 1.35, 1.5 } }, -- Skip
 }
@@ -83,6 +83,7 @@ end
 local gui = new("ScreenGui", {
 	Name = "LoadingScreen",
 	IgnoreGuiInset = true,
+	ScreenInsets = Enum.ScreenInsets.None,
 	ResetOnSpawn = false,
 	DisplayOrder = 1000,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -475,8 +476,8 @@ local tipLabel = new("TextLabel", {
 
 local skip = new("TextButton", {
 	Name = "Skip",
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -16, 1, -16),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -20, 0, 20),
 	Size = UDim2.fromOffset(110, 40),
 	BackgroundColor3 = INK,
 	BackgroundTransparency = 0.15,
@@ -486,6 +487,7 @@ local skip = new("TextButton", {
 	TextSize = 18,
 	AutoButtonColor = true,
 	Visible = false,
+	ZIndex = 20, -- above the vignette (2) and the emblem (3): it used to be drawn under the vignette's dark top edge
 }, bg)
 round(skip, 8)
 
@@ -495,27 +497,27 @@ round(skip, 8)
 local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local CREAM_UI, DIM_UI = Color3.fromRGB(255, 241, 214), Color3.fromRGB(214, 190, 160)
-bg:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(Color3.fromRGB(86, 55, 36), Color3.fromRGB(24, 14, 9))
+bg:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(CREAM, SAND)
 title.TextColor3 = Color3.new(1, 1, 1)
 local oldStroke = title:FindFirstChildOfClass("UIStroke")
 if oldStroke then oldStroke:Destroy() end
 new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 244, 168), Color3.fromRGB(240, 138, 18)), Rotation = 90 }, title)
 new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, title)
 local sub = column:FindFirstChild("Subtitle")
-if sub then sub.TextColor3 = DIM_UI end
+if sub then sub.TextColor3 = INK_SOFT end
 new("ImageLabel", {
 	Name = "Emblem", Position = UDim2.new(0, 18, 0, 14), Size = UDim2.fromOffset(60, 60), BackgroundTransparency = 1,
 	Image = "rbxassetid://100622808127569", ZIndex = 3,
 }, bg)
 
-stepLabel.TextColor3 = CREAM_UI
+stepLabel.TextColor3 = INK
 stepLabel.FontFace = FONT_TITLE
 stepLabel.TextXAlignment = Enum.TextXAlignment.Left
 stepLabel.Size = UDim2.fromScale(0.55, 0.05)
-tipLabel.TextColor3 = DIM_UI
+tipLabel.TextColor3 = INK_SOFT
 local percent = new("TextLabel", {
 	Name = "Percent", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.85, 0.73),
-	Size = UDim2.fromScale(0.2, 0.05), FontFace = FONT_TITLE, Text = "0%", TextColor3 = GOLD, TextScaled = true,
+	Size = UDim2.fromScale(0.2, 0.05), FontFace = FONT_TITLE, Text = "0%", TextColor3 = INK, TextScaled = true,
 	TextXAlignment = Enum.TextXAlignment.Right,
 }, column)
 bar.BackgroundColor3 = Color3.fromRGB(27, 15, 10)
@@ -615,6 +617,26 @@ task.spawn(function()
 		task.wait(0.15)
 	end
 end)
+
+-- DF_LOADING_RESPONSIVE: the fixed-size pieces (Skip, hint chip, emblem) shrink on small / phone screens and grow a little on
+-- big ones, so nothing crowds the stage on any device
+local function fitPieces()
+	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	local s = math.clamp(view.Y / 720, 0.6, 1.25)
+	for _, o in { skip, hint, bg:FindFirstChild("Emblem") } do
+		if o then
+			local u = o:FindFirstChild("Fit") or new("UIScale", { Name = "Fit" }, o)
+			u.Scale = s
+		end
+	end
+	-- the corner pieces keep their corner when scaled
+	if hint then hint.AnchorPoint = Vector2.new(0, 1) end
+	skip.AnchorPoint = Vector2.new(1, 0)
+end
+fitPieces()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitPieces)
+end
 
 -- ===== the box animation loop: wiggle, the lid pops off (light rays), the find rises, the rag wipes the dust off
 -- (puffs), it glows and sparkles, then back in and the lid drops on =====
@@ -899,9 +921,18 @@ end
 
 stepLabel.Text = "Welcome to your shop!"
 tween(fill, 0.3, { Size = UDim2.fromScale(1, 1) })
-local shown = os.clock() - startedAt
-if shown < MIN_SHOW and not skipped then
-	task.wait(MIN_SHOW - shown)
+-- the minimum show time. Skip pressed during it now ends it at once (Sean, 2026-11-28): it used to be ONE fixed wait, so
+-- on a normal join (steps done in a few seconds) the Skip button showed but pressing it did nothing for the rest of the 15 s.
+while os.clock() - startedAt < MIN_SHOW and not skipped do
+	task.wait(0.1)
+end
+if skipped then
+	skip.Visible = false
+	-- same rule as a Skip during the steps: never drop the player in before the title menu exists (returns at once if
+	-- the Skip came during the steps, which already waited for it above)
+	while playerGui:FindFirstChild("MainMenu") == nil and player:GetAttribute("DF_ClientReady") ~= true and timeLeft() > 0 do
+		task.wait(0.1)
+	end
 end
 task.wait(0.4)
 

@@ -215,6 +215,19 @@ for _, theme in THEME_SKINS do
 	end
 end
 
+-- ===== Group-only skin (Sean, 2026-11-28) =====
+-- `group = true`: given once by GroupRewardService to community group members (Config.GroupReward). Never in the stock roll
+-- (Shared.Stock skips it), never sold, not a voucher tier (Rare). The price field is unused (kept so every skin has one).
+table.insert(Skins.LIST, {
+	id = "PedestalInsider",
+	name = "Insider's Plinth",
+	kind = "Pedestal",
+	rarity = "Rare",
+	price = 1500,
+	group = true,
+	look = { color = rgb(52, 40, 66), material = M.Marble, trim = rgb(255, 150, 190), trimMaterial = M.SmoothPlastic, light = rgb(255, 170, 205) },
+})
+
 Skins.BY_ID = {}
 for _, skin in Skins.LIST do
 	Skins.BY_ID[skin.id] = skin

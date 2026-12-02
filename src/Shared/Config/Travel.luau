@@ -15,7 +15,8 @@ Travel.PLACES = {
 	{ id = "Warehouse", name = "Warehouse", hint = "Order supply crates", at = Vector3.new(-65, 4, 219) },
 	{ id = "Museum", name = "Museum", hint = "Your Collection Book pedestal", at = Vector3.new(-80, 26, 90) },
 	{ id = "Jeepney", name = "Jeepney Terminal", hint = "Ride the jeepney loop", at = Vector3.new(15, 0.75, -334) },
-	{ id = "TODA", name = "TODA Tricycles", hint = "Ride a tricycle", at = Vector3.new(127, 0.6, -378) },
+	-- Sean 2026-11-29: the Depot replaces TODA Tricycles here (the Tanod post is inside; the tricycles still run their routes)
+	{ id = "Depot", name = "Depot", hint = "Tanod Lost & Found, tricycle stand", at = Vector3.new(-196, 18.8, 121) },
 }
 
 return Travel
