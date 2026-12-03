@@ -20,6 +20,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
+local CashierStyles = require(Shared:WaitForChild("Config"):WaitForChild("CashierStyles")) -- the register look per cashier skin (2026-12-03, Ace)
 
 local CashierController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -102,7 +104,7 @@ local function corner(parent: Instance, px: number?)
 end
 
 local function stroke(parent: Instance, color: Color3, thickness: number, transparency: number?)
-	make("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
+	return make("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
 end
 
 local function text(parent: Instance, props: { [string]: any }): TextLabel
@@ -233,8 +235,8 @@ local function buildWindow()
 		Size = UDim2.fromOffset(WINDOW_SIZE.X, WINDOW_SIZE.Y), BackgroundColor3 = WOOD, BorderSizePixel = 0,
 	}, gui)
 	corner(window, 10)
-	stroke(window, WOOD_EDGE, 3)
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(lighter(WOOD, 0.08), darker(WOOD, 0.2)) }, window)
+	ui.WindowStroke = stroke(window, WOOD_EDGE, 3)
+	ui.WindowGradient = make("UIGradient", { Rotation = 90, Color = ColorSequence.new(lighter(WOOD, 0.08), darker(WOOD, 0.2)) }, window)
 	make("UIScale", { Name = "FitScale" }, window)
 
 	-- title bar
@@ -257,6 +259,7 @@ local function buildWindow()
 
 	-- fast-bonus timer + status line
 	local bar = make("Frame", { Name = "FastBar", Position = UDim2.fromOffset(20, 174), Size = UDim2.new(0.34, 0, 0, 10), BackgroundColor3 = SLOT, BorderSizePixel = 0 }, window)
+	ui.FastBar = bar
 	corner(bar, 5)
 	ui.FastFill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.money, BorderSizePixel = 0 }, bar)
 	corner(ui.FastFill, 5)
@@ -497,6 +500,115 @@ end
 
 -- ===== Open / close =====
 
+-- ===== Themed look (Config.CashierStyles, 2026-12-03, Ace) =====
+-- The register takes the palette of the cashier skin the player has on, and a little flair that grows with rarity (corner
+-- diamonds, a shimmer, a pulse, drifting sparkles). Cosmetic only; Reduce effects keeps the recolour and the diamonds but no motion.
+local flairTweens: { Tween } = {}
+
+local function clearFlair()
+	for _, tween in flairTweens do
+		tween:Cancel()
+	end
+	flairTweens = {}
+	if window then
+		local old = window:FindFirstChild("Flair")
+		if old then
+			old:Destroy()
+		end
+	end
+	if ui.WindowStroke then
+		local shimmer = ui.WindowStroke:FindFirstChild("Shimmer")
+		if shimmer then
+			shimmer:Destroy()
+		end
+		ui.WindowStroke.Transparency = 0
+	end
+end
+
+local function loopTween(inst: Instance, info: TweenInfo, goal: { [string]: any }, delay: number?)
+	local tween = TweenService:Create(inst, info, goal)
+	table.insert(flairTweens, tween)
+	if delay and delay > 0 then
+		task.delay(delay, function()
+			if inst.Parent then
+				tween:Play()
+			end
+		end)
+	else
+		tween:Play()
+	end
+end
+
+local function applyStyle()
+	clearFlair()
+	local skins = ClientState.Get("skins")
+	local equipped = if type(skins) == "table" and type(skins.cashier) == "string" then skins.cashier else nil
+	local st = CashierStyles.resolve(if equipped then Skins.BY_ID[equipped] else nil)
+	TILE, TILE_EDGE = st.tile, st.tileEdge
+	window.BackgroundColor3 = st.wood
+	ui.WindowStroke.Color = st.edge
+	ui.WindowGradient.Color = ColorSequence.new(lighter(st.wood, 0.08), darker(st.wood, 0.2))
+	for _, slot in { ui.Needed.Parent, ui.Given.Parent, ui.FastBar, ui.Result } do
+		slot.BackgroundColor3 = st.slot
+	end
+	ui.Needed.TextColor3 = st.accent
+	ui.Undo.BackgroundColor3 = st.accent
+	-- a light accent (Sakura pink) needs dark text on the Undo button, a dark one keeps white
+	local accent = st.accent
+	ui.Undo.TextColor3 = if (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) > 0.62 then Color3.fromRGB(52, 30, 42) else Color3.new(1, 1, 1)
+	local undoStroke = ui.Undo:FindFirstChildOfClass("UIStroke")
+	if undoStroke then
+		undoStroke.Color = darker(st.accent, 0.45)
+	end
+
+	local tier = st.tier
+	if tier == "plain" then
+		return
+	end
+	local flair = make("Folder", { Name = "Flair" }, window)
+	if tier == "trim" then
+		make("Frame", { Name = "TitleLine", Position = UDim2.fromOffset(22, 52), Size = UDim2.new(1, -44, 0, 2), BackgroundColor3 = st.accent, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 5 }, flair)
+		return
+	end
+	-- corner diamonds for every higher tier
+	for _, spot in {
+		{ UDim2.new(0, 8, 0, 8) }, { UDim2.new(1, -8, 0, 8) }, { UDim2.new(0, 8, 1, -8) }, { UDim2.new(1, -8, 1, -8) },
+	} do
+		local diamond = make("Frame", {
+			Name = "Diamond", AnchorPoint = Vector2.new(0.5, 0.5), Position = spot[1], Size = UDim2.fromOffset(12, 12), Rotation = 45,
+			BackgroundColor3 = st.accent, BorderSizePixel = 0, ZIndex = 5,
+		}, flair)
+		stroke(diamond, st.edge, 1)
+	end
+	if reduceEffects() then
+		return
+	end
+	if tier == "shine" or tier == "mythic" then
+		local shimmer = make("UIGradient", {
+			Name = "Shimmer", Offset = Vector2.new(-1, 0),
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, st.edge), ColorSequenceKeypoint.new(0.5, lighter(st.accent, 0.35)), ColorSequenceKeypoint.new(1, st.edge) }),
+		}, ui.WindowStroke)
+		loopTween(shimmer, TweenInfo.new(2.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Offset = Vector2.new(1, 0) })
+	elseif tier == "rune" then
+		loopTween(ui.WindowStroke, TweenInfo.new(1.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.6 })
+	end
+	if tier == "mythic" then
+		local rng = Random.new()
+		for i = 1, 8 do
+			local x = 0.06 + rng:NextNumber() * 0.88
+			local life = 3.5 + rng:NextNumber() * 2.5
+			local spark = make("Frame", {
+				Name = "Sparkle" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 1), Size = UDim2.fromOffset(6, 6), Rotation = 45,
+				BackgroundColor3 = st.sparkle, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 4,
+			}, flair)
+			local delay = rng:NextNumber() * 3
+			local info = TweenInfo.new(life, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
+			loopTween(spark, info, { Position = UDim2.fromScale(x, 0.02) }, delay)
+			loopTween(spark, info, { BackgroundTransparency = 1 }, delay)
+		end
+	end
+end
+
 local function close(tellServer: boolean)
 	if closing then
 		return
@@ -512,6 +624,7 @@ local function close(tellServer: boolean)
 	connections = {}
 	picked = {}
 	gui.Enabled = false
+	clearFlair()
 	ui.Result.Visible = false
 	hideOtherGuis(false)
 	hideCharacter(false)
@@ -534,6 +647,7 @@ local function open(data: { [string]: any })
 	resultShown = false
 	ui.Result.Visible = false
 	ui.Status.Text = ""
+	applyStyle()
 	buildTiles(if type(data.bills) == "table" then data.bills else { 1, 5, 10, 20, 50 })
 	gui.Enabled = true
 	refresh()

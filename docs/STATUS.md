@@ -1,6 +1,13 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): themed cash register window per cashier skin
+
+- **What:** the Register window (`CashierController`, Sean's file) now takes the palette of the cashier skin the player has on, plus flair that grows with rarity. New `Shared/Config/CashierStyles.luau` (data + `resolve(skin)`): hand-made palettes for Sakura, Cosmic, Runic, Celestial, Gilded and the 7 theme-pack counters; every other cashier skin derives its colours from its own look. Tiers: plain (Common/Uncommon: recolour), trim (Rare/Epic: + title line), theme (+ corner diamonds), shine (Legendary: + border shimmer), rune (Relic: + pulsing border), mythic (+ shimmer + drifting sparkles). Reduce effects keeps the recolour and diamonds but stops all motion. Cosmetic only: layout, buttons and the server rules are untouched.
+- **CashierController edits (tell Sean):** requires Skins + CashierStyles, `stroke()` now returns the stroke, the window stroke / gradient / FastBar are kept in `ui`, new `applyStyle()` / `clearFlair()` run on open / close, Undo text goes dark on a light accent.
+- **Play-tested:** Sakura (mythic), Runic (rune), Arcade (theme) and Coral (plain) on the till (opened with test data from the server); test save reverted. 9 new CashierCheck checks; testAll GREEN, 1817 passed.
+- **Not done:** bespoke Figma art for the Mythic / Relic windows (needs you to upload the PNGs, so it is optional polish), uploads of the arcadegrid / logwall wall textures.
+
 ## 2026-12-03 (Ace + Claude): shop-front decor for Arcade, Cabin and an expanded Pasko
 
 - **Built in Studio (not in Git, save the place):** `Facade.Decor_Arcade` (Marquee neon + bulbs, Cabinets, PixelSprites, FloorGlow) and `Facade.Decor_Cabin` (Woodpiles, Lanterns, Shingles, PlaidBanners, Pines, StumpAxe) on all 6 plots, with `RequiresPass` + `ShowWithWall` (WallArcade / WallCabin). `Decor_Pasko` grew from 4 to 9 models (ParolRow, Garland, CapizPanels, Poinsettias, TreeAndGifts; RequiresPass only, December). Shapes are plain parts merged per colour/material with UnionAsync (about 18 / 17 / 38 parts per plot). Built in plot-local coordinates and cloned to the other plots with a pivot delta.
