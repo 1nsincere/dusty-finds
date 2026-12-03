@@ -1,6 +1,12 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): One of One standing-still power-up (replaces the ink ring)
+
+- Ace: the flat ink ring looked like a catalog accessory. Now, standing still ~1 s: 8 sculpted stones (Blender, `tools/blender/ink_aura_vfx.py`) tear out of the floor one after another and hover/spin around the player, and dust is pushed out along the floor; ~3.5 s: CHARGED: two dry-brush ink ribbons (Trails) spiral around the body, smoke thickens, outline and glow brighten, and a soft aura pulse ripples out every 2.8 s. Walking trail and stop ripple kept. All smoke / dust / glint / ribbon textures are our own Blender sprites (ids in `FlairController` INK_ART; built-in fallback if blank).
+- **Studio-only (save the place):** `ReplicatedStorage.Assets.Vfx.OneOfOneStones` (6 stone MeshParts; the code falls back to plain slate blocks without them). The imported `Scene` went to `ServerStorage.ImportLeftovers`.
+- Checked in Play: stones rise and hover, ribbons switch on when charged, no errors. NOT yet seen by a second player; strength is a matter of taste: tell Claude which part to turn up or down.
+
 ## 2026-12-03 (Ace + Claude): One of One "Ink Sovereign" (monochrome) replaces the purple flame
 
 - `FlairController`: the One of One title is white lettering with a silver sheen, a silver ◆ and a thin ink-black underline (same layout). The aura is a thin WHITE outline that slowly breathes, soft grey-to-black smoke drifting off the shoulders (3 slow emitters), a few white embers, and an ink ring (a brushed ensō drawn with SurfaceGui strokes, no uploaded art) that fades in under the feet after ~1 s standing still and vanishes on walking or jumping. Still only for the dev UserIds, only while the title is worn, off with Reduce effects, hidden beyond AuraDrawDistance. `PlayerListController`: the One of One badge colour is silver to match.

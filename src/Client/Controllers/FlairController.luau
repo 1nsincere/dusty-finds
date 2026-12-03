@@ -459,10 +459,10 @@ end
 
 -- Uploaded with OneOfOne_AuraVfx.glb (Import 3D; ids read from the carrier quads). "" = not imported yet: built-in fallback.
 local INK_ART = {
-	wisp = "",
-	brush = "",
-	dust = "",
-	glint = "",
+	wisp = "rbxassetid://111083308098341",
+	brush = "rbxassetid://129845026707279",
+	dust = "rbxassetid://125578379251738",
+	glint = "rbxassetid://92700536422878",
 }
 local FALLBACK_ART = {
 	wisp = "rbxasset://textures/particles/smoke_main.dds",
@@ -497,7 +497,7 @@ local CHARGE_AFTER, CHARGE_IN, CHARGE_OUT = 3.5, 0.9, 0.3
 local PULSE_EVERY = 2.8 -- seconds between aura pulses while charged
 local RIPPLE_SECONDS, STOP_RIPPLE_SIZE, PULSE_RIPPLE_SIZE = 0.55, 8.5, 7
 local MOVE_BEFORE_RIPPLE = 0.5
-local STONE_COUNT = 6
+local STONE_COUNT = 8
 local SMOKE_PARTS = {
 	{ "UpperTorso", 2.4, 1.1 },
 	{ "LeftUpperArm", 1, 0.7 },
@@ -642,14 +642,21 @@ local function buildStones(rng: Random): { Stone }
 	for i = 1, STONE_COUNT do
 		local source = sources[((i - 1) % math.max(1, #sources)) + 1]
 		local part: BasePart
-		local scale = rng:NextNumber(0.45, 0.85)
+		local scale = rng:NextNumber(0.9, 1.7)
 		if source and source:IsA("BasePart") then
 			part = source:Clone()
 			part.Size = part.Size * (scale / math.max(part.Size.X, part.Size.Y, part.Size.Z))
+			-- the sculpted shape with Roblox's Slate material in a cold mid grey: reads as torn-up stone on any floor (the baked
+			-- slate texture was too dark at this size)
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
+			part.Material = Enum.Material.Slate
+			part.Color = Color3.fromRGB(92, 92, 98)
 		else
 			part = Instance.new("Part")
 			part.Material = Enum.Material.Slate
-			part.Color = Color3.fromRGB(38, 38, 42)
+			part.Color = Color3.fromRGB(92, 92, 98)
 			part.Size = Vector3.new(scale, scale * 0.7, scale * 0.85)
 		end
 		part.Name = "OneOfOneStone" .. i
@@ -659,8 +666,8 @@ local function buildStones(rng: Random): { Stone }
 		table.insert(stones, {
 			part = part,
 			angle = (i / STONE_COUNT) * math.pi * 2 + rng:NextNumber(-0.35, 0.35),
-			radius = rng:NextNumber(1.9, 3.3),
-			height = rng:NextNumber(0.7, 2.9),
+			radius = rng:NextNumber(2.6, 4.4),
+			height = rng:NextNumber(1, 4.6),
 			half = part.Size.Y / 2,
 			spin = Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.9, 0.9), rng:NextNumber(-0.6, 0.6)),
 			bob = rng:NextNumber(0, math.pi * 2),
@@ -686,7 +693,7 @@ local function buildRibbons(anchor: BasePart): { Ribbon }
 		trail.Attachment1 = a1
 		trail.Texture = art("brush")
 		trail.TextureMode = Enum.TextureMode.Stretch
-		trail.Lifetime = 0.6
+		trail.Lifetime = 0.8
 		trail.MinLength = 0.05
 		trail.FaceCamera = true
 		trail.LightEmission = 0.25
@@ -1055,10 +1062,10 @@ local function animateOneOfOne(now: number)
 			if on then
 				local a = t * 4.2 + ribbon.phase
 				local h = 0.4 + 2.6 * (0.5 + 0.5 * math.sin(t * 1.7 + ribbon.phase))
-				local r = 1.7 + 0.25 * math.sin(t * 2.3 + ribbon.phase)
+				local r = 1.9 + 0.3 * math.sin(t * 2.3 + ribbon.phase)
 				local p = feet + Vector3.new(math.cos(a) * r, h, math.sin(a) * r)
 				ribbon.a0.WorldPosition = p
-				ribbon.a1.WorldPosition = p + Vector3.new(0, 0.5 * charge, 0)
+				ribbon.a1.WorldPosition = p + Vector3.new(0, 0.95 * charge, 0)
 			end
 		end
 		-- the ripple (stop or pulse): grows fast, eases out, fades
