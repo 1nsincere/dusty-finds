@@ -105,6 +105,49 @@ function SeasonCheck.run()
 		check("a pass that is gone hides the pass-only piece again, the next season brings the lights back", near(lights.Transparency, 0.2) and parol.Transparency == 1)
 		check("decor never changes collision", lights.CanCollide == true and parol.CanCollide == true)
 		plot:Destroy()
+
+	-- theme-pack decor (Beach / Banig / Spooky): always on, but only for the pass owner AND only while that theme's wall paint is applied,
+	-- so two packs never draw on top of each other
+	do
+		local plot = Instance.new("Folder")
+		plot.Name = "ThemeDecorPlot"
+		local facade = Instance.new("Folder")
+		facade.Name = "Facade"
+		facade.Parent = plot
+		local decor = Instance.new("Folder")
+		decor.Name = "Decor_Beach"
+		decor.Parent = facade
+		local m = Instance.new("Model")
+		m.Name = "Awnings"
+		m:SetAttribute("RequiresPass", "ThemeBeach")
+		m:SetAttribute("ShowWithWall", "WallBeach")
+		m.Parent = decor
+		local part = Instance.new("Part")
+		part.Parent = m
+		plot.Parent = ServerScriptService
+
+		local owns, wall = true, "WallBeach"
+		Service.SetLookups(function(_, passId)
+			return owns and passId == "ThemeBeach"
+		end, function()
+			return {}
+		end, function()
+			return wall
+		end)
+		Service.Refresh(plot)
+		check("theme decor: owner with the matching wall paint sees it (permanent season, no date)", part.Transparency == 0)
+		wall = "WallBanig"
+		Service.Refresh(plot)
+		check("theme decor: another theme's wall paint is on, so it hides (no overlap)", part.Transparency == 1)
+		wall = ""
+		Service.Refresh(plot)
+		check("theme decor: default look, so it hides", part.Transparency == 1)
+		wall = "WallBeach"
+		owns = false
+		Service.Refresh(plot)
+		check("theme decor: matching paint but no pass, so it hides", part.Transparency == 1)
+		plot:Destroy()
+	end
 	end)
 
 	kit:Destroy()

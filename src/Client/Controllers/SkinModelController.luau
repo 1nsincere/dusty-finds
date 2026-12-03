@@ -36,6 +36,9 @@ local folder: Folder? = nil
 type Orb = { part: BasePart, phase: number, a: number, b: number, height: number, tilt: number, speed: number, spin: number? }
 local orbits: { [Model]: { Orb } } = {}
 local ORBIT_DRAW_STUDS = 120 -- orbs further than this from the camera don't move (saves phones)
+local MODEL_DRAW_STUDS = 320 -- a model skin further than this from the camera is not drawn (the plain block shows instead): 16 shelves + 14 pedestals
+-- of a themed shop can be 150k+ triangles and StreamingTargetRadius is 1024, so without a limit every shop in range would draw its skins
+local FAR_CHECK_SECONDS = 1.5
 
 local function log(...)
 	if DEBUG then
@@ -79,6 +82,11 @@ local function hideUnder(part: BasePart, hidden: boolean)
 			end
 		end
 	end
+end
+
+local function farAway(part: BasePart): boolean
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and (part.Position - cam.CFrame.Position).Magnitude > MODEL_DRAW_STUDS
 end
 
 local function clear(part: BasePart)
@@ -405,7 +413,7 @@ local function render(part: BasePart)
 	local skin = if type(id) == "string" then Skins.BY_ID[id] else nil
 	local template = templateFor(skin)
 	local visible = part.Transparency < 0.99
-	if not (template and visible) then
+	if not (template and visible) or farAway(part) then
 		clear(part)
 		return
 	end
@@ -525,6 +533,24 @@ function SkinModelController.Start()
 		end
 		plots.ChildAdded:Connect(hookPlot)
 		log("ready")
+	end)
+	-- the camera moves: draw skins that came within range, drop the ones that left it (checked every FAR_CHECK_SECONDS, not every frame)
+	task.spawn(function()
+		while true do
+			task.wait(FAR_CHECK_SECONDS)
+			for part in hooked do
+				if part.Parent ~= nil then
+					local skinId = part:GetAttribute("Skin")
+					local has = drawn[part] ~= nil
+					local far = farAway(part)
+					if has and far then
+						render(part)
+					elseif not has and not far and type(skinId) == "string" and skinId ~= "" then
+						render(part)
+					end
+				end
+			end
+		end
 	end)
 	ClientState.OnChanged("settings", function()
 		local reduce = reduceEffects()
