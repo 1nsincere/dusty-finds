@@ -16,7 +16,7 @@ local Crates = require(Config:WaitForChild("Crates"))
 local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- Unboxing.ItemViewport: the item model in a small viewport
 
 local CollectionController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local NOT_FOUND_COLOR = Color3.fromRGB(70, 75, 85)
 local NOT_FOUND_STROKE = Color3.fromRGB(190, 190, 190)

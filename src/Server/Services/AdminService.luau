@@ -22,7 +22,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Log = require(script.Parent.Parent.Lib.Log)
 
 local AdminService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("AdminService", DEBUG)
 local S: { [string]: any } = {}
 

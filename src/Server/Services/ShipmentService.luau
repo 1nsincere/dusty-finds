@@ -20,7 +20,7 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local ShipmentService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("ShipmentService", DEBUG)
 
 local rng = Random.new()

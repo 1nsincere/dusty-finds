@@ -13,7 +13,7 @@ local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 
 local TutorialService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("TutorialService", DEBUG)
 
 local DataService, EconomyService, ShipmentService = nil, nil, nil

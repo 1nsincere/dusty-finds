@@ -10,6 +10,15 @@ MainMenu.VERSION = "v0.9"
 
 MainMenu.UPDATES = {
 	{
+		title = "Shop theme packs",
+		date = "Dec 3",
+		lines = {
+			"New: Beach House, Banig Weave, Spooky Parlor and Winter Lodge themes!",
+			"Each has its own shelves, counter, wall finish and shop-front decor.",
+			"Also new: Christmas decorations and a more polished restoration.",
+		},
+	},
+	{
 		title = "Sakura Starlight",
 		date = "Nov 25",
 		lines = {

@@ -28,7 +28,7 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Events = require(ReplicatedStorage.Shared.Config.Events)
 
 local CriticService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CriticService", DEBUG)
 
 local DataService, InventoryService, DisplayService, EventService, PlotService, HoursService, CustomerNpcService =

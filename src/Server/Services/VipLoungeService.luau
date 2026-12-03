@@ -17,7 +17,7 @@ local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local VipLoungeService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("VipLoungeService", DEBUG)
 
 local GATE_TAG, PROMPT_TAG = "VipGate", "VipGatePrompt"

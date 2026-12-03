@@ -18,7 +18,7 @@ local Skins = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Con
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local SkinModelController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- how each kind's block faces: a shelf's room side is the part's +X (its length runs along Z); a pedestal faces -Z
 local FRAME = {

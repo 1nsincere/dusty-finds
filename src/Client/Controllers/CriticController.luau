@@ -18,7 +18,7 @@ local Mutations = require(Shared:WaitForChild("Config"):WaitForChild("Mutations"
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local CriticController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local CARD_SECONDS = 14

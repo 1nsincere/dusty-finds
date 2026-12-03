@@ -18,7 +18,7 @@ local Hours = require(ReplicatedStorage.Shared.Hours)
 local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 
 local HoursService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("HoursService", DEBUG)
 
 local PROMPT_TAG = "MarketPrompt"

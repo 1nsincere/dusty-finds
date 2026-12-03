@@ -18,7 +18,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 
 local DevTools = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("DevTools", DEBUG)
 
 local S: { [string]: any } = {}

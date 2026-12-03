@@ -21,7 +21,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local SoundController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local function log(...)
 	if DEBUG then

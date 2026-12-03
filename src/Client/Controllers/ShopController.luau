@@ -34,7 +34,7 @@ local DecorRooms = require(Shared:WaitForChild("Config"):WaitForChild("DecorRoom
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 
 local ShopController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local BUY_COOLDOWN = 1.5 -- seconds the button shows "Ordering…" (also stops double taps)
 

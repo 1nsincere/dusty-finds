@@ -5,7 +5,7 @@
 -- Client only. No remote, no data: the Collection Book already reads everything from ClientState, so nothing can be exploited here.
 
 local MuseumController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local others: { [string]: any } = {}
 

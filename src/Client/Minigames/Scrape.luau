@@ -9,7 +9,7 @@ local RestorationFx = require(script.Parent.RestorationFx)
 
 local Scrape = {}
 Scrape.__index = Scrape
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local DEFAULT_LAYERS = 3
 local STROKE_PIXELS = 14 -- a reversal only counts after this much movement, so jitter does not scrape

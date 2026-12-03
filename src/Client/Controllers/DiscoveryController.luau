@@ -26,7 +26,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local DiscoveryController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local OPEN_TIMEOUT = 4 -- seconds to wait for BoxOpened; no answer = server refused (it sends a toast, e.g. "inventory full")
 local CLAIM_COOLDOWN = 2 -- seconds the claim prompt stays off after a press (the box appearing is the confirmation)

@@ -28,7 +28,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local RobberService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("RobberService", DEBUG)
 
 local DataService, InventoryService, DisplayService, EconomyService, PlotService, HoursService, CustomerNpcService =

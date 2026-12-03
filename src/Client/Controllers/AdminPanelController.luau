@@ -11,7 +11,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local AdminPanelController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local player = Players.LocalPlayer
 local panel: ScreenGui? = nil

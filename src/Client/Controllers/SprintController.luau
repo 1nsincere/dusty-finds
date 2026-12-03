@@ -14,7 +14,7 @@ local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Conf
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 
 local SprintController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local WALK, RUN = 16, 26
 local FOV_KICK = 8
 

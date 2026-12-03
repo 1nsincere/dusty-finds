@@ -21,7 +21,7 @@ local Contrast = require(ReplicatedStorage.Shared.Contrast)
 local Themes = require(ReplicatedStorage.Shared.Config.Themes)
 
 local PaintService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("PaintService", DEBUG)
 
 local DataService, EconomyService = nil, nil

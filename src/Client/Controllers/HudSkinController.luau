@@ -15,7 +15,7 @@ local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 
 local HudSkinController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local C = Skin.COLORS
 
 local function log(...)

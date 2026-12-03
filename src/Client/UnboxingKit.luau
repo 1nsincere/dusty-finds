@@ -23,7 +23,7 @@ local UiSkin = require(Shared.Config:WaitForChild("UiSkin"))
 local UiTheme = require(script.Parent:WaitForChild("UiTheme"))
 
 local Unboxing = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local FX = {
 	glow = "rbxassetid://93831669035461",

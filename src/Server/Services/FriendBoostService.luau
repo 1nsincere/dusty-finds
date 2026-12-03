@@ -12,7 +12,7 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 
 local FriendBoostService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("FriendBoostService", DEBUG)
 
 local pairs_: { [string]: boolean } = {} -- "lowId:highId" -> friends (cached for the server's life; friendships rarely change mid-game)

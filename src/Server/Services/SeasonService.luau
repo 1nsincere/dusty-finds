@@ -13,7 +13,7 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local Seasons = require(ReplicatedStorage.Shared.Config.Seasons)
 
 local SeasonService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("SeasonService", DEBUG)
 
 local REFRESH_EVERY = 5 -- seconds: cheap (six shops), and picks up a pass bought a moment ago

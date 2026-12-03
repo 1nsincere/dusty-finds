@@ -26,7 +26,7 @@ local Skins = require(ReplicatedStorage.Shared.Config.Skins)
 local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
 
 local MonetizationService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("MonetizationService", DEBUG)
 
 local DataService = nil

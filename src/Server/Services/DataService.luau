@@ -15,7 +15,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 
 local DataService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Live and test data are kept apart so testing in Studio never touches real players' data.
 local STORE_NAME = if RunService:IsStudio() then "PlayerData_DEV" else "PlayerData_v1"

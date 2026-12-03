@@ -11,7 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TweenService = game:GetService("TweenService")
 
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local SKIP_AFTER = 0 -- seconds before the Skip button shows (0 = straight away); Skip works during the minimum time too
 local MAX_WAIT = 40 -- the screen closes by itself after this, whatever happens
 local MIN_SHOW = 15 -- a fast join still shows the screen for 15 s (Sean, 2026-11-25): about two full box animations

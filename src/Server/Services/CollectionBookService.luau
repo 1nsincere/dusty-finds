@@ -16,7 +16,7 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local CollectionBookService = {}
 local lastRating: { [any]: number } = {} -- [Player] = last stars sent
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CollectionBookService", DEBUG)
 
 local DataService = nil

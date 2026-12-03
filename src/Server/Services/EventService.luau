@@ -41,7 +41,7 @@ local function UiCash(amount: number): string
 end
 
 local EventService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("EventService", DEBUG)
 
 local DataService, EconomyService, CustomerService, ShipmentService = nil, nil, nil, nil

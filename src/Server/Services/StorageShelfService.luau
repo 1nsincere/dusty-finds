@@ -17,7 +17,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 
 local StorageShelfService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("StorageShelfService", DEBUG)
 
 local CHECK_EVERY = 0.5 -- seconds

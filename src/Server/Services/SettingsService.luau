@@ -11,7 +11,7 @@ local Validate = require(script.Parent.Parent.Lib.Validate)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local SettingsService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("SettingsService", DEBUG)
 
 -- The keys a client may change (they match `settings` in the data template). Add a key here AND in the template.

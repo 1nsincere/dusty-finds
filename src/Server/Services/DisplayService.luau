@@ -19,7 +19,7 @@ local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- Post.Where: wh
 
 local DisplayService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot go back on display
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("DisplayService", DEBUG)
 
 local DataService, InventoryService, PlotService = nil, nil, nil

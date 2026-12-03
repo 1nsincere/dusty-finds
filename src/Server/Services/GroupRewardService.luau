@@ -21,7 +21,7 @@ local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 
 local GroupRewardService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("GroupRewardService", DEBUG)
 
 local DataService, EconomyService, ShipmentService, SkinService = nil, nil, nil, nil

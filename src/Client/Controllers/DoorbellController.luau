@@ -17,7 +17,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local DoorbellController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local EXPIRY = 20 -- matches DoorbellService.PROMPT_EXPIRY; the card hides itself if the owner ignores it

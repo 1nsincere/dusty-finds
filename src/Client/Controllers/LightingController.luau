@@ -17,7 +17,7 @@ local DayNight = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Hours = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hours"))
 
 local LightingController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local UPDATE_EVERY = 0.1 -- seconds between look updates (the clock moves slowly; 10 Hz is smooth)
 local LAMP_NAMES = { StairPostLamp = true, Lantern = true, Bulb = true, PierLamp = true }

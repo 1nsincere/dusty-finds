@@ -17,7 +17,7 @@ local ChristmasUi = require(Shared:WaitForChild("ChristmasUi"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local ChristmasController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local player = Players.LocalPlayer
 local PUFF = "rbxassetid://99671732803183" -- the soft puff sprite RestorationFx uses

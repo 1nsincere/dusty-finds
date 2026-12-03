@@ -22,7 +22,7 @@ local Contrast = require(Shared:WaitForChild("Contrast"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local PreviewController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local PREVIEW_SECONDS = 60
 local player = Players.LocalPlayer

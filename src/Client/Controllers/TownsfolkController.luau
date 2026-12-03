@@ -21,7 +21,7 @@ local TownGraph = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local TownsfolkController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle
 local WALK_FALLBACK = "rbxassetid://913402848" -- Roblox default R15 walk

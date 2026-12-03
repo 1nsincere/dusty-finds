@@ -19,7 +19,7 @@ local Mutations = require(ReplicatedStorage.Shared.Config.Mutations) -- item.mut
 
 local InventoryService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot be sold
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("InventoryService", DEBUG)
 
 local VALID_STATES = { Unopened = true, Dirty = true, InProgress = true, Restored = true, Displayed = true, Exhibited = true }

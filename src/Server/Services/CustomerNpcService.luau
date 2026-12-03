@@ -28,7 +28,7 @@ local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
 local ChristmasUi = require(ReplicatedStorage.Shared.ChristmasUi)
 
 local CustomerNpcService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CustomerNpcService", DEBUG)
 
 local CustomerService, PlotService, InventoryService = nil, nil, nil

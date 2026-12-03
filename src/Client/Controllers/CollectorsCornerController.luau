@@ -19,7 +19,7 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local CollectorsCornerController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
@@ -248,7 +248,10 @@ end
 
 -- ===== Window =====
 
+local openedFromHud = false -- opened by the HUD Passes button: no need to stand at the counter (the server never checks distance)
+
 function CollectorsCornerController.Close()
+	openedFromHud = false
 	if gui then
 		gui.Enabled = false
 	end
@@ -309,7 +312,8 @@ local function build()
 	gui, list = screen, scroll
 end
 
-function CollectorsCornerController.Open()
+function CollectorsCornerController.Open(fromHud: boolean?)
+	openedFromHud = fromHud == true
 	if gui == nil then
 		build()
 	end
@@ -342,7 +346,9 @@ function CollectorsCornerController.Start()
 			warn("[CollectorsCornerController] Workspace.CollectorsCorner.Counter has no ProximityPrompt: the Corner can't be opened")
 			return
 		end
-		prompt.Triggered:Connect(CollectorsCornerController.Open)
+		prompt.Triggered:Connect(function()
+			CollectorsCornerController.Open(false)
+		end)
 		log("ready: Corner prompt hooked")
 	end)
 	for _, key in { "entitlements", "vip" } do
@@ -361,7 +367,7 @@ function CollectorsCornerController.Start()
 		since = 0
 		local c = counter()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if c and root and (root.Position - c.Position).Magnitude > MAX_STUDS + 8 then
+		if not openedFromHud and c and root and (root.Position - c.Position).Magnitude > MAX_STUDS + 8 then
 			CollectorsCornerController.Close()
 		end
 	end)

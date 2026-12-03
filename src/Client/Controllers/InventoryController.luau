@@ -35,7 +35,7 @@ local UiSkin = require(Config:WaitForChild("UiSkin"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons")) -- flat cartoon icons for the cards
 
 local InventoryController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Figma "Window · Inventory" (92:6180 phone 560 x 325, 92:7247 desktop = 1.4x), Sean 2026-11-25. Numbers below are the
 -- 560 x 325 design in px; WindowKit.Fit scales the whole window up on bigger screens.

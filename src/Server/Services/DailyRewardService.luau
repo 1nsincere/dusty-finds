@@ -15,7 +15,7 @@ local DailyRewards = require(ReplicatedStorage.Shared.Config.DailyRewards)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 
 local DailyRewardService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("DailyRewardService", DEBUG)
 
 local DataService, EconomyService, ShipmentService = nil, nil, nil

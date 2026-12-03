@@ -18,7 +18,7 @@ local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local VisitController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local TAP_COOLDOWN = 1.2 -- the server allows 1 visit per second; a bit more so a double tap never gets dropped

@@ -24,7 +24,7 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local RunService = game:GetService("RunService")
 
 local DisplayController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local PLACEHOLDER_SIZE = Vector3.new(1.2, 1.2, 1.2) -- until Dev 2's item models exist
 local TAG_MAX_DISTANCE = 30 -- name tags only show when close, to keep the street readable

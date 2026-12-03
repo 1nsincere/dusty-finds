@@ -12,7 +12,7 @@ local Rub = require(Minigames.Rub)
 local RestorationView = require(Minigames.RestorationView)
 
 local Controller = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local registered = false
 local others
 local activeRun

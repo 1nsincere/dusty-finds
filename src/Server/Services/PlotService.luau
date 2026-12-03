@@ -13,7 +13,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 
 local PlotService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("PlotService", DEBUG)
 
 local SIGN_FOR_SALE = "For Sale" -- the default text Sean put on every sign

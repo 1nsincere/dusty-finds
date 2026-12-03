@@ -21,7 +21,7 @@ local StockConfig = require(ReplicatedStorage.Shared.Config.Stock)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 
 local SkinService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("SkinService", DEBUG)
 
 local DataService, EconomyService = nil, nil

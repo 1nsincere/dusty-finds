@@ -32,7 +32,7 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 
 local CustomerService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CustomerService", DEBUG)
 
 local DataService, DisplayService, InventoryService, CollectionBookService = nil, nil, nil, nil

@@ -18,7 +18,7 @@ local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local GFHouseService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("GFHouseService", DEBUG)
 
 local OWNER_ID = 12000157673

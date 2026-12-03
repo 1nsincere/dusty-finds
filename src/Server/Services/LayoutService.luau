@@ -15,7 +15,7 @@ local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 local LayoutService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("LayoutService", DEBUG)
 
 local DataService, PlotService, DisplayService = nil, nil, nil

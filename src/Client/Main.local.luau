@@ -5,7 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Waits until the server has created the remotes.
 require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))

@@ -14,7 +14,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local EconomyService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("EconomyService", DEBUG)
 
 local DataService = nil

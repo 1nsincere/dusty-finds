@@ -18,7 +18,7 @@ local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local TweenService = game:GetService("TweenService")
 
 local SettingsController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Keys must match what SettingsService accepts (and the data template). Order = order on screen.
 local TOGGLES = {

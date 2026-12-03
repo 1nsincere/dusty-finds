@@ -12,7 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Rub = {}
 Rub.__index = Rub
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local GRIME = Color3.fromRGB(105, 92, 78) -- what an unpolished surface is tinted toward
 local DULL_AMOUNT = 0.55 -- how far toward GRIME the surface starts (clearer difference than before)
 local SHINE = 0.34 -- reflectance reached at 100%

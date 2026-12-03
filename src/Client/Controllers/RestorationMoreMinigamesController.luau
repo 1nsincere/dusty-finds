@@ -28,7 +28,7 @@ local ReassembleGame = require(Minigames:WaitForChild("Reassemble"))
 local ReplaceGame = require(Minigames:WaitForChild("Replace"))
 
 local RestorationMoreMinigamesController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local player = Players.LocalPlayer
 local controller: any = nil
 local sounds: any = nil -- SoundController (optional)

@@ -22,7 +22,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local CashierController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local WALK_AWAY_STUDS = 20
 local C = Skin.COLORS
 local CAMERA_TWEEN = 0.45

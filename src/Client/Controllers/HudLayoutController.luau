@@ -31,7 +31,7 @@ local Hours = require(Shared:WaitForChild("Hours"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 
 local HudLayoutController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local C = Skin.COLORS
 local make = HudKit.make
 
@@ -272,7 +272,7 @@ local function updatePlate()
 	local xp = ClientState.Get("xp")
 	if type(level) == "number" and type(xp) == "number" then
 		if level >= Economy.MaxLevel then
-			values.level = `LEVEL {level} MAX`
+			values.level = `LEVEL {level}`
 			values.progress = 1
 			values.xpText = "Shop XP MAX"
 		else
@@ -579,14 +579,19 @@ function HudLayoutController.Start()
 			end)
 		end
 
-		-- Passes: new placeholder button (no Game Pass window exists yet). Right side, left of Travel (placeRightRail).
+		-- Passes: opens the Collector Corner window from anywhere. Right side, left of Travel (placeRightRail).
 		local passes = make("ImageButton", { Name = "GamePasses", ZIndex = 3 }, topRight)
 		local passColors = Skin.TILE.GamePasses
 		HudKit.SkinTile(passes, { label = "Passes", art = "GamePasses", face = passColors.face, lip = passColors.lip })
 		passes.AnchorPoint = Vector2.zero
 		passes.Position = UDim2.new(1, -142, 0, 6) -- placeRightRail moves it under the player list
 		passes.Activated:Connect(function()
-			notify("Info", "Game Passes are coming soon!")
+			local corner = others.CollectorsCornerController
+			if corner and corner.Open then
+				corner.Open(true) -- lists every pass with its price; a pass without a Roblox id says "Coming soon"
+			else
+				notify("Info", "Game Passes are coming soon!")
+			end
 		end)
 		skinned[passes] = true
 

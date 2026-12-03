@@ -10,7 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local PointerInput = {}
 PointerInput.__index = PointerInput
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 function PointerInput.new(model, minigame, isBlocked)
 	local self = setmetatable({}, PointerInput)
