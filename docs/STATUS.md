@@ -1,6 +1,12 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): whole-game review pass, small fixes
+
+- **Review:** full test suite GREEN (1808), e2e loop GREEN (13/0), HUD + menu + Passes checked on desktop and an iPhone 17 Pro viewport (joystick, jump, HUD fit).
+- **Fixed:** HUD level text no longer runs into the stars ("LEVEL 50", the XP line says MAX); What's New card now lists the theme packs; the HUD **Passes** button opens the Collector's Corner window from anywhere (it listed a dead "coming soon" toast before; the server never checked distance for pass purchases); all `local DEBUG` flags are now `RunService:IsStudio()` (logs in Studio only, silent live); EndToEndCheck now expects sale XP and tolerates an already-queued customer.
+- **Not done / open:** 2-player and real-shutdown-save tests, hand play of minigames/robber/critic/cashier, balance with a real fresh profile (e2e only covers the first loop), splitting the 1000+ line files, Arcade/Cabin/Pasko Studio imports (see the entry above), all pass/product ids still 0.
+
 ## 2026-12-03 (Ace + Claude): Beach House, pilot of the "full theme pack" (config only; NOT tested in Studio, NOT committed)
 - **Config added**: pass `ThemeBeach` (149 R$, passId 0 = Coming soon) in Monetization; 4 paints (WallBeach, FloorBeach, TrimBeach, AccentBeach) in Paints; theme `BeachHouse` in Themes; skins ShelfBeach / PedestalBeach / CashierBeach in Skins (THEME_SKINS `models` field); season `Beach` with `always = true` in Seasons.
 - **SeasonService**: a season with `always = true` shows its Facade.Decor_<id> all year (still only for owners of the pass).
