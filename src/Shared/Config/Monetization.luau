@@ -25,7 +25,30 @@ Monetization.PASSES = {
 	-- shop (Facade.Decor_Pasko, shown in December by SeasonService). The parol string lights are free for everyone in December.
 	{ id = "ThemePasko", kind = "Theme", name = "Theme: Pasko Pack", price = 149, passId = 0,
 		blurb = "Two Christmas looks: Parol Pasko (cream, deep red and gold) and Noche Buena (pine green and gold), plus a glowing parol, a wreath and a belen for your door.",
-		grants = { paints = { "WallPasko", "FloorPasko", "TrimPasko", "AccentPasko", "WallNoche", "FloorNoche", "TrimNoche", "AccentNoche" }, skins = {} } },
+		grants = { paints = { "WallPasko", "FloorPasko", "TrimPasko", "AccentPasko", "WallNoche", "FloorNoche", "TrimNoche", "AccentNoche" }, skins = { "ShelfPasko", "PedestalPasko", "CashierPasko" } } },
+	-- Beach House (2026-12-03, pilot of the full theme pack): paints + shelf / pedestal / cashier skins + facade decor (Facade.Decor_Beach,
+	-- always on while the owner has the pass, see Config.Seasons `always`). 149 R$ is the working price; passId 0 = "Coming soon".
+	{ id = "ThemeBeach", kind = "Theme", name = "Theme: Beach House", price = 149, passId = 0,
+		blurb = "Whitewashed walls, driftwood floor and rope trim, with a matching shelf, pedestal and counter, plus a striped awning, a surfboard and a buoy at your door.",
+		grants = { paints = { "WallBeach", "FloorBeach", "TrimBeach", "AccentBeach" }, skins = { "ShelfBeach", "PedestalBeach", "CashierBeach" } } },
+	-- Banig Weave (2026-12-03, theme pack #2): woven diamond-mat panels, bamboo, nipa thatch, glowing capiz lanterns. Same shape as ThemeBeach.
+	{ id = "ThemeBanig", kind = "Theme", name = "Theme: Banig Weave", price = 149, passId = 0,
+		blurb = "Hand-woven banig mats in a diamond pattern, bamboo and nipa thatch, with a matching shelf, pedestal and counter, plus a thatched awning, woven hangings and glowing capiz lanterns at your door.",
+		grants = { paints = { "WallBanig", "FloorBanig", "TrimBanig", "AccentBanig" }, skins = { "ShelfBanig", "PedestalBanig", "CashierBanig" } } },
+	-- Spooky Parlor (2026-12-03, theme pack #3): plum wood, gothic arch panels, jack-o'-lanterns, candles, a cauldron counter, bats. passId 0 until created.
+	{ id = "ThemeSpooky", kind = "Theme", name = "Theme: Spooky Parlor", price = 149, passId = 0,
+		blurb = "A friendly haunted parlor: plum wood and glowing gothic windows, jack-o'-lanterns and candles on every shelf, a bubbling cauldron counter, plus cobwebs, hanging bats and floating candles at your door.",
+		grants = { paints = { "WallSpooky", "FloorSpooky", "TrimSpooky", "AccentSpooky" }, skins = { "ShelfSpooky", "PedestalSpooky", "CashierSpooky" } } },
+	-- Winter Lodge (2026-12-03, theme pack #4): stacked logs, knit snowflake panels, snow caps, icicles, pine trees, warm lanterns. passId 0 until created.
+	{ id = "ThemeWinter", kind = "Theme", name = "Theme: Winter Lodge", price = 149, passId = 0,
+		blurb = "A cozy mountain lodge: stacked pine logs, knit snowflake panels, snow-capped shelves with icicles and lanterns, a snowy counter, plus snowmen, icicles and warm lights at your door.",
+		grants = { paints = { "WallWinter", "FloorWinter", "TrimWinter", "AccentWinter" }, skins = { "ShelfWinter", "PedestalWinter", "CashierWinter" } } },
+	-- Theme Bundle (2026-12-03, approved by Ace): the four theme packs of this batch for less than buying them one by one (4 x 149 = 596).
+	-- Granting it grants each included pass (MonetizationService.Grant), so every pack's paints, skins and shop-front decor come with it.
+	-- Cosmetic only, no randomness. passId 0 until created on Roblox.
+	{ id = "ThemeBundle", kind = "Bundle", name = "Theme Bundle: 4 Shop Looks", price = 399, passId = 0,
+		blurb = "Beach House, Banig Weave, Spooky Parlor and Winter Lodge together: every paint, shelf, pedestal and counter skin, and the shop-front decor of all four. Save 197 Robux versus buying them one by one.",
+		grants = { passes = { "ThemeBeach", "ThemeBanig", "ThemeSpooky", "ThemeWinter" } } },
 	{ id = "GlowPack", kind = "Effect", name = "Restoration Glow Pack", price = 99, passId = 0,
 		blurb = "Golden sparkles when you finish restoring and a shower of confetti when you open a box. Looks only: same speed, same score." },
 	{ id = "SavedLayouts", kind = "Convenience", name = "Saved Layouts", price = 149, passId = 0, hidden = true, -- hidden while Edit mode is paused (2026-11-26); remove `hidden` when it returns
@@ -46,7 +69,7 @@ Monetization.PRODUCTS = {
 }
 
 -- ===== Premium paints and sets (Robux, docs/12 Premium tab): developer products that GIVE paints for good (the receipt handler saves them
--- before it confirms the purchase). Single paints 25-49 R$, sets 99-119 R$. Cosmetic only; every paint also has `earnTier` rules in Config.Paints
+-- before it confirms the purchase). Single paints 25-49 R$, sets 99-119 R$ (Signature sets 149-169 R$, 2026-12-03). Cosmetic only; every paint also has `earnTier` rules in Config.Paints
 -- where it can be earned. productId 0 = not created on Roblox yet ("Coming soon"). Names and prices here are what Roblox should be set to. =====
 local PREMIUM = {
 	{ paint = "WallPremPearl", name = "Capiz Pearl Wall", price = 39, productId = 0 },
@@ -68,6 +91,18 @@ table.insert(Monetization.PRODUCTS, { id = "SetPearl", kind = "PaintSet", name =
 table.insert(Monetization.PRODUCTS, { id = "SetVelvet", kind = "PaintSet", name = "Ube Velvet Set", price = 119, productId = 0,
 	blurb = "Velvet walls, a granite floor, gold-leaf trim and a velvet accent: one matching look.",
 	paints = { "WallPremVelvet", "FloorPremGranite", "TrimPremGold", "AccentPremVelvet" } })
+
+-- Signature sets (2026-12-03): four matched paints each (Config.Palettes.SIGNATURE), single paints or the whole set. productId 0 = "Coming soon".
+local SigPalettes = require(script.Parent.Palettes)
+for _, set in SigPalettes.SIGNATURE do
+	local ids = {}
+	for _, kindName in SigPalettes.KIND_ORDER do
+		local paintId = `{kindName}Prem{set.key}`
+		table.insert(ids, paintId)
+		table.insert(Monetization.PRODUCTS, { id = "Paint" .. paintId, kind = "Paint", name = `{set.name} {kindName}`, price = SigPalettes.SIGNATURE_PART_PRICE, productId = 0, paints = { paintId } })
+	end
+	table.insert(Monetization.PRODUCTS, { id = "Set" .. set.key, kind = "PaintSet", name = set.name .. " Set", price = set.price, productId = 0, blurb = set.blurb, paints = ids })
+end
 
 -- ===== Skin vouchers (Robux, docs/12): "buy it now" for skins instead of waiting for the stock roll. A voucher is a developer product that
 -- gives ONE voucher of its tier (saved in data.vouchers); at the skins stall you redeem it for ANY skin of that rarity (no randomness, you see

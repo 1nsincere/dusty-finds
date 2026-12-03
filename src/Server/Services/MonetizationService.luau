@@ -22,7 +22,8 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Config = require(ReplicatedStorage.Shared.Config.Monetization)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
 
-local DEVELOPER_TITLE_USER_ID = 2515374038
+-- the three devs (Ace, Sean, Dwayne) wear the One of One title: it is the admin list (Shared.Config.Admins)
+local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
 
 local MonetizationService = {}
 local DEBUG = true
@@ -77,7 +78,7 @@ function MonetizationService.PublishCosmetics(player: any)
 		end
 	end
 	set("DF_VIP", if vip then true else nil)
-	set("DF_OneOfOne", if player.UserId == DEVELOPER_TITLE_USER_ID then true else nil)
+	set("DF_OneOfOne", if DevAdmins[player.UserId] ~= nil then true else nil)
 	set("DF_Pet", pet)
 	set("DF_PetColor", if pet and vipData.petColor ~= "" then vipData.petColor else nil)
 	set("DF_Title", if vip and vipData.title ~= "" then vipData.title else nil)
@@ -111,6 +112,12 @@ function MonetizationService.Grant(player: any, passId: string, silent: boolean?
 			if not (DataService.GetValue(player, "skins.owned." .. id) == true) then
 				DataService.Set(player, "skins.owned." .. id, true)
 			end
+		end
+	end
+	-- a bundle grants every pass it includes (each grants its own paints and skins; the decor checks the individual pass)
+	if pass.grants and pass.grants.passes then
+		for _, includedId in pass.grants.passes do
+			MonetizationService.Grant(player, includedId, true)
 		end
 	end
 	MonetizationService.PublishCosmetics(player)
