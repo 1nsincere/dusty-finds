@@ -652,8 +652,6 @@ local function refreshPrompt(player: Player)
 	end
 end
 
-local resolveHaggle: (Player, boolean) -> () -- set below, once `say` exists
-
 local function removeFromQueue(npc: Npc)
 	local queue = queues[npc.player]
 	local index = queue and table.find(queue, npc.id)
@@ -684,22 +682,9 @@ local function hookCheckoutPrompt(plot: Instance)
 		return
 	end
 	prompt.Enabled = false
-	-- Haggling (2026-11-25): two extra prompts on the same counter, only on while the customer at the front is asking for a discount.
-	for _, spec in { { "HaggleYes", "Accept", Enum.KeyCode.F, Enum.KeyCode.ButtonX, -80, true }, { "HaggleNo", "Decline", Enum.KeyCode.G, Enum.KeyCode.ButtonY, 80, false } } do
-		local answer = prompt:Clone()
-		answer.Name = spec[1]
-		answer.ActionText = spec[2]
-		answer.KeyboardKeyCode = spec[3]
-		answer.GamepadKeyCode = spec[4]
-		answer.UIOffset = Vector2.new(spec[5], 0)
-		answer.Enabled = false
-		answer.Parent = counter
-		answer.Triggered:Connect(function(tapper: Player)
-			if plot:GetAttribute("OwnerUserId") == tapper.UserId then
-				resolveHaggle(tapper, spec[6])
-			end
-		end)
-	end
+	-- Haggling: the Accept / Decline prompts are built per offer by refreshPrompt (bound to that quote), not here.
+	-- (2026-12-03 fix: an older forward declaration of resolveHaggle here shadowed the real one, so the per-offer
+	-- prompts called nil, the haggle never ended and the Checkout prompt never came back.)
 	prompt.Triggered:Connect(function(tapper: Player)
 		-- Only the shop owner can check out their own customers; visitors' taps are ignored.
 		if plot:GetAttribute("OwnerUserId") ~= tapper.UserId then

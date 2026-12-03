@@ -1,6 +1,11 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): FIX haggling customers blocked the Checkout prompt; import leftovers off the map
+
+- **Bug:** when the customer at the till asked for a discount, Accept / Decline did nothing, the Checkout prompt stayed hidden and the customer waited until they gave up. **Cause:** `CustomerNpcService` declared `local resolveHaggle` twice; the real function filled the second one, so the per-offer prompts built by `refreshPrompt` called the first one (nil). Tests passed because they call `_resolveHaggle` (the filled one). **Fix:** removed the second, older declaration and the dead start-up Haggle prompts (they called it with the old 2-argument form and were destroyed on the first refresh anyway). Play-tested: a normal checkout opens the Register and the sale completes; testAll GREEN 1817. **Still to hand-test:** a customer who haggles (Accept and Decline both end the haggle and the till goes on).
+- **Studio:** the 19 leftover `Workspace.Scene` GLB imports moved to `ServerStorage.ImportLeftovers` (off the map, not sent to players; delete the folder once you are sure). **Save the place.**
+
 ## 2026-12-03 (Ace + Claude): Neon Grid and Log Wall finishes are live
 
 - The Arcade and Cabin wall textures are uploaded (ids now in `Config/Finishes`: arcadegrid, logwall) and `ReplicatedStorage.ShellTextures.arcadegrid` / `.logwall` exist (MeshPart holders with the SurfaceAppearance, same shape as banig; **save the place**). Play-tested: Arcade interior walls show the neon grid lines, Cabin walls show stacked logs. Test save reverted.
