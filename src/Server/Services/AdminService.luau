@@ -535,11 +535,111 @@ COMMANDS.items = { usage = "/items", run = function(admin)
 	end
 end }
 
+-- ===== 2026-12-02 testing helpers: raw items by rarity, progress presets, clear, stars =====
+local function capRarity(word: string?): string
+	return word and (string.upper(string.sub(word, 1, 1)) .. string.lower(string.sub(word, 2))) or ""
+end
+
+COMMANDS.rawrarity = { usage = "/rawrarity <who> <rarity> [count 1-20]  (random DIRTY items of that rarity, to restore)", run = function(admin, a)
+	local wanted = capRarity(a[2])
+	local list = itemsOfRarity(wanted)
+	if #list == 0 then return tell(admin, "Rarities: Common Uncommon Rare Epic Legendary Mythic Relic Secret") end
+	local count = whole(a[3], 1, 20) or 1
+	local n = each(admin, a[1], function(p)
+		for _ = 1, count do
+			S.InventoryService.Add(p, list[math.random(1, #list)], { state = "Dirty" })
+		end
+		return true
+	end)
+	tell(admin, string.format("%d dirty %s item(s) to %d player(s)", count, wanted, n))
+end }
+
+COMMANDS.giverarity = { usage = "/giverarity <who> <rarity> [count 1-20]  (random RESTORED 3★ items of that rarity)", run = function(admin, a)
+	local wanted = capRarity(a[2])
+	local list = itemsOfRarity(wanted)
+	if #list == 0 then return tell(admin, "Rarities: Common Uncommon Rare Epic Legendary Mythic Relic Secret") end
+	local count = whole(a[3], 1, 20) or 1
+	local n = each(admin, a[1], function(p)
+		for _ = 1, count do giveRestored(p, list[math.random(1, #list)], 3, false) end
+		return true
+	end)
+	tell(admin, string.format("%d restored %s item(s) to %d player(s)", count, wanted, n))
+end }
+
+COMMANDS.stars = { usage = "/stars <who> <1-3>  (set the stars of every restored item they own)", run = function(admin, a)
+	local stars = whole(a[2], 1, 3)
+	if not stars then return tell(admin, COMMANDS.stars.usage) end
+	local n = each(admin, a[1], function(p)
+		local inv = S.DataService.Get(p, "inventory") or {}
+		for uid, item in inv do
+			if item.state == "Restored" then S.InventoryService.Update(p, uid, { stars = stars }) end
+		end
+		return true
+	end)
+	tell(admin, string.format("Restored items set to %d★ for %d player(s)", stars, n))
+end }
+
+COMMANDS.clearitems = { usage = "/clearitems <who>  (empties their inventory, keeps cash / level / upgrades)", run = function(admin, a)
+	local n = each(admin, a[1], function(p)
+		local ok = S.DataService.Set(p, "inventory", {})
+		S.PlotService.RefreshSlots(p)
+		return ok
+	end)
+	tell(admin, string.format("Inventory cleared for %d player(s)", n))
+end }
+
+-- Jump straight to a stage of the game: level + cash (+ upgrades at the end).
+local PRESETS = {
+	start = { level = 1, cash = 100 }, early = { level = 5, cash = 2000 }, mid = { level = 15, cash = 25000 },
+	late = { level = 30, cash = 250000 }, ["end"] = { level = Economy.MaxLevel, cash = 5000000, maxUpgrades = true },
+}
+COMMANDS.preset = { usage = "/preset <who> <start|early|mid|late|end>  (jump to a stage: level + cash, end = max upgrades too)", run = function(admin, a)
+	local p = PRESETS[string.lower(a[2] or "")]
+	if not p then return tell(admin, COMMANDS.preset.usage) end
+	COMMANDS.level.run(admin, { a[1], tostring(p.level) })
+	COMMANDS.setcash.run(admin, { a[1], tostring(p.cash) })
+	if p.maxUpgrades then COMMANDS.maxupgrades.run(admin, { a[1] }) end
+end }
+
+-- /time: sets the shop clock for everyone (the same PHHourOverride /robber uses). Day = shops open, night = shops closed.
+local TIME_WORDS = { dawn = 6, morning = 9, day = 12, noon = 12, afternoon = 15, dusk = 17.5, sunset = 17.5, night = 21, midnight = 0 }
+COMMANDS.time = { usage = "/time <day|night|dawn|dusk|noon|midnight|0-24|auto>  (set the clock for everyone; auto = back to normal)", run = function(admin, a)
+	local word = string.lower(a[1] or "")
+	if word == "auto" or word == "normal" or word == "reset" then
+		workspace:SetAttribute("PHHourOverride", nil)
+		return tell(admin, "Clock back to normal.")
+	end
+	local hour = TIME_WORDS[word] or tonumber(word)
+	if hour == nil or hour ~= hour or hour < 0 or hour > 24 then
+		return tell(admin, COMMANDS.time.usage)
+	end
+	workspace:SetAttribute("PHHourOverride", hour % 24)
+	tell(admin, string.format("Clock set to %02d:%02d (%s). /time auto puts it back.", math.floor(hour % 24), math.floor((hour % 1) * 60), if hour >= 7 and hour < 19 then "shops open" else "shops closed"))
+end }
+
+COMMANDS.crates = { usage = "/crates  (list every crate id with its price and unlock level)", run = function(admin)
+	local rows = {}
+	for id, def in Crates do table.insert(rows, { id = id, price = def.price or 0, level = def.requiredLevel or 1 }) end
+	table.sort(rows, function(x, y) return x.price < y.price end)
+	for _, r in rows do tell(admin, string.format("%s  $%d  (Lv %d)", r.id, r.price, r.level)) end
+end }
+
+-- which tab of the panel a command lives in
+local CATEGORY: { [string]: string } = {}
+for cat, names in {
+	Progress = { "preset", "cash", "setcash", "level", "xp", "maxupgrades", "reset", "pass", "unpass", "theme", "skin" },
+	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "stars", "clearitems", "items", "crates", "skins" },
+	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
+	Events = { "robber", "time" },
+} do
+	for _, n in names do CATEGORY[n] = cat end
+end
+
 COMMANDS.admin = { usage = "/admin  (open this command panel)", run = function(admin)
 	-- The card itself is built on the admin's client (AdminPanelController); only admins ever receive this.
 	local list = {}
 	for name, cmd in COMMANDS do
-		table.insert(list, { name = name, usage = cmd.usage })
+		table.insert(list, { name = name, usage = cmd.usage, cat = CATEGORY[name] or "Other" })
 	end
 	table.sort(list, function(a, b) return a.name < b.name end)
 	Remotes.AdminPanel:FireClient(admin, list)

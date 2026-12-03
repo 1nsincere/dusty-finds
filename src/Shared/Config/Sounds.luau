@@ -27,6 +27,27 @@ Sounds.MUSIC = {
 		{ id = 102651414325854, name = "Sax Tocando MPB N° 17" },
 		{ id = 9044636195, name = "Salute-In-Jazz" },
 	},
+	-- Pasko (Dec 1 - Jan 6, ChristmasUi.IsActive): chill lo-fi / R&B / cafe-jazz Christmas instead of day / night / shop (SoundController.wanted).
+	-- Slow and soft on purpose, shop mix the mellowest. Picked by title from Roblox's free Creator Store audio (APM / Distrokid); swap ids freely.
+	pasko_day = {
+		{ id = 115237719996243, name = "Under the Mistletoe With You" },
+		{ id = 90250680490564, name = "Under the Mistletoe" },
+		{ id = 135219113135729, name = "Beneath the Mistletoe" },
+		{ id = 107334581245934, name = "Jingle Bells (Cozy Holiday Downtempo)" },
+		{ id = 140347288034746, name = "Winter Glow" },
+	},
+	pasko_night = {
+		{ id = 114345950506411, name = "Velvet Nights and Mistletoe" },
+		{ id = 98330263452784, name = "Midnight Mistletoe" },
+		{ id = 131776091118541, name = "Midnight Mistletoe Groove" },
+		{ id = 130154964917297, name = "3 AM Christmas Eve" },
+	},
+	pasko_shop = {
+		{ id = 114345950506411, name = "Velvet Nights and Mistletoe" },
+		{ id = 112573959280971, name = "Cozy Chrismas Jazz Ambience" },
+		{ id = 102084294061422, name = "Mistletoe Morning Brew" },
+		{ id = 103592770429525, name = "coffee mistletoe" },
+	},
 	-- mini event music (Sean 2026-11-29, Config/Events.Moods): plays for everyone while an event is on, then the normal music returns.
 	-- All APM Music (Roblox-licensed), picked by their descriptions.
 	event_rush = {

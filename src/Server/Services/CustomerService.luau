@@ -183,7 +183,8 @@ end
 function CustomerService.MaxCustomers(player: any): number
 	local hasShowroom = (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0
 	local mods = eventMods(player) -- Rush Hour lets a few more in
-	return Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign")) + (if mods then mods.extraCustomers else 0)
+	local total = Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign")) + (if mods then mods.extraCustomers else 0)
+	return math.min(total, Economy.MaxCustomersHardCap or total)
 end
 
 -- How much longer this shop's customers wait at the till (Comfy Waiting Bench; 1 = normal). CustomerNpcService multiplies

@@ -573,6 +573,13 @@ local function build()
 	-- (text, icons, edges) look soft/blurry (Ace, 2026-11-25). PLAY fades the pieces one by one instead.
 	local canvas = new("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, screen)
 	root = canvas
+	-- Pasko (Dec 1 - Jan 6): subtle swaying parols and falling sparkles over the title menu
+	local okXmas, Xmas = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ChristmasUi"))
+	end)
+	if okXmas then
+		canvas.Destroying:Connect(Xmas.Decorate(canvas, { zIndex = 4, count = 7, size = 50, flakes = 24 }))
+	end
 
 	-- golden-hour wash over the live town: warm at the top, dark brown at the bottom, sun rays, drifting bokeh
 	local wash = new("Frame", { Name = "Wash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1 }, canvas)

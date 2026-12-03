@@ -25,9 +25,9 @@ local function sparkle(part: BasePart, amount: number)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = part
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 250, 220))
-	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Texture = "rbxassetid://70480965980346" -- a real star glint, not the old round blob
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 250, 220), Color3.fromRGB(255, 226, 140))
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, 0.5), NumberSequenceKeypoint.new(1, 0) })
 	emitter.Lifetime = NumberRange.new(0.4, 0.9)
 	emitter.Speed = NumberRange.new(1, 3.5)
 	emitter.SpreadAngle = Vector2.new(180, 180)

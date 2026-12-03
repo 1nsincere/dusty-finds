@@ -479,7 +479,7 @@ function SystemsCheck.run()
 			fleaTier2 = fleaTier2 and Items[itemId].tier == 2
 		end
 		check("Shipment: Flea Market only drops tier 2", fleaTier2)
-		check("Shipment: Flea Market average ~ $241 ($204 + Relic + Mythic/Secret chances, docs/02 §3b)", near(fleaSum / total, 241, 14), fleaSum / total)
+		check("Shipment: Flea Market average ~ $256 ($227 from the 53/28/12/5/2 odds + Relic + Mythic/Secret chances, docs/02 §3b)", near(fleaSum / total, 256, 14), fleaSum / total)
 		local freeCommonOnlyUpTo = true
 		seeded = Random.new(7)
 		for _ = 1, 20000 do

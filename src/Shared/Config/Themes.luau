@@ -8,6 +8,7 @@
 --       (Config.Monetization), Collector's Corner. Looks only, never an advantage (docs/11).
 
 local Paints = require(script.Parent.Paints)
+local Palettes = require(script.Parent.Palettes)
 
 local Themes = {}
 
@@ -32,11 +33,24 @@ Themes.LIST = {
 		looks = { Wall = "WallArcade", Floor = "FloorArcade", Trim = "TrimArcade", Accent = "AccentArcade" } },
 	{ id = "CozyCabin", name = "Cozy Cabin", tier = "pass", pass = "ThemeCabin", note = "Warm logs and honey wood.",
 		looks = { Wall = "WallCabin", Floor = "FloorCabin", Trim = "TrimCabin", Accent = "AccentCabin" } },
+	{ id = "BeachHouse", name = "Beach House", tier = "pass", pass = "ThemeBeach", note = "Whitewash, driftwood and rope: a breezy seaside shop.",
+		looks = { Wall = "WallBeach", Floor = "FloorBeach", Trim = "TrimBeach", Accent = "AccentBeach" } },
+	{ id = "BanigWeave", name = "Banig Weave", tier = "pass", pass = "ThemeBanig", note = "Woven mats, bamboo and glowing capiz lanterns.",
+		looks = { Wall = "WallBanig", Floor = "FloorBanig", Trim = "TrimBanig", Accent = "AccentBanig" } },
+	{ id = "SpookyParlor", name = "Spooky Parlor", tier = "pass", pass = "ThemeSpooky", note = "Plum wood, gothic windows, pumpkins and candles.",
+		looks = { Wall = "WallSpooky", Floor = "FloorSpooky", Trim = "TrimSpooky", Accent = "AccentSpooky" } },
+	{ id = "WinterLodge", name = "Winter Lodge", tier = "pass", pass = "ThemeWinter", note = "Stacked logs, snowflake knits and snowy roofs.",
+		looks = { Wall = "WallWinter", Floor = "FloorWinter", Trim = "TrimWinter", Accent = "AccentWinter" } },
 	{ id = "ParolPasko", name = "Parol Pasko", tier = "pass", pass = "ThemePasko", note = "Cream, deep red and gold: a parol lit at night.",
 		looks = { Wall = "WallPasko", Floor = "FloorPasko", Trim = "TrimPasko", Accent = "AccentPasko" } },
 	{ id = "NocheBuena", name = "Noche Buena", tier = "pass", pass = "ThemePasko", note = "Pine green with cream trim and warm gold.",
 		looks = { Wall = "WallNoche", Floor = "FloorNoche", Trim = "TrimNoche", Accent = "AccentNoche" } },
 }
+
+-- 3 ready-made themes per ROYGBIV family (Config.Palettes): Soft / Classic / Bold. Each is four ordinary paints, so you can recolour any slot after.
+for _, theme in Palettes.themes() do
+	table.insert(Themes.LIST, theme)
+end
 
 Themes.BY_ID = {}
 for _, theme in Themes.LIST do

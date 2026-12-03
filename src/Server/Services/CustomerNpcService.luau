@@ -11,6 +11,7 @@
 -- Counter.CheckoutPrompt, Shared.Config.Economy (QueuePatienceSeconds, Think*), Shared.Config.Customers (walkSpeed),
 -- walk/idle animations from the model's Animate folder (Roblox defaults if missing).
 
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -24,6 +25,7 @@ local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
 local Haggling = require(ReplicatedStorage.Shared.Config.CustomerHaggling)
 local Patience = require(ReplicatedStorage.Shared.Config.CustomerPatience)
 local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
+local ChristmasUi = require(ReplicatedStorage.Shared.ChristmasUi)
 
 local CustomerNpcService = {}
 local DEBUG = true
@@ -33,6 +35,7 @@ local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
 
 local WALK_TIMEOUT = 6 -- seconds per waypoint
+local CUSTOMER_GROUP = "Customers"
 local WALK_ATTEMPTS = 2 -- recompute once from the rig's current position
 local BROWSE_PAUSE = 1.5 -- looks around at each browse point
 local SHELF_PAUSE = 2 -- looks at the item it picked
@@ -71,6 +74,7 @@ type Npc = {
 	haggleQuote: HaggleQuote?,
 	haggleOpen: boolean?, -- asked, waiting for the owner's Accept / Decline: the Checkout prompt is replaced by those two
 	claim: Vector3?, -- the spot this customer is walking to / standing at in the shop, so nobody else picks the same one (claimSpot)
+	chair: BasePart?, -- the outside chair this customer claimed (or sits on)
 	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
 	standY: number?, -- root height when it sat down, to stand back up at
 	sitTrack: AnimationTrack?,
@@ -225,6 +229,109 @@ local function benchSeats(plot: Instance): { BasePart }
 		end)
 	end
 	return seats
+end
+
+-- ===== Outside chairs (2026-12-02) =====
+-- A customer who has stood in the line a while and got fidgety walks out to a chair by the door and sits there; it comes back
+-- in when its turn is near (line place 1-2). Chairs are built here from the Door / Approach markers (no Studio work), two per plot,
+-- off to each side of the walk so they never block it. Seated customers lose patience at half speed (they are comfy).
+local CHAIR_COUNT = 2
+local CHAIR_SIDE = 5 -- studs from the door line
+local CHAIR_OUT = 5 -- studs out from the door, towards the street
+local SIT_PATIENCE_RATE = 0.5
+local CHAIR_LINES = { "My feet are killing me...", "I'll wait outside for a bit.", "Phew, let me sit down.", "Hmph, this line..." }
+
+local function outsideChairs(plot: Instance): { BasePart }
+	local folder = plot:FindFirstChild("OutsideChairs")
+	if folder == nil then
+		local door, approach = pathPoint(plot, "Door"), pathPoint(plot, "Approach")
+		if door == nil or approach == nil then
+			return {}
+		end
+		local out = Vector3.new(approach.X - door.X, 0, approach.Z - door.Z)
+		if out.Magnitude < 0.1 then
+			return {}
+		end
+		out = out.Unit
+		local side = Vector3.new(-out.Z, 0, out.X)
+		folder = Instance.new("Folder")
+		folder.Name = "OutsideChairs"
+		for i = 1, CHAIR_COUNT do
+			local sign = if i == 1 then 1 else -1
+			local base = door + out * CHAIR_OUT + side * CHAIR_SIDE * sign
+			-- stand on the real ground (the door sits on a step, the street is lower): ray down, skipping people
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			local skip = { folder }
+			for _, plr in Players:GetPlayers() do
+				if plr.Character then
+					table.insert(skip, plr.Character)
+				end
+			end
+			for _, d in plot:GetDescendants() do
+				if d:IsA("Humanoid") and d.Parent then
+					table.insert(skip, d.Parent)
+				end
+			end
+			rp.FilterDescendantsInstances = skip
+			local hit = workspace:Raycast(base + Vector3.new(0, 6, 0), Vector3.new(0, -16, 0), rp)
+			base = Vector3.new(base.X, if hit then hit.Position.Y else approach.Y, base.Z)
+			local facing = -side * sign -- looks across the walk, at the door line
+			local cf = CFrame.lookAt(base, base + facing)
+			local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+				local p = Instance.new("Part")
+				p.Name, p.Size, p.Color, p.Material = name, size, color, material
+				p.Anchored, p.CanCollide = true, true
+				p.CFrame = cf * offset
+				p.Parent = folder
+				return p
+			end
+			local wood, dark = Color3.fromRGB(150, 105, 66), Color3.fromRGB(96, 66, 40)
+			piece("Seat" .. i, Vector3.new(2.2, 0.3, 2), CFrame.new(0, 1.4, 0), wood, Enum.Material.Wood)
+			piece("Back" .. i, Vector3.new(2.2, 1.7, 0.3), CFrame.new(0, 2.4, 0.85), wood, Enum.Material.Wood)
+			for _, lx in { -0.9, 0.9 } do
+				for _, lz in { -0.8, 0.8 } do
+					piece("Leg", Vector3.new(0.25, 1.25, 0.25), CFrame.new(lx, 0.62, lz), dark, Enum.Material.Wood)
+				end
+			end
+			local marker = Instance.new("Part") -- the seat top, like the bench's SeatSpot
+			marker.Name = "SeatSpot" .. i
+			marker.Size = Vector3.new(0.4, 0.1, 0.4)
+			marker.Transparency = 1
+			marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch = true, false, false, false
+			marker.CFrame = cf * CFrame.new(0, 1.55, 0)
+			marker.Parent = folder
+		end
+		folder.Parent = plot
+	end
+	local list = {}
+	for _, d in folder:GetChildren() do
+		if d:IsA("BasePart") and string.sub(d.Name, 1, 8) == "SeatSpot" then
+			table.insert(list, d)
+		end
+	end
+	table.sort(list, function(a, b) return a.Name < b.Name end)
+	return list
+end
+
+-- The first outside chair nobody has claimed (claims live on the part's attribute, cleared when the customer leaves it).
+local function freeChair(plot: Instance, forNpc: any): BasePart?
+	for _, seat in outsideChairs(plot) do
+		local by = seat:GetAttribute("ClaimedBy")
+		-- a claim by a customer who has since left (any exit path) counts as free
+		if by == nil or by == forNpc.id or CustomerService.GetCustomers(forNpc.player)[by] == nil then
+			return seat
+		end
+	end
+	return nil
+end
+
+local function releaseChair(npc: any)
+	local seat = npc.chair
+	npc.chair = nil
+	if seat and seat.Parent and seat:GetAttribute("ClaimedBy") == npc.id then
+		seat:SetAttribute("ClaimedBy", nil)
+	end
 end
 
 -- Where line place `index` is: a floor point to walk to, plus the seat to sit on there (nil = stand).
@@ -516,10 +623,14 @@ local function refreshPrompt(player: Player)
 		{ "HaggleNo", "Decline", Enum.KeyCode.G, Enum.KeyCode.ButtonY, 80, false },
 	} do
 		local previous = counter:FindFirstChild(spec[1])
-		if previous then
+		-- Keep the prompt that is already showing this very offer: it is rebuilt on every queue change, and with a crowd that
+		-- happened mid-click, so Accept / Decline "did nothing" (2026-12-02).
+		local keep = previous ~= nil and front ~= nil and quote ~= nil and previous:GetAttribute("QuoteUid") == quote.uid
+			and previous:GetAttribute("FrontId") == front.id
+		if previous and not keep then
 			previous:Destroy()
 		end
-		if front and quote then
+		if front and quote and not keep then
 			-- Bind each native prompt to the offer it showed. A queued old input cannot answer a successor.
 			local answer = prompt:Clone()
 			answer.Name = spec[1]
@@ -529,6 +640,8 @@ local function refreshPrompt(player: Player)
 			answer.UIOffset = Vector2.new(spec[5], 0)
 			answer.Enabled = true
 			answer:SetAttribute("OwnerUserId", player.UserId)
+			answer:SetAttribute("QuoteUid", quote.uid)
+			answer:SetAttribute("FrontId", front.id)
 			answer.Triggered:Connect(function(tapper: Player)
 				if plot:GetAttribute("OwnerUserId") == tapper.UserId then
 					resolveHaggle(tapper, front, quote, spec[6], nil)
@@ -690,6 +803,10 @@ end
 local function say(npc: Npc, group: { string }?, seconds: number?)
 	if not (group and #group > 0 and npc.model.Parent) then
 		return
+	end
+	-- Pasko: a friendly greeting in place of some plain look / buy / deal lines (about 1 in 4)
+	if (group == Lines.look or group == Lines.buy or group == Lines.deal) and ChristmasUi.IsActive() and math.random() < 0.25 then
+		group = Lines.pasko
 	end
 	local line = group[Random.new():NextInteger(1, #group)]
 	npc.model:SetAttribute("Say", line)
@@ -906,7 +1023,24 @@ local function runVisit(npc: Npc, plot: Instance)
 			return
 		end
 		local spot, seat = linePlace(plot, index)
-		local key = string.format("%d:%s", index, if seat then seat:GetFullName() else "stand")
+		-- Outside chair: standing in the line, got fidgety -> go and sit outside until the turn is near (place 1-2).
+		if seat == nil and index > 2 then
+			if npc.chair == nil and npc.patienceStage ~= nil and npc.patienceStage ~= "Calm" then
+				local free = freeChair(plot, npc)
+				if free then
+					free:SetAttribute("ClaimedBy", npc.id)
+					npc.chair = free
+					say(npc, CHAIR_LINES, 3)
+				end
+			end
+			if npc.chair then
+				local front = npc.chair.CFrame * Vector3.new(0, 0, -1.8)
+				spot, seat = Vector3.new(front.X, npc.chair.Position.Y - 1.55, front.Z), npc.chair
+			end
+		else
+			releaseChair(npc)
+		end
+		local key = string.format("%d:%s", if seat and seat == npc.chair then 99 else index, if seat then seat:GetFullName() else "stand")
 		if key ~= walkedTo then
 			standUp(npc) -- the line moved up (or the bench went): get up before walking
 			if not spot then
@@ -926,10 +1060,12 @@ local function runVisit(npc: Npc, plot: Instance)
 			break
 		end
 		local waited = task.wait(Patience.PollSeconds)
-		if not CustomerNpcService._updatePatience(npc, waited, true) then
+		if not CustomerNpcService._updatePatience(npc, if npc.seated then waited * SIT_PATIENCE_RATE else waited, true) then
+			releaseChair(npc)
 			return
 		end
 	end
+	releaseChair(npc)
 	if npc.gone then
 		return
 	end
@@ -1047,6 +1183,13 @@ local function onSpawn(player: Player, customer)
 		model:PivotTo(CFrame.lookAt(street + LIFT, Vector3.new(door.X, street.Y + LIFT.Y, door.Z)))
 	else
 		model:PivotTo(CFrame.new(door + LIFT))
+	end
+	-- Customers walk through each other (2026-12-02): a crowd at the door used to jam, MoveTo timed out and "route blocked" threw
+	-- customers out. They still collide with the world and with players.
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = CUSTOMER_GROUP
+		end
 	end
 	model.Parent = folder
 	if street then
@@ -1204,6 +1347,10 @@ end
 -- ===== Lifecycle =====
 
 function CustomerNpcService.Init(services)
+	if not PhysicsService:IsCollisionGroupRegistered(CUSTOMER_GROUP) then
+		PhysicsService:RegisterCollisionGroup(CUSTOMER_GROUP)
+	end
+	PhysicsService:CollisionGroupSetCollidable(CUSTOMER_GROUP, CUSTOMER_GROUP, false)
 	CustomerService = services.CustomerService
 	PlotService = services.PlotService
 	CashierService = services.CashierService

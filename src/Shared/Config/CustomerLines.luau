@@ -9,6 +9,8 @@ return {
 	back = { "I changed my mind!", "I keep thinking about this one.", "Okay, I'm back!" },
 	hello = { "Hello? Anyone at the till?", "Excuse me!", "Um… I'd like to pay?" },
 	gone = { "Never mind, I'll come back another day.", "Too slow for me, bye!" },
+	-- Pasko (Dec 1 - Jan 6): now and then a customer greets with these instead of the plain look / buy / deal lines (CustomerNpcService.say)
+	pasko = { "Maligayang Pasko!", "Merry Christmas! 🎄", "Ooh, so festive in here!", "Love the parols!", "Para sa Noche Buena!", "A gift for Ate! Sold!", "Happy holidays, po!" },
 	-- haggling: %d = the discount asked, in percent
 	haggle = { "Psst… can I get %d%% off?", "Would you do %d%% off for me?", "%d%% off and it's a deal?", "Come on, %d%% off, please?" },
 	deal = { "Deal! Thank you!", "Yes! You're the best.", "Pleasure doing business!" },

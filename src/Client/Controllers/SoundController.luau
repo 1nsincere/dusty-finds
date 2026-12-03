@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Sounds"))
+local ChristmasUi = require(Shared:WaitForChild("ChristmasUi"))
 local Events = require(Shared:WaitForChild("Config"):WaitForChild("Events")) -- event moods: their music while one is on
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
@@ -351,7 +352,11 @@ function SoundController.Start()
 		return nil
 	end
 	local function wanted(n: boolean, inside: boolean): string
-		return eventMood() or (if inside then "shop" elseif n then "night" else "day")
+		local base = if inside then "shop" elseif n then "night" else "day"
+		if ChristmasUi.IsActive() and Config.MUSIC["pasko_" .. base] then
+			base = "pasko_" .. base
+		end
+		return eventMood() or base
 	end
 	setAmbience(night, indoors)
 	playMusic(wanted(night, indoors))

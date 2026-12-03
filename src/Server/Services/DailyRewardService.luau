@@ -59,6 +59,18 @@ function DailyRewardService.Claim(player: Player, now: number?): (boolean, strin
 	if reward.xp and reward.xp > 0 then
 		EconomyService.AddXp(player, reward.xp)
 	end
+	-- Simbang Gabi gift: Dec 16-24 (UTC), a little extra cash with every claim
+	local gabi = DailyRewards.SimbangGabi
+	if gabi then
+		local d = os.date("!*t", now or os.time())
+		local day, from, to = d.month * 100 + d.day, gabi.fromMonth * 100 + gabi.fromDay, gabi.toMonth * 100 + gabi.toDay
+		if day >= from and day <= to then
+			EconomyService.AddCash(player, gabi.cash, "Daily")
+			if typeof(player) == "Instance" then
+				Remotes.Notify:FireClient(player, "Info", `🎄 Simbang Gabi gift: +${gabi.cash}! Maligayang Pasko!`)
+			end
+		end
+	end
 	DataService.Set(player, "daily", { lastDay = today, streak = dayIndex })
 	log.info(`{if typeof(player) == "Instance" then player.Name else tostring(player)} claimed Day {dayIndex}`)
 	return true, nil, dayIndex

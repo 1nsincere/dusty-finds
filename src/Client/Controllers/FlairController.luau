@@ -185,7 +185,7 @@ local PLAQUES = {
 		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque,
 		shade = Color3.fromRGB(210, 203, 220), rimMid = Color3.fromRGB(240, 238, 250),
 		sheenEdge = Color3.fromRGB(190, 176, 222), sheenNear = Color3.fromRGB(205, 192, 232),
-		sub = "— The —", size = Vector2.new(280, 56),
+		sub = "", size = Vector2.new(220, 58), clean = true, crown = "◆", -- 2026-12-02: simple again: the Founder layout in platinum-purple, devs only
 	},
 	Founder = {
 		ink = Color3.fromRGB(255, 236, 170), light = Color3.fromRGB(242, 193, 78), deep = Color3.fromRGB(92, 58, 12),
@@ -194,6 +194,11 @@ local PLAQUES = {
 		sub = "", size = Vector2.new(220, 58), clean = true, -- Sean 2026-11-29: "make it look clean": no box, crown + FOUNDER + gold line
 	},
 }
+-- The One of One title (2026-12-02): "THE" small and calligraphic on top, "ONE of ONE" as the big line (the little "of" in italic
+-- purple between two wide Michroma words), and a spaced tagline under it, with HUD-style corner brackets and two turning gems that
+-- twinkle (animateOneOfOne). Rich text keeps it one label, so the sheen that sweeps the lettering still works.
+local ONE_OF_ONE_RICH = 'ONE <font size="22" color="#B79BDD" face="GothamMedium">of</font> ONE'
+
 local SIMPLE_COLORS = {
 	VIP = Color3.fromRGB(255, 214, 120),
 	Level = Color3.fromRGB(255, 241, 214),
@@ -278,6 +283,65 @@ local function buildPlaque(board: BillboardGui, label: TextLabel, look)
 	sub.Parent = board
 end
 
+local function decorateOneOfOne(board: BillboardGui, label: TextLabel, look)
+	label.RichText = true
+	label.TextScaled = false
+	label.TextSize = 40
+	label.Text = ONE_OF_ONE_RICH
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.86, 0.46)
+	local sub = board:FindFirstChild("The")
+	if sub and sub:IsA("TextLabel") then
+		sub.Position = UDim2.new(0.5, 0, 0, 6)
+		sub.Size = UDim2.new(0.34, 0, 0.2, 0)
+	end
+	local tag = Instance.new("TextLabel")
+	tag.Name = "Tagline"
+	tag.BackgroundTransparency = 1
+	tag.AnchorPoint = Vector2.new(0.5, 1)
+	tag.Position = UDim2.new(0.5, 0, 1, -8)
+	tag.Size = UDim2.new(0.8, 0, 0, 12)
+	tag.FontFace = TITLE_FONT
+	tag.TextSize = 9
+	tag.Text = "O N L Y   O N E   E X I S T S"
+	tag.TextColor3 = look.light
+	tag.TextTransparency = 0.15
+	tag.ZIndex = 2
+	tag.Parent = board
+	-- HUD corner brackets (two thin bars per corner)
+	for _, c in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+		for _, vertical in { false, true } do
+			local bar = Instance.new("Frame")
+			bar.Name = "Bracket"
+			bar.AnchorPoint = Vector2.new(c[1], c[2])
+			bar.Position = UDim2.new(c[1], if c[1] == 0 then 5 else -5, c[2], if c[2] == 0 then 5 else -5)
+			bar.Size = if vertical then UDim2.fromOffset(1, 12) else UDim2.fromOffset(12, 1)
+			bar.BackgroundColor3 = look.light
+			bar.BorderSizePixel = 0
+			bar.ZIndex = 2
+			bar.Parent = board
+		end
+	end
+	-- two turning gems beside the big line
+	for _, side in { 0.035, 0.965 } do
+		local gem = Instance.new("Frame")
+		gem.Name = "Gem"
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Position = UDim2.fromScale(side, 0.5)
+		gem.Size = UDim2.fromOffset(12, 12)
+		gem.Rotation = 45
+		gem.BackgroundColor3 = look.light
+		gem.BorderSizePixel = 0
+		gem.ZIndex = 2
+		gem.Parent = board
+		local ring = Instance.new("UIStroke")
+		ring.Color = look.rimMid
+		ring.Thickness = 1
+		ring.Parent = gem
+	end
+end
+
 -- The clean premium look (Founder, Sean 2026-11-29): no box. A small crown on top, the wide gold title with a sweeping shine (the
 -- same "Sheen" gradient animateOneOfOne moves) and a thin gold line under it that fades out at both ends. Reads well on any background
 -- thanks to a soft dark stroke.
@@ -289,7 +353,8 @@ local function buildClean(board: BillboardGui, label: TextLabel, look)
 	crown.Position = UDim2.fromScale(0.5, 0)
 	crown.Size = UDim2.fromScale(1, 0.3)
 	crown.TextScaled = true
-	crown.Text = "👑"
+	crown.Text = look.crown or "👑"
+	if look.crown then crown.TextColor3 = look.light end
 	crown.Parent = board
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.fromScale(0.5, 0.3)
@@ -337,7 +402,7 @@ local function syncTitle(player: Player)
 		return
 	end
 	local look = PLAQUES[style]
-	local shown = if style == "Founder" then string.upper(string.gsub(text, "^👑%s*", "")) else text
+	local shown = if style == "OneOfOne" then "ONE OF ONE" elseif style == "Founder" then string.upper(string.gsub(text, "^👑%s*", "")) else text
 	if existing and existing:GetAttribute("Style") == style then
 		local label = existing:FindFirstChild("Label")
 		if label and label:IsA("TextLabel") then
@@ -633,9 +698,21 @@ local function animateOneOfOne(now: number)
 		end
 	end
 	-- the plaque titles (One of One, Founder): a bright band sweeps across the lettering, the rim slowly turns
+	local restoring = localPlayer:GetAttribute("DF_Restoring") == true -- every title hides while you restore (RestorationView sets it)
 	for _, player in Players:GetPlayers() do
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		local board = head and head:FindFirstChild("FlairTitle")
+		if board and board:IsA("BillboardGui") then
+			board.Enabled = not restoring
+		end
+		if board and board:GetAttribute("Style") == "OneOfOne" then
+			for _, d in board:GetChildren() do
+				if d.Name == "Gem" and d:IsA("Frame") then
+					d.Rotation = 45 + (now * 40) % 360
+					d.BackgroundTransparency = 0.25 + 0.5 * (0.5 + 0.5 * math.sin(now * 3 + d.Position.X.Scale * 6))
+				end
+			end
+		end
 		if board and PLAQUES[board:GetAttribute("Style")] then
 			local label = board:FindFirstChild("Label")
 			local sheen = label and label:FindFirstChild("Sheen")

@@ -374,8 +374,8 @@ local function burst(part: BasePart)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = part
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Texture = "rbxassetid://70480965980346" -- star glints for a snapped / wrong piece (2026-12-02: no more round blobs)
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, 0.4), NumberSequenceKeypoint.new(1, 0) })
 	emitter.Lifetime = NumberRange.new(0.3, 0.6)
 	emitter.Speed = NumberRange.new(1, 3)
 	emitter.SpreadAngle = Vector2.new(180, 180)
