@@ -446,23 +446,44 @@ local function syncTitle(player: Player)
 end
 
 -- ===== The One of One aura: "Ink Sovereign" (Ace, 2026-12-03; replaces the dark-purple flame) =====
--- Quiet but unmistakable: the only black-and-white figure in a colourful game. Subtle moments instead of constant effects:
---   * a thin WHITE outline traces the avatar (Highlight, no fill, hidden behind walls) and slowly breathes
---   * soft smoke off the shoulders that REACTS: rises straight up when standing, trails behind like a cape of smoke when walking
---   * a few white embers rise through it now and then
---   * STOP: the moment they plant their feet after walking, one soft ink ripple spreads across the floor and fades
---   * STAND STILL: an ink ring (a brushed ensō, SurfaceGui strokes, no uploaded art) fades in under the feet; after a few more
---     seconds it CHARGES: the brush stroke sweeps closed, the smoke thickens, the outline brightens and a few white motes orbit once
+-- The only black-and-white figure in a colourful game. Hand-made art from tools/blender/ink_aura_vfx.py (ink wisp, dry-brush
+-- stroke, dust puff, glint, sculpted stones), never Roblox's default particle textures.
+--   * always: a thin WHITE outline that breathes; ink smoke off the shoulders; a few white glints rising
+--   * walking: the smoke trails behind like a cape. STOP after walking: one ink ripple across the floor
+--   * standing still ~1 s: the ground gives way: sculpted stones tear out of the floor and hover, slowly spinning; dust is pushed
+--     out from the feet
+--   * standing still ~3.5 s (CHARGED): two dry-brush ink ribbons spiral around the body, the smoke thickens, the outline and the
+--     glow brighten, and a soft aura pulse ripples out every few seconds
 -- Local only (each screen draws it; nothing is sent). Reduce effects removes it all; it hides beyond Collector.AuraDrawDistance.
--- Cost: 1 Highlight, 1 light, 5 emitters with a handful of particles, 2 flat parts + 6 tiny motes, 1 raycast per frame while shown.
+-- Cost: 1 Highlight, 1 light, 6 emitters, 2 trails, 6 stones, 1 ripple disc, 1 raycast per frame while the ground effects show.
+
+-- Uploaded with OneOfOne_AuraVfx.glb (Import 3D; ids read from the carrier quads). "" = not imported yet: built-in fallback.
+local INK_ART = {
+	wisp = "",
+	brush = "",
+	dust = "",
+	glint = "",
+}
+local FALLBACK_ART = {
+	wisp = "rbxasset://textures/particles/smoke_main.dds",
+	brush = "",
+	dust = "rbxasset://textures/particles/smoke_main.dds",
+	glint = "rbxasset://textures/particles/sparkles_main.dds",
+}
+local function art(key: string): string
+	local id = INK_ART[key]
+	return if id ~= "" then id else FALLBACK_ART[key]
+end
+
 type RingStroke = { stroke: UIStroke, base: number }
+type Stone = { part: BasePart, angle: number, radius: number, height: number, half: number, spin: Vector3, bob: number, delay: number }
+type Ribbon = { a0: Attachment, a1: Attachment, trail: Trail, phase: number }
 type DevAura = {
 	highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number,
-	smoke: { { emitter: ParticleEmitter, rate: number } }, trail: ParticleEmitter?,
-	ring: BasePart, ringStrokes: { RingStroke }, ringGradient: UIGradient, ringAlpha: number, stillFor: number,
-	charge: number, gapShown: number, orbitT: number?, orbited: boolean, motes: { BasePart },
-	ripple: BasePart, rippleStrokes: { RingStroke }, rippleT: number?, movedFor: number, wasMoving: boolean,
-	lastNow: number?, groundY: number?,
+	smoke: { { emitter: ParticleEmitter, rate: number } }, trail: ParticleEmitter, dust: ParticleEmitter,
+	anchor: BasePart, stones: { Stone }, ribbons: { Ribbon }, lift: number, charge: number, stillFor: number,
+	ripple: BasePart, rippleStrokes: { RingStroke }, rippleT: number?, rippleSize: number, rippleStrength: number,
+	movedFor: number, wasMoving: boolean, pulseIn: number, lastNow: number?, groundY: number?,
 }
 local devAuraState: { [Player]: DevAura } = {}
 
@@ -471,37 +492,20 @@ local SMOKE_PALE = Color3.fromRGB(150, 150, 156) -- a pale start so the smoke st
 local SMOKE_GREY = Color3.fromRGB(78, 78, 84)
 local SMOKE_BLACK = Color3.fromRGB(10, 10, 12)
 local INK = Color3.fromRGB(14, 14, 16)
-local RING_SIZE = 6.5 -- studs across
-local RING_STILL_SECONDS = 1.2 -- stand still this long before the ring starts to show
-local RING_FADE_IN = 2 -- seconds to fully appear
-local RING_FADE_OUT = 0.35 -- seconds to vanish once walking
-local CHARGE_SECONDS = 4 -- standing still this long charges the aura
-local CHARGE_IN, CHARGE_OUT = 0.8, 0.3 -- seconds
-local ORBIT_SECONDS = 2.6 -- one slow turn of the motes
-local MOTES = 6
-local RIPPLE_SECONDS, RIPPLE_SIZE = 0.55, 8.5
-local MOVE_BEFORE_RIPPLE = 0.5 -- walk at least this long before a stop makes a ripple
--- body parts that shed smoke, how many per second, and how big (R15 names; parts a rig does not have are skipped)
+local LIFT_AFTER, LIFT_IN, LIFT_OUT = 1, 1.6, 0.35 -- seconds still before the ground gives way; rise; fall
+local CHARGE_AFTER, CHARGE_IN, CHARGE_OUT = 3.5, 0.9, 0.3
+local PULSE_EVERY = 2.8 -- seconds between aura pulses while charged
+local RIPPLE_SECONDS, STOP_RIPPLE_SIZE, PULSE_RIPPLE_SIZE = 0.55, 8.5, 7
+local MOVE_BEFORE_RIPPLE = 0.5
+local STONE_COUNT = 6
 local SMOKE_PARTS = {
 	{ "UpperTorso", 2.4, 1.1 },
 	{ "LeftUpperArm", 1, 0.7 },
 	{ "RightUpperArm", 1, 0.7 },
 }
--- the brush gradient across the ring: open (an ensō with its gap) and closed (charged)
-local GAP_KEYS = { 0, 0.55, 0.8, 0.9, 1 }
-local GAP_OPEN = { 0, 0.1, 0.55, 1, 1 }
-local GAP_CLOSED = { 0, 0.04, 0.08, 0.1, 0.12 }
-
-local function gapSequence(charge: number): NumberSequence
-	local keys = table.create(#GAP_KEYS)
-	for i, x in GAP_KEYS do
-		keys[i] = NumberSequenceKeypoint.new(x, GAP_OPEN[i] + (GAP_CLOSED[i] - GAP_OPEN[i]) * charge)
-	end
-	return NumberSequence.new(keys)
-end
 
 local function smokeLook(e: ParticleEmitter, size: number)
-	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Texture = art("wisp")
 	e.LightEmission = 0 -- dark smoke must not glow
 	e.LightInfluence = 0
 	e.Color = ColorSequence.new({
@@ -515,11 +519,11 @@ local function smokeLook(e: ParticleEmitter, size: number)
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.15, 0.64),
-		NumberSequenceKeypoint.new(0.6, 0.76),
+		NumberSequenceKeypoint.new(0.15, 0.58),
+		NumberSequenceKeypoint.new(0.6, 0.72),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	e.RotSpeed = NumberRange.new(-18, 18)
+	e.RotSpeed = NumberRange.new(-24, 24)
 	e.Rotation = NumberRange.new(0, 360)
 end
 
@@ -541,7 +545,7 @@ local function buildSmoke(part: BasePart, rate: number, size: number): ParticleE
 	return smoke
 end
 
--- The cape of smoke: world-space particles with no speed, so they stay where they were born and trail behind while walking.
+-- The cape of smoke: world-space particles with no speed stay where they were born, so they trail behind while walking.
 local function buildTrail(part: BasePart): ParticleEmitter
 	local trail = Instance.new("ParticleEmitter")
 	trail.Name = "OneOfOneTrail"
@@ -559,43 +563,158 @@ local function buildTrail(part: BasePart): ParticleEmitter
 	return trail
 end
 
-local function buildEmbers(part: BasePart): ParticleEmitter
-	local embers = Instance.new("ParticleEmitter")
-	embers.Name = "OneOfOneEmbers"
-	embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	embers.Shape = Enum.ParticleEmitterShape.Box
-	embers.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	embers.EmissionDirection = Enum.NormalId.Top
-	embers.Rate = 1.4 -- now and then, not a shower
-	embers.Lifetime = NumberRange.new(2.4, 3.6)
-	embers.Speed = NumberRange.new(0.4, 1)
-	embers.SpreadAngle = Vector2.new(35, 35)
-	embers.Acceleration = Vector3.new(0, 0.5, 0)
-	embers.Drag = 0.4
-	embers.LightEmission = 1
-	embers.LightInfluence = 0
-	embers.Color = ColorSequence.new(OUTLINE_WHITE)
-	embers.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.11),
-		NumberSequenceKeypoint.new(1, 0.04),
+local function buildGlints(part: BasePart): ParticleEmitter
+	local glints = Instance.new("ParticleEmitter")
+	glints.Name = "OneOfOneGlints"
+	glints.Texture = art("glint")
+	glints.Shape = Enum.ParticleEmitterShape.Box
+	glints.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	glints.EmissionDirection = Enum.NormalId.Top
+	glints.Rate = 1.4
+	glints.Lifetime = NumberRange.new(2.4, 3.6)
+	glints.Speed = NumberRange.new(0.4, 1)
+	glints.SpreadAngle = Vector2.new(35, 35)
+	glints.Acceleration = Vector3.new(0, 0.5, 0)
+	glints.Drag = 0.4
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Color = ColorSequence.new(OUTLINE_WHITE)
+	glints.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.32),
+		NumberSequenceKeypoint.new(1, 0.1),
 	})
-	embers.Transparency = NumberSequence.new({
+	glints.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.15, 0.1),
+		NumberSequenceKeypoint.new(0.15, 0.05),
 		NumberSequenceKeypoint.new(0.75, 0.35),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	embers.Parent = part
-	return embers
+	glints.Parent = part
+	return glints
 end
 
--- A flat invisible part with a SurfaceGui on top holding circles drawn as strokes. Parented to the camera: local only.
+-- Pressure dust: a flat fan of puffs pushed out along the floor in every direction from the feet.
+local function buildDust(anchor: BasePart): ParticleEmitter
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "OneOfOneDust"
+	dust.Texture = art("dust")
+	dust.EmissionDirection = Enum.NormalId.Front
+	dust.SpreadAngle = Vector2.new(180, 4) -- a full circle, flat to the floor
+	dust.Rate = 0
+	dust.Lifetime = NumberRange.new(0.7, 1.1)
+	dust.Speed = NumberRange.new(3.5, 5.5)
+	dust.Drag = 3.2
+	dust.Acceleration = Vector3.new(0, 0.4, 0)
+	dust.LightEmission = 0
+	dust.LightInfluence = 0.6
+	dust.Color = ColorSequence.new(Color3.fromRGB(196, 192, 186), Color3.fromRGB(120, 118, 114))
+	dust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(1, 1.6),
+	})
+	dust.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.62),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	dust.RotSpeed = NumberRange.new(-60, 60)
+	dust.Rotation = NumberRange.new(0, 360)
+	dust.Parent = anchor
+	return dust
+end
+
+local function invisiblePart(name: string, size: Vector3): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Transparency = 1
+	part.Size = size
+	return part
+end
+
+-- The stones: the sculpted MeshParts from ReplicatedStorage.Assets.Vfx.OneOfOneStones when imported, else chunky slate blocks.
+local function buildStones(rng: Random): { Stone }
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local vfx = assets and assets:FindFirstChild("Vfx")
+	local library = vfx and vfx:FindFirstChild("OneOfOneStones")
+	local sources = if library then library:GetChildren() else {}
+	local stones: { Stone } = {}
+	for i = 1, STONE_COUNT do
+		local source = sources[((i - 1) % math.max(1, #sources)) + 1]
+		local part: BasePart
+		local scale = rng:NextNumber(0.45, 0.85)
+		if source and source:IsA("BasePart") then
+			part = source:Clone()
+			part.Size = part.Size * (scale / math.max(part.Size.X, part.Size.Y, part.Size.Z))
+		else
+			part = Instance.new("Part")
+			part.Material = Enum.Material.Slate
+			part.Color = Color3.fromRGB(38, 38, 42)
+			part.Size = Vector3.new(scale, scale * 0.7, scale * 0.85)
+		end
+		part.Name = "OneOfOneStone" .. i
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, true
+		part.Transparency = 1
+		part.Parent = workspace.CurrentCamera
+		table.insert(stones, {
+			part = part,
+			angle = (i / STONE_COUNT) * math.pi * 2 + rng:NextNumber(-0.35, 0.35),
+			radius = rng:NextNumber(1.9, 3.3),
+			height = rng:NextNumber(0.7, 2.9),
+			half = part.Size.Y / 2,
+			spin = Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.9, 0.9), rng:NextNumber(-0.6, 0.6)),
+			bob = rng:NextNumber(0, math.pi * 2),
+			delay = (i - 1) / STONE_COUNT * 0.45, -- they tear out one after another, not all at once
+		})
+	end
+	return stones
+end
+
+-- Two ribbons: a pair of attachments each (the ribbon's width) moved along a helix around the body; the Trail paints the brush.
+local function buildRibbons(anchor: BasePart): { Ribbon }
+	local ribbons: { Ribbon } = {}
+	for i = 1, 2 do
+		local a0 = Instance.new("Attachment")
+		a0.Name = "Ribbon" .. i .. "A"
+		a0.Parent = anchor
+		local a1 = Instance.new("Attachment")
+		a1.Name = "Ribbon" .. i .. "B"
+		a1.Parent = anchor
+		local trail = Instance.new("Trail")
+		trail.Name = "OneOfOneRibbon" .. i
+		trail.Attachment0 = a0
+		trail.Attachment1 = a1
+		trail.Texture = art("brush")
+		trail.TextureMode = Enum.TextureMode.Stretch
+		trail.Lifetime = 0.6
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.LightEmission = 0.25
+		trail.LightInfluence = 0
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, OUTLINE_WHITE),
+			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(120, 120, 126)),
+			ColorSequenceKeypoint.new(1, INK),
+		})
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(1, 0.25),
+		})
+		trail.Enabled = false
+		trail.Parent = anchor
+		table.insert(ribbons, { a0 = a0, a1 = a1, trail = trail, phase = (i - 1) * math.pi })
+	end
+	return ribbons
+end
+
+-- A flat invisible part with a SurfaceGui on top holding circles drawn as strokes (the ripple). Parented to the camera: local only.
 local function flatDisc(name: string, size: number): (BasePart, SurfaceGui)
-	local disc = Instance.new("Part")
-	disc.Name = name
-	disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
-	disc.Transparency = 1
-	disc.Size = Vector3.new(size, 0.05, size)
+	local disc = invisiblePart(name, Vector3.new(size, 0.05, size))
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Ink"
 	gui.Face = Enum.NormalId.Top
@@ -606,7 +725,7 @@ local function flatDisc(name: string, size: number): (BasePart, SurfaceGui)
 	return disc, gui
 end
 
-local function circle(gui: SurfaceGui, strokes: { RingStroke }, inset: number, thickness: number, color: Color3, base: number): UIStroke
+local function circle(gui: SurfaceGui, strokes: { RingStroke }, inset: number, thickness: number, color: Color3, base: number)
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
@@ -623,24 +742,8 @@ local function circle(gui: SurfaceGui, strokes: { RingStroke }, inset: number, t
 	stroke.Transparency = 1
 	stroke.Parent = frame
 	table.insert(strokes, { stroke = stroke, base = base })
-	return stroke
 end
 
--- The ink ring: a thick black stroke whose gradient tapers and opens a gap reads as one brush stroke (an ensō); a faint pale
--- halo and a hairline white inner ring keep it visible on dark floors.
-local function buildRing(): (BasePart, { RingStroke }, UIGradient)
-	local ring, gui = flatDisc("OneOfOneInkRing", RING_SIZE)
-	local strokes: { RingStroke } = {}
-	circle(gui, strokes, 34, 40, OUTLINE_WHITE, 0.86)
-	local brush = circle(gui, strokes, 40, 26, INK, 0.08)
-	local gradient = Instance.new("UIGradient")
-	gradient.Transparency = gapSequence(0)
-	gradient.Parent = brush
-	circle(gui, strokes, 74, 2, OUTLINE_WHITE, 0.55)
-	return ring, strokes, gradient
-end
-
--- The stop ripple: one thin ink circle with a pale halo, grown and faded by animateOneOfOne.
 local function buildRipple(): (BasePart, { RingStroke })
 	local ripple, gui = flatDisc("OneOfOneRipple", 1)
 	local strokes: { RingStroke } = {}
@@ -649,32 +752,15 @@ local function buildRipple(): (BasePart, { RingStroke })
 	return ripple, strokes
 end
 
-local function buildMotes(): { BasePart }
-	local motes = {}
-	for i = 1, MOTES do
-		local mote = Instance.new("Part")
-		mote.Name = "OneOfOneMote" .. i
-		mote.Shape = Enum.PartType.Ball
-		mote.Material = Enum.Material.Neon
-		mote.Color = OUTLINE_WHITE
-		mote.Size = Vector3.new(0.14, 0.14, 0.14)
-		mote.Anchored, mote.CanCollide, mote.CanQuery, mote.CanTouch, mote.CastShadow = true, false, false, false, false
-		mote.Transparency = 1
-		mote.Parent = workspace.CurrentCamera
-		motes[i] = mote
-	end
-	return motes
-end
-
 local function removeDevAura(player: Player)
 	local state = devAuraState[player]
 	if state then
 		state.highlight:Destroy()
 		state.light:Destroy()
-		state.ring:Destroy()
 		state.ripple:Destroy()
-		for _, mote in state.motes do
-			mote:Destroy()
+		state.anchor:Destroy() -- dust + ribbons live on it
+		for _, stone in state.stones do
+			stone.part:Destroy()
 		end
 		for _, e in state.emitters do
 			e:Destroy()
@@ -717,9 +803,10 @@ local function syncDevAura(player: Player)
 	end
 	local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
 	if chest and chest:IsA("BasePart") then
-		table.insert(emitters, buildEmbers(chest))
+		table.insert(emitters, buildGlints(chest))
 	end
 	local trail = buildTrail(hrp)
+	table.insert(emitters, trail)
 	local light = Instance.new("PointLight")
 	light.Name = "OneOfOneGlow"
 	light.Color = OUTLINE_WHITE
@@ -727,19 +814,19 @@ local function syncDevAura(player: Player)
 	light.Range = 7
 	light.Shadows = false
 	light.Parent = hrp
-	local ring, strokes, gradient = buildRing()
-	ring.Parent = workspace.CurrentCamera
+	local anchor = invisiblePart("OneOfOneAuraAnchor", Vector3.new(0.2, 0.2, 0.2))
+	anchor.Parent = workspace.CurrentCamera
+	local dust = buildDust(anchor)
 	local ripple, rippleStrokes = buildRipple()
 	ripple.Parent = workspace.CurrentCamera
 	devAuraState[player] = {
 		highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10,
-		smoke = smoke, trail = trail,
-		ring = ring, ringStrokes = strokes, ringGradient = gradient, ringAlpha = 0, stillFor = 0,
-		charge = 0, gapShown = 0, orbitT = nil, orbited = false, motes = buildMotes(),
-		ripple = ripple, rippleStrokes = rippleStrokes, rippleT = nil, movedFor = 0, wasMoving = false,
+		smoke = smoke, trail = trail, dust = dust,
+		anchor = anchor, stones = buildStones(Random.new(player.UserId)), ribbons = buildRibbons(anchor),
+		lift = 0, charge = 0, stillFor = 0,
+		ripple = ripple, rippleStrokes = rippleStrokes, rippleT = nil, rippleSize = STOP_RIPPLE_SIZE, rippleStrength = 1,
+		movedFor = 0, wasMoving = false, pulseIn = PULSE_EVERY,
 	}
-	-- the trail is not in `emitters` (animateOneOfOne switches it on only while walking) but must be cleaned up with the rest
-	table.insert(emitters, trail)
 end
 
 -- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
@@ -864,7 +951,7 @@ local function animateFounder(now: number)
 	end
 end
 
--- One RaycastParams reused for the ink ring (it must not land on the dev's own body).
+-- One RaycastParams reused for the aura's ground effects (they must not land on the dev's own body).
 local ringParams = RaycastParams.new()
 ringParams.FilterType = Enum.RaycastFilterType.Exclude
 ringParams.IgnoreWater = true
@@ -873,7 +960,7 @@ local function ringRayParams(character: Model): RaycastParams
 	return ringParams
 end
 
--- Every frame: the white outline breathes, the ink ring settles in while standing still, and the title's shine sweeps.
+-- Every frame: the outline breathes, the smoke reacts, the ground gives way and the aura charges, and the title's shine sweeps.
 local function animateOneOfOne(now: number)
 	local mine = root(localPlayer)
 	for player, state in devAuraState do
@@ -896,61 +983,85 @@ local function animateOneOfOne(now: number)
 		if moving then
 			state.movedFor += dt
 		elseif state.wasMoving and not airborne and state.movedFor >= MOVE_BEFORE_RIPPLE and near then
-			state.rippleT = 0
+			state.rippleT, state.rippleSize, state.rippleStrength = 0, STOP_RIPPLE_SIZE, 1
 		end
 		if not moving then
 			state.movedFor = 0
 		end
 		state.wasMoving = moving
-		-- CHARGE: standing still long enough
-		local chargeTarget = if near and state.stillFor >= CHARGE_SECONDS then 1 else 0
+		-- the ground gives way (lift), then the aura charges
+		local liftTarget = if near and state.stillFor >= LIFT_AFTER then 1 else 0
+		state.lift = if liftTarget > state.lift then math.min(1, state.lift + dt / LIFT_IN) else math.max(0, state.lift - dt / LIFT_OUT)
+		local chargeTarget = if near and state.stillFor >= CHARGE_AFTER then 1 else 0
 		state.charge = if chargeTarget > state.charge then math.min(1, state.charge + dt / CHARGE_IN) else math.max(0, state.charge - dt / CHARGE_OUT)
-		local charge = state.charge
-		state.highlight.OutlineTransparency = (0.12 + 0.32 * (1 - pulse)) * (1 - 0.75 * charge)
-		state.light.Brightness = 0.18 + 0.14 * pulse + 0.2 * charge
+		local lift, charge = state.lift, state.charge
+		state.highlight.OutlineTransparency = (0.12 + 0.32 * (1 - pulse)) * (1 - 0.8 * charge)
+		state.light.Brightness = 0.18 + 0.14 * pulse + 0.35 * charge
+		state.light.Range = 7 + 3 * charge
 		for _, e in state.emitters do
 			e.Enabled = near
 		end
-		-- the smoke reacts: straight up and calm when standing (heavier when charged), low and lingering when walking
 		for _, entry in state.smoke do
-			entry.emitter.Rate = entry.rate * (if moving then 1.3 else 1) * (1 + 0.7 * charge)
-			entry.emitter.Acceleration = if moving then Vector3.new(0, 0.3, 0) else Vector3.new(0, 0.9 + 0.5 * charge, 0)
+			entry.emitter.Rate = entry.rate * (if moving then 1.3 else 1) * (1 + 0.8 * charge)
+			entry.emitter.Acceleration = if moving then Vector3.new(0, 0.3, 0) else Vector3.new(0, 0.9 + 0.6 * charge, 0)
 		end
-		if state.trail then
-			state.trail.Enabled = near and moving
+		state.trail.Enabled = near and moving
+		-- aura pulse: a softer ripple every few seconds while charged
+		if charge >= 1 then
+			state.pulseIn -= dt
+			if state.pulseIn <= 0 and state.rippleT == nil then
+				state.pulseIn = PULSE_EVERY
+				state.rippleT, state.rippleSize, state.rippleStrength = 0, PULSE_RIPPLE_SIZE, 0.6
+			end
+		else
+			state.pulseIn = 0.6 -- the first pulse comes right after charging
 		end
-		-- the ink ring: settles in after standing still, gone the moment they walk or jump
-		local target = if near and state.stillFor >= RING_STILL_SECONDS then 1 else 0
-		local step = if target > state.ringAlpha then dt / RING_FADE_IN else dt / RING_FADE_OUT
-		state.ringAlpha = if target > state.ringAlpha then math.min(target, state.ringAlpha + step) else math.max(target, state.ringAlpha - step)
-		if charge >= 0.99 and not state.orbited then
-			state.orbited = true -- the motes turn ONCE per charge
-			state.orbitT = 0
-		elseif charge <= 0 then
-			state.orbited = false
-		end
-		local busy = state.ringAlpha > 0 or state.rippleT ~= nil or state.orbitT ~= nil
-		if busy then
+		local groundShown = lift > 0 or charge > 0 or state.rippleT ~= nil
+		if groundShown then
 			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -8, 0), ringRayParams(state.character))
-			state.groundY = if hit then hit.Position.Y + 0.04 else hrp.Position.Y - 3
+			state.groundY = if hit then hit.Position.Y else hrp.Position.Y - 3
 		end
 		local ground = state.groundY or (hrp.Position.Y - 3)
-		if state.ringAlpha > 0 then
-			state.ring.CFrame = CFrame.new(hrp.Position.X, ground, hrp.Position.Z) * CFrame.Angles(0, t * 0.25, 0) -- turns very slowly
-			local breathe = 0.92 + 0.08 * pulse
-			for _, entry in state.ringStrokes do
-				entry.stroke.Transparency = 1 - (1 - entry.base) * state.ringAlpha * breathe
+		local feet = Vector3.new(hrp.Position.X, ground, hrp.Position.Z)
+		state.anchor.CFrame = CFrame.new(feet + Vector3.new(0, 0.25, 0))
+		state.dust.Rate = if near then 22 * lift * (1 - 0.5 * charge) + (if charge > 0 then 6 else 0) else 0
+		-- stones: tear out one after another, hover and spin; drop back and vanish when walking
+		for _, stone in state.stones do
+			local k = math.clamp((lift - stone.delay) / (1 - stone.delay), 0, 1)
+			if k <= 0 then
+				if stone.part.Transparency < 1 then
+					stone.part.Transparency = 1
+				end
+				continue
 			end
-			if math.abs(state.gapShown - charge) > 0.02 or (charge == 0 and state.gapShown ~= 0) or (charge == 1 and state.gapShown ~= 1) then
-				state.gapShown = charge -- the brush stroke sweeps closed as it charges (rebuilt only while it changes)
-				state.ringGradient.Transparency = gapSequence(charge)
+			local rise = 1 - (1 - k) ^ 3 -- fast out of the floor, slow settle
+			local hover = 0.12 * math.sin(t * 1.4 + stone.bob) * k + 0.18 * charge * math.sin(t * 2.2 + stone.bob)
+			local angle = stone.angle + t * (0.08 + 0.12 * charge) -- they drift around, a little faster when charged
+			local y = ground - stone.half + rise * (stone.height + stone.half) + hover
+			local pos = Vector3.new(feet.X + math.cos(angle) * stone.radius, y, feet.Z + math.sin(angle) * stone.radius)
+			local spin = stone.spin * t
+			stone.part.CFrame = CFrame.new(pos) * CFrame.Angles(spin.X, spin.Y, spin.Z)
+			stone.part.Transparency = if k < 0.08 then 1 - k / 0.08 else 0
+		end
+		-- ribbons: two dry-brush strokes spiralling up and down around the body while charged
+		for _, ribbon in state.ribbons do
+			local on = near and charge > 0.3
+			if ribbon.trail.Enabled ~= on then
+				ribbon.trail.Enabled = on
+				if not on then
+					ribbon.trail:Clear()
+				end
 			end
-		elseif state.ringStrokes[1].stroke.Transparency < 1 then
-			for _, entry in state.ringStrokes do
-				entry.stroke.Transparency = 1
+			if on then
+				local a = t * 4.2 + ribbon.phase
+				local h = 0.4 + 2.6 * (0.5 + 0.5 * math.sin(t * 1.7 + ribbon.phase))
+				local r = 1.7 + 0.25 * math.sin(t * 2.3 + ribbon.phase)
+				local p = feet + Vector3.new(math.cos(a) * r, h, math.sin(a) * r)
+				ribbon.a0.WorldPosition = p
+				ribbon.a1.WorldPosition = p + Vector3.new(0, 0.5 * charge, 0)
 			end
 		end
-		-- the ripple: grows fast, eases out, fades
+		-- the ripple (stop or pulse): grows fast, eases out, fades
 		if state.rippleT then
 			state.rippleT += dt
 			local k = math.clamp(state.rippleT / RIPPLE_SECONDS, 0, 1)
@@ -961,30 +1072,11 @@ local function animateOneOfOne(now: number)
 				end
 			else
 				local grow = 1 - (1 - k) ^ 3
-				local size = 1 + (RIPPLE_SIZE - 1) * grow
+				local size = 1 + (state.rippleSize - 1) * grow
 				state.ripple.Size = Vector3.new(size, 0.05, size)
-				state.ripple.CFrame = CFrame.new(hrp.Position.X, ground + 0.01, hrp.Position.Z)
+				state.ripple.CFrame = CFrame.new(feet + Vector3.new(0, 0.05, 0))
 				for _, entry in state.rippleStrokes do
-					entry.stroke.Transparency = 1 - (1 - entry.base) * (1 - k)
-				end
-			end
-		end
-		-- the motes: one slow turn around the waist, rising a little, fading in and out
-		if state.orbitT then
-			state.orbitT += dt
-			local k = state.orbitT / ORBIT_SECONDS
-			if k >= 1 or charge < 0.5 then
-				state.orbitT = nil
-				for _, mote in state.motes do
-					mote.Transparency = 1
-				end
-			else
-				local fade = math.min(1, k / 0.15, (1 - k) / 0.3)
-				for i, mote in state.motes do
-					local angle = (i / MOTES) * math.pi * 2 + k * math.pi * 2
-					local radius = 2.4 - 0.4 * k
-					mote.CFrame = CFrame.new(hrp.Position.X + math.cos(angle) * radius, ground + 1.2 + 1.2 * k + 0.15 * math.sin(angle * 2), hrp.Position.Z + math.sin(angle) * radius)
-					mote.Transparency = 1 - 0.9 * fade
+					entry.stroke.Transparency = 1 - (1 - entry.base) * (1 - k) * state.rippleStrength
 				end
 			end
 		end
