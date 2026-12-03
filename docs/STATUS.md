@@ -1,6 +1,13 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): shop-front decor for Arcade, Cabin and an expanded Pasko
+
+- **Built in Studio (not in Git, save the place):** `Facade.Decor_Arcade` (Marquee neon + bulbs, Cabinets, PixelSprites, FloorGlow) and `Facade.Decor_Cabin` (Woodpiles, Lanterns, Shingles, PlaidBanners, Pines, StumpAxe) on all 6 plots, with `RequiresPass` + `ShowWithWall` (WallArcade / WallCabin). `Decor_Pasko` grew from 4 to 9 models (ParolRow, Garland, CapizPanels, Poinsettias, TreeAndGifts; RequiresPass only, December). Shapes are plain parts merged per colour/material with UnionAsync (about 18 / 17 / 38 parts per plot). Built in plot-local coordinates and cloned to the other plots with a pivot delta.
+- **Play-tested:** with the theme applied each decor shows (Arcade 18/18 parts, Cabin, Pasko) and the other themes' decor hides; test save reverted (default look, default skins, passes removed).
+- **DevTools:** new Studio-only `useTheme(player, themeId)` (same as /theme) next to `useSkin` / `clearSkins`.
+- **What's New card:** lines shortened (the card cuts each line at about 50 characters).
+
 ## 2026-12-03 (Ace + Claude): Arcade, Cabin and Pasko templates built and play-tested
 
 - **Done in Studio:** the 9 templates (ShelfArcade / PedestalArcade / CashierArcade, same for Cabin and Pasko) are in `ReplicatedStorage.Assets.Skins` (flat anchored MeshParts, bottom-centre at the origin, FitHeight 4.2 / FitWidth 8.04, colours + materials per part name). Play-tested all three on Plot1: shelves, pedestals and cashier render correctly (Arcade neon cabinets + marquee, Cabin logs + plaid, Pasko capiz lattice + parols). Test save reverted (default skins). **Save the place in Studio** (templates are not in Git).

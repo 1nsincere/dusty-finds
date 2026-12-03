@@ -13,9 +13,9 @@ MainMenu.UPDATES = {
 		title = "Shop theme packs",
 		date = "Dec 3",
 		lines = {
-			"New: Beach House, Banig Weave, Spooky Parlor and Winter Lodge themes!",
-			"Each has its own shelves, counter, wall finish and shop-front decor.",
-			"Also new: Christmas decorations and a more polished restoration.",
+			"New shop themes: Beach, Banig, Spooky, Winter!",
+			"Each has its own shelves, counter and shop front.",
+			"Plus Arcade, Cabin and Pasko upgrades.",
 		},
 	},
 	{
