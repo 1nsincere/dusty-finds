@@ -1,6 +1,11 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): Neon Grid and Log Wall finishes are live
+
+- The Arcade and Cabin wall textures are uploaded (ids now in `Config/Finishes`: arcadegrid, logwall) and `ReplicatedStorage.ShellTextures.arcadegrid` / `.logwall` exist (MeshPart holders with the SurfaceAppearance, same shape as banig; **save the place**). Play-tested: Arcade interior walls show the neon grid lines, Cabin walls show stacked logs. Test save reverted.
+- **Leftover:** the `Scene` wrapper models in Workspace are safe to delete now that every GLB is processed.
+
 ## 2026-12-03 (Ace + Claude): themed cash register window per cashier skin
 
 - **What:** the Register window (`CashierController`, Sean's file) now takes the palette of the cashier skin the player has on, plus flair that grows with rarity. New `Shared/Config/CashierStyles.luau` (data + `resolve(skin)`): hand-made palettes for Sakura, Cosmic, Runic, Celestial, Gilded and the 7 theme-pack counters; every other cashier skin derives its colours from its own look. Tiers: plain (Common/Uncommon: recolour), trim (Rare/Epic: + title line), theme (+ corner diamonds), shine (Legendary: + border shimmer), rune (Relic: + pulsing border), mythic (+ shimmer + drifting sparkles). Reduce effects keeps the recolour and diamonds but stops all motion. Cosmetic only: layout, buttons and the server rules are untouched.

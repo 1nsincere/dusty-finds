@@ -18,9 +18,9 @@ Finishes.BY_KEY = {
 	-- Theme finishes (2026-12-03): made by tools/blender/finishes.py (DF_FINISH_KEYS=whitewash,banig -> ShopU_Finishes_New.glb). "" = not uploaded yet:
 	-- the paint then keeps the plain tinted wall (PlotTargets). Fill in the ids after the upload, and add a ShellTextures.<key> holder in Studio.
 	whitewash = { name = "Lime Whitewash", color = "rbxassetid://122440779843710", normal = "rbxassetid://75159477984689" },
-	-- 2026-12-03 (Arcade / Cabin walls): made by tools/blender/finishes.py with DF_FINISH_KEYS=arcadegrid,logwall. "" = not uploaded yet (plain tint).
-	arcadegrid = { name = "Neon Grid", color = "", normal = "" },
-	logwall = { name = "Log Wall", color = "", normal = "" },
+	-- 2026-12-03 (Arcade / Cabin walls): made by tools/blender/finishes.py with DF_FINISH_KEYS=arcadegrid,logwall; uploaded and in ShellTextures (play-tested).
+	arcadegrid = { name = "Neon Grid", color = "rbxassetid://92447930676442", normal = "rbxassetid://78903298069010" },
+	logwall = { name = "Log Wall", color = "rbxassetid://74917508836900", normal = "rbxassetid://83233380367887" },
 	banig = { name = "Banig Weave", color = "rbxassetid://82500883694423", normal = "rbxassetid://102310936859560" },
 }
 
