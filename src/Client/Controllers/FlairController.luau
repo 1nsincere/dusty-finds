@@ -21,11 +21,14 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local FlairController = {}
 
+-- Monochrome "Ink Sovereign" (Ace, 2026-12-03): white lettering, silver sheen, a near-black underline and stroke. The only
+-- black-and-white thing in a colourful game is what makes people look; no colour accent on purpose.
 local ONE_OF_ONE = {
-	ink = Color3.fromRGB(246, 244, 252), -- platinum-white; the Sheen gradient dims it and sweeps a bright band across
-	light = Color3.fromRGB(171, 139, 211),
-	deep = Color3.fromRGB(73, 54, 99),
-	plaque = Color3.fromRGB(28, 23, 38),
+	ink = Color3.fromRGB(250, 250, 252), -- white; the Sheen gradient dims it to silver and sweeps a bright band across
+	light = Color3.fromRGB(206, 206, 212), -- silver (the ◆ on top)
+	deep = Color3.fromRGB(12, 12, 14), -- ink black (text stroke)
+	plaque = Color3.fromRGB(16, 16, 18),
+	line = Color3.fromRGB(18, 18, 20), -- the thin ink underline
 }
 local ONE_OF_ONE_FONT = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium)
 -- Fonts by name, with a fallback, so a missing font never breaks the title (Enum.Font:FromName gives nil for an unknown name).
@@ -182,10 +185,10 @@ end
 --   VIP = gold text, Insider = the group pink, Level = cream.
 local PLAQUES = {
 	OneOfOne = {
-		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque,
-		shade = Color3.fromRGB(210, 203, 220), rimMid = Color3.fromRGB(240, 238, 250),
-		sheenEdge = Color3.fromRGB(190, 176, 222), sheenNear = Color3.fromRGB(205, 192, 232),
-		sub = "", size = Vector2.new(220, 58), clean = true, crown = "◆", -- 2026-12-02: simple again: the Founder layout in platinum-purple, devs only
+		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque, line = ONE_OF_ONE.line,
+		shade = Color3.fromRGB(214, 214, 218), rimMid = Color3.fromRGB(244, 244, 246),
+		sheenEdge = Color3.fromRGB(168, 168, 174), sheenNear = Color3.fromRGB(212, 212, 218),
+		sub = "", size = Vector2.new(220, 58), clean = true, crown = "◆", -- the Founder layout in monochrome (2026-12-03), devs only
 	},
 	Founder = {
 		ink = Color3.fromRGB(255, 236, 170), light = Color3.fromRGB(242, 193, 78), deep = Color3.fromRGB(92, 58, 12),
@@ -375,7 +378,7 @@ local function buildClean(board: BillboardGui, label: TextLabel, look)
 	line.AnchorPoint = Vector2.new(0.5, 0)
 	line.Position = UDim2.fromScale(0.5, 0.86)
 	line.Size = UDim2.new(0.78, 0, 0, 2)
-	line.BackgroundColor3 = look.light
+	line.BackgroundColor3 = look.line or look.light
 	line.BorderSizePixel = 0
 	line.Parent = board
 	local fade = Instance.new("UIGradient")
@@ -442,63 +445,147 @@ local function syncTitle(player: Player)
 	board.Parent = head
 end
 
--- ===== The One of One aura: a dark-purple flame that traces the avatar's own outline =====
--- Like a Saiyan aura, but thin and only along the silhouette of the body: a Highlight draws a glowing dark-purple outline around the
--- avatar (no fill, hidden behind walls), the outline breathes and shifts between two purples, and thin wisps of dark flame rise off
--- the head, torso, arms and legs and stream upward. No rings or discs on the ground. Local only (each screen draws it; nothing is sent).
--- Reduce effects removes it all; it also hides beyond Collector.AuraDrawDistance. About 40 soft particles + 1 Highlight: fine for phones.
-type DevAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number }
+-- ===== The One of One aura: "Ink Sovereign" (Ace, 2026-12-03; replaces the dark-purple flame) =====
+-- Quiet but unmistakable: the only black-and-white figure in a colourful game.
+--   * a thin WHITE outline traces the avatar (Highlight, no fill, hidden behind walls) and slowly breathes
+--   * soft grey-to-black smoke drifts up off the shoulders (slow, low, thin: more heat haze than flame)
+--   * a few white embers rise through it now and then
+--   * an ink ring (a brushed ensō, drawn with a SurfaceGui stroke, no uploaded art) fades in under the feet after standing
+--     still for a moment and fades out on walking: the "aura farm" moment
+-- Local only (each screen draws it; nothing is sent). Reduce effects removes it all; it hides beyond Collector.AuraDrawDistance.
+-- Cost: 1 Highlight, 1 light, 3 emitters with a handful of particles, 1 flat part + 1 raycast per frame for the ring.
+type DevAura = {
+	highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number,
+	ring: BasePart, ringStrokes: { { stroke: UIStroke, base: number } }, ringGradient: UIGradient, ringAlpha: number, stillFor: number, lastNow: number?,
+}
 local devAuraState: { [Player]: DevAura } = {}
 
-local OUTLINE_DEEP = Color3.fromRGB(70, 24, 128) -- dark purple
-local OUTLINE_GLOW = Color3.fromRGB(128, 62, 214) -- the brighter purple the outline breathes towards
-local FLAME_DARK = Color3.fromRGB(34, 10, 66)
--- body parts that shed wisps, how many per second, and how big (R15 names; parts a rig does not have are skipped)
-local WISP_PARTS = {
-	{ "Head", 7, 0.55 },
-	{ "UpperTorso", 9, 0.8 },
-	{ "LowerTorso", 6, 0.7 },
-	{ "LeftUpperArm", 5, 0.5 },
-	{ "RightUpperArm", 5, 0.5 },
-	{ "LeftUpperLeg", 4, 0.55 },
-	{ "RightUpperLeg", 4, 0.55 },
+local OUTLINE_WHITE = Color3.fromRGB(250, 250, 252)
+local SMOKE_GREY = Color3.fromRGB(78, 78, 84)
+local SMOKE_BLACK = Color3.fromRGB(10, 10, 12)
+local INK = Color3.fromRGB(14, 14, 16)
+local RING_SIZE = 6.5 -- studs across
+local RING_STILL_SECONDS = 1.2 -- stand still this long before the ring starts to show
+local RING_FADE_IN = 2 -- seconds to fully appear
+local RING_FADE_OUT = 0.35 -- seconds to vanish once walking
+-- body parts that shed smoke, how many per second, and how big (R15 names; parts a rig does not have are skipped)
+local SMOKE_PARTS = {
+	{ "UpperTorso", 2.2, 1.1 },
+	{ "LeftUpperArm", 0.9, 0.7 },
+	{ "RightUpperArm", 0.9, 0.7 },
 }
 
-local function buildWisp(part: BasePart, rate: number, size: number): ParticleEmitter
-	local wisp = Instance.new("ParticleEmitter")
-	wisp.Name = "OneOfOneWisp"
-	wisp.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	wisp.Shape = Enum.ParticleEmitterShape.Box
-	wisp.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface -- they leave from the skin of the part, which is what makes it hug the outline
-	wisp.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
-	wisp.EmissionDirection = Enum.NormalId.Top
-	wisp.Rate = rate
-	wisp.Lifetime = NumberRange.new(0.9, 1.5)
-	wisp.Speed = NumberRange.new(0.8, 1.8)
-	wisp.SpreadAngle = Vector2.new(10, 10)
-	wisp.Acceleration = Vector3.new(0, 3.2, 0) -- the flame streams upward and speeds up
-	wisp.Drag = 0.6
-	wisp.RotSpeed = NumberRange.new(-40, 40)
-	wisp.Rotation = NumberRange.new(0, 360)
-	wisp.LightEmission = 0.25
-	wisp.LightInfluence = 0
-	wisp.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, OUTLINE_GLOW),
-		ColorSequenceKeypoint.new(0.45, OUTLINE_DEEP),
-		ColorSequenceKeypoint.new(1, FLAME_DARK),
+local function buildSmoke(part: BasePart, rate: number, size: number): ParticleEmitter
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "OneOfOneSmoke"
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Shape = Enum.ParticleEmitterShape.Box
+	smoke.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	smoke.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	smoke.EmissionDirection = Enum.NormalId.Top
+	smoke.Rate = rate
+	smoke.Lifetime = NumberRange.new(2, 3.2)
+	smoke.Speed = NumberRange.new(0.35, 0.8)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.Acceleration = Vector3.new(0, 0.9, 0) -- drifts up slowly, never streams
+	smoke.Drag = 1.2
+	smoke.RotSpeed = NumberRange.new(-18, 18)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.LightEmission = 0 -- dark smoke must not glow
+	smoke.LightInfluence = 0
+	smoke.Color = ColorSequence.new(SMOKE_GREY, SMOKE_BLACK)
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.5),
+		NumberSequenceKeypoint.new(1, size * 1.4),
 	})
-	wisp.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * 0.55),
-		NumberSequenceKeypoint.new(0.35, size),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	wisp.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
-		NumberSequenceKeypoint.new(0.5, 0.45),
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.72),
+		NumberSequenceKeypoint.new(0.6, 0.8),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	wisp.Parent = part
-	return wisp
+	smoke.Parent = part
+	return smoke
+end
+
+local function buildEmbers(part: BasePart): ParticleEmitter
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "OneOfOneEmbers"
+	embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	embers.Shape = Enum.ParticleEmitterShape.Box
+	embers.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	embers.EmissionDirection = Enum.NormalId.Top
+	embers.Rate = 1.4 -- now and then, not a shower
+	embers.Lifetime = NumberRange.new(2.4, 3.6)
+	embers.Speed = NumberRange.new(0.4, 1)
+	embers.SpreadAngle = Vector2.new(35, 35)
+	embers.Acceleration = Vector3.new(0, 0.5, 0)
+	embers.Drag = 0.4
+	embers.LightEmission = 1
+	embers.LightInfluence = 0
+	embers.Color = ColorSequence.new(OUTLINE_WHITE)
+	embers.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.11),
+		NumberSequenceKeypoint.new(1, 0.04),
+	})
+	embers.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.1),
+		NumberSequenceKeypoint.new(0.75, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	embers.Parent = part
+	return embers
+end
+
+-- The ink ring: a flat invisible part with a SurfaceGui on top. A thick black stroke whose gradient tapers and opens a gap reads
+-- as one brush stroke (an ensō); a hairline white inner ring keeps it visible on dark floors. Parented to the camera: local only.
+local function buildRing(): (BasePart, { { stroke: UIStroke, base: number } }, UIGradient)
+	local ring = Instance.new("Part")
+	ring.Name = "OneOfOneInkRing"
+	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
+	ring.Transparency = 1
+	ring.Size = Vector3.new(RING_SIZE, 0.05, RING_SIZE)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Ink"
+	gui.Face = Enum.NormalId.Top
+	gui.CanvasSize = Vector2.new(512, 512)
+	gui.LightInfluence = 0
+	gui.Adornee = ring
+	gui.Parent = ring
+	local strokes: { { stroke: UIStroke, base: number } } = {}
+	local function circle(inset: number, thickness: number, color: Color3, base: number): UIStroke
+		local frame = Instance.new("Frame")
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(0.5, 0.5)
+		frame.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+		frame.BackgroundTransparency = 1
+		frame.Parent = gui
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Thickness = thickness
+		stroke.Color = color
+		stroke.Transparency = 1
+		stroke.Parent = frame
+		table.insert(strokes, { stroke = stroke, base = base })
+		return stroke
+	end
+	circle(34, 40, OUTLINE_WHITE, 0.86) -- a faint pale halo under the brush, so the ring still reads on dark floors
+	local brush = circle(40, 26, INK, 0.08)
+	local gradient = Instance.new("UIGradient") -- the brush: thick and dark, thinning out, then a gap where the stroke lifted
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.55, 0.1),
+		NumberSequenceKeypoint.new(0.8, 0.55),
+		NumberSequenceKeypoint.new(0.9, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	gradient.Parent = brush
+	circle(74, 2, OUTLINE_WHITE, 0.55)
+	return ring, strokes, gradient
 end
 
 local function removeDevAura(player: Player)
@@ -506,6 +593,7 @@ local function removeDevAura(player: Player)
 	if state then
 		state.highlight:Destroy()
 		state.light:Destroy()
+		state.ring:Destroy()
 		for _, e in state.emitters do
 			e:Destroy()
 		end
@@ -531,25 +619,34 @@ local function syncDevAura(player: Player)
 	highlight.Name = "OneOfOneOutline"
 	highlight.Adornee = character
 	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
-	highlight.OutlineColor = OUTLINE_DEEP
+	highlight.OutlineColor = OUTLINE_WHITE
 	highlight.OutlineTransparency = 0.3
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = character
 	local emitters: { ParticleEmitter } = {}
-	for _, spec in WISP_PARTS do
+	for _, spec in SMOKE_PARTS do
 		local part = character:FindFirstChild(spec[1])
 		if part and part:IsA("BasePart") then
-			table.insert(emitters, buildWisp(part, spec[2], spec[3]))
+			table.insert(emitters, buildSmoke(part, spec[2], spec[3]))
 		end
+	end
+	local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if chest and chest:IsA("BasePart") then
+		table.insert(emitters, buildEmbers(chest))
 	end
 	local light = Instance.new("PointLight")
 	light.Name = "OneOfOneGlow"
-	light.Color = OUTLINE_GLOW
-	light.Brightness = 0.55
-	light.Range = 9
+	light.Color = OUTLINE_WHITE
+	light.Brightness = 0.25
+	light.Range = 7
 	light.Shadows = false
 	light.Parent = hrp
-	devAuraState[player] = { highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10 }
+	local ring, strokes, gradient = buildRing()
+	ring.Parent = workspace.CurrentCamera
+	devAuraState[player] = {
+		highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10,
+		ring = ring, ringStrokes = strokes, ringGradient = gradient, ringAlpha = 0, stillFor = 0,
+	}
 end
 
 -- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
@@ -674,7 +771,16 @@ local function animateFounder(now: number)
 	end
 end
 
--- Every frame: the outline breathes and shifts purple, wisps calm down while running, and the title's shine sweeps.
+-- One RaycastParams reused for the ink ring (it must not land on the dev's own body).
+local ringParams = RaycastParams.new()
+ringParams.FilterType = Enum.RaycastFilterType.Exclude
+ringParams.IgnoreWater = true
+local function ringRayParams(character: Model): RaycastParams
+	ringParams.FilterDescendantsInstances = { character, workspace.CurrentCamera }
+	return ringParams
+end
+
+-- Every frame: the white outline breathes, the ink ring settles in while standing still, and the title's shine sweeps.
 local function animateOneOfOne(now: number)
 	local mine = root(localPlayer)
 	for player, state in devAuraState do
@@ -686,15 +792,34 @@ local function animateOneOfOne(now: number)
 		state.highlight.Enabled = near
 		state.light.Enabled = near
 		local t = now + state.seed
-		local pulse = 0.5 + 0.5 * math.sin(t * 2.2)
-		state.highlight.OutlineColor = OUTLINE_DEEP:Lerp(OUTLINE_GLOW, pulse * 0.55)
-		state.highlight.OutlineTransparency = 0.18 + 0.3 * (1 - pulse)
-		state.light.Brightness = 0.4 + 0.3 * pulse
+		local pulse = 0.5 + 0.5 * math.sin(t * 1.3) -- slow breath
+		state.highlight.OutlineTransparency = 0.12 + 0.32 * (1 - pulse)
+		state.light.Brightness = 0.18 + 0.14 * pulse
 		local humanoid = state.character:FindFirstChildOfClass("Humanoid")
 		local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+		local airborne = humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
 		for _, e in state.emitters do
 			e.Enabled = near
-			e.Speed = if moving then NumberRange.new(0.4, 1) else NumberRange.new(0.8, 1.8)
+		end
+		-- the ink ring: settles in after standing still, gone the moment they walk or jump
+		local dt = if state.lastNow then math.clamp(now - state.lastNow, 0, 0.1) else 0
+		state.lastNow = now
+		state.stillFor = if moving or airborne then 0 else state.stillFor + dt
+		local target = if near and state.stillFor >= RING_STILL_SECONDS then 1 else 0
+		local step = if target > state.ringAlpha then dt / RING_FADE_IN else dt / RING_FADE_OUT
+		state.ringAlpha = if target > state.ringAlpha then math.min(target, state.ringAlpha + step) else math.max(target, state.ringAlpha - step)
+		if state.ringAlpha > 0 then
+			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -8, 0), ringRayParams(state.character))
+			local ground = if hit then hit.Position.Y + 0.04 else hrp.Position.Y - 3
+			state.ring.CFrame = CFrame.new(hrp.Position.X, ground, hrp.Position.Z) * CFrame.Angles(0, t * 0.25, 0) -- turns very slowly
+			local breathe = 0.92 + 0.08 * pulse
+			for _, entry in state.ringStrokes do
+				entry.stroke.Transparency = 1 - (1 - entry.base) * state.ringAlpha * breathe
+			end
+		elseif state.ringStrokes[1].stroke.Transparency < 1 then
+			for _, entry in state.ringStrokes do
+				entry.stroke.Transparency = 1
+			end
 		end
 	end
 	-- the plaque titles (One of One, Founder): a bright band sweeps across the lettering, the rim slowly turns

@@ -39,7 +39,7 @@ local lastVisit = 0
 -- How the worn title's badge looks, by style (Shared.Titles.Style). Founder also gets a gold gradient + moving glint.
 local TITLE_BADGES = {
 	Founder = { color = Color3.fromRGB(255, 255, 255), shine = true },
-	OneOfOne = { color = Color3.fromRGB(170, 145, 205) },
+	OneOfOne = { color = Color3.fromRGB(214, 214, 220) }, -- monochrome silver, matching the Ink Sovereign title (2026-12-03)
 	VIP = { color = Color3.fromRGB(255, 214, 120) },
 	Insider = { color = Color3.fromRGB(255, 150, 190) },
 	Level = { color = Color3.fromRGB(255, 214, 120), prefix = "🏅 " },

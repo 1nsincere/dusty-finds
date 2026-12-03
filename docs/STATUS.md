@@ -1,6 +1,11 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): One of One "Ink Sovereign" (monochrome) replaces the purple flame
+
+- `FlairController`: the One of One title is white lettering with a silver sheen, a silver ◆ and a thin ink-black underline (same layout). The aura is a thin WHITE outline that slowly breathes, soft grey-to-black smoke drifting off the shoulders (3 slow emitters), a few white embers, and an ink ring (a brushed ensō drawn with SurfaceGui strokes, no uploaded art) that fades in under the feet after ~1 s standing still and vanishes on walking or jumping. Still only for the dev UserIds, only while the title is worn, off with Reduce effects, hidden beyond AuraDrawDistance. `PlayerListController`: the One of One badge colour is silver to match.
+- Play-tested on a light (street) and a dark (Arcade) floor: outline, title, ring and emitters show, no errors. The smoke is deliberately faint on dark floors. NOT yet seen by a second player.
+
 ## 2026-12-03 (Ace + Claude): FIX haggling customers blocked the Checkout prompt; import leftovers off the map
 
 - **Bug:** when the customer at the till asked for a discount, Accept / Decline did nothing, the Checkout prompt stayed hidden and the customer waited until they gave up. **Cause:** `CustomerNpcService` declared `local resolveHaggle` twice; the real function filled the second one, so the per-offer prompts built by `refreshPrompt` called the first one (nil). Tests passed because they call `_resolveHaggle` (the filled one). **Fix:** removed the second, older declaration and the dead start-up Haggle prompts (they called it with the old 2-argument form and were destroyed on the first refresh anyway). Play-tested: a normal checkout opens the Register and the sale completes; testAll GREEN 1817. **Still to hand-test:** a customer who haggles (Accept and Decline both end the haggle and the till goes on).
