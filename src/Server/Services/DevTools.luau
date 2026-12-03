@@ -94,6 +94,25 @@ function commands.givePass(player: Player, passId: any, on: any)
 	return S.MonetizationService.Grant(player, passId, true)
 end
 
+-- useSkin(player, skinId): grants a skin and puts it in use (e.g. "ShelfArcade", "CashierClassic"); for testing skin looks in Play
+function commands.useSkin(player: Player, skinId: any)
+	if type(skinId) ~= "string" then
+		return false, "skinId must be a string (see Config.Skins)"
+	end
+	return S.SkinService.Grant(player, skinId, true)
+end
+
+-- clearSkins(player): back to the default shelf / pedestal / cashier (empty slots), e.g. after testing skin looks
+function commands.clearSkins(player: Player)
+	for _, kind in { "Shelf", "Pedestal", "Cashier" } do
+		local ok, why = S.SkinService.Apply(player, kind, "")
+		if not ok then
+			return false, `{kind}: {why}`
+		end
+	end
+	return true, nil
+end
+
 -- setLevel(player, level): sets level directly and clears XP (no level-up rewards)
 function commands.setLevel(player: Player, level: any)
 	if not Validate.isInteger(level, 1, Economy.MaxLevel) then

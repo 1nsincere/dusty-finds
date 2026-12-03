@@ -1,6 +1,12 @@
 # STATUS: what's real right now
 
 
+## 2026-12-03 (Ace + Claude): Arcade, Cabin and Pasko templates built and play-tested
+
+- **Done in Studio:** the 9 templates (ShelfArcade / PedestalArcade / CashierArcade, same for Cabin and Pasko) are in `ReplicatedStorage.Assets.Skins` (flat anchored MeshParts, bottom-centre at the origin, FitHeight 4.2 / FitWidth 8.04, colours + materials per part name). Play-tested all three on Plot1: shelves, pedestals and cashier render correctly (Arcade neon cabinets + marquee, Cabin logs + plaid, Pasko capiz lattice + parols). Test save reverted (default skins). **Save the place in Studio** (templates are not in Git).
+- **DevTools:** new Studio-only commands `useSkin(player, skinId)` and `clearSkins(player)`.
+- **Still open:** Facade.Decor_Arcade / Decor_Cabin, a bigger Decor_Pasko, the arcadegrid / logwall finish uploads (ids empty), the themed Cashier window idea (not started), the leftover `Scene` wrapper models in Workspace (safe to delete).
+
 ## 2026-12-03 (Ace + Claude): whole-game review pass, small fixes
 
 - **Review:** full test suite GREEN (1808), e2e loop GREEN (13/0), HUD + menu + Passes checked on desktop and an iPhone 17 Pro viewport (joystick, jump, HUD fit).
