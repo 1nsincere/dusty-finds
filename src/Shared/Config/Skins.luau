@@ -189,17 +189,62 @@ end
 -- never sold for cash: owning the pass puts them in your Owned tab. The price field is unused (kept so every skin has one).
 local THEME_SKINS = {
 	{ pass = "ThemeArcade", name = "Retro Arcade", shelf = { color = rgb(30, 26, 56), material = M.SmoothPlastic, reflectance = 0.1,
-			trim = rgb(255, 70, 160), trimMaterial = M.Neon, light = rgb(255, 90, 170) },
-		frame = rgb(54, 40, 96), id = "Arcade" },
+			trim = rgb(255, 70, 160), trimMaterial = M.Neon, light = rgb(255, 90, 170),
+			-- full pack (2026-12-03): pixel-art cabinet models + neon effects (all off with Reduce effects)
+			sparkle = rgb(255, 120, 200), starDust = rgb(120, 230, 255), pulse = true,
+			orbit = { rgb(255, 90, 170), rgb(90, 230, 255), rgb(255, 225, 90) }, aura = rgb(120, 70, 220) },
+		frame = rgb(54, 40, 96), id = "Arcade", models = { Shelf = "ShelfArcade", Pedestal = "PedestalArcade", Cashier = "CashierArcade" } },
 	{ pass = "ThemeCabin", name = "Cozy Cabin", shelf = { color = rgb(150, 100, 62), material = M.Wood,
-			trim = rgb(86, 54, 32), trimMaterial = M.Wood, light = rgb(255, 214, 150) },
-		frame = rgb(112, 72, 44), id = "Cabin" },
+			trim = rgb(86, 54, 32), trimMaterial = M.Wood, light = rgb(255, 190, 120),
+			-- full pack (2026-12-03): log, stone and buffalo-plaid models + a hearth glow with rising embers
+			sparkle = rgb(255, 190, 110), starDust = rgb(255, 150, 70), pulse = true,
+			orbit = { rgb(255, 170, 80), rgb(255, 120, 60), rgb(255, 225, 160) }, aura = rgb(190, 110, 60) },
+		frame = rgb(112, 72, 44), id = "Cabin", models = { Shelf = "ShelfCabin", Pedestal = "PedestalCabin", Cashier = "CashierCabin" } },
+	-- Pasko (2026-12-03): the Pasko pass had NO skins; now model skins (capiz lattice, parols, poinsettias) that fit both looks (Parol Pasko and Noche Buena).
+	{ pass = "ThemePasko", name = "Pasko", shelf = { color = rgb(155, 43, 43), material = M.SmoothPlastic,
+			trim = rgb(217, 164, 65), trimMaterial = M.Metal, light = rgb(255, 190, 90),
+			sparkle = rgb(255, 215, 120), starDust = rgb(255, 235, 170), pulse = true,
+			orbit = { rgb(255, 200, 90), rgb(235, 70, 60), rgb(250, 240, 210) }, aura = rgb(200, 120, 50) },
+		frame = rgb(75, 52, 39), id = "Pasko", models = { Shelf = "ShelfPasko", Pedestal = "PedestalPasko", Cashier = "CashierPasko" } },
+	-- Beach House (2026-12-03 pilot): MODEL skins, `models` = ReplicatedStorage.Assets.Skins.<name> per kind (Blender, tools/blender/skins.py).
+	-- Until a model exists the plain block shows with these colours. Models are in tools/blender/skins.py (ShelfBeach / PedestalBeach / CashierBeach).
+	{ pass = "ThemeBeach", name = "Beach House", shelf = { color = rgb(194, 165, 124), material = M.WoodPlanks,
+			trim = rgb(227, 176, 75), trimMaterial = M.Metal, light = rgb(176, 124, 84), -- a dim warm glow (the first try, rgb(255, 184, 107), was too bright with 26 pieces on screen)
+			-- effects (all off with Reduce effects): a warm sunset glow that breathes, sand-gold sparkle and drifting embers, three glowing
+			-- lantern orbs circling the piece, and a faint sea-mist at the base
+			sparkle = rgb(255, 226, 170), starDust = rgb(255, 205, 140), pulse = true,
+			orbit = { rgb(255, 170, 90), rgb(255, 110, 90), rgb(120, 220, 205) }, aura = rgb(40, 150, 150) },
+		frame = rgb(94, 74, 56), id = "Beach", models = { Shelf = "ShelfBeach", Pedestal = "PedestalBeach", Cashier = "CashierBeach" } },
+	-- Banig Weave (2026-12-03, theme pack #2): model skins ShelfBanig / PedestalBanig / CashierBanig (tools/blender/skins.py). Effects (all off with
+	-- Reduce effects): a soft warm glow, golden sparkle and drifting dust, three firefly orbs (pandan green, gold, ube) and a pandan-green mist.
+	{ pass = "ThemeBanig", name = "Banig Weave", shelf = { color = rgb(217, 185, 122), material = M.WoodPlanks,
+			trim = rgb(217, 169, 74), trimMaterial = M.Metal, light = rgb(170, 130, 80),
+			sparkle = rgb(255, 224, 150), starDust = rgb(255, 210, 130), pulse = true,
+			orbit = { rgb(160, 235, 120), rgb(255, 205, 100), rgb(190, 150, 240) }, aura = rgb(70, 150, 100) },
+		frame = rgb(92, 65, 38), id = "Banig", models = { Shelf = "ShelfBanig", Pedestal = "PedestalBanig", Cashier = "CashierBanig" } },
+	-- Spooky Parlor (2026-12-03, theme pack #3): model skins ShelfSpooky / PedestalSpooky / CashierSpooky. Effects: candle-orange glow, orange sparkle, drifting
+	-- embers, wisp orbs (ghost white, pumpkin orange, witch green) and a violet mist.
+	{ pass = "ThemeSpooky", name = "Spooky Parlor", shelf = { color = rgb(74, 47, 94), material = M.WoodPlanks,
+			trim = rgb(226, 218, 196), trimMaterial = M.SmoothPlastic, light = rgb(190, 110, 50),
+			sparkle = rgb(255, 170, 80), starDust = rgb(255, 140, 60), pulse = true,
+			orbit = { rgb(235, 235, 255), rgb(255, 150, 50), rgb(130, 230, 100) }, aura = rgb(130, 70, 190) },
+		frame = rgb(30, 20, 40), id = "Spooky", models = { Shelf = "ShelfSpooky", Pedestal = "PedestalSpooky", Cashier = "CashierSpooky" } },
+	-- Winter Lodge (2026-12-03, theme pack #4): model skins ShelfWinter / PedestalWinter / CashierWinter. Effects: warm lantern glow, ice-blue sparkle,
+	-- drifting snow, three snow-wisp orbs (white, ice blue, ember) and a pale blue mist.
+	{ pass = "ThemeWinter", name = "Winter Lodge", shelf = { color = rgb(138, 90, 52), material = M.WoodPlanks,
+			trim = rgb(191, 227, 245), trimMaterial = M.Glass, light = rgb(200, 150, 100),
+			sparkle = rgb(200, 232, 255), starDust = rgb(235, 245, 255), pulse = true,
+			orbit = { rgb(245, 250, 255), rgb(150, 210, 245), rgb(255, 150, 90) }, aura = rgb(120, 170, 220) },
+		frame = rgb(70, 44, 26), id = "Winter", models = { Shelf = "ShelfWinter", Pedestal = "PedestalWinter", Cashier = "CashierWinter" } },
 }
 for _, theme in THEME_SKINS do
 	for _, kind in { "Shelf", "Pedestal", "Cashier" } do
 		local look = copyLook(theme.shelf)
+		if theme.models and theme.models[kind] then
+			look.model = theme.models[kind]
+		end
 		if kind == "Cashier" then
-			look.model = "CashierClassic"
+			look.model = (theme.models and theme.models.Cashier) or "CashierClassic"
 			look.frame = theme.frame
 			look.top = theme.shelf.trim
 		end

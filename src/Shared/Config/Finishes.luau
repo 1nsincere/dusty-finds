@@ -15,6 +15,13 @@ Finishes.BY_KEY = {
 	brass = { name = "Brushed Brass", color = "rbxassetid://117557370364341", normal = "rbxassetid://72821453677544" },
 	goldleaf = { name = "Gold Leaf", color = "rbxassetid://103973573824396", normal = "rbxassetid://95607204064174" },
 	marblewall = { name = "Marble", color = "rbxassetid://101089368215727", normal = "rbxassetid://120654504922511" },
+	-- Theme finishes (2026-12-03): made by tools/blender/finishes.py (DF_FINISH_KEYS=whitewash,banig -> ShopU_Finishes_New.glb). "" = not uploaded yet:
+	-- the paint then keeps the plain tinted wall (PlotTargets). Fill in the ids after the upload, and add a ShellTextures.<key> holder in Studio.
+	whitewash = { name = "Lime Whitewash", color = "rbxassetid://122440779843710", normal = "rbxassetid://75159477984689" },
+	-- 2026-12-03 (Arcade / Cabin walls): made by tools/blender/finishes.py with DF_FINISH_KEYS=arcadegrid,logwall. "" = not uploaded yet (plain tint).
+	arcadegrid = { name = "Neon Grid", color = "", normal = "" },
+	logwall = { name = "Log Wall", color = "", normal = "" },
+	banig = { name = "Banig Weave", color = "rbxassetid://82500883694423", normal = "rbxassetid://102310936859560" },
 }
 
 return Finishes

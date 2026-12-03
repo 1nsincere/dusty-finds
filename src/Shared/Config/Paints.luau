@@ -6,6 +6,8 @@
 --   Wall paints change the shop's wall colour (the material stays). Floor paints change colour AND material.
 --   price in cash. `material` is optional.
 
+local Palettes = require(script.Parent.Palettes)
+
 local Paints = {}
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -71,26 +73,60 @@ Paints.LIST = {
 
 	-- ===== Theme paints (Robux passes, docs/12 Stage 5): `pass` = the pass id in Config.Monetization that grants them. Never sold
 	-- for cash and never shown in the Paint Bar shop; they appear in the Owned tab once the pass is owned. =====
-	{ id = "WallArcade", name = "Arcade Midnight", kind = "Wall", price = 1, color = rgb(36, 30, 70), pass = "ThemeArcade" },
+	{ id = "WallArcade", name = "Arcade Midnight", kind = "Wall", price = 1, color = rgb(36, 30, 70), finish = "arcadegrid", pass = "ThemeArcade" },
 	{ id = "FloorArcade", name = "Arcade Carpet", kind = "Floor", price = 1, color = rgb(72, 42, 112), material = M.Concrete, pass = "ThemeArcade" },
-	{ id = "WallCabin", name = "Cabin Honey", kind = "Wall", price = 1, color = rgb(184, 134, 88), pass = "ThemeCabin" },
+	{ id = "WallCabin", name = "Cabin Honey", kind = "Wall", price = 1, color = rgb(184, 134, 88), finish = "logwall", pass = "ThemeCabin" },
 	{ id = "FloorCabin", name = "Cabin Planks", kind = "Floor", price = 1, color = rgb(122, 80, 50), material = M.WoodPlanks, pass = "ThemeCabin" },
 	{ id = "TrimArcade", name = "Arcade Lilac", kind = "Trim", price = 1, color = rgb(196, 176, 232), pass = "ThemeArcade" },
 	{ id = "AccentArcade", name = "Arcade Pink", kind = "Accent", price = 1, color = rgb(232, 84, 160), pass = "ThemeArcade" },
 	{ id = "TrimCabin", name = "Cabin Cream", kind = "Trim", price = 1, color = rgb(238, 222, 190), pass = "ThemeCabin" },
 	{ id = "AccentCabin", name = "Cabin Pine", kind = "Accent", price = 1, color = rgb(74, 110, 80), pass = "ThemeCabin" },
 
+	-- ===== Beach House (Robux pass ThemeBeach, 2026-12-03 pilot of the "full theme pack"): sun-bleached, whitewashed, rope and seafoam.
+	-- The wall gets a `whitewash` finish later (Blender step); until then it is a plain tinted wall. =====
+	{ id = "WallBeach", name = "Beach Whitewash", kind = "Wall", price = 1, color = rgb(240, 236, 224), finish = "whitewash", pass = "ThemeBeach" },
+	{ id = "FloorBeach", name = "Bleached Driftwood", kind = "Floor", price = 1, color = rgb(214, 196, 160), material = M.WoodPlanks, pass = "ThemeBeach" },
+	{ id = "TrimBeach", name = "Beach Rope", kind = "Trim", price = 1, color = rgb(150, 118, 78), pass = "ThemeBeach" },
+	{ id = "AccentBeach", name = "Beach Seafoam", kind = "Accent", price = 1, color = rgb(104, 184, 172), pass = "ThemeBeach" },
+
+	-- ===== Banig Weave (Robux pass ThemeBanig, 2026-12-03): straw-cream woven walls (finish "banig"), rattan floor, bamboo trim, ube accent =====
+	{ id = "WallBanig", name = "Banig Straw", kind = "Wall", price = 1, color = rgb(236, 217, 168), finish = "banig", pass = "ThemeBanig" },
+	{ id = "FloorBanig", name = "Rattan Planks", kind = "Floor", price = 1, color = rgb(201, 165, 106), material = M.WoodPlanks, pass = "ThemeBanig" },
+	{ id = "TrimBanig", name = "Bamboo", kind = "Trim", price = 1, color = rgb(168, 132, 70), pass = "ThemeBanig" },
+	{ id = "AccentBanig", name = "Banig Ube", kind = "Accent", price = 1, color = rgb(106, 76, 147), pass = "ThemeBanig" },
+
+	-- ===== Spooky Parlor (Robux pass ThemeSpooky, 2026-12-03): plum walls, ink floor, bone trim, pumpkin accent =====
+	{ id = "WallSpooky", name = "Plum Parlor", kind = "Wall", price = 1, color = rgb(86, 56, 112), pass = "ThemeSpooky" },
+	{ id = "FloorSpooky", name = "Ink Planks", kind = "Floor", price = 1, color = rgb(52, 36, 66), material = M.WoodPlanks, pass = "ThemeSpooky" },
+	{ id = "TrimSpooky", name = "Bone Trim", kind = "Trim", price = 1, color = rgb(226, 218, 196), pass = "ThemeSpooky" },
+	{ id = "AccentSpooky", name = "Pumpkin Glow", kind = "Accent", price = 1, color = rgb(238, 122, 34), pass = "ThemeSpooky" },
+
+	-- ===== Winter Lodge (Robux pass ThemeWinter, 2026-12-03): frosted slate walls, pine floor, log trim, ember accent =====
+	{ id = "WallWinter", name = "Frosted Slate", kind = "Wall", price = 1, color = rgb(188, 206, 224), pass = "ThemeWinter" },
+	{ id = "FloorWinter", name = "Pine Boards", kind = "Floor", price = 1, color = rgb(178, 134, 90), material = M.WoodPlanks, pass = "ThemeWinter" },
+	{ id = "TrimWinter", name = "Log Brown", kind = "Trim", price = 1, color = rgb(108, 68, 40), pass = "ThemeWinter" },
+	{ id = "AccentWinter", name = "Ember Red", kind = "Accent", price = 1, color = rgb(194, 59, 59), pass = "ThemeWinter" },
+
 	-- ===== Pasko (Christmas, docs/12): two looks in one pass. Parol Pasko = cream walls, deep red trim, gold accent; Noche Buena = pine
 	-- green walls, cream trim, warm gold. Filipino Christmas: parol lanterns, red and gold, warm lights, no snow. =====
-	{ id = "WallPasko", name = "Parol Cream", kind = "Wall", price = 1, color = rgb(241, 232, 216), pass = "ThemePasko" },
+	{ id = "WallPasko", name = "Parol Cream", kind = "Wall", price = 1, color = rgb(241, 232, 216), finish = "pearl", pass = "ThemePasko" },
 	{ id = "FloorPasko", name = "Pasko Planks", kind = "Floor", price = 1, color = rgb(107, 74, 54), material = M.WoodPlanks, pass = "ThemePasko" },
 	{ id = "TrimPasko", name = "Parol Red", kind = "Trim", price = 1, color = rgb(143, 45, 43), pass = "ThemePasko" },
 	{ id = "AccentPasko", name = "Parol Gold", kind = "Accent", price = 1, color = rgb(217, 164, 65), pass = "ThemePasko" },
-	{ id = "WallNoche", name = "Noche Buena Green", kind = "Wall", price = 1, color = rgb(62, 107, 85), pass = "ThemePasko" },
+	{ id = "WallNoche", name = "Noche Buena Green", kind = "Wall", price = 1, color = rgb(62, 107, 85), finish = "pearl", pass = "ThemePasko" },
 	{ id = "FloorNoche", name = "Noche Buena Boards", kind = "Floor", price = 1, color = rgb(74, 56, 43), material = M.WoodPlanks, pass = "ThemePasko" },
 	{ id = "TrimNoche", name = "Noche Buena Cream", kind = "Trim", price = 1, color = rgb(240, 230, 210), pass = "ThemePasko" },
 	{ id = "AccentNoche", name = "Noche Buena Gold", kind = "Accent", price = 1, color = rgb(200, 150, 62), pass = "ThemePasko" },
 }
+
+-- the ROYGBIV palette paints (Config.Palettes): every hue x shade x kind, generated, so the list below stays hand-sized
+for _, paint in Palettes.paints() do
+	table.insert(Paints.LIST, paint)
+end
+-- the Robux Signature sets (Config.Palettes.SIGNATURE)
+for _, paint in Palettes.signaturePaints() do
+	table.insert(Paints.LIST, paint)
+end
 
 Paints.BY_ID = {}
 for _, paint in Paints.LIST do

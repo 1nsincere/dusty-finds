@@ -15,6 +15,45 @@ Seasons.LIST = {
 		toMonth = 1, toDay = 6, -- Three Kings
 		pass = "ThemePasko", -- parol, wreath and belen; the string lights are free for everyone
 	},
+	-- Beach House: not a season but a permanent paid theme, so `always = true` (SeasonService shows it all year, still only for owners of the pass).
+	Beach = {
+		id = "Beach",
+		name = "Beach House",
+		fromMonth = 1, fromDay = 1,
+		toMonth = 12, toDay = 31,
+		always = true,
+		pass = "ThemeBeach", -- striped awning, surfboard, buoy (Facade.Decor_Beach)
+	},
+	-- Banig Weave: another permanent paid theme (Facade.Decor_Banig: thatched awnings, woven hangings, capiz lanterns, bamboo poles).
+	Banig = {
+		id = "Banig",
+		name = "Banig Weave",
+		fromMonth = 1, fromDay = 1,
+		toMonth = 12, toDay = 31,
+		always = true,
+		pass = "ThemeBanig",
+	},
+	-- Spooky Parlor: permanent paid theme (Facade.Decor_Spooky: cobwebs, hanging bats, pumpkins, floating candles).
+	Spooky = {
+		id = "Spooky",
+		name = "Spooky Parlor",
+		fromMonth = 1, fromDay = 1,
+		toMonth = 12, toDay = 31,
+		always = true,
+		pass = "ThemeSpooky",
+	},
+	-- Retro Arcade and Cozy Cabin: permanent paid themes (Facade.Decor_Arcade / Decor_Cabin), the same way as Beach.
+	Arcade = { id = "Arcade", name = "Retro Arcade", fromMonth = 1, fromDay = 1, toMonth = 12, toDay = 31, always = true, pass = "ThemeArcade" },
+	Cabin = { id = "Cabin", name = "Cozy Cabin", fromMonth = 1, fromDay = 1, toMonth = 12, toDay = 31, always = true, pass = "ThemeCabin" },
+	-- Winter Lodge: permanent paid theme (Facade.Decor_Winter: snow caps, icicles, snowmen, lanterns).
+	Winter = {
+		id = "Winter",
+		name = "Winter Lodge",
+		fromMonth = 1, fromDay = 1,
+		toMonth = 12, toDay = 31,
+		always = true,
+		pass = "ThemeWinter",
+	},
 }
 
 local function dayNumber(month: number, day: number): number

@@ -6,6 +6,7 @@ Env:
   DF_SKINS        comma list of skin ids to build (default: all)
   DF_PREVIEW_DIR  where preview PNGs go (default assets/previews/skins)
   DF_EXPORT=1     also export assets/models/Skins.glb (the selected skins)
+  DF_EXPORT_PATH  export to this .glb instead (so a theme pack does not overwrite Skins.glb)
   DF_KEEP=path    save the built scene as a .blend (to open and tweak by hand)
 
 Rules (docs/10, Studio contract): 1 Blender unit = 1 stud. Origin = bottom centre, front faces -Y, Z up.
@@ -1546,7 +1547,1501 @@ def kitsune_head_test():
     return s.build()
 
 
+# ===== BEACH HOUSE (Robux theme pack, 2026-12-03): weathered driftwood, brass, rope, a glowing sunset sea =====
+# Contrast on purpose: deep driftwood against pale planks, teal paint, coral, navy and bright brass; the Glow parts (sunset waves,
+# lanterns, porthole, lighthouse lamp) become Neon in Roblox. Front-facing helpers draw at -Y; on_face() turns them to any side.
+
+DRIFT, DRIFT_DARK, ROPE, SEAFOAM, SHELL, SUNLIT = "C2A57C", "5E4A38", "C4975A", "2F9C94", "F6E7D8", "FFB86B"
+CORAL, SAIL, NAVY, BRASS_B = "F06A55", "F6EEDD", "1E3D55", "E3B04B"
+
+
+def beach_mats(s: Skin):
+    s.mat("Body", DRIFT, roughness=0.95)
+    s.mat("Dark", DRIFT_DARK, roughness=0.95)
+    s.mat("Rope", ROPE, roughness=1.0)
+    s.mat("Seafoam", SEAFOAM, roughness=0.55)
+    s.mat("Shell", SHELL, roughness=0.35)
+    s.mat("Cream", SAIL, roughness=0.7)
+    s.mat("Coral", CORAL, roughness=0.55)
+    s.mat("Navy", NAVY, roughness=0.7)
+    s.mat("Brass", BRASS_B, metallic=0.9, roughness=0.3)
+    s.mat("Glass", "CFEFF0", roughness=0.05)
+    s.mat("Glow", SUNLIT, emission=3.0)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def torus(s: Skin, part: str, radius: float, tube: float, center, segs: int = 16):
+    """A ring that faces the front (axis along Y). 16 x 6 segments (was 24 x 8): 14 pedestals + 16 shelves per shop, triangles matter."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=tube, major_segments=segs, minor_segments=6,
+                                     location=center, rotation=(math.pi / 2, 0, 0))
+    o = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    o.name = f"{s.id}_{part}"
+    return s.add(part, o)
+
+
+def disc(s: Skin, part: str, radius: float, depth: float, center, segs: int = 16):
+    """A flat round plate facing the front."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=segs, radius=radius, depth=depth, location=center, rotation=(math.pi / 2, 0, 0))
+    o = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    o.name = f"{s.id}_{part}"
+    return s.add(part, o)
+
+
+def on_face(s: Skin, ang: float, draw):
+    """Run a front-facing `draw()` and turn what it made by `ang` round the Z axis (so it lands on another side of the piece)."""
+    before = {p: len(v) for p, v in s.groups.items()}
+    draw()
+    if not ang:
+        return
+    ca, sa = math.cos(ang), math.sin(ang)
+    for p, objs in s.groups.items():
+        for o in objs[before.get(p, 0):]:
+            x, y = o.location.x, o.location.y
+            o.location = (x * ca - y * sa, x * sa + y * ca, o.location.z)
+            o.rotation_euler = (0, 0, ang)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+
+
+def plank_face(s: Skin, face: str, plane: float, u0: float, u1: float, z0: float, z1: float, rows: int, paint_row: int = 2, brass: bool = True):
+    """Horizontal driftwood planks on a face (front/back: plane = y, planks run along X; left/right: plane = x, along Y).
+    Alternating shades, a slightly different length per row so it looks hand-laid, one teal-painted row, thin brass seams between rows."""
+    h = (z1 - z0) / rows
+    sign = -1 if face in ("front", "left") else 1
+    for i in range(rows):
+        z = z0 + h * (i + 0.5)
+        part = "Seafoam" if i == paint_row else ("Body" if i % 2 == 0 else "Dark")
+        trim = 0.0 if i == paint_row else 0.12 * ((i * 5) % 3) / 2
+        span = (u1 - u0) - trim
+        centre = (u0 + u1) / 2 + (trim / 2 if i % 2 else -trim / 2)
+        if face in ("front", "back"):
+            s.box(part, (span, 0.08, h - 0.04), (centre, plane + sign * 0.04, z))
+            if brass and i > 0:
+                s.box("Brass", (u1 - u0, 0.11, 0.03), (centre if False else (u0 + u1) / 2, plane + sign * 0.045, z0 + h * i))
+        else:
+            s.box(part, (0.08, span, h - 0.04), (plane + sign * 0.04, centre, z))
+            if brass and i > 0:
+                s.box("Brass", (0.11, u1 - u0, 0.03), (plane + sign * 0.045, (u0 + u1) / 2, z0 + h * i))
+
+
+def lifebuoy(s: Skin, x: float, z: float, y: float, radius: float = 0.62):
+    """A white ring with four coral bands and a rope loop, hung on the front."""
+    torus(s, "Cream", radius, radius * 0.28, (x, y, z))
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        s.box("Coral", (radius * 0.62, radius * 0.62, radius * 0.62), (x + math.cos(a) * radius, y, z + math.sin(a) * radius), rot_y=-a)
+    torus(s, "Rope", radius * 1.42, 0.035, (x, y + 0.02, z), segs=18)
+
+
+def starfish(s: Skin, x: float, z: float, y: float, size: float = 0.5, part: str = "Coral"):
+    for k in range(5):
+        a = math.radians(72 * k)
+        s.box(part, (size * 0.3, 0.07, size), (x + math.sin(a) * size / 2, y, z + math.cos(a) * size / 2), rot_y=a)
+    s.box(part, (size * 0.42, 0.09, size * 0.42), (x, y, z), rot_y=math.radians(45))
+    s.box("Shell", (size * 0.12, 0.1, size * 0.12), (x, y - 0.01, z))
+
+
+def compass(s: Skin, x: float, z: float, y: float, r: float = 0.7):
+    """A brass compass medallion: ring, cream face, coral north-south and navy east-west needles, a brass hub."""
+    torus(s, "Brass", r, 0.09, (x, y, z))
+    torus(s, "Brass", r * 0.74, 0.03, (x, y, z))
+    disc(s, "Cream", r * 0.95, 0.06, (x, y + 0.03, z))
+    s.box("Coral", (r * 0.2, 0.06, r * 1.5), (x, y - 0.03, z))
+    s.box("Navy", (r * 1.5, 0.06, r * 0.2), (x, y - 0.03, z))
+    for sgn in (-1, 1):
+        s.box("Coral", (r * 0.27, 0.07, r * 0.27), (x, y - 0.04, z + sgn * r * 0.78), rot_y=math.radians(45))
+        s.box("Navy", (r * 0.27, 0.07, r * 0.27), (x + sgn * r * 0.78, y - 0.04, z), rot_y=math.radians(45))
+    s.box("Brass", (r * 0.28, 0.1, r * 0.28), (x, y - 0.06, z), rot_y=math.radians(45))
+
+
+def porthole(s: Skin, px: float, pz: float, y: float, r: float = 0.6):
+    """A brass porthole onto a glowing sunset with a palm tree silhouette."""
+    torus(s, "Brass", r, 0.1, (px, y, pz))
+    for k in range(8):
+        a = math.radians(45 * k)
+        s.box("Brass", (0.1, 0.1, 0.1), (px + math.cos(a) * r, y - 0.07, pz + math.sin(a) * r), rot_y=math.radians(45))
+    disc(s, "Glow", r * 0.92, 0.05, (px, y + 0.05, pz))
+    s.box("Navy", (r * 0.2, 0.05, r * 0.8), (px - r * 0.2, y, pz - r * 0.32), rot_y=math.radians(8))
+    for deg in (170, 135, 90, 45, 10):
+        a = math.radians(deg)
+        droop = 0.0 if 60 < deg < 120 else 0.25 * (1 if deg < 90 else -1)
+        s.box("Navy", (r * 0.66, 0.05, r * 0.13), (px - r * 0.11 + math.cos(a) * r * 0.31, y, pz + r * 0.12 + math.sin(a) * r * 0.31), rot_y=-(a - droop))
+    s.box("Navy", (r * 1.7, 0.05, r * 0.16), (px, y, pz - r * 0.82))
+
+
+def wave_frieze(s: Skin, x0: float, x1: float, z: float, y: float):
+    """A glowing row of little wave crests (the sea at sunset), along X on the front."""
+    n = max(4, int((x1 - x0) / 0.24))
+    step = (x1 - x0) / n
+    for i in range(n):
+        u = x0 + step * (i + 0.5)
+        h = 0.1 + 0.1 * (0.5 + 0.5 * math.sin(i * 1.3))
+        s.box("Glow", (step * 0.7, 0.04, h), (u, y, z + h / 2 - 0.08))
+        s.box("Glow", (step * 0.38, 0.04, h * 0.6), (u + step * 0.3, y, z + h * 1.1 - 0.08))
+
+
+def valance(s: Skin, x0: float, x1: float, y: float, z: float, n: int):
+    """Striped scalloped awning edge: alternating teal / cream flaps ending in diamond points."""
+    w = (x1 - x0) / n
+    for i in range(n):
+        part = "Seafoam" if i % 2 == 0 else "Cream"
+        x = x0 + w * (i + 0.5)
+        s.box(part, (w - 0.02, 0.05, 0.26), (x, y, z))
+        s.box(part, (w * 0.69, 0.05, w * 0.69), (x, y, z - 0.13), rot_y=math.radians(45))
+
+
+def finial(s: Skin, x: float, y: float, z0: float):
+    """A brass-footed, rope-wrapped post topped with a glowing glass float in a brass cap: the corner 'spires' of this theme."""
+    s.box("Brass", (0.44, 0.44, 0.1), (x, y, z0 + 0.05))
+    s.box("Dark", (0.2, 0.2, 0.75), (x, y, z0 + 0.475))
+    for i in range(3):
+        s.box("Rope", (0.27, 0.27, 0.05), (x, y, z0 + 0.25 + i * 0.2))
+    s.box("Brass", (0.32, 0.32, 0.06), (x, y, z0 + 0.88))
+    s.add("Glow", c.sphere(f"{s.id}_Glow", 0.24, (x, y, z0 + 1.16), scale=(1, 1, 1.15), segments=10, rings=6))
+    s.box("Brass", (0.18, 0.18, 0.07), (x, y, z0 + 1.5))
+
+
+def lighthouse(s: Skin, x: float, y: float, z0: float):
+    """A tiny striped lighthouse with a glowing lamp: the counter's signature prop."""
+    cyl(s, "Dark", 0.3, 0.1, (x, y, z0 + 0.05), verts=10)
+    for i, part in enumerate(("Cream", "Coral", "Cream", "Coral")):
+        r = 0.25 - i * 0.025
+        cyl(s, part, r, 0.28, (x, y, z0 + 0.1 + 0.14 + i * 0.28), verts=10)
+    cyl(s, "Brass", 0.31, 0.05, (x, y, z0 + 1.26), verts=10)
+    cyl(s, "Glow", 0.14, 0.2, (x, y, z0 + 1.38), verts=10)
+    s.add("Brass", c.sphere(f"{s.id}_Brass", 0.17, (x, y, z0 + 1.5), scale=(1, 1, 0.65), segments=10, rings=5))
+
+
+def shelf_beach():
+    s = Skin("ShelfBeach")
+    beach_mats(s)
+    L, D = 11.2, 4.2
+    fy, by = -(D - 0.4) / 2, (D - 0.4) / 2
+    lx = -(L - 0.4) / 2
+    # plinth with a brass line, core (hidden behind the planks), top slab: the top is flat at exactly 4.2
+    s.box("Dark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("Dark", (L - 0.4, D - 0.4, 3.2), (0, 0, 0.4 + 1.6))
+    s.box("Body", (L, D, 0.5), (0, 0, 3.7 + 0.25))
+    s.box("Brass", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))  # brass band under the slab
+    for y in (-1.05, 1.05):  # flush plank seams on the top
+        s.box("Dark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):  # flush brass border round the top (items stand inside it)
+        s.box("Brass", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+    # four faces of horizontal planks (5 rows between the plinth and the slab)
+    plank_face(s, "front", fy, -(L - 0.4) / 2, (L - 0.4) / 2, 0.45, 3.4, 5)
+    plank_face(s, "back", by, -(L - 0.4) / 2, (L - 0.4) / 2, 0.45, 3.4, 5)
+    plank_face(s, "left", lx, -(D - 0.4) / 2, (D - 0.4) / 2, 0.45, 3.4, 5)
+    plank_face(s, "right", -lx, -(D - 0.4) / 2, (D - 0.4) / 2, 0.45, 3.4, 5)
+    # four corner posts, each wrapped in rope bands, with brass caps (nothing past the footprint)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            s.box("Body", (0.6, 0.6, 3.3), (px, py, 0.4 + 1.65))
+            for i in range(7):
+                s.box("Rope", (0.68, 0.68, 0.11), (px, py, 0.75 + i * 0.4))
+            finial(s, px, py, TOP)
+    # the striped scalloped awning edge under the slab (front and back)
+    valance(s, -(L - 1.4) / 2, (L - 1.4) / 2, fy - 0.12, 3.55, 14)
+    # front: a brass compass in the middle, two lifebuoys, sunset waves glowing along the teal row
+    compass(s, 0.0, 1.93, fy - 0.13, 0.72)
+    lifebuoy(s, -3.9, 1.93, fy - 0.13, 0.5)
+    lifebuoy(s, 3.9, 1.93, fy - 0.13, 0.5)
+    wave_frieze(s, -3.0, -1.1, 1.78, fy - 0.1)
+    wave_frieze(s, 1.1, 3.0, 1.78, fy - 0.1)
+    # the two ends: a brass porthole onto the sunset each; the back: a starfish pair
+    on_face(s, math.pi / 2, lambda: porthole(s, 0.0, 1.93, -(L / 2 - 0.12) - 0.04, 0.7))
+    on_face(s, -math.pi / 2, lambda: porthole(s, 0.0, 1.93, -(L / 2 - 0.12) - 0.04, 0.7))
+    on_face(s, math.pi, lambda: (starfish(s, -2.2, 1.93, fy - 0.13, 0.8), starfish(s, 2.2, 1.93, fy - 0.13, 0.8)))
+    return s.build()
+
+
+def pedestal_beach():
+    s = Skin("PedestalBeach")
+    beach_mats(s)
+    W = 2.8
+    s.box("Dark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Brass", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("Dark", (2.3, 2.3, 2.9), (0, 0, 0.4 + 1.45))
+    s.box("Body", (2.6, 2.6, 0.25), (0, 0, 3.35 + 0.125))
+    s.box("Brass", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Body", (W, W, 0.6), (0, 0, 3.6 + 0.3))
+    for sy in (-1, 1):  # flush brass border on the top
+        s.box("Brass", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):  # every side: planks, a scalloped awning edge, then its own picture
+        ang = k * math.pi / 2
+
+        def side(k=k):
+            plank_face(s, "front", -1.15, -1.15, 1.15, 0.45, 3.3, 4, paint_row=1)
+            valance(s, -1.15, 1.15, -1.3, 3.2, 6)
+            if k == 0:
+                lifebuoy(s, 0.0, 2.35, -1.28, 0.42)
+                wave_frieze(s, -0.95, 0.95, 1.4, -1.25)
+            elif k == 2:
+                compass(s, 0.0, 2.1, -1.28, 0.5)
+            else:
+                porthole(s, 0.0, 2.1, -1.28, 0.46)
+
+        on_face(s, ang, side)
+    for sx in (-1, 1):  # rope-wrapped corner posts (inside the footprint) and the glowing finials on top
+        for sy in (-1, 1):
+            s.box("Body", (0.3, 0.3, 2.95), (sx * 1.25, sy * 1.25, 0.4 + 1.475))
+            for i in range(6):
+                s.box("Rope", (0.36, 0.36, 0.07), (sx * 1.25, sy * 1.25, 0.65 + i * 0.45))
+            finial(s, sx * 1.15, sy * 1.15, TOP)
+    return s.build()
+
+
+def cashier_beach():
+    """The seaside hut counter: weathered driftwood planks with brass seams, a striped awning over the register on rope-wrapped
+    posts, a lifebuoy, a surfboard, a sunset porthole with a palm silhouette, glowing sunset waves, sea-glass lanterns, bunting and a
+    little lighthouse with a glowing lamp."""
+    s = Skin("CashierBeach")
+    beach_mats(s)
+    y_f, yb = counter_shell(s, "Body", "Dark", "Dark", "Brass", plinth_part="Dark", upright_part="Body", shelf_part="Body", back_part="Dark")
+    fy = y_f
+    plank_face(s, "front", fy, -(CW - 0.4) / 2, (CW - 0.4) / 2, 0.38, 2.7, 6, paint_row=3)
+    for sx in (-1, 1):
+        plank_face(s, "left" if sx < 0 else "right", sx * (CW / 2 - 0.1), -0.9, 0.9, 0.38, 2.7, 6, paint_row=3)
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, fy - 0.1, 2.78))  # sea-glow strip under the top
+    s.box("Brass", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))  # brass edge on the slab front
+    for k in range(17):  # shell studs along the plinth
+        s.box("Shell", (0.14, 0.08, 0.14), (-3.6 + k * 0.45, -CD / 2 - 0.03, 0.33), rot_y=math.radians(45))
+    # LEFT panel: a surfboard (cream with a coral stripe and a teal fin)
+    bx, bz0, bz1 = -2.95, 0.6, 2.5
+    n = 11
+    for i in range(n):
+        t = (i + 0.5) / n * 2 - 1
+        w = 0.62 * math.sqrt(max(0.05, 1 - t * t))
+        z = bz0 + (bz1 - bz0) * (i + 0.5) / n
+        s.box("Cream", (w, 0.08, (bz1 - bz0) / n + 0.01), (bx, fy - 0.13, z))
+        s.box("Coral", (0.1, 0.09, (bz1 - bz0) / n + 0.01), (bx, fy - 0.14, z))
+    s.box("Seafoam", (0.08, 0.14, 0.28), (bx, fy - 0.2, bz0 + 0.18))
+    # CENTRE: lifebuoy with sunset waves either side; RIGHT: the sunset porthole
+    lifebuoy(s, 0.0, 1.5, fy - 0.12, 0.62)
+    wave_frieze(s, -2.3, -1.05, 1.58, fy - 0.1)
+    wave_frieze(s, 1.05, 2.0, 1.58, fy - 0.1)
+    porthole(s, 2.95, 1.55, fy - 0.12, 0.62)
+    # owner bays: driftwood crates, baskets, paper stack, drawer with bills
+    for x in (-3.0, -2.35):
+        s.box("Seafoam" if x < -2.5 else "Coral", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Body", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+        s.box("Rope", (0.82, 0.12, 0.58), (x, yb, 0.4 + 0.29))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Brass", "body": "Seafoam", "deck": "Cream", "keys": "Shell", "pole": "Brass",
+                     "frame": "Dark", "screen": "Glow", "drawer": "Body", "tray": "Seafoam", "inset": "Shell",
+                     "bellbase": "Dark", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    starfish(s, -2.3, CH + 0.55, -0.575, 0.34)
+    lighthouse(s, -0.55, 0.75, CH)
+    # AWNING: four rope-wrapped posts with brass caps hold a striped sloped canopy over the counter-top, scalloped at the front
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px_, py_ = sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2)
+            hz = 1.05 if sy < 0 else 1.45
+            s.box("Body", (0.2, 0.2, hz), (px_, py_, top + hz / 2))
+            for i in range(int(hz / 0.35)):
+                s.box("Rope", (0.26, 0.26, 0.07), (px_, py_, top + 0.2 + i * 0.35))
+            s.box("Brass", (0.3, 0.3, 0.06), (px_, py_, top + 0.03))
+    slope = math.atan2(0.4, CD - 0.3)
+    stripes = 14
+    sw = (CW - 0.1) / stripes
+    for i in range(stripes):
+        x = -(CW - 0.1) / 2 + sw * (i + 0.5)
+        s.box("Seafoam" if i % 2 == 0 else "Cream", (sw - 0.01, CD - 0.1, 0.07), (x, 0.0, top + 1.3), rot_x=slope)
+    s.box("Brass", (CW - 0.1, 0.07, 0.07), (0, -(CD / 2 - 0.12), top + 1.12))  # brass rail on the awning edge
+    valance(s, -(CW - 0.2) / 2, (CW - 0.2) / 2, -(CD / 2 - 0.12), top + 0.97, stripes)
+    for i in range(24):  # bunting
+        u = (i + 0.5) / 24 * 2 - 1
+        x = u * (CW / 2 - 0.5)
+        z = top + 0.8 - 0.14 * (1 - u * u)
+        s.box("Rope", (0.34, 0.03, 0.03), (x, -(CD / 2 - 0.3), z + 0.1))
+        s.box(("Coral", "Cream", "Seafoam", "Brass")[i % 4], (0.2, 0.03, 0.2), (x, -(CD / 2 - 0.3), z - 0.02), rot_y=math.radians(45))
+    for x in (-0.9, 1.0, 2.9):  # sea-glass lanterns
+        s.box("Rope", (0.03, 0.03, 0.25), (x, -0.2, top + 1.1))
+        s.add("Glow", c.sphere(f"{s.id}_Glow", 0.17, (x, -0.2, top + 0.88), scale=(1, 1, 1.15), segments=10, rings=6))
+        s.box("Brass", (0.14, 0.14, 0.05), (x, -0.2, top + 1.02))
+    return s.build()
+
+
+# ===== BANIG WEAVE (Robux theme pack #2, 2026-12-03): hand-woven mats in a diamond motif, bamboo, nipa thatch, glowing capiz lanterns =====
+# Filipino-subtle: materials and patterns only (woven banig, rattan, bamboo, nipa fringe, capiz shell), no flags. Same contract as Beach House.
+
+BAMBOO, THATCH2, UBE, PANDAN, ORANGE, CAPIZ = "C9A55F", "A98443", "6A4C93", "3F8F6B", "E8883A", "F4EBDD"
+
+
+def banig_mats(s: Skin):
+    s.mat("Body", "D9B97A", roughness=0.95)      # rattan
+    s.mat("Dark", "5C4126", roughness=0.9)       # dark bamboo frames
+    s.mat("Straw", BAMBOO, roughness=0.9)        # bamboo poles
+    s.mat("Thatch", THATCH2, roughness=1.0)      # nipa
+    s.mat("Ube", UBE, roughness=0.8)
+    s.mat("Pandan", PANDAN, roughness=0.8)
+    s.mat("Orange", ORANGE, roughness=0.8)
+    s.mat("Capiz", CAPIZ, roughness=0.3)
+    s.mat("Rope", "B58A55", roughness=1.0)
+    s.mat("Brass", "D9A94A", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFC970", emission=3.0)
+    s.mat("Glass", "E8F0E8", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def diamond_part(i: int, j: int, nu: int, nz: int) -> str:
+    """The banig motif: concentric diamonds (orange centre, capiz, pandan, ube) from the cell's distance to the middle."""
+    d = abs(i - (nu - 1) / 2) / (nu / 2) + abs(j - (nz - 1) / 2) / (nz / 2)
+    if d < 0.38:
+        return "Orange"
+    if d < 0.78:
+        return "Capiz"
+    if d < 1.18:
+        return "Pandan"
+    return "Ube"
+
+
+def weave_face(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float, nu: int, nz: int):
+    """A woven mat on the FRONT (-Y) side at y = plane: nu x nz little strips in plain weave (alternating strips sit proud), diamond motif."""
+    cw, ch = (u1 - u0) / nu, (z1 - z0) / nz
+    s.box("Dark", (u1 - u0, 0.05, z1 - z0), (( u0 + u1) / 2, plane - 0.02, (z0 + z1) / 2))  # backing, so gaps read dark
+    for i in range(nu):
+        for j in range(nz):
+            off = 0.05 if (i + j) % 2 == 0 else 0.0
+            s.box(diamond_part(i, j, nu, nz), (cw * 0.93, 0.07, ch * 0.93), (u0 + cw * (i + 0.5), plane - 0.05 - off, z0 + ch * (j + 0.5)))
+
+
+def fringe(s: Skin, x0: float, x1: float, y: float, z_top: float, step: float = 0.2):
+    """A nipa-thatch fringe: a row of hanging sticks of different lengths (a ragged eave)."""
+    n = max(3, int((x1 - x0) / step))
+    for i in range(n):
+        x = x0 + (x1 - x0) * (i + 0.5) / n
+        ln = 0.45 + 0.3 * ((i * 7) % 5) / 4
+        s.box("Thatch" if i % 2 else "Straw", (step * 0.8, 0.07, ln), (x, y, z_top - ln / 2))
+
+
+def bamboo_post(s: Skin, x: float, y: float, z0: float, z1: float, r: float = 0.22):
+    cyl(s, "Straw", r, z1 - z0, (x, y, (z0 + z1) / 2), verts=8)
+    k = int((z1 - z0) / 0.7)
+    for i in range(1, k + 1):
+        cyl(s, "Dark", r * 1.12, 0.06, (x, y, z0 + i * (z1 - z0) / (k + 1)), verts=8)  # the nodes
+
+
+def capiz_lantern(s: Skin, x: float, y: float, zc: float, r: float = 0.24):
+    """A glowing lantern in a capiz-shell cage: a glowing core, four pale ribs, brass caps and a hook."""
+    s.add("Glow", c.sphere(f"{s.id}_Glow", r * 0.85, (x, y, zc), scale=(1, 1, 1.1), segments=10, rings=6))
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        s.box("Capiz", (0.05 if dx else 0.05, 0.05, r * 2.5), (x + dx * r * 0.95, y + dy * r * 0.95, zc))
+    s.box("Brass", (r * 2.2, r * 2.2, 0.06), (x, y, zc + r * 1.3))
+    s.box("Brass", (r * 2.0, r * 2.0, 0.06), (x, y, zc - r * 1.3))
+
+
+def finial_banig(s: Skin, x: float, y: float, z0: float):
+    s.box("Brass", (0.44, 0.44, 0.1), (x, y, z0 + 0.05))
+    bamboo_post(s, x, y, z0 + 0.1, z0 + 0.85, r=0.1)
+    capiz_lantern(s, x, y, z0 + 1.2)
+    s.box("Brass", (0.16, 0.16, 0.07), (x, y, z0 + 1.62))
+
+
+def fruit_basket(s: Skin, x: float, y: float, z0: float):
+    """The counter's signature prop: a woven basket of dalandan and pandan fruit."""
+    cyl(s, "Body", 0.32, 0.34, (x, y, z0 + 0.17), verts=12)
+    cyl(s, "Dark", 0.36, 0.06, (x, y, z0 + 0.36), verts=12)
+    for k, (dx, dy, part) in enumerate(((0.0, 0.0, "Orange"), (0.16, 0.08, "Orange"), (-0.15, 0.1, "Pandan"), (0.04, -0.17, "Orange"), (-0.12, -0.12, "Pandan"))):
+        s.add(part, c.sphere(f"{s.id}_{part}", 0.14, (x + dx, y + dy, z0 + 0.48 + 0.04 * (k % 2)), segments=8, rings=5))
+
+
+def shelf_banig():
+    s = Skin("ShelfBanig")
+    banig_mats(s)
+    L, D = 11.2, 4.2
+    fy, by = -(D - 0.4) / 2, (D - 0.4) / 2
+    s.box("Dark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("Dark", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Body", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Brass", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("Dark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Brass", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front(nu=7, nz=5):  # coarser weave on the back/sides: 16 shelves + 14 pedestals per shop, so triangles matter (target ~4k per shelf)
+        for cx in (-3.75, 0.0, 3.75):
+            weave_face(s, fy, cx - 1.55, cx + 1.55, 0.58, 3.3, nu, nz)
+        for x in (-1.9, 1.9):
+            bamboo_post(s, x, fy - 0.05, 0.4, 3.7, r=0.17)
+        for z in (0.5, 3.4):  # bamboo rails with rope lashings where they meet the posts
+            s.box("Straw", (L - 0.8, 0.14, 0.14), (0, fy - 0.1, z))
+            for x in (-1.9, 1.9):
+                s.box("Rope", (0.34, 0.2, 0.1), (x, fy - 0.1, z))
+        fringe(s, -(L - 1.2) / 2, (L - 1.2) / 2, fy - 0.12, 3.68)
+
+    front()
+    on_face(s, math.pi, lambda: front(3, 3))
+    on_face(s, math.pi / 2, lambda: weave_face(s, -(L / 2 - 0.2), -1.4, 1.4, 0.58, 3.3, 5, 4))
+    on_face(s, -math.pi / 2, lambda: weave_face(s, -(L / 2 - 0.2), -1.4, 1.4, 0.58, 3.3, 5, 4))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            bamboo_post(s, px, py, 0.4, 3.7, r=0.3)
+            for i in range(5):
+                s.box("Rope", (0.7, 0.7, 0.09), (px, py, 0.8 + i * 0.6))
+            finial_banig(s, px, py, TOP)
+    return s.build()
+
+
+def pedestal_banig():
+    s = Skin("PedestalBanig")
+    banig_mats(s)
+    W = 2.8
+    s.box("Dark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Brass", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("Dark", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Body", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Brass", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Body", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Brass", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):
+        def side():
+            weave_face(s, -1.15, -0.95, 0.95, 0.65, 3.05, 5, 5)
+            fringe(s, -1.1, 1.1, -1.32, 3.33, step=0.22)
+        on_face(s, k * math.pi / 2, side)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            bamboo_post(s, sx * 1.25, sy * 1.25, 0.4, 3.35, r=0.17)
+            finial_banig(s, sx * 1.15, sy * 1.15, TOP)
+    return s.build()
+
+
+def cashier_banig():
+    """The nipa-hut counter: woven diamond-mat panels in bamboo frames, a thatched canopy on bamboo posts with a ragged fringe, glowing
+    capiz lanterns, a basket of fruit, and a glowing lantern strip under the top."""
+    s = Skin("CashierBanig")
+    banig_mats(s)
+    y_f, yb = counter_shell(s, "Body", "Dark", "Dark", "Brass", plinth_part="Dark", upright_part="Straw", shelf_part="Body", back_part="Dark")
+    for cx in (-2.48, 0.0, 2.48):
+        weave_face(s, y_f, cx - 1.05, cx + 1.05, 0.5, 2.62, 7, 5)
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        bamboo_post(s, x, y_f - 0.06, 0.3, 2.8, r=0.15)
+    for z in (0.42, 2.7):
+        s.box("Straw", (CW - 0.5, 0.13, 0.13), (0, y_f - 0.1, z))
+    on_face(s, math.pi / 2, lambda: weave_face(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62, 4, 4))
+    on_face(s, -math.pi / 2, lambda: weave_face(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62, 4, 4))
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Brass", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Pandan" if x < -2.5 else "Ube", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Body", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Rope", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Brass", "body": "Pandan", "deck": "Capiz", "keys": "Orange", "pole": "Brass",
+                     "frame": "Dark", "screen": "Glow", "drawer": "Body", "tray": "Ube", "inset": "Capiz",
+                     "bellbase": "Dark", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    fruit_basket(s, -0.55, 0.75, CH)
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hz = 1.05 if sy < 0 else 1.45
+            bamboo_post(s, sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top, top + hz, r=0.1)
+            s.box("Brass", (0.3, 0.3, 0.06), (sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top + 0.03))
+    slope = math.atan2(0.4, CD - 0.3)
+    strips = 16
+    sw = (CW - 0.1) / strips
+    for i in range(strips):
+        x = -(CW - 0.1) / 2 + sw * (i + 0.5)
+        s.box("Straw" if i % 2 == 0 else "Thatch", (sw - 0.01, CD - 0.1, 0.1), (x, 0.0, top + 1.3), rot_x=slope)
+    s.box("Dark", (CW - 0.1, 0.1, 0.1), (0, 0.0, top + 1.5))  # ridge pole
+    fringe(s, -(CW - 0.2) / 2, (CW - 0.2) / 2, -(CD / 2 - 0.12), top + 1.12, step=0.22)
+    for x in (-0.9, 1.0, 2.9):
+        s.box("Rope", (0.03, 0.03, 0.25), (x, -0.2, top + 1.1))
+        capiz_lantern(s, x, -0.2, top + 0.78, r=0.2)
+    return s.build()
+
+
+# ===== SPOOKY PARLOR (Robux theme pack #3, 2026-12-03): plum-black wood, candle-orange glow, jack-o'-lanterns, bats, cobwebs. Same contract as Beach/Banig. =====
+
+def spooky_mats(s: Skin):
+    s.mat("Body", "4A2F5E", roughness=0.85)       # plum wood
+    s.mat("Dark", "1E1428", roughness=0.9)        # ink
+    s.mat("Bone", "E9E1CE", roughness=0.7)
+    s.mat("Pumpkin", "EE7A22", roughness=0.6)
+    s.mat("Stem", "4E6B2E", roughness=0.8)
+    s.mat("Wax", "F2E8D0", roughness=0.7)
+    s.mat("Flame", "FFB347", emission=4.0)
+    s.mat("Glow", "FF9A3C", emission=3.0)         # jack-o'-lantern faces
+    s.mat("Web", "D8D4E0", roughness=0.5)
+    s.mat("Iron", "2A2A33", metallic=0.8, roughness=0.4)
+    s.mat("Slime", "7CD65A", emission=1.5)
+    s.mat("Brass", "B98A3E", metallic=0.9, roughness=0.35)
+    s.mat("Glass", "D8C8F0", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def pumpkin(s: Skin, x: float, y: float, z0: float, r: float = 0.42, face_dir: float = -1.0):
+    """A jack-o'-lantern: squashed orange ball, green stem, glowing triangle eyes and a jagged mouth on the -Y (front) side."""
+    zc = z0 + r * 0.85
+    s.add("Pumpkin", c.sphere(f"{s.id}_Pump", r, (x, y, zc), scale=(1.0, 1.0, 0.85), segments=10, rings=6))
+    s.box("Stem", (r * 0.28, r * 0.28, r * 0.35), (x, y, zc + r * 0.85))
+    fy = y + face_dir * r * 0.9
+    for dx in (-0.34, 0.34):
+        s.box("Glow", (r * 0.3, 0.05, r * 0.3), (x + dx * r, fy, zc + r * 0.2))
+    s.box("Glow", (r * 1.0, 0.05, r * 0.18), (x, fy, zc - r * 0.28))
+    for k in (-0.4, 0.0, 0.4):
+        s.box("Pumpkin", (r * 0.12, 0.06, r * 0.18), (x + k * r, fy - 0.0, zc - r * 0.28))  # teeth
+
+
+def candle(s: Skin, x: float, y: float, z0: float, h: float = 0.5):
+    cyl(s, "Wax", 0.09, h, (x, y, z0 + h / 2), verts=8)
+    s.add("Flame", c.sphere(f"{s.id}_Flame", 0.07, (x, y, z0 + h + 0.08), scale=(1, 1, 1.5), segments=6, rings=4))
+    cyl(s, "Wax", 0.12, 0.12, (x, y, z0 + h + 0.0), verts=8)  # a drip skirt
+
+
+def bat(s: Skin, x: float, y: float, z: float, span: float = 0.7):
+    s.box("Dark", (span * 0.22, 0.08, span * 0.22), (x, y, z))
+    for sx in (-1, 1):
+        s.box("Dark", (span * 0.36, 0.05, span * 0.2), (x + sx * span * 0.3, y, z + span * 0.02))
+        s.box("Dark", (span * 0.2, 0.05, span * 0.12), (x + sx * span * 0.55, y, z - span * 0.04))
+
+
+def cobweb(s: Skin, x: float, y: float, z: float, r: float = 0.6):
+    """A corner web: fan of thin strands + two arcs of cross-threads (flat boxes, cheap)."""
+    for k in range(5):
+        a = k * math.pi / 8
+        s.box("Web", (r, 0.02, 0.02), (x + math.cos(a) * r / 2, y, z - math.sin(a) * r / 2), rot_y=-a)
+    for rr in (r * 0.45, r * 0.8):
+        for k in range(4):
+            a0 = (k + 0.5) * math.pi / 8
+            s.box("Web", (rr * 0.38, 0.02, 0.02), (x + math.cos(a0) * rr, y, z - math.sin(a0) * rr), rot_y=-(a0 + math.pi / 2))
+
+
+def arch_panel(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float):
+    """A gothic arch window: dark panel, plum frame, a glowing slit and a bone cross-bar, pointed top built from two slanted boxes."""
+    w, h = u1 - u0, z1 - z0
+    um = (u0 + u1) / 2
+    s.box("Dark", (w, 0.06, h), (um, plane, (z0 + z1) / 2))
+    s.box("Glow", (w * 0.55, 0.05, h * 0.62), (um, plane - 0.04, z0 + h * 0.42))
+    s.box("Dark", (w * 0.06, 0.07, h * 0.62), (um, plane - 0.06, z0 + h * 0.42))
+    s.box("Dark", (w * 0.55, 0.07, h * 0.06), (um, plane - 0.06, z0 + h * 0.5))
+    for sx in (-1, 1):
+        s.box("Bone", (0.09, 0.09, h), (um + sx * (w / 2 - 0.045), plane - 0.05, (z0 + z1) / 2))
+    s.box("Bone", (w, 0.09, 0.09), (um, plane - 0.05, z0 + 0.045))
+    s.box("Bone", (w, 0.09, 0.09), (um, plane - 0.05, z1 - 0.045))
+    for sx in (-1, 1):
+        s.box("Bone", (w * 0.58, 0.09, 0.09), (um + sx * w * 0.2, plane - 0.05, z1 + 0.08), rot_y=sx * 0.5)
+
+
+def shelf_spooky():
+    s = Skin("ShelfSpooky")
+    spooky_mats(s)
+    L, D = 11.2, 4.2
+    fy = -(D - 0.4) / 2
+    s.box("Dark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("Dark", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Body", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Dark", (L + 0.02, D + 0.02, 0.06), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("Dark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Brass", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front():
+        for cx in (-3.75, 0.0, 3.75):
+            arch_panel(s, fy, cx - 1.4, cx + 1.4, 0.6, 3.1)
+        for x in (-1.9, 1.9):
+            s.box("Body", (0.3, 0.2, 3.2), (x, fy - 0.08, 2.0))
+            s.box("Bone", (0.36, 0.24, 0.12), (x, fy - 0.08, 3.5))
+        s.box("Bone", (L - 0.6, 0.12, 0.1), (0, fy - 0.1, 0.5))
+        for k in range(9):  # dripping candle-wax fringe under the top
+            x = -(L - 1.2) / 2 + (L - 1.2) * (k + 0.5) / 9
+            s.box("Wax", (0.14, 0.07, 0.25 + 0.2 * ((k * 5) % 3) / 2), (x, fy - 0.06, 3.65 - 0.18))
+
+    front()
+    on_face(s, math.pi, front)
+    on_face(s, math.pi / 2, lambda: arch_panel(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1))
+    on_face(s, -math.pi / 2, lambda: arch_panel(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            s.box("Body", (0.55, 0.55, 3.3), (px, py, 2.05))
+            s.box("Bone", (0.7, 0.7, 0.12), (px, py, 3.7))
+    pumpkin(s, -(L / 2 - 0.45), -(D / 2 - 0.45), TOP, r=0.4)
+    pumpkin(s, (L / 2 - 0.45), -(D / 2 - 0.45), TOP, r=0.4)
+    for x in (-(L / 2 - 0.45), (L / 2 - 0.45)):
+        candle(s, x, D / 2 - 0.45, TOP, 0.55)
+    candle(s, -1.0, 0.2, TOP, 0.4)
+    candle(s, 1.2, -0.2, TOP, 0.65)
+    cobweb(s, -(L / 2 - 0.35), D / 2 - 0.4, TOP + 0.9, 0.7)
+    return s.build()
+
+
+def pedestal_spooky():
+    s = Skin("PedestalSpooky")
+    spooky_mats(s)
+    W = 2.8
+    s.box("Dark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Brass", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("Body", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Body", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Bone", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Body", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Brass", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Brass", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):
+        on_face(s, k * math.pi / 2, lambda: arch_panel(s, -1.15, -0.85, 0.85, 0.65, 3.0))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Bone", (0.3, 0.3, 3.0), (sx * 1.25, sy * 1.25, 1.9))
+    pumpkin(s, -0.95, -0.95, TOP, r=0.33)
+    candle(s, 0.95, 0.95, TOP, 0.5)
+    candle(s, -0.95, 0.95, TOP, 0.35)
+    return s.build()
+
+
+def cashier_spooky():
+    """The haunted counter: plum body with gothic arch panels, a bone-trimmed top, a bubbling cauldron, candles, a jack-o'-lantern and bats hanging from a cobwebbed canopy."""
+    s = Skin("CashierSpooky")
+    spooky_mats(s)
+    y_f, yb = counter_shell(s, "Body", "Dark", "Dark", "Bone", plinth_part="Dark", upright_part="Bone", shelf_part="Body", back_part="Dark")
+    for cx in (-2.48, 0.0, 2.48):
+        arch_panel(s, y_f, cx - 1.0, cx + 1.0, 0.5, 2.6)
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        s.box("Bone", (0.14, 0.14, 2.3), (x, y_f - 0.06, 1.6))
+    on_face(s, math.pi / 2, lambda: arch_panel(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6))
+    on_face(s, -math.pi / 2, lambda: arch_panel(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6))
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Bone", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Dark" if x < -2.5 else "Body", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Body", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Bone", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Bone", "body": "Body", "deck": "Dark", "keys": "Pumpkin", "pole": "Bone",
+                     "frame": "Dark", "screen": "Glow", "drawer": "Body", "tray": "Dark", "inset": "Body",
+                     "bellbase": "Dark", "bell": "Brass", "bill": "Bill", "collar": "Bone"})
+    # the cauldron: iron pot, green glowing brew, two little bubbles
+    cyl(s, "Iron", 0.42, 0.42, (-0.7, 0.75, CH + 0.21), verts=12)
+    cyl(s, "Slime", 0.36, 0.05, (-0.7, 0.75, CH + 0.42), verts=12)
+    for dx, r in ((-0.1, 0.07), (0.12, 0.05)):
+        s.add("Slime", c.sphere(f"{s.id}_Bub", r, (-0.7 + dx, 0.75, CH + 0.5), segments=6, rings=4))
+    pumpkin(s, 0.7, 0.9, CH, r=0.34)
+    candle(s, -2.4, 0.9, CH, 0.45)
+    candle(s, -1.9, 1.0, CH, 0.3)
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hz = 1.05 if sy < 0 else 1.45
+            s.box("Bone", (0.16, 0.16, hz), (sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top + hz / 2))
+    slope = math.atan2(0.4, CD - 0.3)
+    s.box("Dark", (CW - 0.1, CD - 0.1, 0.12), (0, 0.0, top + 1.3), rot_x=slope)
+    for sx in (-1, 1):  # two crossing ridge beams in bone
+        s.box("Bone", (0.12, CD - 0.1, 0.14), (sx * (CW / 2 - 0.35), 0.0, top + 1.3), rot_x=slope)
+    s.box("Bone", (CW - 0.1, 0.12, 0.12), (0, -(CD / 2 - 0.12), top + 1.12))
+    for k, x in enumerate((-3.2, -1.6, 0.0, 1.7, 3.3)):
+        ln = 0.35 + 0.25 * ((k * 3) % 3) / 2
+        s.box("Wax", (0.14, 0.07, ln), (x, -(CD / 2 - 0.12), top + 1.12 - ln / 2 - 0.06))  # wax drips along the canopy edge
+    for x, z in ((-2.6, top + 0.62), (0.9, top + 0.5), (3.0, top + 0.66)):
+        s.box("Iron", (0.025, 0.025, 0.3), (x, -0.2, top + 1.12))
+        bat(s, x, -0.2, z, span=0.62)
+    cobweb(s, -(CW / 2 - 0.25), -(CD / 2 - 0.2), top + 1.25, 0.8)
+    return s.build()
+
+
+# ===== WINTER LODGE (Robux theme pack #4, 2026-12-03): stacked pine logs, snow caps, icicles, knit Nordic panels, pine trees, ember-warm glow. =====
+
+def winter_mats(s: Skin):
+    s.mat("Log", "8A5A34", roughness=0.9)         # pine logs
+    s.mat("LogDark", "6B4226", roughness=0.9)
+    s.mat("Chink", "E8DCC4", roughness=0.95)      # cream chinking between logs
+    s.mat("Snow", "F4F8FF", roughness=0.9)
+    s.mat("Ice", "BFE3F5", roughness=0.1)
+    s.mat("Navy", "2B3F5C", roughness=0.9)        # knit navy
+    s.mat("Red", "C23B3B", roughness=0.9)
+    s.mat("Cream", "F1E8D6", roughness=0.9)
+    s.mat("Pine", "2F6B47", roughness=0.9)
+    s.mat("Iron", "2A2A33", metallic=0.8, roughness=0.4)
+    s.mat("Glow", "FFB066", emission=3.0)
+    s.mat("Brass", "C99A4A", metallic=0.9, roughness=0.35)
+    s.mat("Glass", "E4F2F8", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def log_wall(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float, rows: int):
+    """A log-cabin wall on the FRONT (-Y) side: horizontal logs in two alternating tones, cream chinking lines between them."""
+    h = (z1 - z0) / rows
+    um, w = (u0 + u1) / 2, u1 - u0
+    s.box("Chink", (w, 0.05, z1 - z0), (um, plane - 0.01, (z0 + z1) / 2))
+    for r in range(rows):
+        off = 0.0 if r % 2 == 0 else 0.06
+        s.box("Log" if r % 2 == 0 else "LogDark", (w - 0.04 - off, 0.16, h * 0.86), (um, plane - 0.08 - off * 0.5, z0 + h * (r + 0.5)))
+
+
+def knit_panel(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float):
+    """A Nordic knit panel: navy field, cream border stripes, a red band and a cream snowflake (a plus and an x) in the middle."""
+    w, h = u1 - u0, z1 - z0
+    um, zm = (u0 + u1) / 2, (z0 + z1) / 2
+    s.box("Navy", (w, 0.07, h), (um, plane, zm))
+    for z in (z0 + h * 0.08, z1 - h * 0.08):
+        s.box("Cream", (w, 0.08, h * 0.05), (um, plane - 0.02, z))
+        s.box("Red", (w, 0.08, h * 0.05), (um, plane - 0.02, z + (0.06 * h if z < zm else -0.06 * h)))
+    s.box("Cream", (w * 0.55, 0.09, h * 0.07), (um, plane - 0.03, zm))
+    s.box("Cream", (w * 0.07, 0.09, h * 0.5), (um, plane - 0.03, zm))
+    for sg in (-1, 1):
+        s.box("Cream", (w * 0.45, 0.09, h * 0.06), (um, plane - 0.03, zm), rot_y=sg * math.pi / 4)
+    for dx, dz in ((-0.3, 0.3), (0.3, 0.3), (-0.3, -0.3), (0.3, -0.3)):
+        s.box("Red", (w * 0.1, 0.09, w * 0.1), (um + dx * w, plane - 0.03, zm + dz * h * 0.8))
+
+
+def icicles(s: Skin, x0: float, x1: float, y: float, z_top: float, step: float = 0.28):
+    n = max(3, int((x1 - x0) / step))
+    for i in range(n):
+        x = x0 + (x1 - x0) * (i + 0.5) / n
+        ln = 0.3 + 0.5 * ((i * 5) % 4) / 3
+        s.box("Ice", (step * 0.45, 0.08, ln), (x, y, z_top - ln / 2))
+        s.box("Ice", (step * 0.22, 0.07, ln * 1.25), (x, y - 0.01, z_top - ln * 0.62))
+
+
+def snow_cap(s: Skin, cx: float, cy: float, w: float, d: float, z: float):
+    """A lumpy snow blanket: a slab with two stacked smaller slabs and rounded drifts at the edges."""
+    s.box("Snow", (w, d, 0.16), (cx, cy, z + 0.08))
+    s.box("Snow", (w * 0.8, d * 0.75, 0.14), (cx + w * 0.04, cy, z + 0.22))
+    for k, sx in enumerate((-1, 1)):
+        s.add("Snow", c.sphere(f"{s.id}_Drift", 0.22, (cx + sx * (w / 2 - 0.1), cy - d * 0.2 * (1 - 2 * (k % 2)), z + 0.12), scale=(1.2, 1.0, 0.7), segments=8, rings=5))
+
+
+def pine_tree(s: Skin, x: float, y: float, z0: float, h: float = 1.1):
+    s.box("LogDark", (0.12, 0.12, 0.2), (x, y, z0 + 0.1))
+    for i, (r, zc) in enumerate(((0.38, 0.38), (0.3, 0.68), (0.2, 0.95))):
+        cone = c.cone(f"{s.id}_Pine{i}", r, (x, y, z0 + zc * h), 0.5 * h) if hasattr(c, "cone") else None
+        if cone is not None:
+            s.add("Pine", cone)
+        else:
+            s.box("Pine", (r * 1.6, r * 1.6, 0.34 * h), (x, y, z0 + zc * h))
+    s.box("Snow", (0.14, 0.14, 0.08), (x, y, z0 + h + 0.02))
+
+
+def lantern(s: Skin, x: float, y: float, z0: float):
+    s.box("Iron", (0.34, 0.34, 0.05), (x, y, z0 + 0.025))
+    s.box("Glow", (0.22, 0.22, 0.3), (x, y, z0 + 0.2))
+    for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        s.box("Iron", (0.04, 0.04, 0.34), (x + dx * 0.12, y + dy * 0.12, z0 + 0.2))
+    s.box("Iron", (0.34, 0.34, 0.05), (x, y, z0 + 0.4))
+    s.box("Snow", (0.3, 0.3, 0.06), (x, y, z0 + 0.45))
+
+
+def shelf_winter():
+    s = Skin("ShelfWinter")
+    winter_mats(s)
+    L, D = 11.2, 4.2
+    fy = -(D - 0.4) / 2
+    s.box("LogDark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Iron", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("LogDark", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Log", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Iron", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("LogDark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Iron", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Iron", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front(rows=8):
+        for cx in (-3.75, 0.0, 3.75):
+            knit_panel(s, fy, cx - 1.45, cx + 1.45, 0.62, 3.2)
+        for x in (-1.9, 1.9):
+            log_wall(s, fy - 0.05, x - 0.22, x + 0.22, 0.4, 3.6, rows)
+        s.box("Iron", (L - 0.6, 0.1, 0.1), (0, fy - 0.12, 0.5))
+        icicles(s, -(L - 1.0) / 2, (L - 1.0) / 2, fy - 0.1, 3.68)
+
+    front()
+    on_face(s, math.pi, lambda: front(4))
+    on_face(s, math.pi / 2, lambda: knit_panel(s, -(L / 2 - 0.2), -1.3, 1.3, 0.62, 3.2))
+    on_face(s, -math.pi / 2, lambda: knit_panel(s, -(L / 2 - 0.2), -1.3, 1.3, 0.62, 3.2))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            s.box("Log", (0.6, 0.6, 3.3), (px, py, 2.05))
+            for k in range(5):
+                s.box("LogDark", (0.64, 0.64, 0.05), (px, py, 0.9 + k * 0.6))
+    snow_cap(s, 0, 0, L - 0.3, D - 0.3, TOP)
+    pine_tree(s, -(L / 2 - 0.9), -(D / 2 - 0.9), TOP + 0.3, 1.2)
+    pine_tree(s, (L / 2 - 0.9), (D / 2 - 0.9), TOP + 0.3, 1.0)
+    lantern(s, (L / 2 - 0.7), -(D / 2 - 0.7), TOP + 0.25)
+    lantern(s, -(L / 2 - 0.7), (D / 2 - 0.7), TOP + 0.25)
+    return s.build()
+
+
+def pedestal_winter():
+    s = Skin("PedestalWinter")
+    winter_mats(s)
+    W = 2.8
+    s.box("LogDark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Iron", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("LogDark", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Log", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Iron", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Log", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Iron", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Iron", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):
+        on_face(s, k * math.pi / 2, lambda: knit_panel(s, -1.15, -0.9, 0.9, 0.65, 3.05))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Log", (0.34, 0.34, 3.0), (sx * 1.25, sy * 1.25, 1.9))
+    snow_cap(s, 0, 0, W - 0.2, W - 0.2, TOP)
+    pine_tree(s, -0.8, -0.8, TOP + 0.3, 0.9)
+    lantern(s, 0.8, 0.8, TOP + 0.25)
+    return s.build()
+
+
+def cashier_winter():
+    """The lodge counter: stacked-log body with knit panels, a snow-topped pitched roof on log posts with icicles, warm lanterns, a pine tree and a mug of cocoa."""
+    s = Skin("CashierWinter")
+    winter_mats(s)
+    y_f, yb = counter_shell(s, "Log", "LogDark", "LogDark", "Iron", plinth_part="LogDark", upright_part="Log", shelf_part="Log", back_part="LogDark")
+    for cx in (-2.48, 0.0, 2.48):
+        knit_panel(s, y_f, cx - 1.05, cx + 1.05, 0.5, 2.62)
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        log_wall(s, y_f - 0.06, x - 0.14, x + 0.14, 0.3, 2.8, 6)
+    on_face(s, math.pi / 2, lambda: knit_panel(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62))
+    on_face(s, -math.pi / 2, lambda: knit_panel(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62))
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Iron", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Navy" if x < -2.5 else "Red", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Log", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Chink", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("LogDark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "LogDark", "trim": "Iron", "body": "Navy", "deck": "Cream", "keys": "Red", "pole": "Iron",
+                     "frame": "LogDark", "screen": "Glow", "drawer": "Log", "tray": "Navy", "inset": "Cream",
+                     "bellbase": "LogDark", "bell": "Brass", "bill": "Bill", "collar": "Iron"})
+    # a mug of cocoa and a small pine tree on the counter
+    cyl(s, "Cream", 0.2, 0.3, (-0.7, 0.8, CH + 0.15), verts=10)
+    cyl(s, "LogDark", 0.17, 0.04, (-0.7, 0.8, CH + 0.3), verts=10)
+    s.box("Cream", (0.1, 0.06, 0.16), (-0.5, 0.8, CH + 0.16))
+    pine_tree(s, 0.8, 0.9, CH, 1.0)
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hz = 1.05 if sy < 0 else 1.45
+            s.box("Log", (0.24, 0.24, hz), (sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top + hz / 2))
+    slope = math.atan2(0.4, CD - 0.3)
+    s.box("LogDark", (CW - 0.1, CD - 0.1, 0.14), (0, 0.0, top + 1.3), rot_x=slope)
+    s.box("Snow", (CW - 0.2, CD - 0.25, 0.14), (0, 0.0, top + 1.42), rot_x=slope)
+    s.box("Snow", (CW - 0.6, CD * 0.6, 0.12), (0, 0.05, top + 1.52), rot_x=slope)
+    s.box("Log", (CW - 0.1, 0.14, 0.14), (0, -(CD / 2 - 0.12), top + 1.12))
+    icicles(s, -(CW - 0.4) / 2, (CW - 0.4) / 2, -(CD / 2 - 0.12), top + 1.05, step=0.3)
+    for x in (-2.7, 0.9, 3.0):
+        s.box("Iron", (0.025, 0.025, 0.28), (x, -0.2, top + 1.12))
+        lantern(s, x, -0.2, top + 0.5)
+    return s.build()
+
+
+# ===== RETRO ARCADE / COZY CABIN / PASKO packs (2026-12-03): upgrades of the three older paid themes to the same full-pack standard as Beach, Banig, Spooky and Winter. =====
+
+# ---------- shared tiny helpers ----------
+
+def pixels(s: Skin, plane: float, cx: float, cz: float, rows, cell: float, part: str, depth: float = 0.07):
+    """Pixel art on the FRONT (-Y) side: every '#' becomes one little box."""
+    cols = len(rows[0])
+    for r, row in enumerate(rows):
+        for q, ch in enumerate(row):
+            if ch == "#":
+                s.box(part, (cell * 0.92, depth, cell * 0.92), (cx + (q - (cols - 1) / 2) * cell, plane - depth / 2, cz + ((len(rows) - 1) / 2 - r) * cell))
+
+
+def stand_up_post(s: Skin, part: str, x: float, y: float, z0: float, z1: float, w: float = 0.3):
+    s.box(part, (w, w, z1 - z0), (x, y, (z0 + z1) / 2))
+
+
+def pine(s: Skin, x: float, y: float, z0: float, h: float = 1.1, snow: bool = False):
+    s.box("LogDark" if "LogDark" in s.mats else "Dark", (0.12, 0.12, 0.2), (x, y, z0 + 0.1))
+    for r, zc in ((0.38, 0.38), (0.3, 0.68), (0.2, 0.95)):
+        s.box("Pine", (r * 1.6, r * 1.6, 0.34 * h), (x, y, z0 + zc * h))
+
+
+# ---------- RETRO ARCADE ----------
+
+INVADER = ["..#.....#..", "...#...#...", "..#######..", ".##.###.##.", "###########", "#.#######.#", "#.#.....#.#", "...##.##..."]
+HEART = [".##...##.", "#########", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."]
+GHOST = ["..#####..", ".#######.", "##.###.##", "#########", "#########", "#########", "#########", "#.##.##.#"]
+STAR = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", ".#...#."]
+
+
+def arcade_mats(s: Skin):
+    s.mat("Body", "2A2250", roughness=0.6)
+    s.mat("Dark", "120E26", roughness=0.7)
+    s.mat("Black", "0A0A12", roughness=0.3)
+    s.mat("Pink", "FF4FA3", emission=3.0)
+    s.mat("Cyan", "3DE6FF", emission=3.0)
+    s.mat("Yellow", "FFE14D", emission=3.0)
+    s.mat("Green", "5CFF8A", emission=2.5)
+    s.mat("Red", "FF4D4D", emission=2.5)
+    s.mat("Chrome", "B8BCD0", metallic=0.9, roughness=0.25)
+    s.mat("Glass", "C8E6FF", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def arcade_screen(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float, art=None, color: str = "Pink", bezel: str = "Cyan"):
+    w, h = u1 - u0, z1 - z0
+    um, zm = (u0 + u1) / 2, (z0 + z1) / 2
+    s.box("Dark", (w, 0.06, h), (um, plane, zm))
+    s.box("Black", (w * 0.88, 0.07, h * 0.88), (um, plane - 0.03, zm))
+    for sx in (-1, 1):
+        s.box(bezel, (0.06, 0.07, h), (um + sx * (w / 2 - 0.03), plane - 0.05, zm))
+    for sz in (-1, 1):
+        s.box(bezel, (w, 0.07, 0.06), (um, plane - 0.05, zm + sz * (h / 2 - 0.03)))
+    if art:
+        cell = min(w * 0.7 / len(art[0]), h * 0.62 / len(art))
+        pixels(s, plane - 0.05, um, zm, art, cell, color)
+    else:
+        s.box(color, (w * 0.5, 0.06, 0.08), (um, plane - 0.07, zm))
+
+
+def joystick(s: Skin, x: float, y: float, z0: float):
+    s.box("Dark", (0.8, 0.5, 0.1), (x, y, z0 + 0.05))
+    cyl(s, "Chrome", 0.05, 0.4, (x - 0.2, y, z0 + 0.3), verts=8)
+    s.add("Red", c.sphere("%s_Knob" % s.id, 0.11, (x - 0.2, y, z0 + 0.55), segments=8, rings=5))
+    for k, part in enumerate(("Pink", "Yellow", "Cyan")):
+        cyl(s, part, 0.07, 0.08, (x + 0.05 + k * 0.17, y, z0 + 0.14), verts=8)
+
+
+def shelf_arcade():
+    s = Skin("ShelfArcade")
+    arcade_mats(s)
+    L, D = 11.2, 4.2
+    fy = -(D - 0.4) / 2
+    s.box("Dark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Cyan", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("Dark", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Body", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Pink", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("Dark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Cyan", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Cyan", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front(art=True):
+        arts = ((INVADER, "Pink"), (HEART, "Yellow"), (GHOST, "Cyan"))
+        for k, cx in enumerate((-3.75, 0.0, 3.75)):
+            arcade_screen(s, fy, cx - 1.4, cx + 1.4, 0.6, 3.1, arts[k][0] if art else None, arts[k][1])
+        for x in (-1.9, 1.9):
+            s.box("Body", (0.3, 0.2, 3.2), (x, fy - 0.08, 2.0))
+            s.box("Pink", (0.06, 0.06, 3.0), (x, fy - 0.2, 2.0))
+        s.box("Cyan", (L - 0.6, 0.1, 0.08), (0, fy - 0.12, 0.5))
+
+    front()
+    on_face(s, math.pi, lambda: front(False))
+    on_face(s, math.pi / 2, lambda: arcade_screen(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1, STAR, "Green"))
+    on_face(s, -math.pi / 2, lambda: arcade_screen(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1, STAR, "Green"))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            stand_up_post(s, "Body", px, py, 0.4, 3.7, 0.55)
+            s.box("Cyan", (0.08, 0.08, 3.2), (px - sx * 0.2, py - sy * 0.2, 2.05))
+            s.box("Pink", (0.5, 0.5, 0.18), (px, py, TOP + 0.09))
+            s.box("Yellow", (0.24, 0.24, 0.24), (px, py, TOP + 0.3))
+    joystick(s, -2.3, -D / 2 + 0.8, TOP)
+    joystick(s, 2.3, -D / 2 + 0.8, TOP)
+    return s.build()
+
+
+def pedestal_arcade():
+    s = Skin("PedestalArcade")
+    arcade_mats(s)
+    W = 2.8
+    s.box("Dark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Cyan", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("Dark", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Body", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Pink", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Body", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Cyan", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Cyan", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    sprites = ((INVADER, "Pink"), (HEART, "Yellow"), (GHOST, "Cyan"), (STAR, "Green"))
+    for k in range(4):
+        on_face(s, k * math.pi / 2, lambda k=k: arcade_screen(s, -1.15, -0.9, 0.9, 0.65, 3.05, sprites[k][0], sprites[k][1]))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            stand_up_post(s, "Body", sx * 1.25, sy * 1.25, 0.4, 3.35, 0.3)
+            s.box("Pink", (0.07, 0.07, 2.9), (sx * 1.1, sy * 1.1, 1.9))
+            s.box("Yellow", (0.2, 0.2, 0.2), (sx * 1.15, sy * 1.15, TOP + 0.1))
+    return s.build()
+
+
+def cashier_arcade():
+    """The arcade counter: pixel-art screens on the front, a glowing marquee over the register with a coin and a star, a joystick, a neon strip and a coin bowl."""
+    s = Skin("CashierArcade")
+    arcade_mats(s)
+    y_f, yb = counter_shell(s, "Body", "Dark", "Dark", "Cyan", plinth_part="Dark", upright_part="Dark", shelf_part="Body", back_part="Dark")
+    arts = ((INVADER, "Pink"), (HEART, "Yellow"), (GHOST, "Cyan"))
+    for k, cx in enumerate((-2.48, 0.0, 2.48)):
+        arcade_screen(s, y_f, cx - 1.0, cx + 1.0, 0.5, 2.6, arts[k][0], arts[k][1])
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        s.box("Body", (0.14, 0.14, 2.3), (x, y_f - 0.06, 1.6))
+        s.box("Pink", (0.04, 0.04, 2.1), (x, y_f - 0.14, 1.6))
+    on_face(s, math.pi / 2, lambda: arcade_screen(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6, STAR, "Green"))
+    on_face(s, -math.pi / 2, lambda: arcade_screen(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6, STAR, "Green"))
+    s.box("Cyan", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Pink", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Pink" if x < -2.5 else "Cyan", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Body", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Cyan", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Yellow", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Cyan", "body": "Body", "deck": "Black", "keys": "Pink", "pole": "Chrome",
+                     "frame": "Dark", "screen": "Green", "drawer": "Body", "tray": "Dark", "inset": "Black",
+                     "bellbase": "Dark", "bell": "Yellow", "bill": "Bill", "collar": "Cyan"})
+    joystick(s, -0.9, 0.85, CH)
+    cyl(s, "Dark", 0.3, 0.2, (1.1, 0.85, CH + 0.1), verts=10)  # coin bowl with glowing coins
+    for k in range(4):
+        cyl(s, "Yellow", 0.1, 0.04, (1.1 + (k % 2) * 0.1 - 0.05, 0.85 + (k // 2) * 0.1 - 0.05, CH + 0.22 + 0.04 * k), verts=8)
+    top = CH
+    for sx in (-1, 1):
+        s.box("Body", (0.2, 0.2, 1.9), (sx * (CW / 2 - 0.2), CD / 2 - 0.2, top + 0.95))
+        s.box("Cyan", (0.05, 0.05, 1.8), (sx * (CW / 2 - 0.2), CD / 2 - 0.34, top + 0.95))
+    s.box("Dark", (CW - 0.3, 0.3, 1.0), (0, CD / 2 - 0.2, top + 1.8))   # the marquee sign
+    s.box("Pink", (CW - 0.3, 0.06, 0.08), (0, CD / 2 - 0.4, top + 2.25))
+    s.box("Pink", (CW - 0.3, 0.06, 0.08), (0, CD / 2 - 0.4, top + 1.35))
+    cyl_y = CD / 2 - 0.4
+    pixels(s, cyl_y, -2.0, top + 1.8, STAR, 0.1, "Yellow")
+    pixels(s, cyl_y, 2.0, top + 1.8, STAR, 0.1, "Yellow")
+    pixels(s, cyl_y, 0.0, top + 1.8, INVADER, 0.07, "Cyan")
+    return s.build()
+
+
+# ---------- COZY CABIN ----------
+
+def cabin_mats(s: Skin):
+    s.mat("Log", "9A6B3F", roughness=0.9)
+    s.mat("LogDark", "74502C", roughness=0.9)
+    s.mat("Chink", "DCC9A5", roughness=0.95)
+    s.mat("Stone", "8E8E94", roughness=0.9)
+    s.mat("StoneDark", "6C6C74", roughness=0.9)
+    s.mat("Red", "B83A2E", roughness=0.9)
+    s.mat("Black", "1E1E22", roughness=0.9)
+    s.mat("Pine", "2F6B47", roughness=0.9)
+    s.mat("Shingle", "6B3E26", roughness=0.95)
+    s.mat("Cream", "F1E8D6", roughness=0.9)
+    s.mat("Iron", "2A2A33", metallic=0.8, roughness=0.4)
+    s.mat("Glow", "FFB066", emission=3.0)
+    s.mat("Brass", "C99A4A", metallic=0.9, roughness=0.35)
+    s.mat("Glass", "E4F2F8", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def plaid(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float, nu: int = 6, nz: int = 5):
+    """Buffalo plaid: a red field with black squares in a checkerboard."""
+    w, h = u1 - u0, z1 - z0
+    um, zm = (u0 + u1) / 2, (z0 + z1) / 2
+    s.box("Red", (w, 0.07, h), (um, plane, zm))
+    cw, ch = w / nu, h / nz
+    for i in range(nu):
+        for j in range(nz):
+            if (i + j) % 2 == 0:
+                s.box("Black", (cw * 0.98, 0.05, ch * 0.98), (u0 + cw * (i + 0.5), plane - 0.04, z0 + ch * (j + 0.5)))
+    s.box("Cream", (w, 0.06, 0.06), (um, plane - 0.05, z0 + 0.03))
+    s.box("Cream", (w, 0.06, 0.06), (um, plane - 0.05, z1 - 0.03))
+
+
+def log_post(s: Skin, x: float, y: float, z0: float, z1: float, w: float = 0.4):
+    rows = max(3, int((z1 - z0) / 0.5))
+    h = (z1 - z0) / rows
+    for r in range(rows):
+        s.box("Log" if r % 2 == 0 else "LogDark", (w + (0.04 if r % 2 else 0), w + (0.04 if r % 2 else 0), h * 0.9), (x, y, z0 + h * (r + 0.5)))
+
+
+def stone_base(s: Skin, w: float, d: float, h: float = 0.4):
+    s.box("StoneDark", (w, d, h * 0.6), (0, 0, h * 0.3))
+    n = int(w / 0.8)
+    for i in range(n):
+        x = -w / 2 + w * (i + 0.5) / n
+        s.box("Stone" if i % 2 else "StoneDark", (w / n * 0.94, d * 0.96, h * 0.45), (x, 0, h * 0.62 + 0.0))
+
+
+def cabin_lantern(s: Skin, x: float, y: float, z0: float):
+    s.box("Iron", (0.3, 0.3, 0.05), (x, y, z0 + 0.025))
+    s.box("Glow", (0.2, 0.2, 0.28), (x, y, z0 + 0.19))
+    for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        s.box("Iron", (0.04, 0.04, 0.32), (x + dx * 0.11, y + dy * 0.11, z0 + 0.19))
+    s.box("Iron", (0.3, 0.3, 0.05), (x, y, z0 + 0.37))
+
+
+def shelf_cabin():
+    s = Skin("ShelfCabin")
+    cabin_mats(s)
+    L, D = 11.2, 4.2
+    fy = -(D - 0.4) / 2
+    stone_base(s, L - 0.2, D - 0.2, 0.4)
+    s.box("Iron", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("LogDark", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Log", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Iron", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("LogDark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Iron", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Iron", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front(nu=10, nz=8):
+        for cx in (-3.75, 0.0, 3.75):
+            plaid(s, fy, cx - 1.45, cx + 1.45, 0.62, 3.2, nu, nz)
+        for x in (-1.9, 1.9):
+            log_post(s, x, fy - 0.05, 0.4, 3.6, 0.36)
+        s.box("Iron", (L - 0.6, 0.1, 0.1), (0, fy - 0.12, 0.5))
+        for k in range(12):  # a shingle fringe under the top
+            x = -(L - 1.0) / 2 + (L - 1.0) * (k + 0.5) / 12
+            s.box("Shingle", (0.46, 0.08, 0.28 + 0.12 * (k % 2)), (x, fy - 0.1, 3.58 - 0.14))
+
+    front()
+    on_face(s, math.pi, lambda: front(4, 3))
+    on_face(s, math.pi / 2, lambda: plaid(s, -(L / 2 - 0.2), -1.3, 1.3, 0.62, 3.2, 6, 6))
+    on_face(s, -math.pi / 2, lambda: plaid(s, -(L / 2 - 0.2), -1.3, 1.3, 0.62, 3.2, 6, 6))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            log_post(s, sx * (L / 2 - 0.3), sy * (D / 2 - 0.3), 0.4, 3.7, 0.56)
+    pine(s, -(L / 2 - 0.9), -(D / 2 - 0.9), TOP + 0.05, 1.2)
+    pine(s, (L / 2 - 0.9), (D / 2 - 0.9), TOP + 0.05, 1.0)
+    cabin_lantern(s, (L / 2 - 0.7), -(D / 2 - 0.7), TOP)
+    cabin_lantern(s, -(L / 2 - 0.7), (D / 2 - 0.7), TOP)
+    cyl(s, "Cream", 0.16, 0.24, (0.4, -0.3, TOP + 0.12), verts=10)  # a mug
+    return s.build()
+
+
+def pedestal_cabin():
+    s = Skin("PedestalCabin")
+    cabin_mats(s)
+    W = 2.8
+    stone_base(s, W, W, 0.4)
+    s.box("Iron", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.42))
+    s.box("LogDark", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Log", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Iron", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Log", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Iron", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Iron", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):
+        on_face(s, k * math.pi / 2, lambda: plaid(s, -1.15, -0.9, 0.9, 0.65, 3.05, 6, 7))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            log_post(s, sx * 1.25, sy * 1.25, 0.4, 3.35, 0.34)
+    pine(s, -0.8, -0.8, TOP + 0.05, 0.9)
+    cabin_lantern(s, 0.8, 0.8, TOP)
+    return s.build()
+
+
+def cashier_cabin():
+    """The cabin counter: stone footing, log posts, buffalo-plaid panels, a shingled pitched roof on log posts, a stone hearth with a glowing fire, lanterns and a mug."""
+    s = Skin("CashierCabin")
+    cabin_mats(s)
+    y_f, yb = counter_shell(s, "Log", "LogDark", "LogDark", "Iron", plinth_part="StoneDark", upright_part="Log", shelf_part="Log", back_part="LogDark")
+    for cx in (-2.48, 0.0, 2.48):
+        plaid(s, y_f, cx - 1.05, cx + 1.05, 0.5, 2.62, 8, 7)
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        log_post(s, x, y_f - 0.06, 0.3, 2.8, 0.28)
+    on_face(s, math.pi / 2, lambda: plaid(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62, 5, 6))
+    on_face(s, -math.pi / 2, lambda: plaid(s, -(CW / 2 - 0.1), -0.85, 0.85, 0.5, 2.62, 5, 6))
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Iron", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Red" if x < -2.5 else "Pine", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Log", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Chink", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("LogDark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "LogDark", "trim": "Iron", "body": "Red", "deck": "Cream", "keys": "Black", "pole": "Iron",
+                     "frame": "LogDark", "screen": "Glow", "drawer": "Log", "tray": "Red", "inset": "Cream",
+                     "bellbase": "LogDark", "bell": "Brass", "bill": "Bill", "collar": "Iron"})
+    # the hearth: a stone block with a glowing fire slot, and a mug
+    s.box("Stone", (0.9, 0.7, 0.7), (-0.7, 0.8, CH + 0.35))
+    s.box("Black", (0.5, 0.06, 0.34), (-0.7, 0.8 - 0.36, CH + 0.3))
+    s.box("Glow", (0.4, 0.07, 0.24), (-0.7, 0.8 - 0.37, CH + 0.26))
+    cyl(s, "Cream", 0.16, 0.26, (0.7, 0.9, CH + 0.13), verts=10)
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hz = 1.05 if sy < 0 else 1.45
+            log_post(s, sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top, top + hz, 0.26)
+    slope = math.atan2(0.4, CD - 0.3)
+    s.box("Shingle", (CW - 0.1, CD - 0.1, 0.14), (0, 0.0, top + 1.3), rot_x=slope)
+    for k in range(6):  # shingle rows
+        s.box("LogDark", (CW - 0.1, 0.05, 0.05), (0, -(CD / 2 - 0.35) + k * (CD - 0.8) / 5, top + 1.38 + 0.07 * (k / 5.0) * 2), rot_x=slope)
+    s.box("Log", (CW - 0.1, 0.14, 0.14), (0, -(CD / 2 - 0.12), top + 1.12))
+    for x in (-2.7, 0.9, 3.0):
+        s.box("Iron", (0.025, 0.025, 0.28), (x, -0.2, top + 1.12))
+        cabin_lantern(s, x, -0.2, top + 0.5)
+    pine(s, 1.3, 0.9, top, 0.9)
+    return s.build()
+
+
+# ---------- PASKO ----------
+
+def pasko_mats(s: Skin):
+    s.mat("Cream", "F1E8D6", roughness=0.85)
+    s.mat("Red", "9B2B2B", roughness=0.8)
+    s.mat("Gold", "D9A441", metallic=0.9, roughness=0.3)
+    s.mat("Green", "2F6B47", roughness=0.85)
+    s.mat("Capiz", "FFF4DD", roughness=0.25)
+    s.mat("Glow", "FFC25A", emission=3.5)
+    s.mat("Dark", "4B3427", roughness=0.9)
+    s.mat("Pot", "B0452F", roughness=0.9)
+    s.mat("Glass", "F2E6D0", roughness=0.05)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+
+
+def lattice(s: Skin, plane: float, u0: float, u1: float, z0: float, z1: float, nu: int = 4, nz: int = 4):
+    """A capiz window: dark frame, a glowing back, rows of pearly capiz tiles in a brick pattern, gold border."""
+    w, h = u1 - u0, z1 - z0
+    um, zm = (u0 + u1) / 2, (z0 + z1) / 2
+    s.box("Dark", (w, 0.06, h), (um, plane, zm))
+    s.box("Glow", (w * 0.88, 0.05, h * 0.88), (um, plane - 0.03, zm))
+    cw, ch = w * 0.88 / nu, h * 0.88 / nz
+    for j in range(nz):
+        count = nu - 1 if j % 2 else nu  # odd rows sit between the tiles of the rows above and below, still inside the frame
+        for i in range(count):
+            x = um - w * 0.44 + cw * (i + (1.0 if j % 2 else 0.5))
+            s.box("Capiz", (cw * 0.88, 0.05, ch * 0.82), (x, plane - 0.06, zm - h * 0.44 + ch * (j + 0.5)))
+    for sx in (-1, 1):
+        s.box("Gold", (0.07, 0.08, h), (um + sx * (w / 2 - 0.035), plane - 0.05, zm))
+    for sz in (-1, 1):
+        s.box("Gold", (w, 0.08, 0.07), (um, plane - 0.05, zm + sz * (h / 2 - 0.035)))
+
+
+def parol(s: Skin, x: float, y: float, zc: float, r: float = 0.45):
+    """A parol: a star lantern from two squares turned 45 degrees (red + gold), a glowing centre, and two tails."""
+    s.box("Red", (r * 2.0, 0.12, r * 2.0), (x, y, zc))
+    s.box("Gold", (r * 1.55, 0.14, r * 1.55), (x, y - 0.01, zc), rot_y=math.pi / 4)
+    s.box("Glow", (r * 0.9, 0.2, r * 0.9), (x, y - 0.04, zc), rot_y=math.pi / 4)
+    s.box("Red", (r * 0.12, 0.08, r * 1.0), (x - r * 0.3, y, zc - r * 1.5))
+    s.box("Gold", (r * 0.12, 0.08, r * 1.2), (x + r * 0.3, y, zc - r * 1.6))
+
+
+def poinsettia(s: Skin, x: float, y: float, z0: float):
+    s.box("Pot", (0.5, 0.5, 0.4), (x, y, z0 + 0.2))
+    s.box("Green", (0.46, 0.46, 0.06), (x, y, z0 + 0.42))
+    for k in range(8):
+        a = k * math.pi / 4
+        s.box("Red", (0.34, 0.2, 0.05), (x + math.cos(a) * 0.3, y + math.sin(a) * 0.3, z0 + 0.5), rot_z=a)
+    for k in range(4):
+        a = k * math.pi / 2 + 0.4
+        s.box("Green", (0.28, 0.14, 0.04), (x + math.cos(a) * 0.2, y + math.sin(a) * 0.2, z0 + 0.46), rot_z=a)
+    s.box("Gold", (0.16, 0.16, 0.08), (x, y, z0 + 0.55))
+
+
+def shelf_pasko():
+    s = Skin("ShelfPasko")
+    pasko_mats(s)
+    L, D = 11.2, 4.2
+    fy = -(D - 0.4) / 2
+    s.box("Dark", (L - 0.2, D - 0.2, 0.4), (0, 0, 0.2))
+    s.box("Gold", (L - 0.1, D - 0.1, 0.05), (0, 0, 0.42))
+    s.box("Cream", (L - 0.4, D - 0.4, 3.2), (0, 0, 2.0))
+    s.box("Red", (L, D, 0.5), (0, 0, 3.95))
+    s.box("Gold", (L + 0.02, D + 0.02, 0.05), (0, 0, 3.7))
+    for y in (-1.05, 1.05):
+        s.box("Dark", (L - 0.3, 0.05, 0.01), (0, y, TOP - 0.005))
+    for sy in (-1, 1):
+        s.box("Gold", (L - 0.2, 0.07, 0.01), (0, sy * (D / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Gold", (0.07, D - 0.2, 0.01), (sx * (L / 2 - 0.1), 0, TOP - 0.005))
+
+    def front(nu=4, nz=4):
+        for cx in (-3.75, 0.0, 3.75):
+            lattice(s, fy, cx - 1.4, cx + 1.4, 0.6, 3.1, nu, nz)
+        for x in (-1.9, 1.9):
+            s.box("Red", (0.3, 0.2, 3.2), (x, fy - 0.08, 2.0))
+            for k in range(4):
+                s.box("Gold", (0.34, 0.24, 0.07), (x, fy - 0.08, 0.9 + k * 0.7))
+        s.box("Gold", (L - 0.6, 0.1, 0.08), (0, fy - 0.12, 0.5))
+        for k in range(13):  # red and gold tassels under the top
+            x = -(L - 1.0) / 2 + (L - 1.0) * (k + 0.5) / 13
+            s.box("Red" if k % 2 == 0 else "Gold", (0.14, 0.07, 0.3 + 0.14 * (k % 3) / 2), (x, fy - 0.08, 3.66 - 0.2))
+
+    front()
+    on_face(s, math.pi, lambda: front(3, 3))
+    on_face(s, math.pi / 2, lambda: lattice(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1, 3, 4))
+    on_face(s, -math.pi / 2, lambda: lattice(s, -(L / 2 - 0.2), -1.2, 1.2, 0.6, 3.1, 3, 4))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * (L / 2 - 0.3), sy * (D / 2 - 0.3)
+            s.box("Red", (0.55, 0.55, 3.3), (px, py, 2.05))
+            for k in range(4):
+                s.box("Gold", (0.62, 0.62, 0.07), (px, py, 0.9 + k * 0.7))
+    parol(s, -(L / 2 - 0.55), -(D / 2 - 0.55), TOP + 0.55, 0.42)
+    parol(s, (L / 2 - 0.55), -(D / 2 - 0.55), TOP + 0.55, 0.42)
+    for x in (-(L / 2 - 0.55), (L / 2 - 0.55)):
+        s.box("Gold", (0.07, 0.07, 0.45), (x, -(D / 2 - 0.55), TOP + 0.22))
+    poinsettia(s, 0.0, 0.2, TOP)
+    return s.build()
+
+
+def pedestal_pasko():
+    s = Skin("PedestalPasko")
+    pasko_mats(s)
+    W = 2.8
+    s.box("Dark", (W, W, 0.35), (0, 0, 0.175))
+    s.box("Gold", (W - 0.1, W - 0.1, 0.05), (0, 0, 0.37))
+    s.box("Cream", (2.3, 2.3, 2.9), (0, 0, 1.85))
+    s.box("Red", (2.6, 2.6, 0.25), (0, 0, 3.475))
+    s.box("Gold", (2.64, 2.64, 0.05), (0, 0, 3.35))
+    s.box("Red", (W, W, 0.6), (0, 0, 3.9))
+    for sy in (-1, 1):
+        s.box("Gold", (W - 0.2, 0.07, 0.01), (0, sy * (W / 2 - 0.1), TOP - 0.005))
+    for sx in (-1, 1):
+        s.box("Gold", (0.07, W - 0.2, 0.01), (sx * (W / 2 - 0.1), 0, TOP - 0.005))
+    for k in range(4):
+        on_face(s, k * math.pi / 2, lambda: lattice(s, -1.15, -0.9, 0.9, 0.65, 3.05, 3, 4))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Red", (0.3, 0.3, 3.0), (sx * 1.25, sy * 1.25, 1.9))
+            for k in range(3):
+                s.box("Gold", (0.34, 0.34, 0.07), (sx * 1.25, sy * 1.25, 0.9 + k * 0.8))
+    parol(s, -0.8, -0.8, TOP + 0.5, 0.36)
+    poinsettia(s, 0.7, 0.7, TOP)
+    return s.build()
+
+
+def cashier_pasko():
+    """The Pasko counter: capiz-lattice windows, red posts with gold bands, a red canopy with a gold edge and a pine garland, three hanging parols, a poinsettia and a gold bell."""
+    s = Skin("CashierPasko")
+    pasko_mats(s)
+    y_f, yb = counter_shell(s, "Red", "Cream", "Dark", "Gold", plinth_part="Dark", upright_part="Red", shelf_part="Cream", back_part="Dark")
+    for cx in (-2.48, 0.0, 2.48):
+        lattice(s, y_f, cx - 1.0, cx + 1.0, 0.5, 2.6, 4, 4)
+    for x in (-1.24, 1.24, -3.72, 3.72):
+        s.box("Red", (0.14, 0.14, 2.3), (x, y_f - 0.06, 1.6))
+        for k in range(3):
+            s.box("Gold", (0.18, 0.18, 0.06), (x, y_f - 0.06, 0.8 + k * 0.7))
+    on_face(s, math.pi / 2, lambda: lattice(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6, 3, 4))
+    on_face(s, -math.pi / 2, lambda: lattice(s, -(CW / 2 - 0.1), -0.8, 0.8, 0.5, 2.6, 3, 4))
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.12, 2.8))
+    s.box("Gold", (CW + 0.22, 0.05, 0.05), (0, -(CD / 2 + 0.1), CH - 0.06))
+    for x in (-3.0, -2.35):
+        s.box("Green" if x < -2.5 else "Gold", (0.5, 0.4, 0.75), (x, yb, 1.6 + 0.375))
+    for x in (-0.45, 0.35):
+        for k in range(5):
+            s.box("Receipt", (0.6, 0.5, 0.07), (x + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Cream", (0.8, 0.7, 0.55), (x, yb, 0.675))
+        s.box("Gold", (0.82, 0.12, 0.58), (x, yb, 0.69))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Gold", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Gold", "body": "Red", "deck": "Cream", "keys": "Gold", "pole": "Gold",
+                     "frame": "Dark", "screen": "Glow", "drawer": "Cream", "tray": "Red", "inset": "Cream",
+                     "bellbase": "Dark", "bell": "Gold", "bill": "Bill", "collar": "Gold"})
+    poinsettia(s, -0.6, 0.85, CH)
+    top = CH
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hz = 1.05 if sy < 0 else 1.45
+            s.box("Red", (0.2, 0.2, hz), (sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top + hz / 2))
+            s.box("Gold", (0.26, 0.26, 0.07), (sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), top + 0.4))
+    slope = math.atan2(0.4, CD - 0.3)
+    s.box("Red", (CW - 0.1, CD - 0.1, 0.14), (0, 0.0, top + 1.3), rot_x=slope)
+    s.box("Gold", (CW - 0.1, 0.12, 0.12), (0, -(CD / 2 - 0.12), top + 1.12))
+    for k in range(14):  # pine garland with red berries along the canopy edge
+        x = -(CW - 0.4) / 2 + (CW - 0.4) * (k + 0.5) / 14
+        s.box("Green", (0.34, 0.1, 0.22 + 0.08 * (k % 2)), (x, -(CD / 2 - 0.1), top + 1.0))
+        if k % 3 == 0:
+            s.add("Red", c.sphere("%s_Berry" % s.id, 0.07, (x, -(CD / 2 - 0.2), top + 0.9), segments=6, rings=4))
+    for x, z in ((-2.9, top + 0.62), (0.0, top + 0.5), (2.9, top + 0.62)):
+        s.box("Gold", (0.03, 0.03, 0.5), (x, -(CD / 2 - 0.12), top + 1.12 - 0.05))
+        parol(s, x, -(CD / 2 - 0.2), z, 0.34)
+    s.box("Gold", (0.12, 0.12, 0.5), (0, 0.1, top + 1.5))
+    parol(s, 0.0, 0.1, top + 2.15, 0.5)
+    return s.build()
+
+
 BUILDERS = {
+    "ShelfArcade": shelf_arcade,
+    "PedestalArcade": pedestal_arcade,
+    "CashierArcade": cashier_arcade,
+    "ShelfCabin": shelf_cabin,
+    "PedestalCabin": pedestal_cabin,
+    "CashierCabin": cashier_cabin,
+    "ShelfPasko": shelf_pasko,
+    "PedestalPasko": pedestal_pasko,
+    "CashierPasko": cashier_pasko,
+    "ShelfWinter": shelf_winter,
+    "PedestalWinter": pedestal_winter,
+    "CashierWinter": cashier_winter,
+    "ShelfSpooky": shelf_spooky,
+    "PedestalSpooky": pedestal_spooky,
+    "CashierSpooky": cashier_spooky,
+    "ShelfBanig": shelf_banig,
+    "PedestalBanig": pedestal_banig,
+    "CashierBanig": cashier_banig,
+    "ShelfBeach": shelf_beach,
+    "CashierBeach": cashier_beach,
+    "PedestalBeach": pedestal_beach,
     "KitsuneHead": kitsune_head_test,
     "PedestalKitsune": pedestal_kitsune,
     "ShelfSakura": shelf_sakura,
@@ -1631,8 +3126,9 @@ def main():
         render_preview(os.path.join(preview_dir, sid + ".png"), objs, kind)
     if os.environ.get("DF_EXPORT"):
         allobjs = [o for objs in built.values() for o in objs]
-        c.export_glb(os.path.join(c.OUT_MODELS, "Skins.glb"), allobjs)
-        print("EXPORTED", os.path.join(c.OUT_MODELS, "Skins.glb"))
+        out = os.environ.get("DF_EXPORT_PATH") or os.path.join(c.OUT_MODELS, "Skins.glb")
+        c.export_glb(out, allobjs)
+        print("EXPORTED", out)
     keep = os.environ.get("DF_KEEP")
     if keep:
         # lay the skins out side by side for hand editing

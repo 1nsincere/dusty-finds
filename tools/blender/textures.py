@@ -169,6 +169,71 @@ def make(kind):
         tone = 0.96 - 0.16 * (1 - veins) - 0.05 * (1 - vein2) + 0.02 * (fnoise(n, 1.0, 1) - 0.5)
         col = np.stack([tone, tone, tone], -1)
         nor = normal_from_height(0.3 * veins, 0.6)
+    elif kind == "whitewash":  # NEUTRAL lime wash: horizontal brush streaks over soft mottling, fine pits and a few hairline cracks (Beach House walls)
+        n = 512
+        rng = np.random.default_rng(7)
+        rows = rng.random(n)
+        rows = np.convolve(np.r_[rows[-6:], rows, rows[:6]], np.ones(13) / 13, "valid")  # smooth, wrapped so it tiles
+        streak = rows[:, None] * np.ones((1, n))
+        m = fnoise(n, 2.0, 2)
+        pits = fnoise(n, 0.7, 1)
+        sn = (streak - streak.min()) / (np.ptp(streak) + 1e-6)
+        h = 0.4 * m + 0.4 * sn + 0.2 * pits
+        base = 0.89 + 0.05 * (m - 0.5) + 0.12 * (sn - 0.5) + 0.05 * (pits - 0.5)
+        crack = np.clip((fnoise(n, 2.8, 3) - 0.72) * 3.0, 0, 1)
+        col = np.stack([base - 0.03 * crack, base - 0.035 * crack, base - 0.05 * crack], -1)
+        nor = normal_from_height(h, 3.2)
+    elif kind == "banig":  # NEUTRAL woven mat (banig / rattan): 8 x 8 plain weave of rounded straw strips, slightly different tone per strip
+        n = 512
+        cells = 8
+        s = n // cells
+        y = np.arange(n)[:, None]
+        x = np.arange(n)[None, :]
+        ci, cj = y // s, x // s
+        fy, fx = (y % s) / s, (x % s) / s
+        over_h = ((ci + cj) % 2 == 0)
+        ph = np.sin(np.pi * fy) ** 0.6
+        pv = np.sin(np.pi * fx) ** 0.6
+        h = np.where(over_h, 0.6 + 0.4 * ph, 0.6 + 0.4 * pv)
+        tone = 0.80 + 0.14 * (((ci * 7 + cj * 3) % 5) / 4.0) + 0.04 * (fnoise(n, 0.8, 1) - 0.5)
+        edge = np.where(over_h, ph, pv)
+        shade = 0.45 + 0.55 * edge  # dark gaps between the strips
+        v = tone * shade
+        col = np.stack([v, v * 0.97, v * 0.90], -1)
+        nor = normal_from_height(h, 4.0)
+    elif kind == "arcadegrid":  # NEUTRAL arcade wall: a bright 8 x 8 grid of thin lines over a calm panel, faint CRT scanlines and a soft vignette per cell
+        n = 512
+        y = np.arange(n)[:, None]
+        x = np.arange(n)[None, :]
+        cell = n // 8
+        gy, gx = (y % cell), (x % cell)
+        line = np.maximum((gy < 3).astype(float) + np.zeros((1, n)), (gx < 3).astype(float) + np.zeros((n, 1)))
+        line = np.clip(line, 0, 1)
+        scan = 0.93 + 0.07 * ((y % 4) < 2) + np.zeros((1, n))
+        cy, cx = (gy / cell - 0.5), (gx / cell - 0.5)
+        vig = 1.0 - 0.28 * np.clip((cy ** 2 + cx ** 2) * 3.2, 0, 1)
+        base = (0.62 + 0.04 * (fnoise(n, 1.0, 2) - 0.5)) * scan * vig
+        v = np.where(line > 0, 1.0, base)
+        col = np.stack([v, v, v], -1)
+        h = 0.5 + 0.5 * line + np.zeros((n, n))
+        nor = normal_from_height(h, 1.6)
+    elif kind == "logwall":  # NEUTRAL log-cabin wall: 8 horizontal logs per tile, round shading, grain along the log, dark chinking between them
+        n = 512
+        rows = 8
+        rs = n // rows
+        y = np.arange(n)[:, None]
+        x = np.arange(n)[None, :]
+        ri = y // rs
+        fy = (y % rs) / rs
+        prof = np.sin(np.pi * fy) ** 0.55
+        grain = fnoise(n, 1.4, 6)
+        streak = np.sin((x / n * 6 + ri * 1.7 + grain * 3.0) * np.pi * 2)
+        tone = 0.74 + 0.1 * ((ri * 5 % 3) / 2.0) + 0.06 * streak + 0.06 * (fnoise(n, 1.0, 3) - 0.5)
+        knot = np.exp(-(((x - (ri * 97 % n)) / 18.0) ** 2 + ((fy - 0.5) / 0.18) ** 2)) * 0.18
+        v = np.clip(tone * (0.5 + 0.5 * prof) - knot, 0, 1)
+        col = np.stack([v, v * 0.96, v * 0.9], -1)
+        h = 0.3 + 0.7 * prof + 0.03 * streak
+        nor = normal_from_height(h, 3.4)
     elif kind == "marble":  # cream/sand marble floor tiles, 2 x 2 studs, with veins
         n = 1024
         mask, vals = blocks(n, 4, 4, 0.5, offset=False)
@@ -186,7 +251,7 @@ def make(kind):
     return out
 
 
-ROUGH = {"plaster": 0.9, "stone": 0.85, "limestone": 0.6, "clay": 0.8, "wood": 0.7, "marble": 0.35, "woodgrain": 0.7, "shingle": 0.85, "pearl": 0.3, "velvet": 0.95, "brass": 0.35, "goldleaf": 0.3, "marblewall": 0.25}
+ROUGH = {"plaster": 0.9, "stone": 0.85, "limestone": 0.6, "clay": 0.8, "wood": 0.7, "marble": 0.35, "woodgrain": 0.7, "shingle": 0.85, "pearl": 0.3, "velvet": 0.95, "brass": 0.35, "goldleaf": 0.3, "marblewall": 0.25, "whitewash": 0.9, "banig": 0.8, "arcadegrid": 0.35, "logwall": 0.85}
 
 
 def apply(obj, kind, name=None, tint=None):
