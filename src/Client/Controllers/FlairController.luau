@@ -446,21 +446,28 @@ local function syncTitle(player: Player)
 end
 
 -- ===== The One of One aura: "Ink Sovereign" (Ace, 2026-12-03; replaces the dark-purple flame) =====
--- Quiet but unmistakable: the only black-and-white figure in a colourful game.
+-- Quiet but unmistakable: the only black-and-white figure in a colourful game. Subtle moments instead of constant effects:
 --   * a thin WHITE outline traces the avatar (Highlight, no fill, hidden behind walls) and slowly breathes
---   * soft grey-to-black smoke drifts up off the shoulders (slow, low, thin: more heat haze than flame)
+--   * soft smoke off the shoulders that REACTS: rises straight up when standing, trails behind like a cape of smoke when walking
 --   * a few white embers rise through it now and then
---   * an ink ring (a brushed ensō, drawn with a SurfaceGui stroke, no uploaded art) fades in under the feet after standing
---     still for a moment and fades out on walking: the "aura farm" moment
+--   * STOP: the moment they plant their feet after walking, one soft ink ripple spreads across the floor and fades
+--   * STAND STILL: an ink ring (a brushed ensō, SurfaceGui strokes, no uploaded art) fades in under the feet; after a few more
+--     seconds it CHARGES: the brush stroke sweeps closed, the smoke thickens, the outline brightens and a few white motes orbit once
 -- Local only (each screen draws it; nothing is sent). Reduce effects removes it all; it hides beyond Collector.AuraDrawDistance.
--- Cost: 1 Highlight, 1 light, 3 emitters with a handful of particles, 1 flat part + 1 raycast per frame for the ring.
+-- Cost: 1 Highlight, 1 light, 5 emitters with a handful of particles, 2 flat parts + 6 tiny motes, 1 raycast per frame while shown.
+type RingStroke = { stroke: UIStroke, base: number }
 type DevAura = {
 	highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number,
-	ring: BasePart, ringStrokes: { { stroke: UIStroke, base: number } }, ringGradient: UIGradient, ringAlpha: number, stillFor: number, lastNow: number?,
+	smoke: { { emitter: ParticleEmitter, rate: number } }, trail: ParticleEmitter?,
+	ring: BasePart, ringStrokes: { RingStroke }, ringGradient: UIGradient, ringAlpha: number, stillFor: number,
+	charge: number, gapShown: number, orbitT: number?, orbited: boolean, motes: { BasePart },
+	ripple: BasePart, rippleStrokes: { RingStroke }, rippleT: number?, movedFor: number, wasMoving: boolean,
+	lastNow: number?, groundY: number?,
 }
 local devAuraState: { [Player]: DevAura } = {}
 
 local OUTLINE_WHITE = Color3.fromRGB(250, 250, 252)
+local SMOKE_PALE = Color3.fromRGB(150, 150, 156) -- a pale start so the smoke still reads on dark floors
 local SMOKE_GREY = Color3.fromRGB(78, 78, 84)
 local SMOKE_BLACK = Color3.fromRGB(10, 10, 12)
 local INK = Color3.fromRGB(14, 14, 16)
@@ -468,17 +475,58 @@ local RING_SIZE = 6.5 -- studs across
 local RING_STILL_SECONDS = 1.2 -- stand still this long before the ring starts to show
 local RING_FADE_IN = 2 -- seconds to fully appear
 local RING_FADE_OUT = 0.35 -- seconds to vanish once walking
+local CHARGE_SECONDS = 4 -- standing still this long charges the aura
+local CHARGE_IN, CHARGE_OUT = 0.8, 0.3 -- seconds
+local ORBIT_SECONDS = 2.6 -- one slow turn of the motes
+local MOTES = 6
+local RIPPLE_SECONDS, RIPPLE_SIZE = 0.55, 8.5
+local MOVE_BEFORE_RIPPLE = 0.5 -- walk at least this long before a stop makes a ripple
 -- body parts that shed smoke, how many per second, and how big (R15 names; parts a rig does not have are skipped)
 local SMOKE_PARTS = {
-	{ "UpperTorso", 2.2, 1.1 },
-	{ "LeftUpperArm", 0.9, 0.7 },
-	{ "RightUpperArm", 0.9, 0.7 },
+	{ "UpperTorso", 2.4, 1.1 },
+	{ "LeftUpperArm", 1, 0.7 },
+	{ "RightUpperArm", 1, 0.7 },
 }
+-- the brush gradient across the ring: open (an ensō with its gap) and closed (charged)
+local GAP_KEYS = { 0, 0.55, 0.8, 0.9, 1 }
+local GAP_OPEN = { 0, 0.1, 0.55, 1, 1 }
+local GAP_CLOSED = { 0, 0.04, 0.08, 0.1, 0.12 }
+
+local function gapSequence(charge: number): NumberSequence
+	local keys = table.create(#GAP_KEYS)
+	for i, x in GAP_KEYS do
+		keys[i] = NumberSequenceKeypoint.new(x, GAP_OPEN[i] + (GAP_CLOSED[i] - GAP_OPEN[i]) * charge)
+	end
+	return NumberSequence.new(keys)
+end
+
+local function smokeLook(e: ParticleEmitter, size: number)
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.LightEmission = 0 -- dark smoke must not glow
+	e.LightInfluence = 0
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, SMOKE_PALE),
+		ColorSequenceKeypoint.new(0.3, SMOKE_GREY),
+		ColorSequenceKeypoint.new(1, SMOKE_BLACK),
+	})
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.5),
+		NumberSequenceKeypoint.new(1, size * 1.5),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.64),
+		NumberSequenceKeypoint.new(0.6, 0.76),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.RotSpeed = NumberRange.new(-18, 18)
+	e.Rotation = NumberRange.new(0, 360)
+end
 
 local function buildSmoke(part: BasePart, rate: number, size: number): ParticleEmitter
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Name = "OneOfOneSmoke"
-	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smokeLook(smoke, size)
 	smoke.Shape = Enum.ParticleEmitterShape.Box
 	smoke.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 	smoke.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
@@ -487,25 +535,28 @@ local function buildSmoke(part: BasePart, rate: number, size: number): ParticleE
 	smoke.Lifetime = NumberRange.new(2, 3.2)
 	smoke.Speed = NumberRange.new(0.35, 0.8)
 	smoke.SpreadAngle = Vector2.new(14, 14)
-	smoke.Acceleration = Vector3.new(0, 0.9, 0) -- drifts up slowly, never streams
+	smoke.Acceleration = Vector3.new(0, 0.9, 0)
 	smoke.Drag = 1.2
-	smoke.RotSpeed = NumberRange.new(-18, 18)
-	smoke.Rotation = NumberRange.new(0, 360)
-	smoke.LightEmission = 0 -- dark smoke must not glow
-	smoke.LightInfluence = 0
-	smoke.Color = ColorSequence.new(SMOKE_GREY, SMOKE_BLACK)
-	smoke.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * 0.5),
-		NumberSequenceKeypoint.new(1, size * 1.4),
-	})
-	smoke.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.2, 0.72),
-		NumberSequenceKeypoint.new(0.6, 0.8),
-		NumberSequenceKeypoint.new(1, 1),
-	})
 	smoke.Parent = part
 	return smoke
+end
+
+-- The cape of smoke: world-space particles with no speed, so they stay where they were born and trail behind while walking.
+local function buildTrail(part: BasePart): ParticleEmitter
+	local trail = Instance.new("ParticleEmitter")
+	trail.Name = "OneOfOneTrail"
+	smokeLook(trail, 1.5)
+	trail.Shape = Enum.ParticleEmitterShape.Box
+	trail.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	trail.Rate = 14
+	trail.Lifetime = NumberRange.new(1.1, 1.7)
+	trail.Speed = NumberRange.new(0, 0.2)
+	trail.Acceleration = Vector3.new(0, 0.6, 0)
+	trail.Drag = 2
+	trail.LockedToPart = false
+	trail.Enabled = false
+	trail.Parent = part
+	return trail
 end
 
 local function buildEmbers(part: BasePart): ParticleEmitter
@@ -538,54 +589,81 @@ local function buildEmbers(part: BasePart): ParticleEmitter
 	return embers
 end
 
--- The ink ring: a flat invisible part with a SurfaceGui on top. A thick black stroke whose gradient tapers and opens a gap reads
--- as one brush stroke (an ensō); a hairline white inner ring keeps it visible on dark floors. Parented to the camera: local only.
-local function buildRing(): (BasePart, { { stroke: UIStroke, base: number } }, UIGradient)
-	local ring = Instance.new("Part")
-	ring.Name = "OneOfOneInkRing"
-	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
-	ring.Transparency = 1
-	ring.Size = Vector3.new(RING_SIZE, 0.05, RING_SIZE)
+-- A flat invisible part with a SurfaceGui on top holding circles drawn as strokes. Parented to the camera: local only.
+local function flatDisc(name: string, size: number): (BasePart, SurfaceGui)
+	local disc = Instance.new("Part")
+	disc.Name = name
+	disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
+	disc.Transparency = 1
+	disc.Size = Vector3.new(size, 0.05, size)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Ink"
 	gui.Face = Enum.NormalId.Top
 	gui.CanvasSize = Vector2.new(512, 512)
 	gui.LightInfluence = 0
-	gui.Adornee = ring
-	gui.Parent = ring
-	local strokes: { { stroke: UIStroke, base: number } } = {}
-	local function circle(inset: number, thickness: number, color: Color3, base: number): UIStroke
-		local frame = Instance.new("Frame")
-		frame.AnchorPoint = Vector2.new(0.5, 0.5)
-		frame.Position = UDim2.fromScale(0.5, 0.5)
-		frame.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
-		frame.BackgroundTransparency = 1
-		frame.Parent = gui
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = frame
-		local stroke = Instance.new("UIStroke")
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Thickness = thickness
-		stroke.Color = color
-		stroke.Transparency = 1
-		stroke.Parent = frame
-		table.insert(strokes, { stroke = stroke, base = base })
-		return stroke
-	end
-	circle(34, 40, OUTLINE_WHITE, 0.86) -- a faint pale halo under the brush, so the ring still reads on dark floors
-	local brush = circle(40, 26, INK, 0.08)
-	local gradient = Instance.new("UIGradient") -- the brush: thick and dark, thinning out, then a gap where the stroke lifted
-	gradient.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.55, 0.1),
-		NumberSequenceKeypoint.new(0.8, 0.55),
-		NumberSequenceKeypoint.new(0.9, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
+	gui.Adornee = disc
+	gui.Parent = disc
+	return disc, gui
+end
+
+local function circle(gui: SurfaceGui, strokes: { RingStroke }, inset: number, thickness: number, color: Color3, base: number): UIStroke
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = thickness
+	stroke.Color = color
+	stroke.Transparency = 1
+	stroke.Parent = frame
+	table.insert(strokes, { stroke = stroke, base = base })
+	return stroke
+end
+
+-- The ink ring: a thick black stroke whose gradient tapers and opens a gap reads as one brush stroke (an ensō); a faint pale
+-- halo and a hairline white inner ring keep it visible on dark floors.
+local function buildRing(): (BasePart, { RingStroke }, UIGradient)
+	local ring, gui = flatDisc("OneOfOneInkRing", RING_SIZE)
+	local strokes: { RingStroke } = {}
+	circle(gui, strokes, 34, 40, OUTLINE_WHITE, 0.86)
+	local brush = circle(gui, strokes, 40, 26, INK, 0.08)
+	local gradient = Instance.new("UIGradient")
+	gradient.Transparency = gapSequence(0)
 	gradient.Parent = brush
-	circle(74, 2, OUTLINE_WHITE, 0.55)
+	circle(gui, strokes, 74, 2, OUTLINE_WHITE, 0.55)
 	return ring, strokes, gradient
+end
+
+-- The stop ripple: one thin ink circle with a pale halo, grown and faded by animateOneOfOne.
+local function buildRipple(): (BasePart, { RingStroke })
+	local ripple, gui = flatDisc("OneOfOneRipple", 1)
+	local strokes: { RingStroke } = {}
+	circle(gui, strokes, 8, 22, OUTLINE_WHITE, 0.8)
+	circle(gui, strokes, 12, 10, INK, 0.25)
+	return ripple, strokes
+end
+
+local function buildMotes(): { BasePart }
+	local motes = {}
+	for i = 1, MOTES do
+		local mote = Instance.new("Part")
+		mote.Name = "OneOfOneMote" .. i
+		mote.Shape = Enum.PartType.Ball
+		mote.Material = Enum.Material.Neon
+		mote.Color = OUTLINE_WHITE
+		mote.Size = Vector3.new(0.14, 0.14, 0.14)
+		mote.Anchored, mote.CanCollide, mote.CanQuery, mote.CanTouch, mote.CastShadow = true, false, false, false, false
+		mote.Transparency = 1
+		mote.Parent = workspace.CurrentCamera
+		motes[i] = mote
+	end
+	return motes
 end
 
 local function removeDevAura(player: Player)
@@ -594,6 +672,10 @@ local function removeDevAura(player: Player)
 		state.highlight:Destroy()
 		state.light:Destroy()
 		state.ring:Destroy()
+		state.ripple:Destroy()
+		for _, mote in state.motes do
+			mote:Destroy()
+		end
 		for _, e in state.emitters do
 			e:Destroy()
 		end
@@ -624,16 +706,20 @@ local function syncDevAura(player: Player)
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = character
 	local emitters: { ParticleEmitter } = {}
+	local smoke = {}
 	for _, spec in SMOKE_PARTS do
 		local part = character:FindFirstChild(spec[1])
 		if part and part:IsA("BasePart") then
-			table.insert(emitters, buildSmoke(part, spec[2], spec[3]))
+			local e = buildSmoke(part, spec[2], spec[3])
+			table.insert(emitters, e)
+			table.insert(smoke, { emitter = e, rate = spec[2] })
 		end
 	end
 	local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
 	if chest and chest:IsA("BasePart") then
 		table.insert(emitters, buildEmbers(chest))
 	end
+	local trail = buildTrail(hrp)
 	local light = Instance.new("PointLight")
 	light.Name = "OneOfOneGlow"
 	light.Color = OUTLINE_WHITE
@@ -643,10 +729,17 @@ local function syncDevAura(player: Player)
 	light.Parent = hrp
 	local ring, strokes, gradient = buildRing()
 	ring.Parent = workspace.CurrentCamera
+	local ripple, rippleStrokes = buildRipple()
+	ripple.Parent = workspace.CurrentCamera
 	devAuraState[player] = {
 		highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10,
+		smoke = smoke, trail = trail,
 		ring = ring, ringStrokes = strokes, ringGradient = gradient, ringAlpha = 0, stillFor = 0,
+		charge = 0, gapShown = 0, orbitT = nil, orbited = false, motes = buildMotes(),
+		ripple = ripple, rippleStrokes = rippleStrokes, rippleT = nil, movedFor = 0, wasMoving = false,
 	}
+	-- the trail is not in `emitters` (animateOneOfOne switches it on only while walking) but must be cleaned up with the rest
+	table.insert(emitters, trail)
 end
 
 -- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
@@ -793,32 +886,106 @@ local function animateOneOfOne(now: number)
 		state.light.Enabled = near
 		local t = now + state.seed
 		local pulse = 0.5 + 0.5 * math.sin(t * 1.3) -- slow breath
-		state.highlight.OutlineTransparency = 0.12 + 0.32 * (1 - pulse)
-		state.light.Brightness = 0.18 + 0.14 * pulse
 		local humanoid = state.character:FindFirstChildOfClass("Humanoid")
 		local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
 		local airborne = humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
-		for _, e in state.emitters do
-			e.Enabled = near
-		end
-		-- the ink ring: settles in after standing still, gone the moment they walk or jump
 		local dt = if state.lastNow then math.clamp(now - state.lastNow, 0, 0.1) else 0
 		state.lastNow = now
 		state.stillFor = if moving or airborne then 0 else state.stillFor + dt
+		-- STOP: one ink ripple when they plant their feet after walking
+		if moving then
+			state.movedFor += dt
+		elseif state.wasMoving and not airborne and state.movedFor >= MOVE_BEFORE_RIPPLE and near then
+			state.rippleT = 0
+		end
+		if not moving then
+			state.movedFor = 0
+		end
+		state.wasMoving = moving
+		-- CHARGE: standing still long enough
+		local chargeTarget = if near and state.stillFor >= CHARGE_SECONDS then 1 else 0
+		state.charge = if chargeTarget > state.charge then math.min(1, state.charge + dt / CHARGE_IN) else math.max(0, state.charge - dt / CHARGE_OUT)
+		local charge = state.charge
+		state.highlight.OutlineTransparency = (0.12 + 0.32 * (1 - pulse)) * (1 - 0.75 * charge)
+		state.light.Brightness = 0.18 + 0.14 * pulse + 0.2 * charge
+		for _, e in state.emitters do
+			e.Enabled = near
+		end
+		-- the smoke reacts: straight up and calm when standing (heavier when charged), low and lingering when walking
+		for _, entry in state.smoke do
+			entry.emitter.Rate = entry.rate * (if moving then 1.3 else 1) * (1 + 0.7 * charge)
+			entry.emitter.Acceleration = if moving then Vector3.new(0, 0.3, 0) else Vector3.new(0, 0.9 + 0.5 * charge, 0)
+		end
+		if state.trail then
+			state.trail.Enabled = near and moving
+		end
+		-- the ink ring: settles in after standing still, gone the moment they walk or jump
 		local target = if near and state.stillFor >= RING_STILL_SECONDS then 1 else 0
 		local step = if target > state.ringAlpha then dt / RING_FADE_IN else dt / RING_FADE_OUT
 		state.ringAlpha = if target > state.ringAlpha then math.min(target, state.ringAlpha + step) else math.max(target, state.ringAlpha - step)
-		if state.ringAlpha > 0 then
+		if charge >= 0.99 and not state.orbited then
+			state.orbited = true -- the motes turn ONCE per charge
+			state.orbitT = 0
+		elseif charge <= 0 then
+			state.orbited = false
+		end
+		local busy = state.ringAlpha > 0 or state.rippleT ~= nil or state.orbitT ~= nil
+		if busy then
 			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -8, 0), ringRayParams(state.character))
-			local ground = if hit then hit.Position.Y + 0.04 else hrp.Position.Y - 3
+			state.groundY = if hit then hit.Position.Y + 0.04 else hrp.Position.Y - 3
+		end
+		local ground = state.groundY or (hrp.Position.Y - 3)
+		if state.ringAlpha > 0 then
 			state.ring.CFrame = CFrame.new(hrp.Position.X, ground, hrp.Position.Z) * CFrame.Angles(0, t * 0.25, 0) -- turns very slowly
 			local breathe = 0.92 + 0.08 * pulse
 			for _, entry in state.ringStrokes do
 				entry.stroke.Transparency = 1 - (1 - entry.base) * state.ringAlpha * breathe
 			end
+			if math.abs(state.gapShown - charge) > 0.02 or (charge == 0 and state.gapShown ~= 0) or (charge == 1 and state.gapShown ~= 1) then
+				state.gapShown = charge -- the brush stroke sweeps closed as it charges (rebuilt only while it changes)
+				state.ringGradient.Transparency = gapSequence(charge)
+			end
 		elseif state.ringStrokes[1].stroke.Transparency < 1 then
 			for _, entry in state.ringStrokes do
 				entry.stroke.Transparency = 1
+			end
+		end
+		-- the ripple: grows fast, eases out, fades
+		if state.rippleT then
+			state.rippleT += dt
+			local k = math.clamp(state.rippleT / RIPPLE_SECONDS, 0, 1)
+			if k >= 1 then
+				state.rippleT = nil
+				for _, entry in state.rippleStrokes do
+					entry.stroke.Transparency = 1
+				end
+			else
+				local grow = 1 - (1 - k) ^ 3
+				local size = 1 + (RIPPLE_SIZE - 1) * grow
+				state.ripple.Size = Vector3.new(size, 0.05, size)
+				state.ripple.CFrame = CFrame.new(hrp.Position.X, ground + 0.01, hrp.Position.Z)
+				for _, entry in state.rippleStrokes do
+					entry.stroke.Transparency = 1 - (1 - entry.base) * (1 - k)
+				end
+			end
+		end
+		-- the motes: one slow turn around the waist, rising a little, fading in and out
+		if state.orbitT then
+			state.orbitT += dt
+			local k = state.orbitT / ORBIT_SECONDS
+			if k >= 1 or charge < 0.5 then
+				state.orbitT = nil
+				for _, mote in state.motes do
+					mote.Transparency = 1
+				end
+			else
+				local fade = math.min(1, k / 0.15, (1 - k) / 0.3)
+				for i, mote in state.motes do
+					local angle = (i / MOTES) * math.pi * 2 + k * math.pi * 2
+					local radius = 2.4 - 0.4 * k
+					mote.CFrame = CFrame.new(hrp.Position.X + math.cos(angle) * radius, ground + 1.2 + 1.2 * k + 0.15 * math.sin(angle * 2), hrp.Position.Z + math.sin(angle) * radius)
+					mote.Transparency = 1 - 0.9 * fade
+				end
 			end
 		end
 	end

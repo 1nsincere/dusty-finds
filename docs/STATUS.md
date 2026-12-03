@@ -5,6 +5,7 @@
 
 - `FlairController`: the One of One title is white lettering with a silver sheen, a silver ◆ and a thin ink-black underline (same layout). The aura is a thin WHITE outline that slowly breathes, soft grey-to-black smoke drifting off the shoulders (3 slow emitters), a few white embers, and an ink ring (a brushed ensō drawn with SurfaceGui strokes, no uploaded art) that fades in under the feet after ~1 s standing still and vanishes on walking or jumping. Still only for the dev UserIds, only while the title is worn, off with Reduce effects, hidden beyond AuraDrawDistance. `PlayerListController`: the One of One badge colour is silver to match.
 - Play-tested on a light (street) and a dark (Arcade) floor: outline, title, ring and emitters show, no errors. The smoke is deliberately faint on dark floors. NOT yet seen by a second player.
+- **Moments (same day, second pass):** the smoke reacts (straight up when standing, a trailing cape of smoke when walking: world-space trail emitter on the root part); STOP after walking 0.5 s+ = one ink ripple spreading to 8.5 studs in 0.55 s; standing still 4 s CHARGES the aura: the ensō sweeps closed, smoke thickens, the outline brightens and 6 white motes orbit once. Smoke has a pale start so it reads on dark floors. Checked in Play with real key input (trail on while walking, ripple grows and fades, charge closes the ring, motes orbit once and hide), no errors or warnings.
 
 ## 2026-12-03 (Ace + Claude): FIX haggling customers blocked the Checkout prompt; import leftovers off the map
 
