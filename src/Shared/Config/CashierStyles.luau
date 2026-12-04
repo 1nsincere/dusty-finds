@@ -11,6 +11,10 @@
 --   shine  (Legendary)         + corner diamonds and a slow shimmer along the border
 --   rune   (Relic)             + corner diamonds and a slow pulsing border
 --   mythic (Mythic)            + corner diamonds, the shimmer and a few drifting sparkles
+--   secret (Secret, 2026-12-04) its own league: gold filigree corners, the set's crest on a medallion over the top edge with
+--                              a SECRET sash, a light running round the border, an outer glow, the set's pattern drifting behind,
+--                              a gold serpent (Bakunawa) / a string of pearls (Perlas) travelling round the frame, embers /
+--                              bubbles rising, and a burst of glints on every sale. `secret` = the set ("bakunawa" | "perlas").
 -- Reduce effects (Settings) turns every moving part off; the recolour and the diamonds stay.
 
 local CashierStyles = {}
@@ -32,6 +36,8 @@ CashierStyles.DEFAULT = {
 
 -- Hand-made palettes: the Mythic / Relic / Legendary showcase counters and the theme packs. wood, edge, accent (+ tier, sparkle).
 local HAND = {
+	CashierBakunawa = { wood = rgb(24, 10, 14), edge = rgb(226, 176, 74), accent = rgb(255, 196, 92), tier = "secret", secret = "bakunawa", sparkle = rgb(255, 70, 50), glow = rgb(255, 50, 36) },
+	CashierPerlas = { wood = rgb(12, 40, 50), edge = rgb(232, 168, 130), accent = rgb(255, 222, 236), tier = "secret", secret = "perlas", sparkle = rgb(230, 252, 255), glow = rgb(120, 230, 240) },
 	CashierSakura = { wood = rgb(58, 28, 46), edge = rgb(255, 150, 200), accent = rgb(255, 205, 228), tier = "mythic", sparkle = rgb(255, 209, 230) },
 	CashierCosmic = { wood = rgb(16, 18, 46), edge = rgb(140, 110, 230), accent = rgb(190, 150, 255), tier = "mythic", sparkle = rgb(255, 242, 204) },
 	CashierRunic = { wood = rgb(36, 32, 44), edge = rgb(142, 108, 239), accent = rgb(176, 146, 255), tier = "rune" },
@@ -55,6 +61,7 @@ local TIER_BY_RARITY = {
 	Legendary = "shine",
 	Relic = "rune",
 	Mythic = "mythic",
+	Secret = "secret",
 }
 
 local function mix(a: Color3, b: Color3, t: number): Color3
@@ -73,6 +80,8 @@ local function fill(base: { [string]: any }): { [string]: any }
 		accent = base.accent,
 		tier = base.tier,
 		sparkle = base.sparkle or base.accent,
+		secret = base.secret,
+		glow = base.glow or base.edge,
 	}
 end
 

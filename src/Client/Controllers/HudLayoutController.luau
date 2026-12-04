@@ -23,6 +23,7 @@ local UserInputService = game:GetService("UserInputService")
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local NotificationDock = require(script.Parent.Parent:WaitForChild("NotificationDock"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
@@ -76,13 +77,15 @@ local CELLS = {
 	Group = { slot = Vector2.new(2, 0), label = "Group", art = "Visit", color = Color3.fromRGB(145, 104, 255) },
 	-- HUD.LeftButtons.Titles is made by TitlesController (Sean, 2026-11-29): Restorer titles + milestone boxes
 	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
+	-- My Skins (2026-12-04, Ace): use your owned shelf / pedestal / cashier skins without walking to the Skins Booth
+	MySkins = { slot = Vector2.new(3, 0), label = "My Skins", art = "Sparkles", color = Color3.fromRGB(236, 120, 60) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }
 
 local PANEL_POS = Vector2.new(152, 84) -- opens to the RIGHT of the Menu tile (x 80, 64 wide), level with it (Sean 2026-11-25)
 local CELL_GAP = 6
-local PANEL_COLS, PANEL_ROWS = 3, 2 -- 5 actions in a 3 x 2 grid: as short as the old 2 x 2, so it fits phones
+local PANEL_COLS, PANEL_ROWS = 4, 2 -- a 4 x 2 grid (My Skins made a 4th column); still two rows, so it fits phones
 local PANEL_SIZE = Vector2.new(20 + PANEL_COLS * HudKit.CELL_W + (PANEL_COLS - 1) * CELL_GAP, 28 + PANEL_ROWS * HudKit.CELL_H + (PANEL_ROWS - 1) * CELL_GAP + 10)
 
 local hud: ScreenGui? = nil
@@ -179,6 +182,9 @@ local function buildMenu(left: Frame)
 	local colors = Skin.TILE.Menu
 	HudKit.SkinTile(button, { label = "Menu", art = "Menu", face = colors.face, lip = colors.lip })
 	button.Activated:Connect(function()
+		if not menuOpen then
+			OneWindow.CloseOthers(others, HudLayoutController) -- the flyout replaces the open window (it used to open behind it)
+		end
 		setMenuOpen(not menuOpen)
 	end)
 	menuButton = button
@@ -192,6 +198,17 @@ local function buildMenu(left: Frame)
 		local controller = others.AutoRunController
 		if controller then
 			controller.Toggle()
+		end
+	end)
+
+	-- My Skins: a new cell that opens the skins window on your owned skins (SkinShopController.OpenOwned)
+	local mySkins = make("ImageButton", { Name = "MySkins" }, left)
+	skinCellButton(mySkins, "MySkins")
+	skinned[mySkins] = true
+	mySkins.Activated:Connect(function()
+		local controller = others.SkinShopController
+		if controller and controller.OpenOwned then
+			controller.OpenOwned()
 		end
 	end)
 end
@@ -528,6 +545,13 @@ local function setupWindowFocus(playerGui: Instance)
 end
 
 -- ===== lifecycle =====
+
+-- OneWindow calls this when any window opens (counters, prompts, tiles), so the flyout never stays open behind it.
+function HudLayoutController.CloseMenu()
+	if menuOpen then
+		setMenuOpen(false)
+	end
+end
 
 function HudLayoutController.Init(controllers)
 	others = controllers

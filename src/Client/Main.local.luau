@@ -69,6 +69,8 @@ local ORDER = {
 	"SkinModelController", -- Sean: draws model skins (Assets.Skins) over the shelf / pedestal blocks on this screen, with light + aura
 	"EventBannerController", -- Sean: mini events (Rush Hour): top banner with countdown + the Top 3 results card (EventEnded)
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
+	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
+	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights
 	"CriticController", -- Sean: Don Kritiko's verdict card (CriticVerdict) + mutation effects on the slots
 	"MainMenuController", -- Sean: title menu after the loading screen (PLAY / Settings / Updates / Credits); last: hides the HUD until PLAY

@@ -141,8 +141,8 @@ local function drawPiece(plot: Instance, part: BasePart, skin: any)
 		local light = Instance.new("PointLight")
 		light.Name = "SkinLight"
 		light.Color = look.light
-		light.Range = 10
-		light.Brightness = 1.2
+		light.Range = 9 -- was 10 / 1.2: too bright (2026-12-04); model skins switch this one off on the client (their own light)
+		light.Brightness = 0.8
 		light.Shadows = false
 		light.Parent = part
 	end
@@ -263,6 +263,10 @@ function SkinService.Buy(player: Player, skinId: any, now: number?): (boolean, s
 	Analytics.Step(player, Analytics.STEP.BoughtSkin)
 	Analytics.Event(player, "SkinBought", 1, skin.kind, skin.rarity, skinId)
 	log.info(`{player.Name} bought {skinId} for ${skin.price}`)
+	if skin.rarity == "Secret" then -- the whole server sees it claimed (SecretRevealController)
+		Remotes.Announcement:FireAllClients(`🔱 {player.DisplayName} claimed the SECRET {skin.name}!`, "Secret",
+			{ secret = "bought", skinId = skinId, name = player.DisplayName })
+	end
 	return true, nil
 end
 
@@ -382,7 +386,9 @@ local function announceLoop()
 			for _, id in rolled do
 				local skin = Skins.BY_ID[id]
 				if skin and StockConfig.AnnounceRarities[skin.rarity] then
-					Remotes.Announcement:FireAllClients(`New at the skins stall: {skin.name} ({skin.rarity})!`, skin.rarity)
+					-- 3rd argument (Secret only): the details SecretRevealController needs for its cinematic
+					Remotes.Announcement:FireAllClients(`New at the skins stall: {skin.name} ({skin.rarity})!`, skin.rarity,
+						if skin.rarity == "Secret" then { secret = "stock", skinId = skin.id } else nil)
 				end
 			end
 			-- wishlist: tell each player whose pinned skin is in this restock (once per restock)

@@ -19,6 +19,7 @@ local Contrast = require(Shared:WaitForChild("Contrast"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local CollectorConfig = require(Shared:WaitForChild("Config"):WaitForChild("Collector"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local PaintShopController = {}
@@ -587,16 +588,7 @@ function PaintShopController.Open()
 	if gui == nil then
 		build()
 	end
-	-- one window at a time
-	for _, name in { "InventoryController", "SettingsController", "CollectionController", "VisitController", "SkinShopController" } do
-		local c = others[name]
-		if c and c.Close then
-			c.Close()
-		end
-	end
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
-	end
+	OneWindow.CloseOthers(others, PaintShopController) -- one window at a time
 	tab = TABS[1].key
 	family = "All"
 	render();

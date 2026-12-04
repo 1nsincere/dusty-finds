@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
+local ArchitectEmblem = require(script.Parent.Parent:WaitForChild("ArchitectEmblem")) -- the emblem on THE ARCHITECT badge
 local Titles = require(Shared:WaitForChild("Titles")) -- Style(id): how the worn title looks
 
 local PlayerListController = {}
@@ -39,7 +40,9 @@ local lastVisit = 0
 -- How the worn title's badge looks, by style (Shared.Titles.Style). Founder also gets a gold gradient + moving glint.
 local TITLE_BADGES = {
 	Founder = { color = Color3.fromRGB(255, 255, 255), shine = true },
-	OneOfOne = { color = Color3.fromRGB(214, 214, 220) }, -- monochrome silver, matching the Ink Sovereign title (2026-12-03)
+	OneOfOne = { color = Color3.fromRGB(214, 214, 220), emblem = true }, -- monochrome silver, matching the Ink Sovereign title (2026-12-03);
+	-- 2026-12-04: THE ARCHITECT, with Ace's emblem (ArchitectEmblem) in front of the text
+	Developer = { color = Color3.fromRGB(150, 196, 240), prefix = "⚙ " }, -- Lead Developer (2026-12-04): steel blue + gear
 	VIP = { color = Color3.fromRGB(255, 214, 120) },
 	Insider = { color = Color3.fromRGB(255, 150, 190) },
 	Level = { color = Color3.fromRGB(255, 214, 120), prefix = "🏅 " },
@@ -121,6 +124,15 @@ local function addRow(p: Player, order: number)
 		local style = Titles.Style(p:GetAttribute("DF_LevelTitleId"))
 		local look = TITLE_BADGES[style] or TITLE_BADGES.Level
 		local b = badge(tags, (look.prefix or "") .. string.upper(worn), look.color, 1)
+		if look.emblem then
+			local pad = b:FindFirstChildOfClass("UIPadding")
+			if pad then
+				pad.PaddingLeft = UDim.new(0, 19)
+			end
+			local holder = make("Frame", { Name = "Emblem", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, -14, 0.5, 0), Size = UDim2.fromOffset(12, 12) }, b)
+			ArchitectEmblem.Build(holder, C.ink, 12)
+		end
 		if look.shine then -- the Founder badge: a gold gradient with a white glint (moved by the shine loop in Start)
 			b.TextColor3 = Color3.fromRGB(58, 36, 8)
 			make("UIGradient", {

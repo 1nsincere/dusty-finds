@@ -10,6 +10,7 @@ import bpy
 import numpy as np
 
 _cache = {}
+_raw = {}  # kind -> (colour array, normal array) so tinted() can make coloured copies
 rng = np.random.default_rng(11)
 
 
@@ -171,8 +172,8 @@ def make(kind):
         nor = normal_from_height(0.3 * veins, 0.6)
     elif kind == "whitewash":  # NEUTRAL lime wash: horizontal brush streaks over soft mottling, fine pits and a few hairline cracks (Beach House walls)
         n = 512
-        rng = np.random.default_rng(7)
-        rows = rng.random(n)
+        wrng = np.random.default_rng(7)
+        rows = wrng.random(n)
         rows = np.convolve(np.r_[rows[-6:], rows, rows[:6]], np.ones(13) / 13, "valid")  # smooth, wrapped so it tiles
         streak = rows[:, None] * np.ones((1, n))
         m = fnoise(n, 2.0, 2)
@@ -234,6 +235,23 @@ def make(kind):
         col = np.stack([v, v * 0.96, v * 0.9], -1)
         h = 0.3 + 0.7 * prof + 0.03 * streak
         nor = normal_from_height(h, 3.4)
+    elif kind == "walnut":  # NEUTRAL furniture walnut for small props (reveal case, bench): long flowing grain, cathedral figure, dark pore streaks, gentle relief
+        n = 1024
+        x = np.arange(n)[None, :] / n
+        y = np.arange(n)[:, None] / n
+        warp = fnoise(n, 2.6, 2)
+        fine = fnoise(n, 1.0, 1)
+        rings = 0.5 + 0.5 * np.sin((y * 9 + warp * 2.2 + 0.25 * np.sin(x * np.pi * 2 * 2)) * np.pi * 2)
+        figure = rings ** 2.2
+        streak = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * (1.0 / np.maximum(np.abs(np.fft.fftfreq(n) * n)[None, :], 1.0) ** 1.4 / np.maximum(np.abs(np.fft.fftfreq(n) * n)[:, None], 1.0) ** 0.15)))
+        streak = (streak - streak.min()) / (streak.max() - streak.min())
+        fx, fy = np.abs(np.fft.fftfreq(n) * n)[None, :], np.abs(np.fft.fftfreq(n) * n)[:, None]
+        dash = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * (1.0 / np.maximum(fx, 1.0) ** 0.9 / np.maximum(fy, 1.0) ** 0.05)))  # pores = thin dashes along the grain
+        dash = (dash - dash.min()) / (dash.max() - dash.min())
+        pores = np.clip((dash - 0.62) * 5, 0, 1)
+        tone = 0.80 - 0.22 * figure + 0.10 * (streak - 0.5) - 0.12 * pores + 0.04 * (fine - 0.5)
+        col = np.stack([tone, tone, tone], -1)
+        nor = normal_from_height(0.35 * figure + 0.25 * streak - 0.25 * pores, 0.35)
     elif kind == "marble":  # cream/sand marble floor tiles, 2 x 2 studs, with veins
         n = 1024
         mask, vals = blocks(n, 4, 4, 0.5, offset=False)
@@ -244,14 +262,32 @@ def make(kind):
         tone = 0.9 - 0.12 * cheq - 0.1 * (1 - veins) * 0.6
         col = np.stack([tone, tone * 0.95, tone * 0.86], -1) * (0.7 + 0.3 * mask[..., None])
         nor = normal_from_height(mask, 3.0)
+    elif kind == "slate":  # NEUTRAL dark cleft stone (Runic Antique skins): layered cleavage bands, chisel pits, a few hairline cracks
+        n = 512
+        y = np.arange(n)[:, None] / n
+        warp = fnoise(n, 2.0, 2)
+        bands = 0.5 + 0.5 * np.sin((y * 9 + warp * 1.6) * np.pi * 2)
+        pits = np.clip((fnoise(n, 0.6, 1) - 0.72) * 4, 0, 1)
+        crack = np.clip(1 - np.abs(fnoise(n, 2.6, 3) - 0.5) * 60, 0, 1)
+        h = 0.45 * bands + 0.35 * warp - 0.3 * pits - 0.5 * crack
+        tone = 0.78 + 0.12 * (bands - 0.5) + 0.1 * (warp - 0.5) - 0.18 * pits - 0.3 * crack
+        col = np.stack([tone * 0.98, tone * 0.97, tone], -1)
+        nor = normal_from_height(h, 2.4)
+    elif kind == "starfield":  # NEUTRAL night sky (Cosmic Harmony): soft cloud mottling; tinted() adds the stars on top
+        n = 512
+        cloud = fnoise(n, 2.6, 2)
+        tone = 0.55 + 0.6 * cloud ** 1.6
+        col = np.stack([tone, tone, tone], -1)
+        nor = normal_from_height(cloud * 0.2, 0.3)
     else:
         raise ValueError(kind)
+    _raw[kind] = (col, nor)
     out = (to_image(f"T_{kind}_color", col), to_image(f"T_{kind}_normal", nor, non_color=True))
     _cache[kind] = out
     return out
 
 
-ROUGH = {"plaster": 0.9, "stone": 0.85, "limestone": 0.6, "clay": 0.8, "wood": 0.7, "marble": 0.35, "woodgrain": 0.7, "shingle": 0.85, "pearl": 0.3, "velvet": 0.95, "brass": 0.35, "goldleaf": 0.3, "marblewall": 0.25, "whitewash": 0.9, "banig": 0.8, "arcadegrid": 0.35, "logwall": 0.85}
+ROUGH = {"plaster": 0.9, "stone": 0.85, "limestone": 0.6, "clay": 0.8, "wood": 0.7, "marble": 0.35, "woodgrain": 0.7, "shingle": 0.85, "pearl": 0.3, "velvet": 0.95, "brass": 0.35, "goldleaf": 0.3, "marblewall": 0.25, "whitewash": 0.9, "banig": 0.8, "arcadegrid": 0.35, "logwall": 0.85, "slate": 0.85, "starfield": 0.3, "walnut": 0.4}
 
 
 def apply(obj, kind, name=None, tint=None):
@@ -279,6 +315,55 @@ def apply(obj, kind, name=None, tint=None):
     nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
     nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     bsdf.inputs["Roughness"].default_value = ROUGH[kind]
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    return mat
+
+
+_tinted = {}
+
+
+def tinted(kind, hexstr):
+    """A colour map with the tint baked into the pixels (Import 3D keeps images but not the multiply), shared per (kind, colour).
+    Studio's SurfaceAppearance then shows the real colour without any per-part tinting."""
+    key = (kind, hexstr)
+    if key in _tinted:
+        return _tinted[key]
+    make(kind)
+    col, _ = _raw[kind]
+    r, g, b = (int(hexstr[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    out = col * np.array([r, g, b])[None, None, :]
+    if kind == "starfield":  # stars stay white whatever the sky colour
+        srng = np.random.default_rng(int(hexstr, 16) % 9973)
+        n = out.shape[0]
+        stars = np.zeros((n, n))
+        idx = srng.integers(0, n, (int(n * n * 0.0025), 2))
+        stars[idx[:, 0], idx[:, 1]] = srng.random(len(idx)) ** 3 * 0.9 + 0.1
+        glow = stars + 0.5 * (np.roll(stars, 1, 0) + np.roll(stars, -1, 0) + np.roll(stars, 1, 1) + np.roll(stars, -1, 1))
+        out = out + np.clip(glow, 0, 1)[..., None]
+    img = to_image(f"T_{kind}_{hexstr}", out)
+    _tinted[key] = img
+    return img
+
+
+def apply_tinted(obj, kind, hexstr, name=None, roughness=None, metallic=0.0):
+    """Like apply(), but the colour map is a tinted copy (see tinted()); the normal map is shared per kind."""
+    col = tinted(kind, hexstr)
+    _, nor = make(kind)
+    mat = bpy.data.materials.new(name or f"M_{kind}_{hexstr}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tc = nt.nodes.new("ShaderNodeTexImage")
+    tc.image = col
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = nor
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(tc.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = ROUGH[kind] if roughness is None else roughness
+    bsdf.inputs["Metallic"].default_value = metallic
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     return mat

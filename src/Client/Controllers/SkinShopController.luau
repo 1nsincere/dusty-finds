@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -20,7 +21,9 @@ local StockConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stock"))
 local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
+local SecretFx = require(script.Parent.Parent:WaitForChild("SecretFx")) -- texture ids for the Secret card
 
 local SkinShopController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -50,6 +53,11 @@ local filterRow: Frame? = nil
 local filterButtons: { [string]: GuiObject } = {}
 local LIST_TOP = 90 -- the list's top (px) when no filter row shows; the Owned tab moves it down under the chips
 local FILTER_ROW_H = 32
+-- "My Skins" from the HUD Menu (2026-12-04, Ace): the same window with only your owned skins and Use, from anywhere
+-- (RequestApplySkin has no stall check: using a skin you own is fine anywhere). No stall tabs, no timer, no walk-away close.
+local fromMenu = false
+local MENU_TOP = 46 -- in menu mode the chips sit where the tabs were
+local titleLabel: TextLabel? = nil
 
 local function log(...)
 	if DEBUG then
@@ -170,6 +178,87 @@ local function swatch(parent: Instance, skin: any, kind: string): Frame
 	return base
 end
 
+-- ===== The 3D picture (2026-12-04, Ace: "show the look of the skin like the inventory") =====
+-- Each card gets an Art frame with the flat swatch as a placeholder; the real model (SkinModelController.Preview: the same
+-- template + paint as in the shop) goes into a ViewportFrame only when the card scrolls near view, so a long Owned list
+-- doesn't build 80 models at once on a phone.
+local ART_H = 64
+local pendingArt: { { holder: Frame, skin: any, kind: string } } = {}
+
+local function art(parent: Instance, skin: any, kind: string): Frame
+	local holder = Instance.new("Frame")
+	holder.Name = "Art"
+	holder.BackgroundTransparency = 1
+	holder.Position = UDim2.fromOffset(6, 6)
+	holder.Size = UDim2.new(1, -12, 0, ART_H)
+	holder.Parent = parent
+	local sw = swatch(holder, skin, kind)
+	sw.AnchorPoint = Vector2.new(0.5, 0.5)
+	sw.Position = UDim2.fromScale(0.5, 0.5)
+	table.insert(pendingArt, { holder = holder, skin = skin, kind = kind })
+	return holder
+end
+
+local function buildViewport(job: { holder: Frame, skin: any, kind: string })
+	local models = others.SkinModelController
+	local model = models and models.Preview and models.Preview(job.skin, job.kind)
+	if model == nil then
+		return -- keep the flat swatch
+	end
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Viewport"
+	vp.BackgroundTransparency = 1
+	vp.Size = UDim2.fromScale(1, 1)
+	vp.Ambient = Color3.fromRGB(150, 146, 140)
+	vp.LightColor = Color3.fromRGB(255, 248, 236)
+	vp.LightDirection = Vector3.new(-0.6, -1, -0.5)
+	vp.ZIndex = job.holder.ZIndex
+	model.Parent = vp
+	-- frame it: a 3/4 view from the front (the template's front is its pivot LookVector), slightly from above
+	local pivot = model:GetPivot()
+	local boxCf, size = model:GetBoundingBox()
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	local aspect = math.max(1, job.holder.AbsoluteSize.X) / math.max(1, job.holder.AbsoluteSize.Y)
+	local vHalf = math.tan(math.rad(cam.FieldOfView / 2))
+	local footprint = math.max(size.X, size.Z) * 0.92
+	local dist = math.max((size.Y / 2) / vHalf, (footprint / 2) / (vHalf * aspect)) * 1.12 + math.min(size.X, size.Z) / 2
+	-- cash counters face the other way (their customer side is behind the pivot's LookVector): look from that side
+	local yaw = if job.kind == "Cashier" then 180 - 24 else -24
+	local dir = (pivot.Rotation * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(-14), 0, 0)).LookVector
+	local target = boxCf.Position
+	cam.CFrame = CFrame.lookAt(target - dir * dist, target)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	vp.Parent = job.holder
+	local sw = job.holder:FindFirstChild("Swatch")
+	if sw then
+		sw:Destroy()
+	end
+end
+
+-- builds the pictures of the cards in (or near) the visible part of the list
+local function fillArt()
+	if list == nil or #pendingArt == 0 then
+		return
+	end
+	local top = list.AbsolutePosition.Y - 160
+	local bottom = list.AbsolutePosition.Y + list.AbsoluteSize.Y + 160
+	local keep = {}
+	for _, job in pendingArt do
+		if job.holder.Parent == nil then
+			continue -- the list was redrawn
+		end
+		local y = job.holder.AbsolutePosition.Y
+		if y > top and y < bottom then
+			buildViewport(job)
+		else
+			table.insert(keep, job)
+		end
+	end
+	pendingArt = keep
+end
+
 -- ===== The list =====
 
 local function owned(id: string): boolean
@@ -199,7 +288,7 @@ local function tryButton(parent: Instance, skin: any, kind: string)
 	end)
 end
 
--- ===== Vouchers tab (Robux): buy a voucher, then pick ANY skin of that rarity (Epic / Legendary); you see the skin first, nothing is random =====
+-- ===== Vouchers tab (Robux): buy a voucher, then pick ANY skin of that rarity (Epic / Legendary / Relic / Mythic); you see the skin first, nothing is random =====
 
 local function vouchersHeld(tier: string): number
 	local v = ClientState.Get("vouchers")
@@ -224,9 +313,9 @@ end
 local function redeemCard(skin: any, order: number)
 	local c = panel(list :: ScrollingFrame, "Redeem_" .. skin.id, UDim2.new(), nil)
 	c.LayoutOrder = order
-	swatch(c, skin, skin.kind)
-	text(c, "Name", skin.name, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 52))
-	text(c, "Rarity", `{skin.rarity} · {skin.kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 70), UiTheme.rarityColor(skin.rarity))
+	art(c, skin, skin.kind)
+	text(c, "Name", skin.name, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 74))
+	text(c, "Rarity", `{skin.rarity} · {skin.kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 92), UiTheme.rarityColor(skin.rarity))
 	if owned(skin.id) then
 		text(c, "State", "Owned", UDim2.new(1, -16, 0, 26), UDim2.new(0, 8, 1, -32), UiSkin.COLORS.good, UiSkin.FONT_TITLE)
 		return
@@ -240,13 +329,356 @@ local function redeemCard(skin: any, order: number)
 	end, UiSkin.COLORS.good)
 end
 
+-- Relic / Mythic stock cards (2026-12-04, Ace) also get an "R$" button: it buys that tier's voucher and, the moment the voucher arrives,
+-- redeems it for THIS skin (one tap for the player; the server still checks everything in RequestRedeemVoucher).
+local pendingRedeem: { skinId: string, tier: string }? = nil
+local ROBUX_TIERS = { Relic = true, Mythic = true }
+
+local function voucherFor(tier: string): any?
+	for _, product in Monetization.PRODUCTS do
+		if product.kind == "Voucher" and product.tier == tier then
+			return product
+		end
+	end
+	return nil
+end
+
+-- ===== The Secret card (2026-12-04, Ace: "make it worth the title secret") =====
+-- A Secret card can't look like any other: black lacquer card, a gold border with light running round it, a SECRET sash
+-- across the corner, a light sweep over the card every few seconds, glints, and the set's crest on the swatch (the eclipse
+-- or the pearl). The teaser (not in stock) is the same card, veiled: a dark seal with a keyhole-like "?" and the odds.
+-- Reduce effects keeps the look, no motion.
+local SECRET_PAL = {
+	bakunawa = { bg = Color3.fromRGB(22, 8, 12), tint = Color3.fromRGB(120, 14, 22), glow = Color3.fromRGB(255, 70, 50) },
+	perlas = { bg = Color3.fromRGB(8, 26, 34), tint = Color3.fromRGB(30, 110, 124), glow = Color3.fromRGB(150, 236, 244) },
+}
+local SECRET_GOLD = Color3.fromRGB(246, 206, 110)
+
+local decorateTier: (c: Frame, rarity: string, veiled: boolean) -> ()
+
+-- Recolours the card's own panel gradient (HudSkinController.Panel's SkinGradient; a second UIGradient would fight it).
+local function cardBackground(c: Frame, top: Color3, bottom: Color3, transparency: number)
+	c.BackgroundColor3 = Color3.new(1, 1, 1)
+	c.BackgroundTransparency = transparency
+	local grad = c:FindFirstChild("SkinGradient")
+	if not (grad and grad:IsA("UIGradient")) then
+		grad = Instance.new("UIGradient")
+		grad.Name = "SkinGradient"
+		grad.Parent = c
+	end
+	(grad :: UIGradient).Rotation = 90;
+	(grad :: UIGradient).Color = ColorSequence.new(top, bottom)
+end
+local function loop(inst: Instance, seconds: number, goal: { [string]: any }, reverses: boolean?, delay: number?)
+	if ClientState.Get("settings.reduceEffects") == true then
+		return
+	end
+	local t = TweenService:Create(inst, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, reverses == true, delay or 0), goal)
+	t:Play()
+end
+
+local function decorateSecret(c: Frame, kindName: string?)
+	local pal = SECRET_PAL[kindName or ""] or { bg = Color3.fromRGB(16, 12, 18), tint = Color3.fromRGB(70, 50, 90), glow = SECRET_GOLD }
+	c.ClipsDescendants = true
+	cardBackground(c, pal.bg, pal.tint, 0)
+	-- gold border with a bright highlight running round it (its own frame: the card's UIStroke belongs to the hover effect)
+	local border = Instance.new("Frame")
+	border.Name = "SecretBorder"
+	border.BackgroundTransparency = 1
+	border.Size = UDim2.new(1, -4, 1, -4)
+	border.Position = UDim2.fromOffset(2, 2)
+	border.ZIndex = 8
+	border.Active = false
+	Instance.new("UICorner", border).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.new(1, 1, 1)
+	stroke.Thickness = 2.5
+	stroke.Parent = border
+	local run = Instance.new("UIGradient")
+	run.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, SECRET_GOLD), ColorSequenceKeypoint.new(0.42, SECRET_GOLD), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.58, pal.glow), ColorSequenceKeypoint.new(1, SECRET_GOLD),
+	})
+	run.Parent = stroke
+	loop(run, 2.4, { Rotation = 360 })
+	border.Parent = c
+	-- the SECRET sash across the top-right corner
+	local sash = Instance.new("TextLabel")
+	sash.Name = "SecretSash"
+	sash.AnchorPoint = Vector2.new(0.5, 0.5)
+	sash.Position = UDim2.new(1, -20, 0, 20)
+	sash.Size = UDim2.fromOffset(96, 15)
+	sash.Rotation = 45
+	sash.BackgroundColor3 = SECRET_GOLD
+	sash.BorderSizePixel = 0
+	sash.Text = "SECRET"
+	sash.FontFace = UiSkin.FONT_TITLE
+	sash.TextScaled = true
+	sash.TextColor3 = Color3.fromRGB(40, 22, 6)
+	sash.ZIndex = 9
+	local sg = Instance.new("UIGradient")
+	sg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(196, 140, 50)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 236, 170)), ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 140, 50)) })
+	sg.Parent = sash
+	sash.Parent = c
+	-- a light sweep over the whole card every few seconds
+	local sweep = Instance.new("Frame")
+	sweep.Name = "SecretSweep"
+	sweep.Size = UDim2.fromScale(1, 1)
+	sweep.BackgroundColor3 = Color3.new(1, 1, 1)
+	sweep.BackgroundTransparency = 0
+	sweep.BorderSizePixel = 0
+	sweep.ZIndex = 7
+	sweep.Active = false
+	local band = Instance.new("UIGradient")
+	band.Rotation = 25
+	band.Offset = Vector2.new(-1.5, 0)
+	band.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.5, 0.75),
+		NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1) })
+	band.Parent = sweep
+	sweep.Parent = c
+	loop(band, 3.2, { Offset = Vector2.new(1.5, 0) }, false, 1.2)
+	-- glints twinkling on the card
+	for i, spot in { Vector2.new(0.14, 0.18), Vector2.new(0.86, 0.5), Vector2.new(0.3, 0.62) } do
+		local g = Instance.new("ImageLabel")
+		g.Name = "SecretGlint"
+		g.BackgroundTransparency = 1
+		g.Image = SecretFx.TEX.glint
+		g.ImageColor3 = if i == 2 then pal.glow else Color3.new(1, 1, 1)
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.fromScale(spot.X, spot.Y)
+		g.Size = UDim2.fromOffset(18, 18)
+		g.ImageTransparency = 1
+		g.ZIndex = 9
+		g.Active = false
+		g.Parent = c
+		loop(g, 0.9, { ImageTransparency = 0.05, Size = UDim2.fromOffset(26, 26) }, true, i * 0.7)
+	end
+	-- names in gold
+	for _, name in { "Name", "Rarity" } do
+		local l = c:FindFirstChild(name)
+		if l and l:IsA("TextLabel") then
+			l.TextColor3 = if name == "Name" then Color3.fromRGB(255, 240, 210) else SECRET_GOLD
+			l.ZIndex = 9
+		end
+	end
+	for _, b in c:GetChildren() do -- buttons above the overlays
+		if b:IsA("GuiButton") then
+			b.ZIndex = 10
+			for _, d in b:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.ZIndex = 11
+				end
+			end
+		end
+	end
+end
+
+-- ===== Rarity frames for the other tiers (2026-12-04, Ace: "the similar outline like the secret for mythic, relic,
+-- legendary etc") =====
+-- Each step up adds something, so a card's tier reads at a glance and Secret stays on top:
+--   Common / Uncommon: a thin outline in the rarity colour · Rare: thicker · Epic: a soft glow from the bottom
+--   Legendary: the outline has a light running round it, and a sweep crosses the card
+--   Relic: faster running light + a RELIC sash · Mythic: a running rainbow outline, MYTHIC sash, glints
+-- A teaser (not in stock) gets the outline only, dimmed (Relic / Mythic keep the running light as a tease).
+local TIER_LOOK = {
+	Common = { thick = 1.5 },
+	Uncommon = { thick = 1.5 },
+	Rare = { thick = 2 },
+	Epic = { thick = 2, glow = 0.8 },
+	Legendary = { thick = 2.5, glow = 0.78, run = 3.4, sweep = 4.2 },
+	Relic = { thick = 2.5, glow = 0.74, run = 2.6, sweep = 3.6, sash = "RELIC" },
+	Mythic = { thick = 3, glow = 0.7, run = 2, sweep = 3.2, sash = "MYTHIC", glints = true, rainbow = true },
+}
+-- Each tier's card colour (2026-12-04, Ace: "the background colour like the secret for all of them, so kids are enticed"):
+-- deep, rich gradients, lighter at the top. Secret keeps its own black lacquer (SECRET_PAL).
+local TIER_BG = {
+	Common = { Color3.fromRGB(92, 100, 116), Color3.fromRGB(44, 48, 58) },
+	Uncommon = { Color3.fromRGB(46, 150, 86), Color3.fromRGB(16, 62, 36) },
+	Rare = { Color3.fromRGB(46, 112, 220), Color3.fromRGB(16, 38, 104) },
+	Epic = { Color3.fromRGB(146, 70, 226), Color3.fromRGB(52, 20, 104) },
+	Legendary = { Color3.fromRGB(232, 160, 36), Color3.fromRGB(110, 56, 8) },
+	Relic = { Color3.fromRGB(226, 86, 56), Color3.fromRGB(96, 22, 18) },
+	Mythic = { Color3.fromRGB(232, 72, 186), Color3.fromRGB(58, 26, 132) },
+}
+local MYTHIC_RAINBOW = { Color3.fromRGB(255, 92, 190), Color3.fromRGB(168, 102, 255), Color3.fromRGB(90, 214, 255), Color3.fromRGB(255, 214, 110) }
+
+local function raiseButtons(c: Frame)
+	for _, b in c:GetChildren() do -- buttons above the overlays
+		if b:IsA("GuiButton") then
+			b.ZIndex = 10
+			for _, d in b:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.ZIndex = 11
+				end
+			end
+		end
+	end
+end
+
+decorateTier = function(c: Frame, rarity: string, veiled: boolean)
+	local spec = TIER_LOOK[rarity]
+	if spec == nil then
+		return
+	end
+	local col = UiTheme.rarityColor(rarity)
+	local running = spec.run ~= nil and (not veiled or spec.sash ~= nil)
+	c.ClipsDescendants = true
+	-- the tier's colour behind everything (a teaser: the same colour, darker and see-through)
+	local bg = TIER_BG[rarity]
+	if bg then
+		local dim = if veiled then 0.5 else 0
+		cardBackground(c, bg[1]:Lerp(Color3.new(0, 0, 0), dim), bg[2]:Lerp(Color3.new(0, 0, 0), dim), if veiled then 0.15 else 0)
+		-- text that reads on any colour: a white name, the rarity in a light tint of its colour, both with a dark outline
+		for _, name in { "Name", "Rarity", "State" } do
+			local l = c:FindFirstChild(name)
+			if l and l:IsA("TextLabel") then
+				if name == "Name" then
+					l.TextColor3 = Color3.fromRGB(255, 255, 255)
+				elseif name == "Rarity" then
+					l.TextColor3 = col:Lerp(Color3.new(1, 1, 1), 0.55)
+				elseif name == "State" and not veiled then
+					l.TextColor3 = Color3.fromRGB(170, 255, 196) -- "Owned" / "In use": a bright mint that reads on every tier colour
+				end
+				l.TextStrokeColor3 = Color3.fromRGB(16, 10, 20)
+				l.TextStrokeTransparency = 0.35
+			end
+		end
+		-- a soft spotlight behind the picture so the model pops off the colour
+		if not veiled then
+			local spot = Instance.new("Frame")
+			spot.Name = "ArtSpot"
+			spot.AnchorPoint = Vector2.new(0.5, 0.5)
+			spot.Position = UDim2.new(0.5, 0, 0, 38)
+			spot.Size = UDim2.fromOffset(112, 60)
+			spot.BackgroundColor3 = Color3.new(1, 1, 1)
+			spot.BorderSizePixel = 0
+			spot.ZIndex = 0
+			spot.Active = false
+			Instance.new("UICorner", spot).CornerRadius = UDim.new(0.5, 0)
+			local sg = Instance.new("UIGradient")
+			sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.78), NumberSequenceKeypoint.new(1, 1) })
+			sg.Parent = spot
+			spot.Parent = c
+		end
+	end
+	-- the outline: its own frame (the card's UIStroke belongs to the hover effect)
+	local border = Instance.new("Frame")
+	border.Name = "TierBorder"
+	border.BackgroundTransparency = 1
+	border.Size = UDim2.new(1, -4, 1, -4)
+	border.Position = UDim2.fromOffset(2, 2)
+	border.ZIndex = 8
+	border.Active = false
+	Instance.new("UICorner", border).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = if running then Color3.new(1, 1, 1) else col
+	stroke.Thickness = spec.thick
+	stroke.Transparency = if veiled then 0.4 else 0
+	stroke.Parent = border
+	if running then
+		local run = Instance.new("UIGradient")
+		if spec.rainbow then
+			local r = MYTHIC_RAINBOW
+			run.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, r[1]), ColorSequenceKeypoint.new(0.3, r[2]), ColorSequenceKeypoint.new(0.48, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.6, r[3]), ColorSequenceKeypoint.new(0.8, r[4]), ColorSequenceKeypoint.new(1, r[1]),
+			})
+		else
+			run.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, col), ColorSequenceKeypoint.new(0.42, col), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.58, col), ColorSequenceKeypoint.new(1, col),
+			})
+		end
+		run.Parent = stroke
+		loop(run, spec.run, { Rotation = 360 })
+	end
+	border.Parent = c
+	if veiled then
+		return
+	end
+	-- a soft glow of the rarity colour rising from the bottom of the card (under everything else)
+	if spec.glow then
+		local glow = Instance.new("Frame")
+		glow.Name = "TierGlow"
+		glow.BackgroundColor3 = col
+		glow.BorderSizePixel = 0
+		glow.Size = UDim2.fromScale(1, 1)
+		glow.ZIndex = 0
+		glow.Active = false
+		local g = Instance.new("UIGradient")
+		g.Rotation = -90
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, spec.glow), NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1) })
+		g.Parent = glow
+		glow.Parent = c
+	end
+	if spec.sweep then
+		local sweep = Instance.new("Frame")
+		sweep.Name = "TierSweep"
+		sweep.Size = UDim2.fromScale(1, 1)
+		sweep.BackgroundColor3 = Color3.new(1, 1, 1)
+		sweep.BorderSizePixel = 0
+		sweep.ZIndex = 7
+		sweep.Active = false
+		local band = Instance.new("UIGradient")
+		band.Rotation = 25
+		band.Offset = Vector2.new(-1.5, 0)
+		band.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.46, 1), NumberSequenceKeypoint.new(0.5, 0.82),
+			NumberSequenceKeypoint.new(0.54, 1), NumberSequenceKeypoint.new(1, 1) })
+		band.Parent = sweep
+		sweep.Parent = c
+		loop(band, spec.sweep, { Offset = Vector2.new(1.5, 0) }, false, 1.6)
+	end
+	if spec.sash then
+		local sash = Instance.new("TextLabel")
+		sash.Name = "TierSash"
+		sash.AnchorPoint = Vector2.new(0.5, 0.5)
+		sash.Position = UDim2.new(1, -20, 0, 20)
+		sash.Size = UDim2.fromOffset(96, 14)
+		sash.Rotation = 45
+		sash.BackgroundColor3 = Color3.new(1, 1, 1)
+		sash.BorderSizePixel = 0
+		sash.Text = spec.sash
+		sash.FontFace = UiSkin.FONT_TITLE
+		sash.TextScaled = true
+		sash.TextColor3 = Color3.fromRGB(255, 255, 255)
+		sash.TextStrokeTransparency = 0.6
+		sash.ZIndex = 9
+		local sg = Instance.new("UIGradient")
+		sg.Color = if spec.rainbow
+			then ColorSequence.new({ ColorSequenceKeypoint.new(0, MYTHIC_RAINBOW[1]), ColorSequenceKeypoint.new(0.5, MYTHIC_RAINBOW[2]), ColorSequenceKeypoint.new(1, MYTHIC_RAINBOW[3]) })
+			else ColorSequence.new({ ColorSequenceKeypoint.new(0, col:Lerp(Color3.new(0, 0, 0), 0.25)), ColorSequenceKeypoint.new(0.5, col:Lerp(Color3.new(1, 1, 1), 0.25)), ColorSequenceKeypoint.new(1, col:Lerp(Color3.new(0, 0, 0), 0.25)) })
+		sg.Parent = sash
+		sash.Parent = c
+	end
+	if spec.glints then
+		for i, spot in { Vector2.new(0.12, 0.2), Vector2.new(0.88, 0.46) } do
+			local g = Instance.new("ImageLabel")
+			g.Name = "TierGlint"
+			g.BackgroundTransparency = 1
+			g.Image = SecretFx.TEX.glint
+			g.ImageColor3 = MYTHIC_RAINBOW[i + 1]
+			g.AnchorPoint = Vector2.new(0.5, 0.5)
+			g.Position = UDim2.fromScale(spot.X, spot.Y)
+			g.Size = UDim2.fromOffset(14, 14)
+			g.ImageTransparency = 1
+			g.ZIndex = 9
+			g.Active = false
+			g.Parent = c
+			loop(g, 1.1, { ImageTransparency = 0.1, Size = UDim2.fromOffset(22, 22) }, true, i * 0.8)
+		end
+	end
+	raiseButtons(c)
+end
+
+-- A rarity that didn't roll this restock: you see what COULD come, not the skin itself.
+-- card() sits below decorateSecret / decorateTier: it calls them (a local is only visible after its line)
 local function card(skin: any, kind: string, order: number)
 	local c = panel(list :: ScrollingFrame, "Card_" .. (if skin then skin.id else "Classic" .. kind), UDim2.new(), nil)
 	c.LayoutOrder = order
-	swatch(c, skin, kind)
-	text(c, "Name", if skin then skin.name else `Classic {kind:lower()}`, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 52))
+	art(c, skin, kind)
+	text(c, "Name", if skin then skin.name else `Classic {kind:lower()}`, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 74))
 	local rarity = if skin then skin.rarity else "Classic"
-	text(c, "Rarity", `{rarity} · {kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 70), if skin then UiTheme.rarityColor(skin.rarity) else UiSkin.COLORS.textDim)
+	text(c, "Rarity", `{rarity} · {kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 92), if skin then UiTheme.rarityColor(skin.rarity) else UiSkin.COLORS.textDim)
 	local id = if skin then skin.id else ""
 	if tab ~= "Owned" then
 		if owned(id) then
@@ -256,10 +688,37 @@ local function card(skin: any, kind: string, order: number)
 			if tryable(kind) then
 				tryButton(c, skin, kind)
 			end
-			button(c, "Buy", UiTheme.formatCash(skin.price), if tryable(kind) then UDim2.new(0.62, -10, 0, 30) else UDim2.new(1, -16, 0, 30), if tryable(kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36), function()
+			local voucher = if ROBUX_TIERS[skin.rarity] and skin.pass == nil then voucherFor(skin.rarity) else nil
+			-- with an R$ button the cash button takes the middle third (or the left half when there is no Try)
+			local buySize, buyPos
+			if voucher then
+				buySize = if tryable(kind) then UDim2.new(0.31, -6, 0, 30) else UDim2.new(0.5, -10, 0, 30)
+				buyPos = if tryable(kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36)
+			else
+				buySize = if tryable(kind) then UDim2.new(0.62, -10, 0, 30) else UDim2.new(1, -16, 0, 30)
+				buyPos = if tryable(kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36)
+			end
+			button(c, "Buy", UiTheme.formatCash(skin.price), buySize, buyPos, function()
 				Remotes.RequestBuySkin:FireServer(skin.id)
 				log("asked to buy", skin.id)
 			end, if cash >= skin.price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
+			if voucher then
+				local live = voucher.productId > 0
+				button(c, "Robux", if live then `R$ {voucher.price}` else "R$ soon",
+					if tryable(kind) then UDim2.new(0.31, -8, 0, 30) else UDim2.new(0.5, -10, 0, 30),
+					if tryable(kind) then UDim2.new(0.69, 2, 1, -36) else UDim2.new(0.5, 2, 1, -36), function()
+						if not live then
+							return
+						end
+						if vouchersHeld(skin.rarity) > 0 then
+							Remotes.RequestRedeemVoucher:FireServer(skin.id) -- already holds one: spend it on this skin
+						else
+							pendingRedeem = { skinId = skin.id, tier = skin.rarity }
+							Remotes.RequestPurchaseProduct:FireServer(voucher.id)
+						end
+						log("robux for", skin.id)
+					end, if live then UiSkin.COLORS.accent else UiSkin.COLORS.textDim)
+			end
 		end
 	else
 		if inUse(kind) == id then
@@ -271,17 +730,21 @@ local function card(skin: any, kind: string, order: number)
 			end)
 		end
 	end
+	if skin and skin.rarity == "Secret" then
+		decorateSecret(c, skin.look and skin.look.secret)
+	elseif skin then
+		decorateTier(c, skin.rarity, false)
+	end
 end
 
--- A rarity that didn't roll this restock: you see what COULD come, not the skin itself.
 local function teaserCard(kind: string, rarity: string, order: number)
 	local c = panel(list :: ScrollingFrame, `Teaser_{kind}_{rarity}`, UDim2.new(), nil)
 	c.LayoutOrder = order
 	local box = Instance.new("Frame")
 	box.Name = "Mystery"
 	box.AnchorPoint = Vector2.new(0.5, 0)
-	box.Position = UDim2.new(0.5, 0, 0, 8)
-	box.Size = if kind == "Pedestal" then UDim2.fromOffset(30, 40) else UDim2.fromOffset(70, 30)
+	box.Position = UDim2.new(0.5, 0, 0, if kind == "Pedestal" then 14 else 22)
+	box.Size = if kind == "Pedestal" then UDim2.fromOffset(36, 48) else UDim2.fromOffset(80, 34)
 	box.BackgroundColor3 = Color3.fromRGB(46, 50, 58)
 	box.BorderSizePixel = 0
 	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 3)
@@ -291,15 +754,44 @@ local function teaserCard(kind: string, rarity: string, order: number)
 	stroke.Parent = box
 	box.Parent = c
 	text(box, "Q", "?", UDim2.fromScale(1, 1), nil, UiTheme.rarityColor(rarity), UiSkin.FONT_TITLE)
-	text(c, "Name", "???", UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 52), UiSkin.COLORS.textDim)
-	text(c, "Rarity", `{rarity} · {kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 70), UiTheme.rarityColor(rarity))
+	text(c, "Name", "???", UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 74), UiSkin.COLORS.textDim)
+	text(c, "Rarity", `{rarity} · {kind}`, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 92), UiTheme.rarityColor(rarity))
 	text(c, "State", "Not in stock", UDim2.new(1, -16, 0, 24), UDim2.new(0, 8, 1, -32), UiSkin.COLORS.textDim, UiSkin.FONT_TITLE)
 	c.BackgroundTransparency = 0.45 -- dimmer than a real card
+	if rarity ~= "Secret" then
+		decorateTier(c, rarity, true)
+	end
+	if rarity == "Secret" then
+		-- the veiled Secret: still the black-and-gold card, the odds instead of a name
+		decorateSecret(c, nil)
+		local hours = math.floor((StockConfig.RestockSeconds or 300) / 3600 / (StockConfig.RarityChance.Secret or 0.0015) + 0.5)
+		local name = c:FindFirstChild("Name")
+		if name and name:IsA("TextLabel") then
+			name.Text = "? ? ?"
+		end
+		local state = c:FindFirstChild("State")
+		if state and state:IsA("TextLabel") then
+			state.Text = `Very rare · 1 per {hours}h`
+			state.TextColor3 = Color3.fromRGB(236, 214, 160)
+			state.ZIndex = 9
+		end
+		box.BackgroundColor3 = Color3.fromRGB(14, 10, 14)
+		stroke.Color = SECRET_GOLD
+		stroke.Transparency = 0
+		box.ZIndex = 9
+		for _, d in box:GetDescendants() do
+			if d:IsA("TextLabel") then
+				d.TextColor3 = SECRET_GOLD
+				d.ZIndex = 10
+			end
+		end
+	end
 end
 
 -- The open tab keeps a gold outline (the skin's hover effect resets outlines on MouseLeave, so this runs after it too).
 local function paintTabs()
 	for name, b in tabButtons do
+		b.Visible = not fromMenu
 		local stroke = b:FindFirstChildOfClass("UIStroke")
 		if stroke then
 			stroke.Color = if name == tab then UiSkin.COLORS.accent else UiSkin.COLORS.edge
@@ -323,11 +815,13 @@ end
 -- list moves up / down so it never sits under the chips.
 local function paintFilters()
 	local onOwned = tab == "Owned"
+	local listTop = if fromMenu then MENU_TOP else LIST_TOP
 	if filterRow then
 		filterRow.Visible = onOwned
+		filterRow.Position = UDim2.fromOffset(14, listTop)
 	end
 	if list then
-		local top = if onOwned then LIST_TOP + FILTER_ROW_H else LIST_TOP
+		local top = if onOwned then listTop + FILTER_ROW_H else listTop
 		list.Position = UDim2.fromOffset(12, top)
 		list.Size = UDim2.new(1, -24, 1, -(top + 10))
 	end
@@ -364,6 +858,8 @@ local function render()
 			child:Destroy()
 		end
 	end
+	pendingArt = {}
+	task.delay(0.05, fillArt) -- after the grid has placed the new cards
 	local order = 0
 	local empty = ""
 	if tab == "Voucher" then
@@ -469,7 +965,7 @@ local function build()
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(660, 430)
 	limit.Parent = w
-	text(w, "Title", "SKINS STALL", UDim2.new(0.5, 0, 0, 30), UDim2.fromOffset(14, 8), UiSkin.COLORS.text, UiSkin.FONT_TITLE, Enum.TextXAlignment.Left)
+	titleLabel = text(w, "Title", "SKINS STALL", UDim2.new(0.5, 0, 0, 30), UDim2.fromOffset(14, 8), UiSkin.COLORS.text, UiSkin.FONT_TITLE, Enum.TextXAlignment.Left)
 	timerLabel = text(w, "Timer", "", UDim2.new(0.42, 0, 0, 20), UDim2.new(0.5, -50, 0, 14), UiSkin.COLORS.accent, UiSkin.FONT_TEXT, Enum.TextXAlignment.Right)
 	button(w, "Close", "X", UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 6), SkinShopController.Close)
 	-- 4 tabs side by side (fits a phone: 4 x 128 px)
@@ -518,8 +1014,9 @@ local function build()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new()
 	scroll.Parent = w
+	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(fillArt) -- pictures for cards scrolled into view
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(140, 128)
+	grid.CellSize = UDim2.fromOffset(140, 150) -- taller (2026-12-04): room for the 3D picture of the skin
 	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = scroll
@@ -539,16 +1036,14 @@ function SkinShopController.Open(stallName: string?)
 	if gui == nil then
 		build()
 	end
-	-- one window at a time
-	for _, name in { "InventoryController", "SettingsController", "CollectionController", "VisitController" } do
-		local c = others[name]
-		if c and c.Close then
-			c.Close()
-		end
+	fromMenu = false
+	if titleLabel then
+		titleLabel.Text = "SKINS STALL"
 	end
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
+	if timerLabel then
+		timerLabel.Visible = true
 	end
+	OneWindow.CloseOthers(others, SkinShopController) -- one window at a time
 	tab = TABS[1].key
 	ownedFilter = "All" -- every visit starts with the whole Owned list
 	for _, s in STALLS do
@@ -559,6 +1054,26 @@ function SkinShopController.Open(stallName: string?)
 	render();
 	(gui :: ScreenGui).Enabled = true
 	log("opened at " .. activeStall)
+end
+
+-- From the HUD Menu: your owned skins only (Use / In use), anywhere on the map.
+function SkinShopController.OpenOwned()
+	if gui == nil then
+		build()
+	end
+	OneWindow.CloseOthers(others, SkinShopController)
+	fromMenu = true
+	tab = "Owned"
+	ownedFilter = "All"
+	if titleLabel then
+		titleLabel.Text = "MY SKINS"
+	end
+	if timerLabel then
+		timerLabel.Visible = false
+	end
+	render();
+	(gui :: ScreenGui).Enabled = true
+	log("opened from the menu")
 end
 
 -- ===== Mythic sparkles follow Settings "Reduce effects" on this screen =====
@@ -684,6 +1199,13 @@ function SkinShopController.Start()
 		end
 	end)
 	ClientState.OnChanged("vouchers", function()
+		-- a voucher bought from a stock card's R$ button: redeem it for that skin right away
+		local want = pendingRedeem
+		if want and vouchersHeld(want.tier) > 0 then
+			pendingRedeem = nil
+			Remotes.RequestRedeemVoucher:FireServer(want.skinId)
+			log("redeeming the new voucher for", want.skinId)
+		end
 		if SkinShopController.IsOpen() and tab == "Voucher" then
 			render()
 		end
@@ -704,10 +1226,10 @@ function SkinShopController.Start()
 		if timerLabel then
 			timerLabel.Text = string.format("New stock in %d:%02d", left // 60, left % 60)
 		end
-		if tab ~= "Owned" and Stock.restockIndex(now()) ~= shownIndex then
+		if tab ~= "Owned" and not fromMenu and Stock.restockIndex(now()) ~= shownIndex then
 			render()
 		end
-		local counter = stallCounter()
+		local counter = if fromMenu then nil else stallCounter()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if counter and root and (root.Position - counter.Position).Magnitude > StockConfig.BuyMaxStuds + 6 then
 			SkinShopController.Close()

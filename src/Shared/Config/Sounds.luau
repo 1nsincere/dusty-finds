@@ -70,6 +70,16 @@ Sounds.MUSIC = {
 		{ id = 9046646748, name = "Solo Harpsichord - Cavatina (Style Of Mozart)" },
 		{ id = 9045322252, name = "Moonlight Dance" }, -- piano and strings
 	},
+	-- ShinShin's House (Config/Zones.ShinShin): her own warm neo-soul / R&B playlist while you're on her lot (Ace, 2026-12-04).
+	-- Free Creator Store audio (Distrokid), picked by title for an Olivia Dean-style mood; swap ids freely.
+	shinshin = {
+		{ id = 115679143227996, name = "Romantic R&B Stay a Little Longer" },
+		{ id = 125218714550208, name = "Neo Soul Quiet Resolve" },
+		{ id = 72206308207183, name = "Candlelight Confessions" },
+		{ id = 112506815736724, name = "One Last Slow Dance" },
+		{ id = 118966222596866, name = "Funky R&B Make It Look Easy Soul Groove" },
+		{ id = 104642778035284, name = "Uthando soul love pop 2025" },
+	},
 	crossfade = 4, -- seconds
 	nightFrom = 18.5, -- clock hours: night playlist + night ambience between these
 	nightTo = 5.5,
@@ -120,6 +130,29 @@ Sounds.SFX = {
 	eventWarning = { id = 1839901334, volume = 0.7, stopAfter = 3 },
 	-- the Founder joins the server (FounderArrivalController): a short royal fanfare (APM "Four Short Fanfare Bridges 3")
 	founderFanfare = { id = 1838583668, volume = 0.8 },
+}
+
+-- The end-of-box reveal cutscene (Client/RevealCutscene, 2026-12-04): played by the cutscene itself (it needs to stop / fade the
+-- drone and the heartbeat), through the SFX SoundGroup so the Settings "sfx" switch still mutes them. looped = a bed that the
+-- cutscene fades out. APM library ids + Daily Sounds (free synthesized SFX); all checked to load in this place on 2026-12-04.
+-- stepMythic is a user upload (a choir swell): if it is silent in the live game, swap it for another choir here.
+Sounds.CUTSCENE = {
+	drone = { id = 1837081529, volume = 0.5, looped = true }, -- APM "Impending Vortex": the low tension bed under the climb
+	riser = { id = 94077390731779, volume = 0.6 }, -- Daily Sounds "Cinematic Riser" (3.1 s): the dive into the crate
+	whoosh = { id = 137081214744553, volume = 0.55, pitch = { 0.8, 0.9 } }, -- camera moves
+	whooshOut = { id = 127183292018512, volume = 0.45, pitch = { 0.85, 0.95 } }, -- out of the white flash
+	lightOn = { id = 9113591001, volume = 0.55, pitch = { 0.32, 0.36 } }, -- a deep "thunk" as a pedestal spotlight switches on
+	crack = { id = 9113591001, volume = 0.95, pitch = { 0.42, 0.48 } }, -- the case cracks one step higher
+	stepLegendary = { id = 77566342592571, volume = 0.6, pitch = { 1.15, 1.2 } }, -- gold shimmer
+	stepRelic = { id = 87058958593472, volume = 0.5, stopAfter = 3.5 }, -- Daily Sounds "Church Bell Toll": an ancient bell
+	stepMythic = { id = 140582315238747, volume = 0.6, stopAfter = 4.5 }, -- a mystical choir swell
+	heartbeat = { id = 132163421525060, volume = 0.9 }, -- Daily Sounds "Fast Heartbeat": the black-out before a Secret
+	glitch = { id = 140043289814504, volume = 0.7 }, -- white-noise glitch
+	glitch2 = { id = 139270878688020, volume = 0.55 },
+	impact = { id = 119977062667102, volume = 0.85 }, -- the reveal hit
+	slam = { id = 1843023670, volume = 0.65, stopAfter = 4 }, -- APM "Rumble Slam": under a Mythic / Secret reveal
+	boom = { id = 1843025832, volume = 0.6, stopAfter = 5 }, -- APM "Bikini Boom": a Secret's extra low boom
+	sparkle = { id = 9120217544, volume = 0.6, pitch = { 0.95, 1.0 } }, -- the item turns in the light
 }
 
 -- Work loops while a restoration minigame is making progress (start on progress, fade out ~0.25 s after it stops).

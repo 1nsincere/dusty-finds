@@ -22,6 +22,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local CashierStyles = require(Shared:WaitForChild("Config"):WaitForChild("CashierStyles")) -- the register look per cashier skin (2026-12-03, Ace)
+local SecretFx = require(script.Parent.Parent:WaitForChild("SecretFx")) -- texture ids for the Secret register (2026-12-04)
 
 local CashierController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -504,12 +505,19 @@ end
 -- The register takes the palette of the cashier skin the player has on, and a little flair that grows with rarity (corner
 -- diamonds, a shimmer, a pulse, drifting sparkles). Cosmetic only; Reduce effects keeps the recolour and the diamonds but no motion.
 local flairTweens: { Tween } = {}
+local flairConns: { RBXScriptConnection } = {}
+local secretStyle: { [string]: any }? = nil -- the style while the register wears a Secret skin (the sale burst reads it)
 
 local function clearFlair()
 	for _, tween in flairTweens do
 		tween:Cancel()
 	end
 	flairTweens = {}
+	for _, conn in flairConns do
+		conn:Disconnect()
+	end
+	flairConns = {}
+	secretStyle = nil
 	if window then
 		local old = window:FindFirstChild("Flair")
 		if old then
@@ -536,6 +544,181 @@ local function loopTween(inst: Instance, info: TweenInfo, goal: { [string]: any 
 		end)
 	else
 		tween:Play()
+	end
+end
+
+-- ===== The Secret register (tier "secret", 2026-12-04, Ace: "make it worth the title secret") =====
+local function secretCrest(parent: Instance, kind: string, px: number, z: number): Frame
+	local crest = make("Frame", {
+		Name = "Crest", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(px, px),
+		BackgroundColor3 = if kind == "bakunawa" then Color3.fromRGB(255, 232, 184) else Color3.fromRGB(252, 248, 250), BorderSizePixel = 0,
+		ZIndex = z, ClipsDescendants = true,
+	}, parent)
+	corner(crest, px)
+	if kind == "bakunawa" then
+		local shadow = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.78, 0.44), Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromRGB(14, 6, 10), BorderSizePixel = 0, ZIndex = z + 1,
+		}, crest)
+		corner(shadow, px)
+	else
+		make("UIGradient", { Rotation = 135, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 214, 232)), ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 214, 226)) }) }, crest)
+	end
+	return crest
+end
+
+local function buildSecretFlair(st: { [string]: any }, flair: Folder)
+	secretStyle = st
+	local W, H = WINDOW_SIZE.X, WINDOW_SIZE.Y
+	local gold, glowColor, kind = st.edge, st.glow, st.secret or "bakunawa"
+	local still = reduceEffects()
+	-- the light running round the border
+	local run = make("UIGradient", {
+		Name = "Shimmer",
+		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, gold), ColorSequenceKeypoint.new(0.42, gold), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.58, glowColor), ColorSequenceKeypoint.new(1, gold) }),
+	}, ui.WindowStroke)
+	-- an outer glow breathing round the window
+	local glow = make("Frame", { Name = "SecretGlow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 16, 1, 16), BackgroundTransparency = 1, ZIndex = 0 }, flair)
+	corner(glow, 16)
+	local glowStroke = stroke(glow, glowColor, 7, 0.5)
+	-- the set's pattern drifting behind everything (dragon scales / water light)
+	local clip = make("Frame", { Name = "SecretPatternClip", Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0 }, flair)
+	local pattern = make("ImageLabel", {
+		Name = "SecretPattern", Size = UDim2.new(1, 96, 1, 48), Position = UDim2.fromOffset(-48, -24), BackgroundTransparency = 1, ZIndex = 0,
+		Image = if kind == "bakunawa" then SecretFx.TEX.scale else SecretFx.TEX.caustics, ImageColor3 = if kind == "bakunawa" then gold else glowColor,
+		ImageTransparency = if kind == "bakunawa" then 0.8 else 0.8, ScaleType = Enum.ScaleType.Tile,
+		TileSize = if kind == "bakunawa" then UDim2.fromOffset(96, 48) else UDim2.fromOffset(240, 240),
+	}, clip)
+	-- gold filigree in the four corners: a double L, a diamond and a bead at each arm's end
+	for _, c in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+		local sx, sy = c[1], c[2]
+		local dx, dy = if sx == 0 then 1 else -1, if sy == 0 then 1 else -1
+		local function at(ox: number, oy: number): UDim2
+			return UDim2.new(sx, dx * ox, sy, dy * oy)
+		end
+		local function bar(ox: number, oy: number, w: number, h: number, thick: number)
+			make("Frame", { AnchorPoint = Vector2.new(sx, sy), Position = at(ox, oy), Size = UDim2.fromOffset(w, h), BackgroundColor3 = gold, BorderSizePixel = 0, ZIndex = 6 }, flair)
+			_ = thick
+		end
+		bar(10, 10, 54, 3, 3)
+		bar(10, 10, 3, 54, 3)
+		bar(17, 17, 30, 2, 2)
+		bar(17, 17, 2, 30, 2)
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = at(12, 12), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = gold, BorderSizePixel = 0, ZIndex = 7 }, flair)
+		for _, e in { { 66, 11 }, { 11, 66 } } do
+			local b = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = at(e[1], e[2]), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = st.accent, BorderSizePixel = 0, ZIndex = 7 }, flair)
+			corner(b, 7)
+		end
+	end
+	-- the medallion over the top edge: the set's crest in a gold ring, a turning halo behind it, a SECRET sash under it
+	local medal = make("Frame", { Name = "SecretMedal", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -16), Size = UDim2.fromOffset(66, 66), BackgroundColor3 = st.wood, BorderSizePixel = 0, ZIndex = 31 }, flair)
+	corner(medal, 66)
+	local medalStroke = stroke(medal, Color3.new(1, 1, 1), 3)
+	local medalRun = run:Clone()
+	medalRun.Parent = medalStroke
+	local halo = make("ImageLabel", {
+		Name = "SecretHalo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -16), Size = UDim2.fromOffset(150, 150), BackgroundTransparency = 1,
+		Image = if kind == "bakunawa" then SecretFx.TEX.corona else SecretFx.TEX.sunburst, ImageColor3 = glowColor, ImageTransparency = 0.15, ZIndex = 30,
+	}, flair)
+	secretCrest(medal, kind, 44, 32)
+	local sash = make("TextLabel", {
+		Name = "SecretSash", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(96, 18),
+		BackgroundColor3 = gold, BorderSizePixel = 0, Text = "SECRET", FontFace = Skin.FONT_TITLE, TextScaled = true, TextColor3 = Color3.fromRGB(40, 20, 8), ZIndex = 33,
+	}, flair)
+	corner(sash, 4)
+	make("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 132, 46)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 238, 176)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 132, 46)) }) }, sash)
+	-- a gold serpent (Bakunawa) or a string of pearls (Perlas) travelling round the frame
+	local train = {}
+	local count = if kind == "bakunawa" then 20 else 26
+	for i = 1, count do
+		local k = (i - 1) / (count - 1)
+		local size = if kind == "bakunawa" then (if i == 1 then 15 else math.floor(12 - 7 * k)) else (if i % 6 == 0 then 11 else 8)
+		local dot = make("Frame", {
+			Name = "Train" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BorderSizePixel = 0, ZIndex = 8,
+			BackgroundColor3 = if kind == "bakunawa" then (if i == 1 then Color3.fromRGB(255, 70, 46) else gold:Lerp(Color3.fromRGB(150, 30, 20), k * 0.5))
+				else (if i % 6 == 0 then Color3.fromRGB(255, 214, 232) else Color3.fromRGB(252, 250, 255)),
+		}, flair)
+		corner(dot, size)
+		if i == 1 and kind == "bakunawa" then
+			stroke(dot, gold, 2)
+		end
+		table.insert(train, dot)
+	end
+	local inset = 5
+	local pw, ph = W - inset * 2, H - inset * 2
+	local perim = 2 * (pw + ph)
+	local function placeTrain(t: number)
+		for i, dot in train do
+			local d = ((t * 90 - (i - 1) * (if kind == "bakunawa" then 11 else 13)) % perim + perim) % perim
+			local x, y
+			if d < pw then
+				x, y = d, 0
+			elseif d < pw + ph then
+				x, y = pw, d - pw
+			elseif d < 2 * pw + ph then
+				x, y = pw - (d - pw - ph), ph
+			else
+				x, y = 0, ph - (d - 2 * pw - ph)
+			end
+			dot.Position = UDim2.fromOffset(inset + x, inset + y)
+		end
+	end
+	placeTrain(0)
+	if still then
+		return
+	end
+	loopTween(glowStroke, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.85 })
+	local t0 = os.clock()
+	table.insert(flairConns, RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock() - t0
+		run.Rotation = (t * 150) % 360
+		medalRun.Rotation = (t * 150) % 360
+		halo.Rotation = (t * (if kind == "bakunawa" then 12 else 20)) % 360
+		pattern.Position = UDim2.fromOffset(((t * 6) % 96) - 96, ((t * 3) % 48) - 48)
+		placeTrain(t)
+	end))
+	-- embers / bubbles rising behind the money
+	local rng = Random.new()
+	for i = 1, 12 do
+		local x = 0.04 + rng:NextNumber() * 0.92
+		local life = 3 + rng:NextNumber() * 2.5
+		local sz = if kind == "bakunawa" then rng:NextInteger(6, 11) else rng:NextInteger(8, 16)
+		local p = make("ImageLabel", {
+			Name = "SecretMote" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 1.02), BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(sz, if kind == "bakunawa" then math.floor(sz * 1.6) else sz), ZIndex = 0,
+			Image = if kind == "bakunawa" then SecretFx.TEX.ember else SecretFx.TEX.bubble,
+			ImageColor3 = if kind == "bakunawa" then glowColor:Lerp(gold, rng:NextNumber()) else Color3.fromRGB(235, 252, 255), ImageTransparency = 0.1,
+		}, flair)
+		local info = TweenInfo.new(life, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
+		local delay = rng:NextNumber() * 3
+		loopTween(p, info, { Position = UDim2.fromScale(x + rng:NextNumber(-0.04, 0.04), 0.05) }, delay)
+		loopTween(p, info, { ImageTransparency = 1 }, delay)
+	end
+end
+
+-- A sale on a Secret register: glints burst out of the result banner.
+local function secretBurst()
+	local st = secretStyle
+	if not (st and window and not reduceEffects()) then
+		return
+	end
+	local rng = Random.new()
+	local cx, cy = WINDOW_SIZE.X / 2, 278
+	for i = 1, 16 do
+		local a = (i / 16) * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local g = make("ImageLabel", {
+			Name = "SecretBurst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(10, 10),
+			BackgroundTransparency = 1, Image = SecretFx.TEX.glint, ImageColor3 = if i % 3 == 0 then st.glow else Color3.new(1, 1, 1), ZIndex = 25,
+		}, window)
+		local dist = rng:NextNumber(150, 300)
+		TweenService:Create(g, TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(cx + math.cos(a) * dist, cy + math.sin(a) * dist * 0.6), Size = UDim2.fromOffset(34, 34), ImageTransparency = 1,
+		}):Play()
+		task.delay(0.75, function()
+			g:Destroy()
+		end)
 	end
 end
 
@@ -566,6 +749,10 @@ local function applyStyle()
 		return
 	end
 	local flair = make("Folder", { Name = "Flair" }, window)
+	if tier == "secret" then
+		buildSecretFlair(st, flair)
+		return
+	end
 	if tier == "trim" then
 		make("Frame", { Name = "TitleLine", Position = UDim2.fromOffset(22, 52), Size = UDim2.new(1, -44, 0, 2), BackgroundColor3 = st.accent, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 5 }, flair)
 		return
@@ -695,6 +882,9 @@ local function showResult(textValue: string, color: Color3)
 	ui.Result.UIStroke.Color = color
 	ui.Result.Visible = true
 	resultShown = true
+	if secretStyle and color == C.good then
+		secretBurst()
+	end
 end
 
 local function onUpdate(data: { [string]: any })

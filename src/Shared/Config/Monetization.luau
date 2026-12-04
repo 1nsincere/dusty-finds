@@ -106,12 +106,18 @@ end
 
 -- ===== Skin vouchers (Robux, docs/12): "buy it now" for skins instead of waiting for the stock roll. A voucher is a developer product that
 -- gives ONE voucher of its tier (saved in data.vouchers); at the skins stall you redeem it for ANY skin of that rarity (no randomness, you see
--- the skin first). Epic 49 R$, Legendary 99 R$. Theme / pass skins are not redeemable. Cosmetic only. productId 0 = "Coming soon". =====
-Monetization.VOUCHER_TIERS = { "Epic", "Legendary" }
+-- the skin first). Epic 49 R$, Legendary 99 R$, Relic 199 R$, Mythic 299 R$ (Relic + Mythic added 2026-12-04, Ace: a Robux way to get the
+-- top skins for players who don't have the cash; the stock card's "R$" button buys the voucher and redeems it for that skin in one go).
+-- Theme / pass skins are not redeemable. Cosmetic only. productId 0 = "Coming soon". =====
+Monetization.VOUCHER_TIERS = { "Epic", "Legendary", "Relic", "Mythic" }
 table.insert(Monetization.PRODUCTS, { id = "VoucherEpic", kind = "Voucher", tier = "Epic", name = "Epic Skin Voucher", price = 49, productId = 0,
 	blurb = "Choose any Epic skin for your shop, right now, without waiting for the stock." })
 table.insert(Monetization.PRODUCTS, { id = "VoucherLegendary", kind = "Voucher", tier = "Legendary", name = "Legendary Skin Voucher", price = 99, productId = 0,
 	blurb = "Choose any Legendary skin for your shop, right now, without waiting for the stock." })
+table.insert(Monetization.PRODUCTS, { id = "VoucherRelic", kind = "Voucher", tier = "Relic", name = "Relic Skin Voucher", price = 199, productId = 0,
+	blurb = "Choose any Relic skin for your shop, right now, without waiting for the stock." })
+table.insert(Monetization.PRODUCTS, { id = "VoucherMythic", kind = "Voucher", tier = "Mythic", name = "Mythic Skin Voucher", price = 299, productId = 0,
+	blurb = "Choose any Mythic skin for your shop, right now, without waiting for the stock." })
 
 -- ===== VIP choices (cosmetic only) =====
 -- The server checks every choice against these lists (and filters a custom title with Roblox's text filter).

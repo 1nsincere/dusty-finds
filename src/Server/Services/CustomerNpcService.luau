@@ -19,6 +19,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local TweenService = game:GetService("TweenService")
 
 local Log = require(script.Parent.Parent.Lib.Log)
+local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups) -- customers walk through players
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Customers = require(ReplicatedStorage.Shared.Config.Customers)
 local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
@@ -1170,7 +1171,7 @@ local function onSpawn(player: Player, customer)
 		model:PivotTo(CFrame.new(door + LIFT))
 	end
 	-- Customers walk through each other (2026-12-02): a crowd at the door used to jam, MoveTo timed out and "route blocked" threw
-	-- customers out. They still collide with the world and with players.
+	-- customers out. They still collide with the world; since 2026-12-04 they walk through players too (Init).
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CollisionGroup = CUSTOMER_GROUP
@@ -1336,6 +1337,7 @@ function CustomerNpcService.Init(services)
 		PhysicsService:RegisterCollisionGroup(CUSTOMER_GROUP)
 	end
 	PhysicsService:CollisionGroupSetCollidable(CUSTOMER_GROUP, CUSTOMER_GROUP, false)
+	AccessGroups.passThroughPlayers(CUSTOMER_GROUP) -- and through players (2026-12-04): no more bumping into shoppers
 	CustomerService = services.CustomerService
 	PlotService = services.PlotService
 	CashierService = services.CashierService

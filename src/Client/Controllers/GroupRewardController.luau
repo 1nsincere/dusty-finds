@@ -23,6 +23,7 @@ local Skins = require(Config:WaitForChild("Skins"))
 local Crates = require(Config:WaitForChild("Crates"))
 local Skin = require(Config:WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 
@@ -313,13 +314,7 @@ function GroupRewardController.Open()
 	if gui == nil then
 		build()
 	end
-	-- one window at a time (like Settings / Visit / the Paint Bar)
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
-	end
-	if others.DailyRewardController and others.DailyRewardController.Close then
-		others.DailyRewardController.Close()
-	end
+	OneWindow.CloseOthers(others, GroupRewardController) -- one window at a time
 	render();
 	(gui :: ScreenGui).Enabled = true
 end

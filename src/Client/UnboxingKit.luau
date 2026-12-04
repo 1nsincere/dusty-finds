@@ -156,10 +156,198 @@ local function itemViewport(parent: Instance, itemId: string): (ViewportFrame?, 
 end
 
 Unboxing.ItemViewport = itemViewport
+
+-- ===== The real crate in 3D (2026-12-04, Ace: "use the actual crate models ... that exact crate will be the one opened") =====
+-- ReplicatedStorage.Assets.UnboxCrates.<boxModel>: the same crate as at the door, cut by tools/blender/crates.py (DF_SPLIT=1)
+-- into body parts, Lid_* (a board / dome hinged at the back), FlapL_* / FlapR_* (cardboard flaps hinged at the sides) and
+-- Prop_* (things resting on top, which pop off on the first tap). Attributes on the model: Style (flaps | lid | chest | open)
+-- and Cut (height of the lid line, studs above the base). Drawn in a ViewportFrame inside the crate frame, so every 2D effect
+-- (squash, jolt, light slivers, rays) still works on top. nil when the model is missing: the 2D crate is used instead.
+type Crate3D = {
+	vp: ViewportFrame,
+	style: string,
+	setOpen: (amount: number) -> (), -- 0 shut .. 1 wide open (flaps fold right back)
+	crack: (amount: number) -> (), -- a small lift of the lid on a tap (0..1), springs back by itself
+	popProps: () -> (),
+	setGlow: (color: Color3, strength: number) -> (), -- the light inside the crate, seen through the gap
+	step: (dt: number) -> (),
+	mouth: Vector2, -- where the lid line's front edge is, as a fraction of the crate frame
+}
+
+-- Mirrors LIDS in tools/blender/crates.py (style, cut height in studs). Used when the model has no Style / Cut attributes.
+local CRATE_LIDS = {
+	CrateFree = { "flaps", 1.39 }, CrateStarter = { "open", 1.36 }, CrateYardSale = { "flaps", 1.83 },
+	CrateFlea = { "lid", 2.06 }, CrateAntique = { "lid", 2.14 }, CrateEstate = { "chest", 1.585 },
+	CrateRoyalAuction = { "lid", 1.45 }, CrateClockwork = { "lid", 1.60 }, CratePorcelain = { "chest", 1.475 },
+	CrateGrandMuseum = { "lid", 1.58 }, CrateSovereign = { "chest", 1.585 },
+}
+
+local function crateViewport(parent: Instance, crateName: string?, aspect: number): Crate3D?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("UnboxCrates")
+	local template = folder and crateName and folder:FindFirstChild(crateName)
+	if not (template and template:IsA("Model")) then
+		return nil
+	end
+	-- the viewport is VP_PAD times the crate frame (centred) so props hopping off and the open lid are not clipped at its edge;
+	-- the camera backs off by the same factor, so the crate keeps its size on screen
+	local VP_PAD = 1.8
+	local vp = new("ViewportFrame", {
+		Name = "Crate3D", Size = UDim2.fromScale(VP_PAD, VP_PAD), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1, ZIndex = 11,
+		LightColor = Color3.fromRGB(255, 244, 228), LightDirection = Vector3.new(-0.5, -1, -0.7), Ambient = Color3.fromRGB(150, 138, 128),
+	}, parent)
+	local model = template:Clone()
+	model.Parent = vp
+	local spec = CRATE_LIDS[crateName :: string] or { "lid", nil }
+	local style = tostring(model:GetAttribute("Style") or spec[1])
+	-- stand it on the origin, front (+Z) toward the camera
+	local bcf, bsize = model:GetBoundingBox()
+	local base = Vector3.new(bcf.Position.X, bcf.Position.Y - bsize.Y / 2, bcf.Position.Z)
+	model:PivotTo(model:GetPivot() - base)
+	local cut = tonumber(model:GetAttribute("Cut")) or spec[2] or bsize.Y * 0.8
+	local lids, flapsL, flapsR, props = {}, {}, {}, {}
+	local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			local n = p.Name
+			local entry = { part = p, home = p.CFrame }
+			local isProp = n:find("Prop_", 1, true) ~= nil -- names may keep the crate prefix (CrateFree_FlapL_Tape)
+			if n:find("Lid_", 1, true) then
+				table.insert(lids, entry)
+			elseif n:find("FlapL_", 1, true) then
+				table.insert(flapsL, entry)
+			elseif n:find("FlapR_", 1, true) then
+				table.insert(flapsR, entry)
+			elseif isProp then
+				entry.vel = Vector3.zero
+				entry.spin = Vector3.zero
+				table.insert(props, entry)
+			end
+			if not isProp and p.Transparency < 1 then
+				local c0, s0 = p.CFrame.Position, p.Size / 2
+				lo = Vector3.new(math.min(lo.X, c0.X - s0.X), math.min(lo.Y, c0.Y - s0.Y), math.min(lo.Z, c0.Z - s0.Z))
+				hi = Vector3.new(math.max(hi.X, c0.X + s0.X), math.max(hi.Y, c0.Y + s0.Y), math.max(hi.Z, c0.Z + s0.Z))
+			end
+		end
+	end
+	-- the light inside: a glowing slab just under the lid line (only seen through the gap / once open)
+	local glow = new("Part", {
+		Name = "InnerGlow", Anchored = true, Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 226, 150), Transparency = 1,
+		Size = Vector3.new((hi.X - lo.X) * 0.86, 0.05, (hi.Z - lo.Z) * 0.86), CFrame = CFrame.new((lo.X + hi.X) / 2, cut - 0.04, (lo.Z + hi.Z) / 2),
+	}, model)
+	local glowHalo = new("Part", { -- a second, fainter sheet just under the rim: inside the walls so its edges never show
+		Name = "InnerHalo", Anchored = true, Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 226, 150), Transparency = 1,
+		Size = Vector3.new((hi.X - lo.X) * 0.92, 0.02, (hi.Z - lo.Z) * 0.92), CFrame = CFrame.new((lo.X + hi.X) / 2, cut - 0.015, (lo.Z + hi.Z) / 2),
+	}, model)
+	-- camera: three-quarter view from the front, a little above, fitted to the crate's size
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	local centre = Vector3.new((lo.X + hi.X) / 2, (lo.Y + hi.Y) / 2 + 0.15, (lo.Z + hi.Z) / 2)
+	local radius = (hi - lo).Magnitude / 2
+	local dist = radius / math.tan(math.rad(cam.FieldOfView / 2)) * 1.12 * VP_PAD
+	local dir = (CFrame.Angles(0, math.rad(-24), 0) * CFrame.Angles(math.rad(-20), 0, 0)).LookVector * -1 -- from the front-right, above
+	cam.CFrame = CFrame.lookAt(centre + dir * dist, centre)
+	-- the front edge of the lid line on screen (light slivers and rays come from here)
+	local function toFrame(world: Vector3): Vector2
+		local p = cam.CFrame:PointToObjectSpace(world)
+		local th = math.tan(math.rad(cam.FieldOfView / 2))
+		local ny = p.Y / (-p.Z * th)
+		local nx = p.X / (-p.Z * th * aspect)
+		return Vector2.new(0.5 + nx / 2 * VP_PAD, 0.5 - ny / 2 * VP_PAD) -- in the crate frame's 0-1 space, not the padded viewport's
+	end
+	local mouth = toFrame(Vector3.new((lo.X + hi.X) / 2, cut, hi.Z))
+	-- hinges: lid / dome on the back edge (-Z), flaps on the left / right edges
+	local hingeBack = Vector3.new(0, cut, lo.Z)
+	local open, crackAmt = 0, 0
+	local function pose()
+		local a = math.clamp(open + crackAmt, 0, 1.2)
+		if #lids > 0 then
+			local swing = CFrame.new(hingeBack) * CFrame.Angles(-math.rad(112) * a, 0, 0) * CFrame.new(-hingeBack)
+			for _, e in lids do
+				e.part.CFrame = swing * e.home
+			end
+		end
+		local hl, hr = Vector3.new(lo.X, cut, 0), Vector3.new(hi.X, cut, 0)
+		local fold = math.rad(200) * a
+		for _, e in flapsL do
+			e.part.CFrame = CFrame.new(hl) * CFrame.Angles(0, 0, fold) * CFrame.new(-hl) * e.home
+		end
+		for _, e in flapsR do
+			e.part.CFrame = CFrame.new(hr) * CFrame.Angles(0, 0, -fold) * CFrame.new(-hr) * e.home
+		end
+	end
+	local popped = false
+	local glowStrength = 0
+	local c3d: Crate3D = {
+		vp = vp,
+		style = style,
+		mouth = mouth,
+		setOpen = function(amount)
+			open = amount
+			pose()
+		end,
+		crack = function(amount)
+			crackAmt = math.max(crackAmt, amount)
+			pose()
+		end,
+		popProps = function()
+			if popped then
+				return
+			end
+			popped = true
+			for i, e in props do -- each one hops off in its own direction, spinning
+				local side = if i % 2 == 0 then 1 else -1
+				e.vel = Vector3.new(side * (2 + math.random() * 2), 5 + math.random() * 2, 1 + math.random() * 2)
+				e.spin = Vector3.new(math.random() * 6 - 3, math.random() * 8 - 4, side * (3 + math.random() * 4))
+			end
+		end,
+		setGlow = function(color, strength)
+			glowStrength = strength
+			glow.Color = color
+			glowHalo.Color = color
+			glow.Transparency = 1 - math.clamp(strength, 0, 1)
+			glowHalo.Transparency = 1 - math.clamp(strength * 0.45, 0, 0.6)
+		end,
+		step = function(dt)
+			if crackAmt > 0 then -- the lid springs back down after a hit
+				crackAmt = math.max(0, crackAmt - dt * 0.9)
+				pose()
+			end
+			if popped then
+				for _, e in props do
+					e.vel += Vector3.new(0, -26, 0) * dt
+					local p = e.part
+					p.CFrame = (p.CFrame + e.vel * dt) * CFrame.Angles(e.spin.X * dt, e.spin.Y * dt, e.spin.Z * dt)
+					p.Transparency = math.min(1, p.Transparency + dt * 1.4)
+				end
+			end
+			if glowStrength > 0 then -- the light inside flickers a little
+				local n = math.noise(os.clock() * 6.3, 1.7) * 0.25
+				glow.Transparency = math.clamp(1 - glowStrength * (0.85 + n), 0, 1)
+			end
+		end,
+	}
+	pose()
+	return c3d
+end
+
+-- No spoilers (Ace + Sean): the colour of the light climbs a rarity ladder tap by tap but never past gold (Legendary). A Relic,
+-- Mythic or Secret only shows itself as a glitch in the light on the last tap; its own colour waits for the burst.
+local LADDER = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local function tapTint(rarityIndex: number, n: number, taps: number): Color3
+	local top = math.clamp(rarityIndex, 1, #LADDER)
+	local step = math.clamp(math.ceil(top * n / taps), 1, top)
+	local c = UiTheme.rarityColor(LADDER[step])
+	return if step == 1 then Color3.fromRGB(255, 226, 150) else c:Lerp(WHITE, 0.25) -- Common: the plain warm light
+end
 Unboxing.FX = FX
 
 -- Plays the show. Yields until it is over. Returns "skip" if the player pressed Skip all.
-function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, golden: boolean? }, opts: { quick: boolean?, reduce: boolean?, sfx: ((string) -> ())?, autoTap: number? }?): string
+function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, golden: boolean? }, opts: { quick: boolean?, reduce: boolean?, sfx: ((string) -> ())?, autoTap: number?, crate: string? }?): string
 	opts = opts or {}
 	local quick = opts.quick == true
 	local reduce = opts.reduce == true
@@ -222,6 +410,16 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.12, 1.12 * ASPECT / LID_ASPECT),
 		BackgroundTransparency = 1, Image = CRATE.lid, ZIndex = 14, Visible = false,
 	}, crate)
+	-- the real crate, if its unboxing model exists: replaces the flat picture (the 2D light effects stay on top of it)
+	local c3d = crateViewport(crate, opts.crate, ASPECT)
+	local MOUTH = MOUTH
+	if c3d then
+		crateImg.Visible = false
+		lit.Image = ""
+		MOUTH = Vector2.new(CRATE_POS.X - CRATE_W / 2 + CRATE_W * c3d.mouth.X, CRATE_POS.Y - CRATE_H / 2 + CRATE_H * c3d.mouth.Y)
+	end
+	local rarityIndex = def and def.index or 1
+	local tint = Color3.fromRGB(255, 226, 150) -- the light's colour right now (climbs with the taps, see tapTint)
 	-- light leaking out along the lid seam: a soft wide bloom, a hot thin line, and beams that grow with every tap
 	local seamBloom = new("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, BODY_TOP), Size = UDim2.fromScale(1.15, 0.32), BackgroundTransparency = 1,
@@ -240,6 +438,14 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local revealLayer = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 30 }, stage)
 	-- the lens streak along the seam (flares on every tap)
 	local streak = sprite(fxLayer, FX.flare, MOUTH.X, MOUTH.Y, 0.3, WHITE, 1, 22)
+	if c3d then -- the seam light sits on the real lid line
+		local my = c3d.mouth.Y
+		rays.Position = UDim2.fromScale(MOUTH.X, MOUTH.Y)
+		seamBloom.Position = UDim2.fromScale(0.5, my)
+		seamLine.Position = UDim2.fromScale(0.5, my + 0.003)
+		insideLight.Position = UDim2.fromScale(0.5, my)
+		sheenClip.Visible = false
+	end
 
 	local hint = new("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.93), Size = UDim2.fromScale(0.5, 0.05), BackgroundTransparency = 1,
@@ -335,6 +541,12 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 		-- the light at the seam: flickers with noise (never the same twice), settles toward its target after every tap
 		local tNow = os.clock() - t0
 		leak += (leakTarget - leak) * math.min(1, dt * 5)
+		if c3d then
+			c3d.step(dt)
+			if seamActive then
+				c3d.setGlow(tint, math.clamp(leak * 0.7, 0, 0.9))
+			end
+		end
 		if seamActive then
 			local n = math.clamp(0.5 + math.noise(tNow * 7.3, 0.5) * 0.9 + math.noise(tNow * 19.7, 4.2) * 0.4, 0, 1)
 			local lv = math.min(leak, 1.3)
@@ -463,7 +675,31 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local function onTap(n: number)
 		local t = n / taps
 		sfx("unboxTap" .. math.min(n, 4))
-		pips[n].BackgroundColor3 = if n == taps then hot else CREAM
+		-- the light climbs the rarity ladder but never past gold (no spoilers); Relic+ glitch on the last tap
+		tint = tapTint(rarityIndex, n, taps)
+		seamBloom.ImageColor3 = tint
+		seamLine.BackgroundColor3 = tint:Lerp(WHITE, 0.5)
+		pips[n].BackgroundColor3 = tint
+		if c3d then
+			c3d.crack(0.05 + 0.07 * t)
+			if n == 1 then
+				c3d.popProps()
+			end
+		end
+		if n == taps and rarityIndex >= 6 and not reduce then
+			task.spawn(function()
+				local glitch = { WHITE, Color3.fromRGB(255, 60, 90), Color3.fromRGB(80, 230, 255), Color3.new(0.1, 0.1, 0.1) }
+				for _ = 1, 7 do
+					tint = glitch[math.random(1, #glitch)]
+					seamBloom.ImageColor3 = tint
+					seamLine.BackgroundColor3 = tint
+					shake = math.max(shake, 0.012)
+					task.wait(0.05 + math.random() * 0.05)
+				end
+				tint = tapTint(rarityIndex, n, taps)
+				seamBloom.ImageColor3 = tint
+			end)
+		end
 		-- more light leaks out of the seam: the target rises, and every hit makes it flare up and then settle back (it flickers
 		-- by itself every frame, see the Heartbeat above); a burst of slivers squirts out on the hit
 		local lv = if taps == 1 then 0.85 else t
@@ -555,9 +791,26 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local revealAt = os.clock()
 	crateImg.Visible = false
 	lit.Visible = false
-	openImg.Visible = true
-	inside.Visible = true
-	lid.Visible = true
+	seamBloom.ImageColor3 = Color3.fromRGB(255, 205, 110)
+	if c3d then -- the real lid swings open (flaps fold back) and the light inside takes the find's own colour
+		c3d.popProps()
+		c3d.setGlow(color, 1)
+		tint = color
+		task.spawn(function()
+			local dur = if reduce then 0.2 else 0.42
+			local t1 = os.clock()
+			while os.clock() - t1 < dur do
+				local k = (os.clock() - t1) / dur
+				c3d.setOpen(TweenService:GetValue(k, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+				task.wait()
+			end
+			c3d.setOpen(1)
+		end)
+	else
+		openImg.Visible = true
+		inside.Visible = true
+		lid.Visible = true
+	end
 	-- the seam light turns into the pool of light pouring out of the open crate
 	tween(insideLight, 0.12, { ImageTransparency = 0.05, Size = UDim2.fromScale(1.4, 0.7) })
 	tween(seamBloom, 0.2, { ImageTransparency = 0.25, Size = UDim2.fromScale(1.5, 0.55) })

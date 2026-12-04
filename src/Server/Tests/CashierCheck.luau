@@ -63,7 +63,7 @@ function CashierCheck.run()
 	-- ===== Themed register look (Config.CashierStyles, 2026-12-03): cosmetic only, but every cashier skin must resolve to a full style =====
 	local CashierStyles = require(ReplicatedStorage.Shared.Config.CashierStyles)
 	local SkinsConfig = require(ReplicatedStorage.Shared.Config.Skins)
-	local TIERS = { plain = true, trim = true, theme = true, shine = true, rune = true, mythic = true }
+	local TIERS = { plain = true, trim = true, theme = true, shine = true, rune = true, mythic = true, secret = true } -- secret: 2026-12-04
 	local def = CashierStyles.resolve(nil)
 	check("style: no skin gives the default register (plain)", def.tier == "plain" and typeof(def.wood) == "Color3")
 	check("style: a non-cashier skin gives the default register", CashierStyles.resolve(SkinsConfig.BY_ID.ShelfWinter).tier == "plain")

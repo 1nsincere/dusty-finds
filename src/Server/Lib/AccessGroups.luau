@@ -11,6 +11,12 @@ local AccessGroups = {}
 AccessGroups.PLOT_COUNT = 6
 AccessGroups.VIP_GATE = "VipGate"
 AccessGroups.VIP_MEMBER = "VipMember"
+-- Roblox allows only 32 collision groups and this game uses 31 (Default, the gate + VIP, 6 shutters, 6 guests, 12 owner groups,
+-- Customers, the GF door + member, Players): add a new group only after checking the count.
+-- Every character is in a group of its own kind (2026-12-04): a plain player is in "Players", not "Default", so NPCs can be told to
+-- walk through players without also falling through the world (the world is "Default").
+AccessGroups.PLAYERS = "Players"
+AccessGroups.GF_MEMBER = "GFMember" -- GFHouseService's members (passes the GF house door)
 
 function AccessGroups.shutterGroup(plotIndex: number): string
 	return "ShopShutter" .. plotIndex
@@ -26,7 +32,7 @@ end
 -- The group for a character: isVip passes the VIP gate; plotIndex (1-6, or nil) passes that shop's shutter.
 function AccessGroups.characterGroup(isVip: boolean, plotIndex: number?): string
 	if plotIndex == nil then
-		return if isVip then AccessGroups.VIP_MEMBER else "Default"
+		return if isVip then AccessGroups.VIP_MEMBER else AccessGroups.PLAYERS
 	end
 	return (if isVip then "VipOwner" else "ShopOwner") .. plotIndex
 end
@@ -37,8 +43,30 @@ local function ensure(name: string)
 	end
 end
 
+-- Every group a player's character can be in.
+function AccessGroups.characterGroups(): { string }
+	local list = { AccessGroups.PLAYERS, AccessGroups.VIP_MEMBER, AccessGroups.GF_MEMBER }
+	for k = 1, AccessGroups.PLOT_COUNT do
+		table.insert(list, AccessGroups.characterGroup(false, k))
+		table.insert(list, AccessGroups.characterGroup(true, k))
+		table.insert(list, AccessGroups.guestGroup(k))
+	end
+	return list
+end
+
+-- NPCs in `group` walk through every player (2026-12-04: customers and robbers kept bumping players). They still collide
+-- with the world. Safe to call many times.
+function AccessGroups.passThroughPlayers(group: string)
+	ensure(group)
+	for _, character in AccessGroups.characterGroups() do
+		ensure(character)
+		PhysicsService:CollisionGroupSetCollidable(group, character, false)
+	end
+end
+
 -- Safe to call many times.
 function AccessGroups.register()
+	ensure(AccessGroups.PLAYERS)
 	ensure(AccessGroups.VIP_GATE)
 	ensure(AccessGroups.VIP_MEMBER)
 	PhysicsService:CollisionGroupSetCollidable(AccessGroups.VIP_GATE, AccessGroups.VIP_MEMBER, false)

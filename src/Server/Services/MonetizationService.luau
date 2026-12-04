@@ -24,6 +24,7 @@ local Skins = require(ReplicatedStorage.Shared.Config.Skins)
 
 -- the three devs (Ace, Sean, Dwayne) wear the One of One title: it is the admin list (Shared.Config.Admins)
 local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
+local TitleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Titles"))
 
 local MonetizationService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -78,7 +79,10 @@ function MonetizationService.PublishCosmetics(player: any)
 		end
 	end
 	set("DF_VIP", if vip then true else nil)
-	set("DF_OneOfOne", if DevAdmins[player.UserId] ~= nil then true else nil)
+	-- THE ARCHITECT: Ace only; the other devs get Lead Developer (2026-12-04)
+	local architect = player.UserId == TitleConfig.ArchitectUserId
+	set("DF_OneOfOne", if architect then true else nil)
+	set("DF_Developer", if not architect and DevAdmins[player.UserId] ~= nil then true else nil)
 	set("DF_Pet", pet)
 	set("DF_PetColor", if pet and vipData.petColor ~= "" then vipData.petColor else nil)
 	set("DF_Title", if vip and vipData.title ~= "" then vipData.title else nil)
@@ -179,7 +183,7 @@ end
 
 local SEEN_KEEP = 20 -- how many recent receipt ids are remembered
 
-local function voucherState(player: any): { Epic: number, Legendary: number, seen: { string } }?
+local function voucherState(player: any): { [string]: any }?
 	local v = DataService.GetValue(player, "vouchers")
 	if type(v) ~= "table" then
 		return nil
@@ -192,14 +196,18 @@ local function voucherState(player: any): { Epic: number, Legendary: number, see
 			end
 		end
 	end
-	return { Epic = math.max(0, math.floor(tonumber(v.Epic) or 0)), Legendary = math.max(0, math.floor(tonumber(v.Legendary) or 0)), seen = seen }
+	local state: { [string]: any } = { seen = seen }
+	for _, tier in Config.VOUCHER_TIERS do -- a tier an old save doesn't have yet counts as 0 (Relic / Mythic since 2026-12-04)
+		state[tier] = math.max(0, math.floor(tonumber(v[tier]) or 0))
+	end
+	return state
 end
 
 -- A voucher receipt: +1 voucher of the product's tier, saved BEFORE the purchase is confirmed; the receipt id is remembered so a repeat
 -- (Roblox may send one twice) never gives a second voucher. Returns true when the voucher is saved (a repeat counts as saved).
 local function grantVoucher(player: any, product: any, purchaseId: any): boolean
 	local state = voucherState(player)
-	if state == nil or (product.tier ~= "Epic" and product.tier ~= "Legendary") then
+	if state == nil or not table.find(Config.VOUCHER_TIERS, product.tier) then
 		return false
 	end
 	local pid = tostring(purchaseId)
@@ -220,7 +228,7 @@ function MonetizationService.RedeemVoucher(player: any, skinId: any): (boolean, 
 	if skin == nil then
 		return false, "unknown"
 	end
-	if skin.pass ~= nil or (skin.rarity ~= "Epic" and skin.rarity ~= "Legendary") then
+	if skin.pass ~= nil or not table.find(Config.VOUCHER_TIERS, skin.rarity) then
 		return false, "notRedeemable" -- theme / pass skins and the other rarities are not sold with vouchers
 	end
 	local state = voucherState(player)
@@ -461,7 +469,7 @@ function MonetizationService.Start()
 		elseif reason == "noVoucher" then
 			notify(player, "You don't have a voucher for that rarity.")
 		elseif reason == "notRedeemable" then
-			notify(player, "Vouchers work for Epic and Legendary skins only.")
+			notify(player, "Vouchers work for Epic, Legendary, Relic and Mythic skins only.")
 		elseif reason and REASON_TEXT[reason] then
 			notify(player, REASON_TEXT[reason])
 		end

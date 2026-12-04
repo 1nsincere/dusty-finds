@@ -18,6 +18,7 @@ local TitleConfig = require(Config:WaitForChild("Titles"))
 local Crates = require(Config:WaitForChild("Crates"))
 local Skin = require(Config:WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 
@@ -259,13 +260,7 @@ function TitlesController.Open()
 	if gui == nil then
 		build()
 	end
-	-- one window at a time (like Settings / Visit / the Group window)
-	for _, name in { "ShopController", "DailyRewardController", "GroupRewardController" } do
-		local other = others[name]
-		if other and other.Close and other ~= TitlesController then
-			pcall(other.CloseAll or other.Close)
-		end
-	end
+	OneWindow.CloseOthers(others, TitlesController) -- one window at a time
 	;(gui :: ScreenGui).Enabled = true
 	render()
 end
@@ -304,7 +299,7 @@ function TitlesController.Start()
 			render()
 		end)
 	end
-	for _, attr in { "DF_Founder", "DF_OneOfOne", "DF_VIP", "DF_Insider", "DF_LevelTitle", "DeliveriesLocked" } do
+	for _, attr in { "DF_Founder", "DF_OneOfOne", "DF_Developer", "DF_VIP", "DF_Insider", "DF_LevelTitle", "DeliveriesLocked" } do
 		player:GetAttributeChangedSignal(attr):Connect(render)
 	end
 	task.spawn(addHudButton)

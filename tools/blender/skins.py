@@ -20,12 +20,55 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 
 sys.path.insert(0, os.path.dirname(__file__))
 import common as c  # noqa: E402
+import textures as tx  # noqa: E402
 
 TOP = 4.2
+
+# Textured parts (2026-12-04, the Legendary / Relic / Mythic texture pass): skin set -> part -> (texture kind, baked colour).
+# The colour is baked into the image (textures.tinted), Import 3D turns each into a SurfaceAppearance. Neon / Glass parts,
+# metal parts (Gold / Brass: a colour map alone is not metallic in Roblox, the Metal material reads better) and parts the
+# game recolours at run time (Cosmic Nebula / NebulaCore) stay plain. DF_NO_TEX=1 builds without textures.
+SET_TEXTURES = {
+    "Gilded": {"Wood": ("woodgrain", "7A4A2A"), "WoodDark": ("woodgrain", "4A2C18"),
+               "Marble": ("marblewall", "FFFBF2"), "Velvet": ("velvet", "8E2445")},
+    "Runic": {"Body": ("slate", "6A6476"), "Dark": ("slate", "433D4E"),
+              "Wood": ("woodgrain", "6E5642")},
+    "Celestial": {"Marble": ("marblewall", "FFFBF2"), "Teal": ("marblewall", "2A8F8C")},
+    "Cosmic": {"Space": ("starfield", "1C2358"), "Violet": ("starfield", "47307E"), "Void": ("starfield", "0C0E2A")},
+    "Sakura": {"Marble": ("marblewall", "FFE8EF"), "Pink": ("pearl", "F7A8C8"), "Soft": ("pearl", "FFD6E6"),
+               "Plum": ("marblewall", "7A3A62")},
+    # 2026-12-04 luxury sets: polished mahogany grain, navy leather; mother-of-pearl swirl (lacquer stays plain: it must gloss)
+    "Galleon": {"Wood": ("woodgrain", "5A2418"), "WoodDark": ("woodgrain", "3A160E"), "Leather": ("velvet", "1E2A4A")},
+    "Perlas": {"Pearl": ("pearl", "F4ECE8"), "Blush": ("pearl", "E79AB6"), "Aqua": ("pearl", "2F8A96"), "Deep": ("pearl", "143C49")},
+}
+UV_STUDS = 4.0  # one texture tile per 4 studs on a skin (finer than the town's 8)
+
+
+def skin_set(skin_id: str) -> str:
+    for kind in ("Shelf", "Pedestal", "Cashier"):
+        if skin_id.startswith(kind):
+            return skin_id[len(kind):]
+    return skin_id
+
+
+def uv_box(obj, size: float = UV_STUDS):
+    """Box-project UVs in world units (each face takes the two axes it faces least), so textures keep their scale."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        ax = max(range(3), key=lambda i: abs(f.normal[i]))
+        for lp in f.loops:
+            co = obj.matrix_world @ lp.vert.co
+            uv = (co.y, co.z) if ax == 0 else ((co.x, co.z) if ax == 1 else (co.x, co.y))
+            lp[layer].uv = (uv[0] / size, uv[1] / size)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
 # ===== helpers =====
@@ -82,8 +125,14 @@ class Skin:
             obj.name = f"{self.id}_{part}"
             obj.data.name = obj.name + "_mesh"
             hexstr, kw = self.mats[part]
-            obj.data.materials.clear()
-            obj.data.materials.append(hexmat(f"{self.id}_{part}_mat", hexstr, **kw))
+            tex = None if os.environ.get("DF_NO_TEX") else SET_TEXTURES.get(skin_set(self.id), {}).get(part)
+            if tex:
+                uv_box(obj)
+                tx.apply_tinted(obj, tex[0], tex[1], name=f"{self.id}_{part}_mat", roughness=kw.get("roughness"),
+                                metallic=kw.get("metallic", 0.0))
+            else:
+                obj.data.materials.clear()
+                obj.data.materials.append(hexmat(f"{self.id}_{part}_mat", hexstr, **kw))
             out.append(obj)
         return out
 
@@ -3020,7 +3069,2142 @@ def cashier_pasko():
     return s.build()
 
 
+# ===== GILDED (Legendary, 2026-12-04) =====
+# A grand museum-gallery look: walnut cabinetry, gold-leaf mouldings and fluted pilasters, burgundy velvet panels,
+# white marble tops with flush gold-framed item spots and a warm glow under the lip. Parts: Wood / WoodDark / Gold /
+# Marble / Velvet (textured) + Glow (Neon) + the cashier's register props.
+
+G_WOOD, G_DARK, G_GOLD, G_MARBLE, G_VELVET, G_GLOW = "7A4A2A", "4A2C18", "E8B84A", "F6F0E4", "7A1F3D", "FFD9A0"
+
+
+def gilded_mats(s: Skin):
+    s.mat("Wood", G_WOOD, roughness=0.45)
+    s.mat("WoodDark", G_DARK, roughness=0.5)
+    s.mat("Gold", G_GOLD, metallic=0.95, roughness=0.28)
+    s.mat("Marble", G_MARBLE, roughness=0.2)
+    s.mat("Velvet", G_VELVET, roughness=0.95)
+    s.mat("Glow", G_GLOW, emission=3.0)
+
+
+def fluted_pilaster(s: Skin, face: str, plane: float, u: float, z0: float, z1: float, w: float = 0.42):
+    """A gold pilaster with three dark flutes, a capital and a base block, standing proud of a face."""
+    h = z1 - z0
+    zc = (z0 + z1) / 2
+    if face in ("front", "back"):
+        sy = -1 if face == "front" else 1
+        s.box("Gold", (w, 0.1, h), (u, sy * (plane + 0.05), zc))
+        for k in (-1, 0, 1):
+            s.box("WoodDark", (0.05, 0.03, h - 0.5), (u + k * w * 0.26, sy * (plane + 0.11), zc))
+        s.box("Gold", (w + 0.16, 0.16, 0.14), (u, sy * (plane + 0.08), z1 - 0.07))
+        s.box("Gold", (w + 0.12, 0.14, 0.16), (u, sy * (plane + 0.07), z0 + 0.08))
+    else:
+        sx = -1 if face == "left" else 1
+        s.box("Gold", (0.1, w, h), (sx * (plane + 0.05), u, zc))
+        for k in (-1, 0, 1):
+            s.box("WoodDark", (0.03, 0.05, h - 0.5), (sx * (plane + 0.11), u + k * w * 0.26, zc))
+        s.box("Gold", (0.16, w + 0.16, 0.14), (sx * (plane + 0.08), u, z1 - 0.07))
+        s.box("Gold", (0.14, w + 0.12, 0.16), (sx * (plane + 0.07), u, z0 + 0.08))
+
+
+def velvet_panel(s: Skin, face: str, plane: float, u: float, zc: float, w: float, h: float, medallion: bool = True):
+    """Burgundy velvet inset in a stepped gold frame, with a gold diamond medallion in the middle."""
+    if face in ("front", "back"):
+        sy = -1 if face == "front" else 1
+        s.box("Gold", (w, 0.05, h), (u, sy * (plane + 0.025), zc))
+        s.box("Wood", (w - 0.12, 0.07, h - 0.12), (u, sy * (plane + 0.035), zc))
+        s.box("Velvet", (w - 0.3, 0.09, h - 0.3), (u, sy * (plane + 0.045), zc))
+        if medallion:
+            s.box("Gold", (0.42, 0.05, 0.42), (u, sy * (plane + 0.1), zc), rot_y=math.radians(45))
+            s.box("Velvet", (0.24, 0.05, 0.24), (u, sy * (plane + 0.13), zc), rot_y=math.radians(45))
+            s.box("Gold", (0.08, 0.05, 0.08), (u, sy * (plane + 0.16), zc), rot_y=math.radians(45))
+    else:
+        sx = -1 if face == "left" else 1
+        s.box("Gold", (0.05, w, h), (sx * (plane + 0.025), u, zc))
+        s.box("Wood", (0.07, w - 0.12, h - 0.12), (sx * (plane + 0.035), u, zc))
+        s.box("Velvet", (0.09, w - 0.3, h - 0.3), (sx * (plane + 0.045), u, zc))
+        if medallion:
+            s.box("Gold", (0.05, 0.42, 0.42), (sx * (plane + 0.1), u, zc), rot_x=math.radians(45))
+            s.box("Velvet", (0.05, 0.24, 0.24), (sx * (plane + 0.13), u, zc), rot_x=math.radians(45))
+            s.box("Gold", (0.05, 0.08, 0.08), (sx * (plane + 0.16), u, zc), rot_x=math.radians(45))
+
+
+def gold_spot(s: Skin, x: float, y: float, size: float):
+    """A flush item spot on the marble top: gold frame round a velvet square (top stays at exactly 4.2)."""
+    t = 0.09
+    s.box("Gold", (size, t, 0.012), (x, y - size / 2 + t / 2, TOP - 0.006))
+    s.box("Gold", (size, t, 0.012), (x, y + size / 2 - t / 2, TOP - 0.006))
+    s.box("Gold", (t, size - 2 * t, 0.012), (x - size / 2 + t / 2, y, TOP - 0.006))
+    s.box("Gold", (t, size - 2 * t, 0.012), (x + size / 2 - t / 2, y, TOP - 0.006))
+    s.box("Velvet", (size - 2 * t, size - 2 * t, 0.01), (x, y, TOP - 0.005))
+
+
+def shelf_gilded():
+    s = Skin("ShelfGilded")
+    gilded_mats(s)
+    L, D = 11.2, 4.2
+    # plinth with a gold toe strip, walnut carcass, gold band, glowing lip, marble top slab with a gold edge
+    s.box("WoodDark", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Gold", (L - 0.1, D - 0.1, 0.07), (0, 0, 0.455))
+    s.box("Wood", (L - 0.4, D - 0.4, 3.1), (0, 0, 0.49 + 3.1 / 2))
+    s.box("Gold", (L - 0.25, D - 0.25, 0.08), (0, 0, 3.6))
+    s.box("Glow", (L - 0.3, D - 0.3, 0.06), (0, 0, 3.67))
+    s.box("Marble", (L, D, 0.5), (0, 0, 3.7 + 0.49 / 2))  # 3.7 .. 4.19: the flush spots make the top exactly 4.2
+    for sy in (-1, 1):
+        s.box("Gold", (L + 0.02, 0.03, 0.08), (0, sy * (D / 2 + 0.005), 3.95))
+    for sx in (-1, 1):
+        s.box("Gold", (0.03, D + 0.02, 0.08), (sx * (L / 2 + 0.005), 0, 3.95))
+    for x in (-3.5, 0.0, 3.5):
+        gold_spot(s, x, 0, 2.5)
+    plane = (D - 0.4) / 2
+    for face in ("front", "back"):
+        for x in (-3.55, 0.0, 3.55):
+            velvet_panel(s, face, plane, x, 2.05, 2.8, 2.3)
+        for x in (-5.25, -1.775, 1.775, 5.25):
+            fluted_pilaster(s, face, plane, x, 0.5, 3.55)
+    for face in ("left", "right"):
+        velvet_panel(s, face, (L - 0.4) / 2, 0, 2.05, 2.6, 2.3)
+    # gold corner brackets under the top lip (little stepped corbels)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for k, (w, h) in enumerate(((0.5, 0.12), (0.36, 0.12), (0.22, 0.12))):
+                s.box("Gold", (w, w, h), (sx * (L / 2 - 0.3), sy * (D / 2 - 0.3), 3.5 - k * 0.12))
+    return s.build()
+
+
+def pedestal_gilded():
+    s = Skin("PedestalGilded")
+    gilded_mats(s)
+    W = 2.8
+    # stepped walnut + gold base, white marble fluted column with gold rings, stepped capital, marble top
+    s.box("WoodDark", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Gold", (2.6, 2.6, 0.08), (0, 0, 0.34))
+    s.box("Marble", (2.4, 2.4, 0.26), (0, 0, 0.38 + 0.13))
+    cyl(s, "Gold", 0.98, 0.12, (0, 0, 0.7), verts=24)
+    cyl(s, "Marble", 0.86, 2.5, (0, 0, 0.76 + 1.25), verts=24)
+    for k in range(12):  # gold flutes round the column
+        a = k * math.pi * 2 / 12
+        s.box("Gold", (0.06, 0.06, 2.2), (0.87 * math.cos(a), 0.87 * math.sin(a), 2.01), rot_z=a)
+    cyl(s, "Gold", 0.98, 0.12, (0, 0, 3.3), verts=24)
+    s.box("Gold", (2.3, 2.3, 0.1), (0, 0, 3.41))
+    s.box("Glow", (2.42, 2.42, 0.07), (0, 0, 3.495))
+    s.box("Marble", (W, W, 0.66), (0, 0, 3.53 + 0.66 / 2))  # 3.53 .. 4.19
+    for sy in (-1, 1):
+        s.box("Gold", (W + 0.02, 0.03, 0.08), (0, sy * (W / 2 + 0.005), 3.95))
+        s.box("Gold", (0.03, W + 0.02, 0.08), (sy * (W / 2 + 0.005), 0, 3.95))
+    gold_spot(s, 0, 0, 2.3)
+    # a velvet ribbon with a gold medallion hanging on each face of the base (museum rope look)
+    for k in range(4):
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+
+        def at(u, v, z):
+            return (u * ca + v * sa, u * sa - v * ca, z)
+
+        s.box("Velvet", (1.4, 0.04, 0.14), at(0, 1.21, 0.52), rot_z=ang)
+        s.box("Gold", (0.24, 0.05, 0.24), at(0, 1.24, 0.52), rot_z=ang)
+    return s.build()
+
+
+def cashier_gilded():
+    s = Skin("CashierGilded")
+    gilded_mats(s)
+    s.mat("Paper", "D8C49A", roughness=0.85)
+    s.mat("Dark", "2A1E18", roughness=0.5)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Marble", "Wood", "Wood", "Gold", plinth_part="WoodDark", upright_part="WoodDark",
+                            shelf_part="WoodDark", back_part="Velvet")
+    # customer face: three velvet panels with medallions between gold fluted pilasters, glow strip under the lip
+    plane = -y_f
+    for x in (-2.55, 0.0, 2.55):
+        velvet_panel(s, "front", plane, x, 1.55, 2.2, 2.0)
+    for x in (-3.8, -1.275, 1.275, 3.8):
+        fluted_pilaster(s, "front", plane, x, 0.35, 2.75, w=0.34)
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        velvet_panel(s, "left" if sx < 0 else "right", CW / 2 - 0.1, 0, 1.55, 1.7, 2.0, medallion=True)
+    for sy in (-1, 1):  # gold edge round the marble top
+        s.box("Gold", (CW + 0.24, 0.03, 0.07), (0, sy * (CD / 2 + 0.115), CH - 0.12))
+    for sx in (-1, 1):
+        s.box("Gold", (0.03, CD + 0.24, 0.07), (sx * (CW / 2 + 0.115), 0, CH - 0.12))
+    # owner bays: gold-ribboned boxes, a paper stack, the cash tray
+    for x in (-3.15, -2.15, -0.25, 2.05, 3.05):
+        s.box("Velvet", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+        s.box("Gold", (0.82, 0.08, 0.57), (x, yb, 0.4 + 0.275))
+    for k in range(5):
+        s.box("Paper", (0.6, 0.5, 0.07), (-0.1 + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Gold", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    # antique gold register on a walnut base, marble keys, velvet tray, gold bell
+    register_set(s, {"base": "WoodDark", "trim": "Gold", "body": "Gold", "deck": "Wood", "keys": "Marble",
+                     "pole": "Gold", "frame": "Gold", "screen": "Glow", "drawer": "Wood", "tray": "Gold",
+                     "inset": "Velvet", "bellbase": "WoodDark", "bell": "Gold", "bill": "Bill", "collar": "Gold"})
+    return s.build()
+
+
+# ===== RARE / EPIC shared shapes (2026-12-04) =====
+# Painted templates (Studio attribute Paint = true): SkinModelController.paint recolours Body / Frame / Top / Trim (and Glow
+# with look.light) from each skin's look, so ONE shape serves every skin of that rarity: Rare = Brass Trim, Marble, Narra,
+# Insider's Plinth; Epic = Teal Cabinet, Velvet Top, Capiz Pearl. Other parts (Brass, Glass, Dark, register props) keep
+# their colours. Default colours here are only the Blender preview.
+
+def tier_mats(s: Skin):
+    s.mat("Body", "785032", roughness=0.6)
+    s.mat("Frame", "4E3420", roughness=0.65)
+    s.mat("Top", "4E3420", roughness=0.5)
+    s.mat("Trim", "D6A846", metallic=0.8, roughness=0.35)
+
+
+def pull(s: Skin, x: float, y: float, z: float, w: float = 0.5):
+    """A drawer pull: two posts and a bar, standing off a front face at y (front = -Y)."""
+    for dx in (-w / 2, w / 2):
+        s.box("Trim", (0.06, 0.08, 0.06), (x + dx, y - 0.04, z))
+    s.box("Trim", (w + 0.06, 0.05, 0.06), (x, y - 0.1, z))
+
+
+def shelf_rare():
+    s = Skin("ShelfRare")
+    tier_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.4), (0, 0, 0.2))
+    s.box("Body", (L - 0.3, D - 0.3, 3.3), (0, 0, 0.4 + 3.3 / 2))
+    s.box("Trim", (L - 0.2, D - 0.2, 0.08), (0, 0, 3.66))  # thin rail under the top
+    s.box("Top", (L, D, 0.5), (0, 0, 3.7 + 0.5 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        for x in (-3.6, 0.0, 3.6):  # three framed drawer fronts with a pull each
+            s.box("Frame", (3.2, 0.05, 2.7), (x, sy * (plane + 0.025), 2.0))
+            s.box("Body", (2.9, 0.08, 2.4), (x, sy * (plane + 0.04), 2.0))
+            if sy < 0:
+                pull(s, x, -(plane + 0.08), 2.75)
+            else:
+                py = plane + 0.08
+                for dx in (-0.25, 0.25):
+                    s.box("Trim", (0.06, 0.08, 0.06), (x + dx, py + 0.04, 2.75))
+                s.box("Trim", (0.56, 0.05, 0.06), (x, py + 0.1, 2.75))
+    for sx in (-1, 1):  # end panels
+        s.box("Frame", (0.05, 3.2, 2.7), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.0))
+        s.box("Body", (0.08, 2.9, 2.4), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.0))
+        for sy in (-1, 1):  # brass corner caps, top and bottom
+            for z in (0.5, 3.5):
+                s.box("Trim", (0.3, 0.3, 0.26), (sx * (L / 2 - 0.12), sy * (D / 2 - 0.12), z))
+    return s.build()
+
+
+def pedestal_rare():
+    s = Skin("PedestalRare")
+    tier_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Frame", (2.5, 2.5, 0.25), (0, 0, 0.3 + 0.125))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 0.59))
+    s.box("Body", (2.1, 2.1, 2.75), (0, 0, 0.63 + 2.75 / 2))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 3.42))
+    s.box("Top", (2.5, 2.5, 0.2), (0, 0, 3.46 + 0.1))
+    s.box("Top", (W, W, 0.54), (0, 0, 3.66 + 0.54 / 2))
+    for k in range(4):  # a recessed panel on every face
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Frame", (1.5, 0.04, 2.1), (1.07 * sa, -1.07 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_rare():
+    s = Skin("CashierRare")
+    tier_mats(s)
+    s.mat("Dark", "23252A", roughness=0.5)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Bell", "C9A227", metallic=0.9, roughness=0.3)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    for x in (-2.55, 0.0, 2.55):  # three framed drawer fronts with pulls
+        s.box("Frame", (2.3, 0.05, 2.2), (x, y_f - 0.025, 1.5))
+        s.box("Body", (2.05, 0.08, 1.95), (x, y_f - 0.04, 1.5))
+        pull(s, x, y_f - 0.08, 2.2)
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        for z in (0.45, 2.65):
+            s.box("Trim", (0.24, 0.24, 0.24), (sx * (CW / 2 - 0.06), -CD / 2 + 0.06, z))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Grey", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Grey", "body": "Dark", "deck": "Grey", "keys": "Receipt", "pole": "Grey",
+                     "frame": "Dark", "screen": "Screen", "drawer": "Dark", "tray": "Trim", "inset": "Dark",
+                     "bellbase": "Dark", "bell": "Bell", "bill": "Bill", "collar": "Grey"})
+    return s.build()
+
+
+def epic_mats(s: Skin):
+    s.mat("Body", "1F7A7A", roughness=0.4)
+    s.mat("Frame", "155454", roughness=0.5)
+    s.mat("Top", "155454", roughness=0.4)
+    s.mat("Trim", "F0E8D6", roughness=0.5)
+    s.mat("Brass", "D6A846", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFE6B0", emission=3.0)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Dark", "1E1A18", roughness=0.7)
+
+
+def glass_window(s: Skin, x: float, y_face: float, zc: float, w: float, h: float):
+    """A glass-front display niche on a front face (-Y): Trim frame, dark back, glowing top strip, glass, brass sill."""
+    s.box("Trim", (w + 0.24, 0.06, h + 0.24), (x, y_face - 0.03, zc))
+    s.box("Dark", (w, 0.04, h), (x, y_face - 0.07, zc))
+    s.box("Glow", (w - 0.1, 0.05, 0.06), (x, y_face - 0.1, zc + h / 2 - 0.08))
+    s.box("Glass", (w, 0.03, h), (x, y_face - 0.13, zc))
+    s.box("Brass", (w + 0.3, 0.12, 0.07), (x, y_face - 0.1, zc - h / 2 - 0.1))
+
+
+def shelf_epic():
+    s = Skin("ShelfEpic")
+    epic_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.06), (0, 0, 0.45))
+    s.box("Body", (L - 0.3, D - 0.3, 3.18), (0, 0, 0.48 + 3.18 / 2))
+    s.box("Glow", (L - 0.25, D - 0.25, 0.06), (0, 0, 3.69))
+    s.box("Top", (L, D, 0.48), (0, 0, 3.72 + 0.48 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        if sy < 0:
+            glass_window(s, 0.0, -plane, 2.05, 3.0, 2.2)
+            xs = (-3.75, 3.75)
+        else:
+            xs = (-3.75, 0.0, 3.75)
+        for x in xs:  # cream framed raised panels
+            s.box("Trim", (2.9, 0.05, 2.5), (x, sy * (plane + 0.025), 2.05))
+            s.box("Body", (2.6, 0.08, 2.2), (x, sy * (plane + 0.04), 2.05))
+            s.box("Trim", (1.6, 0.1, 0.06), (x, sy * (plane + 0.06), 2.05))
+    for sx in (-1, 1):
+        s.box("Trim", (0.05, 3.2, 2.5), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.05))
+        s.box("Body", (0.08, 2.9, 2.2), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.05))
+        for sy in (-1, 1):  # cream corner pilasters with brass caps
+            cx, cy = sx * (L / 2 - 0.15), sy * (D / 2 - 0.15)
+            s.box("Trim", (0.34, 0.34, 3.1), (cx, cy, 2.05))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 3.6))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 0.53))
+    return s.build()
+
+
+def pedestal_epic():
+    s = Skin("PedestalEpic")
+    epic_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.32), (0, 0, 0.16))
+    s.box("Brass", (2.56, 2.56, 0.08), (0, 0, 0.36))
+    s.box("Body", (2.2, 2.2, 2.9), (0, 0, 0.4 + 2.9 / 2))
+    for cx in (-1.1, 1.1):
+        for cy in (-1.1, 1.1):
+            s.box("Trim", (0.16, 0.16, 2.9), (cx, cy, 0.4 + 2.9 / 2))
+    s.box("Brass", (2.36, 2.36, 0.1), (0, 0, 3.35))
+    s.box("Glow", (2.46, 2.46, 0.06), (0, 0, 3.43))
+    s.box("Frame", (W, W, 0.5), (0, 0, 3.46 + 0.25))  # 3.46 .. 3.96
+    # the cushion (Trim = the velvet colour) sits in a brass rim; its top is exactly 4.2
+    s.box("Brass", (2.5, 2.5, 0.08), (0, 0, 4.0))
+    s.box("Trim", (2.3, 2.3, 0.2), (0, 0, 4.1))
+    for k in range(4):  # rope trim round the cushion + a brass diamond on each face of the column
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Trim", (2.5, 0.06, 0.08), (1.25 * sa, -1.25 * ca, 3.92), rot_z=ang)
+        s.box("Brass", (0.36, 0.04, 0.36), (1.12 * sa, -1.12 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_epic():
+    s = Skin("CashierEpic")
+    epic_mats(s)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    glass_window(s, 0.0, y_f, 1.5, 2.4, 1.8)
+    for x in (-2.75, 2.75):
+        s.box("Trim", (2.2, 0.05, 2.1), (x, y_f - 0.025, 1.5))
+        s.box("Body", (1.95, 0.08, 1.85), (x, y_f - 0.04, 1.5))
+        s.box("Trim", (1.2, 0.1, 0.06), (x, y_f - 0.06, 1.5))
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        s.box("Trim", (0.3, 0.3, 2.5), (sx * (CW / 2 - 0.1), -CD / 2 + 0.1, 1.55))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Frame", "trim": "Brass", "body": "Trim", "deck": "Frame", "keys": "Brass", "pole": "Brass",
+                     "frame": "Brass", "screen": "Glow", "drawer": "Frame", "tray": "Brass", "inset": "Dark",
+                     "bellbase": "Frame", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    return s.build()
+
+
+# ===== RARE / EPIC shared shapes (2026-12-04) =====
+# Painted templates (Studio attribute Paint = true): SkinModelController.paint recolours Body / Frame / Top / Trim (and Glow
+# with look.light) from each skin's look, so ONE shape serves every skin of that rarity: Rare = Brass Trim, Marble, Narra,
+# Insider's Plinth; Epic = Teal Cabinet, Velvet Top, Capiz Pearl. Other parts (Brass, Glass, Dark, register props) keep
+# their colours. Default colours here are only the Blender preview.
+
+def tier_mats(s: Skin):
+    s.mat("Body", "785032", roughness=0.6)
+    s.mat("Frame", "4E3420", roughness=0.65)
+    s.mat("Top", "4E3420", roughness=0.5)
+    s.mat("Trim", "D6A846", metallic=0.8, roughness=0.35)
+
+
+def pull(s: Skin, x: float, y: float, z: float, w: float = 0.5):
+    """A drawer pull: two posts and a bar, standing off a front face at y (front = -Y)."""
+    for dx in (-w / 2, w / 2):
+        s.box("Trim", (0.06, 0.08, 0.06), (x + dx, y - 0.04, z))
+    s.box("Trim", (w + 0.06, 0.05, 0.06), (x, y - 0.1, z))
+
+
+def shelf_rare():
+    s = Skin("ShelfRare")
+    tier_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.4), (0, 0, 0.2))
+    s.box("Body", (L - 0.3, D - 0.3, 3.3), (0, 0, 0.4 + 3.3 / 2))
+    s.box("Trim", (L - 0.2, D - 0.2, 0.08), (0, 0, 3.66))  # thin rail under the top
+    s.box("Top", (L, D, 0.5), (0, 0, 3.7 + 0.5 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        for x in (-3.6, 0.0, 3.6):  # three framed drawer fronts with a pull each
+            s.box("Frame", (3.2, 0.05, 2.7), (x, sy * (plane + 0.025), 2.0))
+            s.box("Body", (2.9, 0.08, 2.4), (x, sy * (plane + 0.04), 2.0))
+            if sy < 0:
+                pull(s, x, -(plane + 0.08), 2.75)
+            else:
+                py = plane + 0.08
+                for dx in (-0.25, 0.25):
+                    s.box("Trim", (0.06, 0.08, 0.06), (x + dx, py + 0.04, 2.75))
+                s.box("Trim", (0.56, 0.05, 0.06), (x, py + 0.1, 2.75))
+    for sx in (-1, 1):  # end panels
+        s.box("Frame", (0.05, 3.2, 2.7), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.0))
+        s.box("Body", (0.08, 2.9, 2.4), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.0))
+        for sy in (-1, 1):  # brass corner caps, top and bottom
+            for z in (0.5, 3.5):
+                s.box("Trim", (0.3, 0.3, 0.26), (sx * (L / 2 - 0.12), sy * (D / 2 - 0.12), z))
+    return s.build()
+
+
+def pedestal_rare():
+    s = Skin("PedestalRare")
+    tier_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Frame", (2.5, 2.5, 0.25), (0, 0, 0.3 + 0.125))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 0.59))
+    s.box("Body", (2.1, 2.1, 2.75), (0, 0, 0.63 + 2.75 / 2))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 3.42))
+    s.box("Top", (2.5, 2.5, 0.2), (0, 0, 3.46 + 0.1))
+    s.box("Top", (W, W, 0.54), (0, 0, 3.66 + 0.54 / 2))
+    for k in range(4):  # a recessed panel on every face
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Frame", (1.5, 0.04, 2.1), (1.07 * sa, -1.07 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_rare():
+    s = Skin("CashierRare")
+    tier_mats(s)
+    s.mat("Dark", "23252A", roughness=0.5)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Bell", "C9A227", metallic=0.9, roughness=0.3)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    for x in (-2.55, 0.0, 2.55):  # three framed drawer fronts with pulls
+        s.box("Frame", (2.3, 0.05, 2.2), (x, y_f - 0.025, 1.5))
+        s.box("Body", (2.05, 0.08, 1.95), (x, y_f - 0.04, 1.5))
+        pull(s, x, y_f - 0.08, 2.2)
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        for z in (0.45, 2.65):
+            s.box("Trim", (0.24, 0.24, 0.24), (sx * (CW / 2 - 0.06), -CD / 2 + 0.06, z))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Grey", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Grey", "body": "Dark", "deck": "Grey", "keys": "Receipt", "pole": "Grey",
+                     "frame": "Dark", "screen": "Screen", "drawer": "Dark", "tray": "Trim", "inset": "Dark",
+                     "bellbase": "Dark", "bell": "Bell", "bill": "Bill", "collar": "Grey"})
+    return s.build()
+
+
+def epic_mats(s: Skin):
+    s.mat("Body", "1F7A7A", roughness=0.4)
+    s.mat("Frame", "155454", roughness=0.5)
+    s.mat("Top", "155454", roughness=0.4)
+    s.mat("Trim", "F0E8D6", roughness=0.5)
+    s.mat("Brass", "D6A846", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFE6B0", emission=3.0)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Dark", "1E1A18", roughness=0.7)
+
+
+def glass_window(s: Skin, x: float, y_face: float, zc: float, w: float, h: float):
+    """A glass-front display niche on a front face (-Y): Trim frame, dark back, glowing top strip, glass, brass sill."""
+    s.box("Trim", (w + 0.24, 0.06, h + 0.24), (x, y_face - 0.03, zc))
+    s.box("Dark", (w, 0.04, h), (x, y_face - 0.07, zc))
+    s.box("Glow", (w - 0.1, 0.05, 0.06), (x, y_face - 0.1, zc + h / 2 - 0.08))
+    s.box("Glass", (w, 0.03, h), (x, y_face - 0.13, zc))
+    s.box("Brass", (w + 0.3, 0.12, 0.07), (x, y_face - 0.1, zc - h / 2 - 0.1))
+
+
+def shelf_epic():
+    s = Skin("ShelfEpic")
+    epic_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.06), (0, 0, 0.45))
+    s.box("Body", (L - 0.3, D - 0.3, 3.18), (0, 0, 0.48 + 3.18 / 2))
+    s.box("Glow", (L - 0.25, D - 0.25, 0.06), (0, 0, 3.69))
+    s.box("Top", (L, D, 0.48), (0, 0, 3.72 + 0.48 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        if sy < 0:
+            glass_window(s, 0.0, -plane, 2.05, 3.0, 2.2)
+            xs = (-3.75, 3.75)
+        else:
+            xs = (-3.75, 0.0, 3.75)
+        for x in xs:  # cream framed raised panels
+            s.box("Trim", (2.9, 0.05, 2.5), (x, sy * (plane + 0.025), 2.05))
+            s.box("Body", (2.6, 0.08, 2.2), (x, sy * (plane + 0.04), 2.05))
+            s.box("Trim", (1.6, 0.1, 0.06), (x, sy * (plane + 0.06), 2.05))
+    for sx in (-1, 1):
+        s.box("Trim", (0.05, 3.2, 2.5), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.05))
+        s.box("Body", (0.08, 2.9, 2.2), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.05))
+        for sy in (-1, 1):  # cream corner pilasters with brass caps
+            cx, cy = sx * (L / 2 - 0.15), sy * (D / 2 - 0.15)
+            s.box("Trim", (0.34, 0.34, 3.1), (cx, cy, 2.05))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 3.6))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 0.53))
+    return s.build()
+
+
+def pedestal_epic():
+    s = Skin("PedestalEpic")
+    epic_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.32), (0, 0, 0.16))
+    s.box("Brass", (2.56, 2.56, 0.08), (0, 0, 0.36))
+    s.box("Body", (2.2, 2.2, 2.9), (0, 0, 0.4 + 2.9 / 2))
+    for cx in (-1.1, 1.1):
+        for cy in (-1.1, 1.1):
+            s.box("Trim", (0.16, 0.16, 2.9), (cx, cy, 0.4 + 2.9 / 2))
+    s.box("Brass", (2.36, 2.36, 0.1), (0, 0, 3.35))
+    s.box("Glow", (2.46, 2.46, 0.06), (0, 0, 3.43))
+    s.box("Frame", (W, W, 0.5), (0, 0, 3.46 + 0.25))  # 3.46 .. 3.96
+    # the cushion (Trim = the velvet colour) sits in a brass rim; its top is exactly 4.2
+    s.box("Brass", (2.5, 2.5, 0.08), (0, 0, 4.0))
+    s.box("Trim", (2.3, 2.3, 0.2), (0, 0, 4.1))
+    for k in range(4):  # rope trim round the cushion + a brass diamond on each face of the column
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Trim", (2.5, 0.06, 0.08), (1.25 * sa, -1.25 * ca, 3.92), rot_z=ang)
+        s.box("Brass", (0.36, 0.04, 0.36), (1.12 * sa, -1.12 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_epic():
+    s = Skin("CashierEpic")
+    epic_mats(s)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    glass_window(s, 0.0, y_f, 1.5, 2.4, 1.8)
+    for x in (-2.75, 2.75):
+        s.box("Trim", (2.2, 0.05, 2.1), (x, y_f - 0.025, 1.5))
+        s.box("Body", (1.95, 0.08, 1.85), (x, y_f - 0.04, 1.5))
+        s.box("Trim", (1.2, 0.1, 0.06), (x, y_f - 0.06, 1.5))
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        s.box("Trim", (0.3, 0.3, 2.5), (sx * (CW / 2 - 0.1), -CD / 2 + 0.1, 1.55))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Frame", "trim": "Brass", "body": "Trim", "deck": "Frame", "keys": "Brass", "pole": "Brass",
+                     "frame": "Brass", "screen": "Glow", "drawer": "Frame", "tray": "Brass", "inset": "Dark",
+                     "bellbase": "Frame", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    return s.build()
+
+
+# ===== RARE / EPIC shared shapes (2026-12-04) =====
+# Painted templates (Studio attribute Paint = true): SkinModelController.paint recolours Body / Frame / Top / Trim (and Glow
+# with look.light) from each skin's look, so ONE shape serves every skin of that rarity: Rare = Brass Trim, Marble, Narra,
+# Insider's Plinth; Epic = Teal Cabinet, Velvet Top, Capiz Pearl. Other parts (Brass, Glass, Dark, register props) keep
+# their colours. Default colours here are only the Blender preview.
+
+def tier_mats(s: Skin):
+    s.mat("Body", "785032", roughness=0.6)
+    s.mat("Frame", "4E3420", roughness=0.65)
+    s.mat("Top", "4E3420", roughness=0.5)
+    s.mat("Trim", "D6A846", metallic=0.8, roughness=0.35)
+
+
+def pull(s: Skin, x: float, y: float, z: float, w: float = 0.5):
+    """A drawer pull: two posts and a bar, standing off a front face at y (front = -Y)."""
+    for dx in (-w / 2, w / 2):
+        s.box("Trim", (0.06, 0.08, 0.06), (x + dx, y - 0.04, z))
+    s.box("Trim", (w + 0.06, 0.05, 0.06), (x, y - 0.1, z))
+
+
+def shelf_rare():
+    s = Skin("ShelfRare")
+    tier_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.4), (0, 0, 0.2))
+    s.box("Body", (L - 0.3, D - 0.3, 3.3), (0, 0, 0.4 + 3.3 / 2))
+    s.box("Trim", (L - 0.2, D - 0.2, 0.08), (0, 0, 3.66))  # thin rail under the top
+    s.box("Top", (L, D, 0.5), (0, 0, 3.7 + 0.5 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        for x in (-3.6, 0.0, 3.6):  # three framed drawer fronts with a pull each
+            s.box("Frame", (3.2, 0.05, 2.7), (x, sy * (plane + 0.025), 2.0))
+            s.box("Body", (2.9, 0.08, 2.4), (x, sy * (plane + 0.04), 2.0))
+            if sy < 0:
+                pull(s, x, -(plane + 0.08), 2.75)
+            else:
+                py = plane + 0.08
+                for dx in (-0.25, 0.25):
+                    s.box("Trim", (0.06, 0.08, 0.06), (x + dx, py + 0.04, 2.75))
+                s.box("Trim", (0.56, 0.05, 0.06), (x, py + 0.1, 2.75))
+    for sx in (-1, 1):  # end panels
+        s.box("Frame", (0.05, 3.2, 2.7), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.0))
+        s.box("Body", (0.08, 2.9, 2.4), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.0))
+        for sy in (-1, 1):  # brass corner caps, top and bottom
+            for z in (0.5, 3.5):
+                s.box("Trim", (0.3, 0.3, 0.26), (sx * (L / 2 - 0.12), sy * (D / 2 - 0.12), z))
+    return s.build()
+
+
+def pedestal_rare():
+    s = Skin("PedestalRare")
+    tier_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Frame", (2.5, 2.5, 0.25), (0, 0, 0.3 + 0.125))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 0.59))
+    s.box("Body", (2.1, 2.1, 2.75), (0, 0, 0.63 + 2.75 / 2))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 3.42))
+    s.box("Top", (2.5, 2.5, 0.2), (0, 0, 3.46 + 0.1))
+    s.box("Top", (W, W, 0.54), (0, 0, 3.66 + 0.54 / 2))
+    for k in range(4):  # a recessed panel on every face
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Frame", (1.5, 0.04, 2.1), (1.07 * sa, -1.07 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_rare():
+    s = Skin("CashierRare")
+    tier_mats(s)
+    s.mat("Dark", "23252A", roughness=0.5)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Bell", "C9A227", metallic=0.9, roughness=0.3)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    for x in (-2.55, 0.0, 2.55):  # three framed drawer fronts with pulls
+        s.box("Frame", (2.3, 0.05, 2.2), (x, y_f - 0.025, 1.5))
+        s.box("Body", (2.05, 0.08, 1.95), (x, y_f - 0.04, 1.5))
+        pull(s, x, y_f - 0.08, 2.2)
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        for z in (0.45, 2.65):
+            s.box("Trim", (0.24, 0.24, 0.24), (sx * (CW / 2 - 0.06), -CD / 2 + 0.06, z))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Grey", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Grey", "body": "Dark", "deck": "Grey", "keys": "Receipt", "pole": "Grey",
+                     "frame": "Dark", "screen": "Screen", "drawer": "Dark", "tray": "Trim", "inset": "Dark",
+                     "bellbase": "Dark", "bell": "Bell", "bill": "Bill", "collar": "Grey"})
+    return s.build()
+
+
+def epic_mats(s: Skin):
+    s.mat("Body", "1F7A7A", roughness=0.4)
+    s.mat("Frame", "155454", roughness=0.5)
+    s.mat("Top", "155454", roughness=0.4)
+    s.mat("Trim", "F0E8D6", roughness=0.5)
+    s.mat("Brass", "D6A846", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFE6B0", emission=3.0)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Dark", "1E1A18", roughness=0.7)
+
+
+def glass_window(s: Skin, x: float, y_face: float, zc: float, w: float, h: float):
+    """A glass-front display niche on a front face (-Y): Trim frame, dark back, glowing top strip, glass, brass sill."""
+    s.box("Trim", (w + 0.24, 0.06, h + 0.24), (x, y_face - 0.03, zc))
+    s.box("Dark", (w, 0.04, h), (x, y_face - 0.07, zc))
+    s.box("Glow", (w - 0.1, 0.05, 0.06), (x, y_face - 0.1, zc + h / 2 - 0.08))
+    s.box("Glass", (w, 0.03, h), (x, y_face - 0.13, zc))
+    s.box("Brass", (w + 0.3, 0.12, 0.07), (x, y_face - 0.1, zc - h / 2 - 0.1))
+
+
+def shelf_epic():
+    s = Skin("ShelfEpic")
+    epic_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.06), (0, 0, 0.45))
+    s.box("Body", (L - 0.3, D - 0.3, 3.18), (0, 0, 0.48 + 3.18 / 2))
+    s.box("Glow", (L - 0.25, D - 0.25, 0.06), (0, 0, 3.69))
+    s.box("Top", (L, D, 0.48), (0, 0, 3.72 + 0.48 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        if sy < 0:
+            glass_window(s, 0.0, -plane, 2.05, 3.0, 2.2)
+            xs = (-3.75, 3.75)
+        else:
+            xs = (-3.75, 0.0, 3.75)
+        for x in xs:  # cream framed raised panels
+            s.box("Trim", (2.9, 0.05, 2.5), (x, sy * (plane + 0.025), 2.05))
+            s.box("Body", (2.6, 0.08, 2.2), (x, sy * (plane + 0.04), 2.05))
+            s.box("Trim", (1.6, 0.1, 0.06), (x, sy * (plane + 0.06), 2.05))
+    for sx in (-1, 1):
+        s.box("Trim", (0.05, 3.2, 2.5), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.05))
+        s.box("Body", (0.08, 2.9, 2.2), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.05))
+        for sy in (-1, 1):  # cream corner pilasters with brass caps
+            cx, cy = sx * (L / 2 - 0.15), sy * (D / 2 - 0.15)
+            s.box("Trim", (0.34, 0.34, 3.1), (cx, cy, 2.05))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 3.6))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 0.53))
+    return s.build()
+
+
+def pedestal_epic():
+    s = Skin("PedestalEpic")
+    epic_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.32), (0, 0, 0.16))
+    s.box("Brass", (2.56, 2.56, 0.08), (0, 0, 0.36))
+    s.box("Body", (2.2, 2.2, 2.9), (0, 0, 0.4 + 2.9 / 2))
+    for cx in (-1.1, 1.1):
+        for cy in (-1.1, 1.1):
+            s.box("Trim", (0.16, 0.16, 2.9), (cx, cy, 0.4 + 2.9 / 2))
+    s.box("Brass", (2.36, 2.36, 0.1), (0, 0, 3.35))
+    s.box("Glow", (2.46, 2.46, 0.06), (0, 0, 3.43))
+    s.box("Frame", (W, W, 0.5), (0, 0, 3.46 + 0.25))  # 3.46 .. 3.96
+    # the cushion (Trim = the velvet colour) sits in a brass rim; its top is exactly 4.2
+    s.box("Brass", (2.5, 2.5, 0.08), (0, 0, 4.0))
+    s.box("Trim", (2.3, 2.3, 0.2), (0, 0, 4.1))
+    for k in range(4):  # rope trim round the cushion + a brass diamond on each face of the column
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Trim", (2.5, 0.06, 0.08), (1.25 * sa, -1.25 * ca, 3.92), rot_z=ang)
+        s.box("Brass", (0.36, 0.04, 0.36), (1.12 * sa, -1.12 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_epic():
+    s = Skin("CashierEpic")
+    epic_mats(s)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    glass_window(s, 0.0, y_f, 1.5, 2.4, 1.8)
+    for x in (-2.75, 2.75):
+        s.box("Trim", (2.2, 0.05, 2.1), (x, y_f - 0.025, 1.5))
+        s.box("Body", (1.95, 0.08, 1.85), (x, y_f - 0.04, 1.5))
+        s.box("Trim", (1.2, 0.1, 0.06), (x, y_f - 0.06, 1.5))
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        s.box("Trim", (0.3, 0.3, 2.5), (sx * (CW / 2 - 0.1), -CD / 2 + 0.1, 1.55))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Frame", "trim": "Brass", "body": "Trim", "deck": "Frame", "keys": "Brass", "pole": "Brass",
+                     "frame": "Brass", "screen": "Glow", "drawer": "Frame", "tray": "Brass", "inset": "Dark",
+                     "bellbase": "Frame", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    return s.build()
+
+
+# ===== RARE / EPIC shared shapes (2026-12-04) =====
+# Painted templates (Studio attribute Paint = true): SkinModelController.paint recolours Body / Frame / Top / Trim (and Glow
+# with look.light) from each skin's look, so ONE shape serves every skin of that rarity: Rare = Brass Trim, Marble, Narra,
+# Insider's Plinth; Epic = Teal Cabinet, Velvet Top, Capiz Pearl. Other parts (Brass, Glass, Dark, register props) keep
+# their colours. Default colours here are only the Blender preview.
+
+def tier_mats(s: Skin):
+    s.mat("Body", "785032", roughness=0.6)
+    s.mat("Frame", "4E3420", roughness=0.65)
+    s.mat("Top", "4E3420", roughness=0.5)
+    s.mat("Trim", "D6A846", metallic=0.8, roughness=0.35)
+
+
+def pull(s: Skin, x: float, y: float, z: float, w: float = 0.5):
+    """A drawer pull: two posts and a bar, standing off a front face at y (front = -Y)."""
+    for dx in (-w / 2, w / 2):
+        s.box("Trim", (0.06, 0.08, 0.06), (x + dx, y - 0.04, z))
+    s.box("Trim", (w + 0.06, 0.05, 0.06), (x, y - 0.1, z))
+
+
+def shelf_rare():
+    s = Skin("ShelfRare")
+    tier_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.4), (0, 0, 0.2))
+    s.box("Body", (L - 0.3, D - 0.3, 3.3), (0, 0, 0.4 + 3.3 / 2))
+    s.box("Trim", (L - 0.2, D - 0.2, 0.08), (0, 0, 3.66))  # thin rail under the top
+    s.box("Top", (L, D, 0.5), (0, 0, 3.7 + 0.5 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        for x in (-3.6, 0.0, 3.6):  # three framed drawer fronts with a pull each
+            s.box("Frame", (3.2, 0.05, 2.7), (x, sy * (plane + 0.025), 2.0))
+            s.box("Body", (2.9, 0.08, 2.4), (x, sy * (plane + 0.04), 2.0))
+            if sy < 0:
+                pull(s, x, -(plane + 0.08), 2.75)
+            else:
+                py = plane + 0.08
+                for dx in (-0.25, 0.25):
+                    s.box("Trim", (0.06, 0.08, 0.06), (x + dx, py + 0.04, 2.75))
+                s.box("Trim", (0.56, 0.05, 0.06), (x, py + 0.1, 2.75))
+    for sx in (-1, 1):  # end panels
+        s.box("Frame", (0.05, 3.2, 2.7), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.0))
+        s.box("Body", (0.08, 2.9, 2.4), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.0))
+        for sy in (-1, 1):  # brass corner caps, top and bottom
+            for z in (0.5, 3.5):
+                s.box("Trim", (0.3, 0.3, 0.26), (sx * (L / 2 - 0.12), sy * (D / 2 - 0.12), z))
+    return s.build()
+
+
+def pedestal_rare():
+    s = Skin("PedestalRare")
+    tier_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Frame", (2.5, 2.5, 0.25), (0, 0, 0.3 + 0.125))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 0.59))
+    s.box("Body", (2.1, 2.1, 2.75), (0, 0, 0.63 + 2.75 / 2))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 3.42))
+    s.box("Top", (2.5, 2.5, 0.2), (0, 0, 3.46 + 0.1))
+    s.box("Top", (W, W, 0.54), (0, 0, 3.66 + 0.54 / 2))
+    for k in range(4):  # a recessed panel on every face
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Frame", (1.5, 0.04, 2.1), (1.07 * sa, -1.07 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_rare():
+    s = Skin("CashierRare")
+    tier_mats(s)
+    s.mat("Dark", "23252A", roughness=0.5)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Bell", "C9A227", metallic=0.9, roughness=0.3)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    for x in (-2.55, 0.0, 2.55):  # three framed drawer fronts with pulls
+        s.box("Frame", (2.3, 0.05, 2.2), (x, y_f - 0.025, 1.5))
+        s.box("Body", (2.05, 0.08, 1.95), (x, y_f - 0.04, 1.5))
+        pull(s, x, y_f - 0.08, 2.2)
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        for z in (0.45, 2.65):
+            s.box("Trim", (0.24, 0.24, 0.24), (sx * (CW / 2 - 0.06), -CD / 2 + 0.06, z))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Grey", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Grey", "body": "Dark", "deck": "Grey", "keys": "Receipt", "pole": "Grey",
+                     "frame": "Dark", "screen": "Screen", "drawer": "Dark", "tray": "Trim", "inset": "Dark",
+                     "bellbase": "Dark", "bell": "Bell", "bill": "Bill", "collar": "Grey"})
+    return s.build()
+
+
+def epic_mats(s: Skin):
+    s.mat("Body", "1F7A7A", roughness=0.4)
+    s.mat("Frame", "155454", roughness=0.5)
+    s.mat("Top", "155454", roughness=0.4)
+    s.mat("Trim", "F0E8D6", roughness=0.5)
+    s.mat("Brass", "D6A846", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFE6B0", emission=3.0)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Dark", "1E1A18", roughness=0.7)
+
+
+def glass_window(s: Skin, x: float, y_face: float, zc: float, w: float, h: float):
+    """A glass-front display niche on a front face (-Y): Trim frame, dark back, glowing top strip, glass, brass sill."""
+    s.box("Trim", (w + 0.24, 0.06, h + 0.24), (x, y_face - 0.03, zc))
+    s.box("Dark", (w, 0.04, h), (x, y_face - 0.07, zc))
+    s.box("Glow", (w - 0.1, 0.05, 0.06), (x, y_face - 0.1, zc + h / 2 - 0.08))
+    s.box("Glass", (w, 0.03, h), (x, y_face - 0.13, zc))
+    s.box("Brass", (w + 0.3, 0.12, 0.07), (x, y_face - 0.1, zc - h / 2 - 0.1))
+
+
+def shelf_epic():
+    s = Skin("ShelfEpic")
+    epic_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.06), (0, 0, 0.45))
+    s.box("Body", (L - 0.3, D - 0.3, 3.18), (0, 0, 0.48 + 3.18 / 2))
+    s.box("Glow", (L - 0.25, D - 0.25, 0.06), (0, 0, 3.69))
+    s.box("Top", (L, D, 0.48), (0, 0, 3.72 + 0.48 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        if sy < 0:
+            glass_window(s, 0.0, -plane, 2.05, 3.0, 2.2)
+            xs = (-3.75, 3.75)
+        else:
+            xs = (-3.75, 0.0, 3.75)
+        for x in xs:  # cream framed raised panels
+            s.box("Trim", (2.9, 0.05, 2.5), (x, sy * (plane + 0.025), 2.05))
+            s.box("Body", (2.6, 0.08, 2.2), (x, sy * (plane + 0.04), 2.05))
+            s.box("Trim", (1.6, 0.1, 0.06), (x, sy * (plane + 0.06), 2.05))
+    for sx in (-1, 1):
+        s.box("Trim", (0.05, 3.2, 2.5), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.05))
+        s.box("Body", (0.08, 2.9, 2.2), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.05))
+        for sy in (-1, 1):  # cream corner pilasters with brass caps
+            cx, cy = sx * (L / 2 - 0.15), sy * (D / 2 - 0.15)
+            s.box("Trim", (0.34, 0.34, 3.1), (cx, cy, 2.05))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 3.6))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 0.53))
+    return s.build()
+
+
+def pedestal_epic():
+    s = Skin("PedestalEpic")
+    epic_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.32), (0, 0, 0.16))
+    s.box("Brass", (2.56, 2.56, 0.08), (0, 0, 0.36))
+    s.box("Body", (2.2, 2.2, 2.9), (0, 0, 0.4 + 2.9 / 2))
+    for cx in (-1.1, 1.1):
+        for cy in (-1.1, 1.1):
+            s.box("Trim", (0.16, 0.16, 2.9), (cx, cy, 0.4 + 2.9 / 2))
+    s.box("Brass", (2.36, 2.36, 0.1), (0, 0, 3.35))
+    s.box("Glow", (2.46, 2.46, 0.06), (0, 0, 3.43))
+    s.box("Frame", (W, W, 0.5), (0, 0, 3.46 + 0.25))  # 3.46 .. 3.96
+    # the cushion (Trim = the velvet colour) sits in a brass rim; its top is exactly 4.2
+    s.box("Brass", (2.5, 2.5, 0.08), (0, 0, 4.0))
+    s.box("Trim", (2.3, 2.3, 0.2), (0, 0, 4.1))
+    for k in range(4):  # rope trim round the cushion + a brass diamond on each face of the column
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Trim", (2.5, 0.06, 0.08), (1.25 * sa, -1.25 * ca, 3.92), rot_z=ang)
+        s.box("Brass", (0.36, 0.04, 0.36), (1.12 * sa, -1.12 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_epic():
+    s = Skin("CashierEpic")
+    epic_mats(s)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    glass_window(s, 0.0, y_f, 1.5, 2.4, 1.8)
+    for x in (-2.75, 2.75):
+        s.box("Trim", (2.2, 0.05, 2.1), (x, y_f - 0.025, 1.5))
+        s.box("Body", (1.95, 0.08, 1.85), (x, y_f - 0.04, 1.5))
+        s.box("Trim", (1.2, 0.1, 0.06), (x, y_f - 0.06, 1.5))
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        s.box("Trim", (0.3, 0.3, 2.5), (sx * (CW / 2 - 0.1), -CD / 2 + 0.1, 1.55))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Frame", "trim": "Brass", "body": "Trim", "deck": "Frame", "keys": "Brass", "pole": "Brass",
+                     "frame": "Brass", "screen": "Glow", "drawer": "Frame", "tray": "Brass", "inset": "Dark",
+                     "bellbase": "Frame", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    return s.build()
+
+
+
+# ===== LUXURY SETS (2026-12-04, Ace: "very luxury", one Relic + two Secret) =====
+# Galleon Trade (Relic): polished mahogany, navy leather panels, gold compass roses and anchor, gilded rope, amber portholes.
+# Perlas ng Silangan (Secret): mother-of-pearl, rose gold, scallop shells in relief, strings of pearls, glowing pearls.
+# Bakunawa Eclipse (Secret): black lacquer, gold dragon scales, crimson, eclipse medallions, a gold serpent winding round.
+# Same footprints and flat tops as every skin (shelf 11.2 x 4.2, pedestal 2.8, top at 4.2; cashier = counter_shell).
+
+
+def _apply_rot(o):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+
+
+def ball(s: Skin, part: str, r: float, center, scale=(1, 1, 1), seg: int = 10, rings: int = 6):
+    o = c.sphere(f"{s.id}_{part}", r, center, scale=scale, segments=seg, rings=rings)
+    return s.add(part, o)
+
+
+def ring(s: Skin, part: str, major: float, minor: float, center, axis: str = "y", seg: int = 20):
+    """A torus facing along an axis: 'y' = on a front / back face, 'x' = on an end face, 'z' = lying flat."""
+    rot = {"y": (math.pi / 2, 0, 0), "x": (0, math.pi / 2, 0), "z": (0, 0, 0)}[axis]
+    o = c.torus(f"{s.id}_{part}", major, minor, center, rot, major_seg=seg, minor_seg=6)
+    _apply_rot(o)
+    return s.add(part, o)
+
+
+def disc(s: Skin, part: str, r: float, depth: float, center, axis: str = "y", verts: int = 20):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=center)
+    o = bpy.context.active_object
+    o.name = f"{s.id}_{part}"
+    if axis == "y":
+        o.rotation_euler = (math.pi / 2, 0, 0)
+        _apply_rot(o)
+    elif axis == "x":
+        o.rotation_euler = (0, math.pi / 2, 0)
+        _apply_rot(o)
+    return s.add(part, o)
+
+
+def frame_y(s: Skin, part: str, x: float, y: float, z: float, w: float, h: float, t: float = 0.07, d: float = 0.05):
+    """A thin rectangular moulding on a front / back face (y = the face plane)."""
+    s.box(part, (w, d, t), (x, y, z + h / 2 - t / 2))
+    s.box(part, (w, d, t), (x, y, z - h / 2 + t / 2))
+    s.box(part, (t, d, h), (x - w / 2 + t / 2, y, z))
+    s.box(part, (t, d, h), (x + w / 2 - t / 2, y, z))
+
+
+def frame_x(s: Skin, part: str, x: float, y: float, z: float, w: float, h: float, t: float = 0.07, d: float = 0.05):
+    s.box(part, (d, w, t), (x, y, z + h / 2 - t / 2))
+    s.box(part, (d, w, t), (x, y, z - h / 2 + t / 2))
+    s.box(part, (d, t, h), (x, y - w / 2 + t / 2, z))
+    s.box(part, (d, t, h), (x, y + w / 2 - t / 2, z))
+
+
+def shelf_body(s: Skin, base: str, band: str, body: str, slab: str, inset: str):
+    """The luxury shelf block: plinth, gold band, body, gold band, top slab, three flush squares where items stand."""
+    L, D = 11.2, 4.2
+    s.box(base, (L, D, 0.4), (0, 0, 0.2))
+    s.box(band, (L - 0.08, D - 0.08, 0.07), (0, 0, 0.435))
+    s.box(body, (L - 0.4, D - 0.4, 3.1), (0, 0, 0.47 + 1.55))
+    s.box(band, (L - 0.08, D - 0.08, 0.08), (0, 0, 3.61))
+    s.box(slab, (L, D, 0.55), (0, 0, TOP - 0.275))
+    for x in (-3.5, 0.0, 3.5):
+        s.box(inset, (2.6, 2.6, 0.01), (x, 0, TOP - 0.005))
+    return L, D
+
+
+def pedestal_body(s: Skin, base: str, band: str, body: str, cap: str, inset: str):
+    W = 2.8
+    s.box(base, (W, W, 0.32), (0, 0, 0.16))
+    s.box(band, (2.62, 2.62, 0.08), (0, 0, 0.36))
+    s.box(base, (2.5, 2.5, 0.2), (0, 0, 0.5))
+    s.box(body, (2.2, 2.2, 2.9), (0, 0, 0.6 + 1.45))
+    s.box(band, (2.5, 2.5, 0.08), (0, 0, 3.54))
+    s.box(cap, (W, W, 0.62), (0, 0, TOP - 0.31))
+    s.box(inset, (2.3, 2.3, 0.01), (0, 0, TOP - 0.005))
+    return W
+
+
+def faces4(fn):
+    """Call fn(at, rot) for the 4 faces of a pedestal; at(u, v, z) = point u along the face, v outward from the centre."""
+    for k in range(4):
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+
+        def at(u, v, z, ca=ca, sa=sa):
+            return (u * ca + v * sa, u * sa - v * ca, z)
+
+        fn(at, ang)
+
+
+# ----- GALLEON TRADE (Relic) -----
+MAHOGANY, MAHOGANY_DK, GOLD, NAVY, IVORY, AMBER, ROPE = "5A2418", "3A160E", "E8B850", "1E2A4A", "F2E6CC", "FFB45A", "D9B86C"
+
+
+def galleon_mats(s: Skin):
+    s.mat("Wood", MAHOGANY, roughness=0.3)
+    s.mat("WoodDark", MAHOGANY_DK, roughness=0.35)
+    s.mat("Gold", GOLD, metallic=0.95, roughness=0.22)
+    s.mat("Leather", NAVY, roughness=0.6)
+    s.mat("Ivory", IVORY, roughness=0.35)
+    s.mat("Glow", AMBER, emission=3.0)
+    s.mat("Rope", ROPE, metallic=0.6, roughness=0.4)
+
+
+def compass_rose_y(s: Skin, x: float, y: float, z: float, size: float):
+    """A gold compass rose on a front face: 4 long points, 4 short, an ivory centre with a gold ring."""
+    s.box("Gold", (0.07, 0.03, size), (x, y, z))
+    s.box("Gold", (size, 0.03, 0.07), (x, y, z))
+    for a in (math.pi / 4, -math.pi / 4):
+        s.box("Gold", (0.06, 0.03, size * 0.62), (x, y, z), rot_y=a)
+    disc(s, "Ivory", size * 0.14, 0.04, (x, y - 0.01, z))
+    ring(s, "Gold", size * 0.3, 0.025, (x, y - 0.01, z))
+
+
+def anchor_y(s: Skin, x: float, y: float, z: float, h: float):
+    s.box("Gold", (0.1, 0.04, h), (x, y, z))  # shank
+    s.box("Gold", (h * 0.5, 0.04, 0.09), (x, y, z + h * 0.32))  # stock
+    ring(s, "Gold", h * 0.09, 0.03, (x, y, z + h * 0.55))
+    for sgn in (-1, 1):  # arms + flukes
+        s.box("Gold", (h * 0.36, 0.04, 0.09), (x + sgn * h * 0.14, y, z - h * 0.42), rot_y=-sgn * 0.55)
+        s.box("Gold", (0.16, 0.04, 0.22), (x + sgn * h * 0.3, y, z - h * 0.3), rot_y=-sgn * 0.5)
+
+
+def porthole_y(s: Skin, x: float, y: float, z: float, r: float):
+    ring(s, "Gold", r, 0.07, (x, y, z))
+    disc(s, "Glow", r * 0.85, 0.04, (x, y + 0.02, z))
+    for k in range(6):  # bolts round the ring
+        a = k * math.pi / 3
+        ball(s, "Gold", 0.035, (x + math.cos(a) * (r + 0.1), y - 0.02, z + math.sin(a) * (r + 0.1)), seg=6, rings=4)
+
+
+def rope_row(s: Skin, x0: float, x1: float, y: float, z: float, axis: str = "x"):
+    """Gilded twisted rope: slanted beads along an edge."""
+    n = int((x1 - x0) / 0.18)
+    for i in range(n):
+        t = x0 + (i + 0.5) * (x1 - x0) / n
+        o = ball(s, "Rope", 0.075, (t, y, z) if axis == "x" else (y, t, z), scale=(1.7, 1, 1) if axis == "x" else (1, 1.7, 1), seg=8, rings=5)
+        o.rotation_euler = (0, 0.7, 0) if axis == "x" else (0.7, 0, 0)
+        _apply_rot(o)
+
+
+def shelf_galleon():
+    s = Skin("ShelfGalleon")
+    galleon_mats(s)
+    L, D = shelf_body(s, "WoodDark", "Gold", "Wood", "Wood", "Leather")
+    fy = -(D - 0.4) / 2
+    # front: navy leather panels in gold frames (compass roses left / right, the anchor in the middle), ivory pilasters
+    for x in (-3.55, 0.0, 3.55):
+        s.box("Leather", (2.8, 0.05, 2.3), (x, fy - 0.025, 2.0))
+        frame_y(s, "Gold", x, fy - 0.06, 2.0, 2.9, 2.4)
+        if x == 0.0:
+            anchor_y(s, x, fy - 0.08, 2.0, 1.6)
+        else:
+            compass_rose_y(s, x, fy - 0.08, 2.0, 1.5)
+    for x in (-5.3, -1.775, 1.775, 5.3):
+        s.box("Ivory", (0.46, 0.1, 2.9), (x, fy - 0.05, 2.02))
+        s.box("Gold", (0.6, 0.14, 0.12), (x, fy - 0.07, 3.45))  # capital
+        s.box("Gold", (0.6, 0.14, 0.12), (x, fy - 0.07, 0.6))  # base
+        if abs(x) > 5:
+            porthole_y(s, x, fy - 0.12, 2.0, 0.2)
+        else:
+            for z in (1.2, 2.0, 2.8):
+                ball(s, "Gold", 0.06, (x, fy - 0.12, z), seg=8, rings=5)
+    rope_row(s, -L / 2 + 0.15, L / 2 - 0.15, -D / 2 - 0.02, 3.52)
+    # back (owner side): three framed mahogany panels
+    by = (D - 0.4) / 2
+    for x in (-3.55, 0.0, 3.55):
+        frame_y(s, "Gold", x, by + 0.03, 2.0, 2.9, 2.3)
+    # ends: a leather panel with a porthole each
+    for sg in (-1, 1):
+        xf = sg * (L - 0.4) / 2
+        s.box("Leather", (0.05, 2.6, 2.3), (xf + sg * 0.025, 0, 2.0))
+        frame_x(s, "Gold", xf + sg * 0.06, 0, 2.0, 2.7, 2.4)
+        ring(s, "Gold", 0.42, 0.07, (xf + sg * 0.1, 0, 2.0), axis="x")
+        disc(s, "Glow", 0.36, 0.04, (xf + sg * 0.08, 0, 2.0), axis="x")
+    return s.build()
+
+
+def pedestal_galleon():
+    s = Skin("PedestalGalleon")
+    galleon_mats(s)
+    pedestal_body(s, "WoodDark", "Gold", "Wood", "Wood", "Leather")
+
+    def face(at, rot):
+        s.box("Leather", (1.6, 0.05, 2.3), at(0, 1.12, 2.05), rot_z=rot)
+        s.box("Gold", (1.7, 0.05, 0.07), at(0, 1.14, 3.2), rot_z=rot)
+        s.box("Gold", (1.7, 0.05, 0.07), at(0, 1.14, 0.9), rot_z=rot)
+        s.box("Gold", (0.07, 0.05, 2.37), at(-0.82, 1.14, 2.05), rot_z=rot)
+        s.box("Gold", (0.07, 0.05, 2.37), at(0.82, 1.14, 2.05), rot_z=rot)
+        # a porthole medallion high, a compass star low
+        cx, cy, cz = at(0, 1.18, 2.55)
+        o = c.torus(f"{s.id}_Gold", 0.36, 0.06, (cx, cy, cz), (math.pi / 2, 0, rot), major_seg=20, minor_seg=6)
+        _apply_rot(o)
+        s.add("Gold", o)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.3, depth=0.04, location=at(0, 1.16, 2.55))
+        g = bpy.context.active_object
+        g.rotation_euler = (math.pi / 2, 0, rot)
+        _apply_rot(g)
+        s.add("Glow", g)
+        for a in (0, math.pi / 2, math.pi / 4, -math.pi / 4):
+            ln = 0.9 if a in (0, math.pi / 2) else 0.55
+            o2 = s.box("Gold", (0.06, 0.03, ln), at(0, 1.17, 1.45))
+            o2.rotation_euler = (0, a, rot)
+            _apply_rot(o2)
+    faces4(face)
+    # gilded rope round the column top and bottom
+    for z in (3.42, 0.72):
+        n = 56
+        for i in range(n):
+            a = i * 2 * math.pi / n
+            o = ball(s, "Rope", 0.075, (math.cos(a) * 1.17, math.sin(a) * 1.17, z), scale=(1.7, 1, 1), seg=8, rings=5)
+            o.rotation_euler = (0, 0.7, a + math.pi / 2)
+            _apply_rot(o)
+    for cx in (-1.1, 1.1):  # gold corner beads
+        for cy in (-1.1, 1.1):
+            s.box("Gold", (0.1, 0.1, 2.9), (cx, cy, 2.05))
+    return s.build()
+
+
+def cashier_galleon():
+    s = Skin("CashierGalleon")
+    galleon_mats(s)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Paper", "E8DCC0", roughness=0.9)
+    y_f, yb = counter_shell(s, "Wood", "Wood", "WoodDark", "Gold")
+    # customer face: the captain's desk, three leather panels (compass, anchor, compass), ivory pilasters, portholes at the ends
+    for x in (-2.55, 0.0, 2.55):
+        s.box("Leather", (2.1, 0.05, 1.8), (x, y_f - 0.025, 1.45))
+        frame_y(s, "Gold", x, y_f - 0.06, 1.45, 2.2, 1.9)
+        if x == 0.0:
+            anchor_y(s, x, y_f - 0.08, 1.45, 1.25)
+        else:
+            compass_rose_y(s, x, y_f - 0.08, 1.45, 1.15)
+    for x in (-3.8, -1.275, 1.275, 3.8):
+        s.box("Ivory", (0.3, 0.1, 2.3), (x, y_f - 0.05, 1.6))
+        s.box("Gold", (0.42, 0.14, 0.1), (x, y_f - 0.07, 2.72))
+    rope_row(s, -CW / 2 + 0.1, CW / 2 - 0.1, -CD / 2 - 0.02, 2.62)
+    for sg in (-1, 1):
+        xf = sg * (CW / 2 - 0.1)
+        ring(s, "Gold", 0.4, 0.07, (xf + sg * 0.12, 0, 1.5), axis="x")
+        disc(s, "Glow", 0.34, 0.04, (xf + sg * 0.1, 0, 1.5), axis="x")
+    # owner bays: rolled sea charts and a small chest
+    for x in (-3.0, -2.6, -2.2):
+        disc(s, "Paper", 0.12, 0.7, (x, yb, 1.75), axis="y")
+    s.box("WoodDark", (0.9, 0.6, 0.5), (2.4, yb, 0.65))
+    s.box("Gold", (0.94, 0.64, 0.06), (2.4, yb, 0.75))
+    # on the top: a brass chronometer register under a glass dome, a ship's lantern, a gold bell
+    top, rx = CH, -2.3
+    s.box("WoodDark", (1.8, 1.3, 0.32), (rx, 0.15, top + 0.16))
+    s.box("Gold", (1.86, 1.36, 0.06), (rx, 0.15, top + 0.34))
+    disc(s, "Gold", 0.5, 0.18, (rx, 0.1, top + 0.46), axis="z")
+    disc(s, "Ivory", 0.42, 0.04, (rx, 0.1, top + 0.56), axis="z")
+    ball(s, "Glass", 0.5, (rx, 0.1, top + 0.56), scale=(1, 1, 0.75), seg=16, rings=8)
+    s.box("Gold", (0.05, 0.36, 0.03), (rx, 0.1, top + 0.6))
+    s.box("Gold", (0.28, 0.05, 0.03), (rx + 0.1, 0.1, top + 0.6))
+    s.box("Leather", (1.4, 0.4, 0.2), (rx, 0.72, top + 0.44))  # key deck toward the owner
+    lx = 2.9  # ship's lantern
+    s.box("Gold", (0.5, 0.5, 0.08), (lx, 0.3, top + 0.04))
+    for dx in (-0.2, 0.2):
+        for dy in (-0.2, 0.2):
+            s.box("Gold", (0.05, 0.05, 0.6), (lx + dx, 0.3 + dy, top + 0.38))
+    s.box("Glow", (0.32, 0.32, 0.45), (lx, 0.3, top + 0.35))
+    s.box("Gold", (0.5, 0.5, 0.08), (lx, 0.3, top + 0.7))
+    ring(s, "Gold", 0.12, 0.025, (lx, 0.3, top + 0.84), axis="y")
+    disc(s, "Gold", 0.2, 0.06, (0.6, 0.0, top + 0.03), axis="z")
+    ball(s, "Gold", 0.18, (0.6, 0.0, top + 0.12), scale=(1, 1, 0.8))
+    return s.build()
+
+
+# ----- PERLAS NG SILANGAN (Secret) -----
+PEARL, BLUSH, AQUA, ROSEGOLD, PEARL_GLOW = "F4ECE8", "E79AB6", "2F8A96", "D4805C", "E6F6FF"
+PERLAS_DEEP = "143C49"  # v2: a deep ocean-teal body so the pearls and rose gold pop like jewellery on velvet
+
+
+def perlas_mats(s: Skin):
+    s.mat("Pearl", PEARL, roughness=0.25)
+    s.mat("Blush", BLUSH, roughness=0.3)
+    s.mat("Aqua", AQUA, roughness=0.3)
+    s.mat("RoseGold", ROSEGOLD, metallic=0.95, roughness=0.22)
+    s.mat("Glow", PEARL_GLOW, emission=2.4)
+    s.mat("Bead", "FFFCFA", roughness=0.15)
+
+
+def fan(s: Skin, part: str, center, r: float, depth: float = 0.05, rot_z: float = 0.0, n: int = 9):
+    """A scallop-shell silhouette: a fan from a hinge (at center) through the upper half circle with a wavy edge, front face toward
+    -Y (turned by rot_z). Built as one mesh."""
+    pts = []
+    steps = n * 4
+    for i in range(steps + 1):
+        a = math.radians(12) + (math.radians(156)) * i / steps
+        wave = 1.0 - 0.08 * (0.5 - 0.5 * math.cos(i * 2 * math.pi / 4))  # one bump per rib
+        pts.append((math.cos(a) * r * wave, math.sin(a) * r * wave))
+    verts = [(0, 0, 0), (0, depth, 0)]
+    for u, v in pts:
+        verts.append((u, 0, v))
+        verts.append((u, depth, v))
+    faces = []
+    m = len(pts)
+    for i in range(m - 1):
+        f0, b0, f1, b1 = 2 + i * 2, 3 + i * 2, 4 + i * 2, 5 + i * 2
+        faces.append((0, f1, f0))
+        faces.append((1, b0, b1))
+        faces.append((f0, f1, b1, b0))
+    faces.append((0, 2, 3, 1))
+    last = 2 + (m - 1) * 2
+    faces.append((0, 1, last + 1, last))
+    mesh = bpy.data.meshes.new(f"{s.id}_{part}_fan")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    o = bpy.data.objects.new(f"{s.id}_{part}", mesh)
+    bpy.context.collection.objects.link(o)
+    o.location = center
+    o.rotation_euler = (0, 0, rot_z)
+    _apply_rot(o)
+    return s.add(part, o)
+
+
+def scallop_y(s: Skin, x: float, y: float, z: float, r: float, part: str = "Blush", rot_z: float = 0.0):
+    """A scallop shell in relief on a face: a blush fan with rose-gold ribs from the hinge and a rose-gold hinge bar."""
+    r *= 0.62
+    fan(s, part, (x, y, z), r, 0.05, rot_z)
+    ca, sa = math.cos(rot_z), math.sin(rot_z)
+    for k in range(9):
+        a = math.radians(20) + math.radians(140) * k / 8
+        u, v = math.cos(a) * r * 0.48, math.sin(a) * r * 0.48
+        o = s.box("RoseGold", (0.035, 0.03, r * 0.86), (x + u * ca, y + u * sa - 0.02 * ca, z + v))
+        o.rotation_euler = (0, math.pi / 2 - a, rot_z)
+        o.location = (x + u * ca - (-0.02) * sa * 0, y + u * sa - 0.02 * ca, z + v)
+        _apply_rot(o)
+    s.box("RoseGold", (r * 0.42, 0.07, r * 0.14), (x, y - 0.02, z), rot_z=rot_z)
+
+
+def bead_row(s: Skin, x0: float, x1: float, y: float, z: float, r: float = 0.07, axis: str = "x"):
+    n = int((x1 - x0) / (r * 2.3))
+    for i in range(n):
+        t = x0 + (i + 0.5) * (x1 - x0) / n
+        ball(s, "Bead", r, (t, y, z) if axis == "x" else (y, t, z), seg=6, rings=4)
+
+
+
+# ----- BAKUNAWA ECLIPSE (Secret) -----
+LACQUER, LACQUER_RED, BGOLD, CRIMSON, MOON = "141218", "5A0E16", "E2B04A", "FF3A2A", "FFE8B8"
+
+
+def bakunawa_mats(s: Skin):
+    s.mat("Lacquer", LACQUER, roughness=0.12)
+    s.mat("Red", LACQUER_RED, roughness=0.15)
+    s.mat("Gold", BGOLD, metallic=0.95, roughness=0.2)
+    s.mat("Glow", CRIMSON, emission=3.2)
+    s.mat("Moon", MOON, emission=2.2)
+
+
+def scales_y(s: Skin, x0: float, x1: float, y: float, z0: float, z1: float, size: float = 0.22):
+    """Rows of gold dragon scales (diamonds) on a front face, every other row offset."""
+    rows = int((z1 - z0) / (size * 0.8))
+    for r in range(rows):
+        z = z0 + (r + 0.5) * (z1 - z0) / rows
+        off = size * 0.5 if r % 2 else 0
+        n = int((x1 - x0) / size)
+        for i in range(n):
+            x = x0 + off + (i + 0.5) * (x1 - x0 - off) / n
+            s.box("Gold", (size * 0.62, 0.03, size * 0.62), (x, y, z), rot_y=math.pi / 4)
+
+
+def eclipse_y(s: Skin, x: float, y: float, z: float, r: float):
+    """The Bakunawa's eclipse medallion: a gold ring, a crimson corona, the pale moon half-swallowed by a black disc."""
+    ring(s, "Gold", r, 0.06, (x, y, z), seg=24)
+    disc(s, "Glow", r * 0.92, 0.03, (x, y + 0.02, z), verts=24)
+    disc(s, "Moon", r * 0.8, 0.04, (x, y, z), verts=24)
+    disc(s, "Lacquer", r * 0.78, 0.05, (x + r * 0.32, y - 0.02, z + r * 0.08), verts=24)
+    for k in range(12):  # gold rays
+        a = k * math.pi / 6
+        s.box("Gold", (0.05, 0.03, r * 0.35), (x + math.cos(a) * r * 1.25, y, z + math.sin(a) * r * 1.25), rot_y=-a + math.pi / 2)
+
+
+def serpent_y(s: Skin, x0: float, x1: float, y: float, z: float, amp: float, head_right: bool = True):
+    """A gold serpent winding along a front face: tapering body beads, crimson fins, a horned head with glowing eyes."""
+    n = int((x1 - x0) / 0.16)
+    for i in range(n + 1):
+        t = i / n
+        x = x0 + (x1 - x0) * t
+        k = t if head_right else 1 - t
+        rr = 0.07 + 0.11 * k
+        zz = z + math.sin(t * math.pi * 3) * amp
+        ball(s, "Gold", rr, (x, y - rr * 0.6, zz), seg=8, rings=5)
+        if i % 3 == 0 and 0.1 < k < 0.9:
+            s.box("Red", (0.05, 0.04, rr * 1.6), (x, y - rr * 0.9, zz + rr * 1.1))
+    hx = x1 if head_right else x0
+    hz = z + math.sin(math.pi * 3 * (1 if head_right else 0)) * amp
+    sg = 1 if head_right else -1
+    ball(s, "Gold", 0.24, (hx + sg * 0.12, y - 0.1, hz), scale=(1.3, 0.8, 0.8), seg=10, rings=6)
+    for dx in (0.0, -0.12):
+        ball(s, "Glow", 0.045, (hx + sg * (0.28 + dx), y - 0.26, hz + 0.06), seg=6, rings=4)
+    s.box("Gold", (0.05, 0.05, 0.36), (hx, y - 0.16, hz + 0.28), rot_y=-sg * 0.6)
+    s.box("Gold", (0.05, 0.05, 0.3), (hx - sg * 0.1, y - 0.16, hz + 0.26), rot_y=-sg * 0.9)
+
+
+
+
+# ===== SECRET SETS v2 (2026-12-04, Ace: "make it worth the title secret") =====
+# Much denser than any Relic / Mythic: every surface carries ornament, both sets glow from underneath (Neon underglow strip),
+# and each has a hero piece across the customer face:
+#   Perlas ng Silangan: pearl garlands swagging between the pilasters with teardrop pendants, prong-set glowing pearls, coral.
+#   Bakunawa Eclipse: TWIN gold serpents winding in from both ends, jaws open, devouring the eclipse moon in the middle (the myth),
+#   gold key-fret borders, cloud scrolls, red silk tassels.
+
+
+def cone(s: Skin, part: str, r1: float, r2: float, h: float, center, verts: int = 10):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=h, location=center)
+    o = bpy.context.active_object
+    o.name = f"{s.id}_{part}"
+    return s.add(part, o)
+
+
+def swag(s: Skin, part: str, x0: float, x1: float, y: float, z: float, sag: float, r: float = 0.055):
+    """A string of pearls hanging between two points (a parabola), on a front face."""
+    n = max(4, int(abs(x1 - x0) / (r * 2.1)))
+    for i in range(n + 1):
+        t = i / n
+        ball(s, part, r, (x0 + (x1 - x0) * t, y, z - sag * 4 * t * (1 - t)), seg=6, rings=4)
+
+
+def pendant(s: Skin, x: float, y: float, z: float, scale: float = 1.0):
+    """A teardrop pearl hanging from a rose-gold cap."""
+    ball(s, "RoseGold", 0.04 * scale, (x, y, z), seg=6, rings=4)
+    ball(s, "Bead", 0.09 * scale, (x, y, z - 0.13 * scale), scale=(1, 1, 1.35), seg=10, rings=6)
+
+
+def pearl_setting(s: Skin, x: float, y: float, z: float, r: float):
+    """A glowing pearl held by 8 rose-gold claws in a rose-gold collar, on a front face."""
+    ring(s, "RoseGold", r + 0.06, 0.035, (x, y, z), seg=24)
+    ring(s, "Bead", r + 0.15, 0.025, (x, y + 0.01, z), seg=28)
+    for k in range(8):
+        a = k * math.pi / 4
+        s.box("RoseGold", (0.04, 0.05, 0.16), (x + math.cos(a) * (r + 0.02), y - 0.04, z + math.sin(a) * (r + 0.02)), rot_y=-a + math.pi / 2)
+    ball(s, "Glow", r, (x, y - r * 0.2, z), seg=14, rings=9)
+
+
+def pearl_setting_on(s: Skin, at, rot: float, u: float, v: float, z: float, r: float):
+    """pearl_setting turned onto any pedestal face (faces4's at / rot)."""
+    for part, rr, mn in (("RoseGold", r + 0.06, 0.035), ("Bead", r + 0.15, 0.025)):
+        cx, cy, cz = at(u, v, z)
+        o = c.torus(f"{s.id}_{part}", rr, mn, (cx, cy, cz), (math.pi / 2, 0, rot), major_seg=24, minor_seg=6)
+        _apply_rot(o)
+        s.add(part, o)
+    ball(s, "Glow", r, at(u, v + r * 0.45, z), seg=14, rings=9)
+
+
+def coral(s: Skin, x: float, y: float, z: float, h: float, plane: str = "x", flip: float = 1.0):
+    """A branching pink coral growing up from (x, y, z). plane 'x' = branches spread along X (front relief), 'y' = along Y."""
+    cone(s, "Coral", 0.06, 0.035, h, (x, y, z + h / 2), verts=8)
+    for k, (zz, ang, ln) in enumerate(((0.3, 0.7, 0.45), (0.5, -0.65, 0.4), (0.68, 0.5, 0.3), (0.42, -0.2, 0.32))):
+        a = ang * flip
+        bz = z + h * zz
+        dx, dz = math.sin(a) * ln / 2, math.cos(a) * ln / 2
+        if plane == "x":
+            o = cone(s, "Coral", 0.035, 0.02, ln, (x + dx, y, bz + dz), verts=6)
+            o.rotation_euler = (0, a, 0)
+        else:
+            o = cone(s, "Coral", 0.035, 0.02, ln, (x, y + dx, bz + dz), verts=6)
+            o.rotation_euler = (-a, 0, 0)
+        _apply_rot(o)
+        tip = (x + dx * 2, y, bz + dz * 2) if plane == "x" else (x, y + dx * 2, bz + dz * 2)
+        ball(s, "Coral", 0.03, tip, seg=6, rings=4)
+    ball(s, "Coral", 0.04, (x, y, z + h), seg=6, rings=4)
+
+
+def mermaid_scales_x(s: Skin, x: float, y0: float, y1: float, z0: float, z1: float, r: float = 0.13):
+    """Rows of overlapping half-discs (fish scales) on an end face (x = the face plane)."""
+    rows = int((z1 - z0) / (r * 1.1))
+    for row in range(rows):
+        z = z1 - row * r * 1.1
+        off = r if row % 2 else 0
+        n = int((y1 - y0 - off) / (r * 2))
+        for i in range(n):
+            yy = y0 + off + r + i * r * 2
+            disc(s, "Blush" if (i + row) % 3 else "Pearl", r, 0.03, (x, yy, z), axis="x", verts=12)
+
+
+# ----- Perlas v2 -----
+def perlas_mats2(s: Skin):
+    perlas_mats(s)
+    s.mat("AquaGlow", "6FE3E8", emission=2.6)
+    s.mat("Deep", PERLAS_DEEP, roughness=0.2)
+    s.mat("Garland", "FFFCFA", roughness=0.15)  # the swagged strings: the same pearl as Bead, its own object (triangle limit)
+    s.mat("Coral", "EE7090", roughness=0.5)
+
+
+def shelf_perlas():
+    s = Skin("ShelfPerlas")
+    perlas_mats2(s)
+    L, D = shelf_body(s, "Deep", "RoseGold", "Deep", "Pearl", "Aqua")
+    fy = -(D - 0.4) / 2
+    pil = (-5.3, -1.775, 1.775, 5.3)
+    for x in (-3.55, 0.0, 3.55):
+        s.box("Aqua", (2.8, 0.05, 2.3), (x, fy - 0.025, 2.0))
+        frame_y(s, "RoseGold", x, fy - 0.06, 2.0, 2.9, 2.4)
+        frame_y(s, "AquaGlow", x, fy - 0.07, 2.0, 2.5, 2.0, t=0.035, d=0.03)
+        scallop_y(s, x, fy - 0.08, 1.05, 1.9)
+        pearl_setting(s, x, fy - 0.08, 1.55, 0.22)
+        for dx in (-1.0, 1.0):  # little shells in the upper corners
+            scallop_y(s, x + dx, fy - 0.08, 2.72, 0.55)
+    for i in range(3):  # pearl garlands swagging between the pilasters, a teardrop at each low point
+        x0, x1 = pil[i] + 0.25, pil[i + 1] - 0.25
+        swag(s, "Garland", x0, x1, fy - 0.16, 3.32, 0.42, 0.055)
+        swag(s, "Garland", x0 + 0.3, x1 - 0.3, fy - 0.15, 3.2, 0.2, 0.04)
+        pendant(s, (x0 + x1) / 2, fy - 0.16, 3.32 - 0.42 - 0.05, 1.3)
+    for x in pil:
+        for dx in (-0.14, 0.0, 0.14):
+            s.box("Pearl", (0.1, 0.1, 2.9), (x + dx, fy - 0.05, 2.02))
+        for dx in (-0.07, 0.07):
+            s.box("RoseGold", (0.02, 0.08, 2.8), (x + dx, fy - 0.07, 2.02))
+        s.box("RoseGold", (0.6, 0.14, 0.12), (x, fy - 0.07, 0.6))
+        scallop_y(s, x, fy - 0.12, 3.18, 0.6)  # a scallop capital
+        ball(s, "Bead", 0.13, (x, fy - 0.14, 3.45), seg=10, rings=6)
+        pendant(s, x, fy - 0.14, 3.3, 0.8)
+    bead_row(s, -L / 2 + 0.1, L / 2 - 0.1, -D / 2 - 0.02, 3.6, r=0.075)
+    bead_row(s, -L / 2 + 0.1, L / 2 - 0.1, -D / 2 - 0.02, 0.45, r=0.06)
+    s.box("AquaGlow", (L - 0.6, 0.04, 0.06), (0, fy - 0.03, 0.53))  # underglow
+    by = (D - 0.4) / 2
+    for x in (-3.55, 0.0, 3.55):
+        frame_y(s, "RoseGold", x, by + 0.03, 2.0, 2.9, 2.3)
+    bead_row(s, -L / 2 + 0.1, L / 2 - 0.1, D / 2 + 0.02, 3.6, r=0.075)
+    s.box("AquaGlow", (L - 0.6, 0.04, 0.06), (0, by + 0.03, 0.53))
+    for sg in (-1, 1):
+        xf = sg * (L - 0.4) / 2
+        s.box("Aqua", (0.05, 2.6, 2.3), (xf + sg * 0.025, 0, 2.0))
+        frame_x(s, "RoseGold", xf + sg * 0.06, 0, 2.0, 2.7, 2.4)
+        mermaid_scales_x(s, xf + sg * 0.07, -1.15, 1.15, 0.95, 3.0)
+        scallop_y(s, xf + sg * 0.1, 0, 1.25, 1.9, rot_z=-sg * math.pi / 2)
+        ball(s, "Glow", 0.2, (xf + sg * 0.12, 0, 1.45), seg=14, rings=9)
+        for yy in (-1.5, 1.5):
+            coral(s, xf + sg * 0.12, yy * 0.75, 0.55, 1.1, plane="y", flip=sg * (1 if yy > 0 else -1))
+        s.box("AquaGlow", (0.04, D - 0.6, 0.06), (xf + sg * 0.03, 0, 0.53))
+    return s.build()
+
+
+def pedestal_perlas():
+    s = Skin("PedestalPerlas")
+    perlas_mats2(s)
+    pedestal_body(s, "Deep", "RoseGold", "Deep", "Pearl", "Aqua")
+
+    def face(at, rot):
+        for u in (-0.75, -0.45, -0.15, 0.15, 0.45, 0.75):
+            s.box("Pearl", (0.14, 0.08, 2.7), at(u, 1.13, 2.05), rot_z=rot)
+        for u in (-0.6, -0.3, 0.0, 0.3, 0.6):
+            s.box("RoseGold", (0.025, 0.05, 2.6), at(u, 1.12, 2.05), rot_z=rot)
+        cx, cy, cz = at(0, 1.42, 3.62)
+        scallop_y(s, cx, cy, cz, 0.95, rot_z=rot)
+        pearl_setting_on(s, at, rot, 0, 1.2, 2.2, 0.19)
+        n = 16  # a garland across the face, a teardrop in the middle
+        for i in range(n + 1):
+            t = i / n
+            ball(s, "Bead", 0.045, at(-0.95 + 1.9 * t, 1.2, 3.35 - 0.3 * 4 * t * (1 - t)), seg=8, rings=5)
+        px, py, pz = at(0, 1.2, 3.0)
+        pendant(s, px, py, pz, 1.1)
+        gx, gy, gz = at(0, 1.13, 0.68)
+        s.box("AquaGlow", (2.0, 0.04, 0.06), (gx, gy, gz), rot_z=rot)
+    faces4(face)
+    for z in (3.47, 0.78):
+        n = 56
+        for i in range(n):
+            a = i * 2 * math.pi / n
+            ca, sa = math.cos(a), math.sin(a)
+            ball(s, "Bead", 0.065, (math.copysign(abs(ca) ** 0.35, ca) * 1.24, math.copysign(abs(sa) ** 0.35, sa) * 1.24, z), seg=8, rings=5)
+    for cx in (-1.22, 1.22):
+        for cy in (-1.22, 1.22):
+            coral(s, cx, cy, 0.6, 0.85, plane="x", flip=1 if cx * cy > 0 else -1)
+    return s.build()
+
+
+def cashier_perlas():
+    s = Skin("CashierPerlas")
+    perlas_mats2(s)
+    s.mat("Glass", "E8F4F8", roughness=0.05)
+    y_f, yb = counter_shell(s, "Pearl", "Deep", "Deep", "RoseGold")
+    pil = (-3.8, -1.275, 1.275, 3.8)
+    for x in (-2.55, 0.0, 2.55):
+        s.box("Aqua", (2.1, 0.05, 1.8), (x, y_f - 0.025, 1.45))
+        frame_y(s, "RoseGold", x, y_f - 0.06, 1.45, 2.2, 1.9)
+        frame_y(s, "AquaGlow", x, y_f - 0.07, 1.45, 1.86, 1.56, t=0.03, d=0.03)
+        scallop_y(s, x, y_f - 0.08, 0.72, 1.5)
+        pearl_setting(s, x, y_f - 0.08, 1.15, 0.18)
+    for i in range(3):
+        x0, x1 = pil[i] + 0.2, pil[i + 1] - 0.2
+        swag(s, "Garland", x0, x1, y_f - 0.15, 2.5, 0.32, 0.05)
+        pendant(s, (x0 + x1) / 2, y_f - 0.15, 2.5 - 0.32 - 0.05, 1.15)
+    for x in pil:
+        for dx in (-0.09, 0.09):
+            s.box("Pearl", (0.1, 0.1, 2.3), (x + dx, y_f - 0.05, 1.6))
+        s.box("RoseGold", (0.42, 0.14, 0.1), (x, y_f - 0.07, 2.72))
+        ball(s, "Bead", 0.1, (x, y_f - 0.13, 2.58), seg=10, rings=6)
+    bead_row(s, -CW / 2 + 0.1, CW / 2 - 0.1, -CD / 2 - 0.02, 2.62, r=0.07)
+    s.box("AquaGlow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.03, 0.42))
+    for sg in (-1, 1):
+        coral(s, sg * (CW / 2 + 0.02), -0.4, 0.3, 1.3, plane="y", flip=sg)
+        coral(s, sg * (CW / 2 + 0.02), 0.5, 0.3, 1.0, plane="y", flip=-sg)
+    for x in (-3.0, -2.4, 2.4, 3.0):  # owner bays: pearl jars
+        disc(s, "Glass", 0.2, 0.5, (x, yb, 1.85), axis="z")
+        for k in range(3):
+            ball(s, "Bead", 0.07, (x - 0.06 + k * 0.06, yb, 1.68 + k * 0.08), seg=8, rings=5)
+    top, rx = CH, -2.3
+    s.box("Blush", (1.8, 1.3, 0.32), (rx, 0.15, top + 0.16))
+    s.box("RoseGold", (1.86, 1.36, 0.06), (rx, 0.15, top + 0.34))
+    s.box("Pearl", (1.7, 1.0, 0.4), (rx, 0.0, top + 0.57))
+    s.box("RoseGold", (1.3, 0.5, 0.06), (rx, 0.55, top + 0.8))
+    for r in range(2):
+        for k in range(4):
+            ball(s, "Bead", 0.08, (rx - 0.45 + k * 0.3, 0.45 + r * 0.22, top + 0.86), seg=8, rings=5)
+    s.box("RoseGold", (0.8, 0.14, 0.3), (rx, -0.55, top + 0.95))
+    s.box("AquaGlow", (0.62, 0.03, 0.16), (rx, -0.63, top + 0.95))
+    bead_row(s, rx - 0.85, rx + 0.85, -0.52, top + 0.38, r=0.045)
+    # the giant clam, rose-gold lips, a big glowing pearl on a pearl bed
+    cx = 1.0
+    ball(s, "Blush", 0.75, (cx, 0.1, top + 0.14), scale=(1, 1, 0.3), seg=16, rings=8)
+    ring(s, "RoseGold", 0.74, 0.04, (cx, 0.1, top + 0.2), axis="z", seg=28)
+    lid = ball(s, "Pearl", 0.75, (cx, 0.52, top + 0.62), scale=(1, 0.3, 1), seg=16, rings=8)
+    lid.rotation_euler = (-0.5, 0, 0)
+    _apply_rot(lid)
+    for k in range(9):
+        a = math.radians(20) + math.radians(140) * k / 8
+        o = s.box("RoseGold", (0.03, 0.03, 0.62), (cx + math.cos(a) * 0.33, 0.44, top + 0.5 + math.sin(a) * 0.33))
+        o.rotation_euler = (-0.5, math.pi / 2 - a, 0)
+        _apply_rot(o)
+    ball(s, "Glow", 0.26, (cx, 0.05, top + 0.42), seg=16, rings=10)
+    for k in range(8):
+        a = k * math.pi / 4
+        ball(s, "Bead", 0.06, (cx + math.cos(a) * 0.42, 0.05 + math.sin(a) * 0.32, top + 0.27), seg=8, rings=5)
+    # a three-tier pearl stand
+    px = 2.9
+    s.box("RoseGold", (0.05, 0.05, 1.0), (px, 0.2, top + 0.5))
+    for i, (zz, rr) in enumerate(((0.12, 0.38), (0.5, 0.28), (0.86, 0.18))):
+        disc(s, "RoseGold", rr, 0.04, (px, 0.2, top + zz), axis="z", verts=20)
+        n = 6 + (2 - i) * 3
+        for k in range(n):
+            a = k * 2 * math.pi / n
+            ball(s, "Bead", 0.055, (px + math.cos(a) * (rr - 0.07), 0.2 + math.sin(a) * (rr - 0.07), top + zz + 0.07), seg=8, rings=5)
+    ball(s, "Glow", 0.1, (px, 0.2, top + 1.05), seg=12, rings=8)
+    return s.build()
+
+
+# ----- Bakunawa v2 -----
+def bakunawa_mats2(s: Skin):
+    bakunawa_mats(s)
+    s.mat("Bone", "F2E6CC", roughness=0.4)
+    # same gold, split into more objects so no single mesh passes Roblox's 20k-triangle limit
+    s.mat("Fret", BGOLD, metallic=0.95, roughness=0.2)
+    s.mat("Serpent", BGOLD, metallic=0.95, roughness=0.2)
+
+
+def key_fret(s: Skin, x0: float, x1: float, y: float, z: float, h: float = 0.22, part: str = "Fret"):
+    """A gold Greek-key / Chinese fret band on a front face, between x0 and x1, centred at height z."""
+    t = 0.035
+    s.box(part, (x1 - x0, 0.03, t), (0.5 * (x0 + x1), y, z - h / 2))
+    s.box(part, (x1 - x0, 0.03, t), (0.5 * (x0 + x1), y, z + h / 2))
+    u = h * 1.15
+    n = int((x1 - x0) / u)
+    x = x0 + ((x1 - x0) - n * u) / 2
+    b, hh = z - h / 2 + t, h - 2 * t
+    for _ in range(n):
+        s.box(part, (t, 0.03, hh), (x + t / 2, y, b + hh / 2))
+        s.box(part, (u * 0.7, 0.03, t), (x + u * 0.35, y, b + hh - t / 2))
+        s.box(part, (t, 0.03, hh * 0.62), (x + u * 0.7 - t / 2, y, b + hh - hh * 0.31))
+        s.box(part, (u * 0.35, 0.03, t), (x + u * 0.525, y, b + hh * 0.38))
+        s.box(part, (t, 0.03, hh * 0.3), (x + u * 0.35, y, b + hh * 0.53))
+        x += u
+
+
+def cloud_scroll(s: Skin, x: float, y: float, z: float, r: float, d: float = 1.0):
+    """A gold ruyi cloud: a big curl, a small curl and a trailing tail, on a front face."""
+    ring(s, "Gold", r, 0.028, (x, y, z), seg=18)
+    ring(s, "Gold", r * 0.45, 0.025, (x, y, z), seg=12)
+    ring(s, "Gold", r * 0.6, 0.026, (x + d * r * 1.45, y, z - r * 0.25), seg=14)
+    s.box("Gold", (r * 2.2, 0.03, 0.035), (x + d * r * 0.4, y, z - r * 0.95))
+
+
+def tassel(s: Skin, x: float, y: float, ztop: float, ln: float = 0.6):
+    ball(s, "Gold", 0.065, (x, y, ztop - 0.06), seg=8, rings=5)
+    cone(s, "Gold", 0.05, 0.035, 0.08, (x, y, ztop - 0.16), verts=8)
+    cone(s, "Red", 0.03, 0.09, ln, (x, y, ztop - 0.2 - ln / 2), verts=10)
+    s.box("Gold", (0.13, 0.13, 0.04), (x, y, ztop - 0.27))
+
+
+def dragon_head(s: Skin, x: float, y: float, z: float, d: float, size: float = 1.0):
+    """A gold dragon head on a front face pointing along +X (d = 1) or -X (d = -1), jaws open, glowing eyes and mouth."""
+    k = size
+    ball(s, "Serpent", 0.2 * k, (x, y, z), scale=(1.45, 0.9, 0.9), seg=12, rings=8)  # skull
+    o = ball(s, "Serpent", 0.13 * k, (x + d * 0.34 * k, y, z + 0.05 * k), scale=(1.9, 0.8, 0.55), seg=10, rings=6)  # upper jaw
+    o.rotation_euler = (0, -d * 0.28, 0)
+    _apply_rot(o)
+    o = ball(s, "Serpent", 0.11 * k, (x + d * 0.3 * k, y, z - 0.13 * k), scale=(1.8, 0.7, 0.45), seg=10, rings=6)  # lower jaw, dropped
+    o.rotation_euler = (0, d * 0.42, 0)
+    _apply_rot(o)
+    ball(s, "Glow", 0.07 * k, (x + d * 0.28 * k, y - 0.02, z - 0.04 * k), seg=8, rings=5)  # the fire in its mouth
+    for dz, ox in ((-0.02, 0.44), (-0.09, 0.38)):  # fangs
+        s.box("Bone", (0.03 * k, 0.03, 0.09 * k), (x + d * ox * k, y - 0.05, z + dz * k))
+    ball(s, "Glow", 0.05 * k, (x + d * 0.14 * k, y - 0.16 * k, z + 0.09 * k), seg=8, rings=5)  # eye (toward the viewer)
+    ball(s, "Red", 0.03 * k, (x + d * 0.5 * k, y - 0.06, z + 0.09 * k), seg=6, rings=4)  # nostril knob
+    for ln, a, oz in ((0.48, 0.75, 0.2), (0.36, 1.0, 0.14)):  # horns sweeping back
+        s.box("Serpent", (0.05 * k, 0.05, ln * k), (x - d * 0.12 * k, y + 0.02, z + oz * k + ln * k * 0.35), rot_y=d * a)
+    for a in (1.2, 1.6, 2.0, 2.4):  # crimson mane
+        s.box("Red", (0.035 * k, 0.04, 0.32 * k), (x - d * 0.22 * k, y + 0.03, z), rot_y=d * a)
+    for dz, a in ((0.0, 1.85), (-0.06, 2.1)):  # whiskers trailing back from the snout
+        s.box("Serpent", (0.018, 0.02, 0.5 * k), (x + d * 0.3 * k, y - 0.09, z + dz * k - 0.12 * k), rot_y=-d * a)
+
+
+def serpent_body(s: Skin, pts, rmax: float, rmin: float = 0.05):
+    """A tapering gold body through a list of points (tail first), a crimson spine fin every few beads, scale rings."""
+    n = len(pts)
+    for i, p in enumerate(pts):
+        k = i / (n - 1)
+        r = rmin + (rmax - rmin) * min(1.0, k * 1.8)
+        ball(s, "Serpent", r, p, seg=6, rings=4)
+        if i % 4 == 2 and 0.08 < k < 0.95:
+            s.box("Red", (0.045, 0.04, r * 1.5), (p[0], p[1] + 0.02, p[2] + r * 1.05))
+
+
+def twin_serpents_y(s: Skin, x_end: float, x_head: float, y: float, zc: float, amp: float, waves: float, rmax: float, size: float = 1.0):
+    """Two serpents winding in from both ends of a front face to bite the moon in the middle (heads at ±x_head)."""
+    for sg in (-1, 1):
+        pts = []
+        n = int(abs(x_end - x_head) / 0.07)
+        for i in range(n + 1):
+            t = i / n
+            x = sg * (x_end + (x_head - x_end) * t)
+            flat = 1 - t ** 3  # the wave settles so the head lines up with the moon
+            z = zc + amp * math.sin(t * waves * 2 * math.pi) * flat
+            r = 0.05 + (rmax - 0.05) * min(1.0, t * 1.8)
+            pts.append((x, y - r * 0.8, z))
+        serpent_body(s, pts, rmax)
+        dragon_head(s, sg * (x_head - 0.05 * size), y - rmax * 0.8, zc, -sg, size)
+
+
+def eclipse_big_y(s: Skin, x: float, y: float, z: float, r: float):
+    """The devoured moon: eclipse_y plus a neon corona ring, 16 alternating rays and a beaded gold rim."""
+    eclipse_y(s, x, y, z, r)
+    ring(s, "Glow", r * 1.08, 0.035, (x, y - 0.02, z), seg=28)
+    ring(s, "Gold", r * 1.55, 0.03, (x, y, z), seg=32)
+    for k in range(16):
+        a = k * math.pi / 8 + math.pi / 16
+        ln = r * (0.3 if k % 2 else 0.18)
+        s.box("Gold", (0.04, 0.03, ln), (x + math.cos(a) * r * 1.3, y, z + math.sin(a) * r * 1.3), rot_y=-a + math.pi / 2)
+    for k in range(24):
+        a = k * math.pi / 12
+        ball(s, "Gold", 0.035, (x + math.cos(a) * r * 1.55, y - 0.03, z + math.sin(a) * r * 1.55), seg=6, rings=4)
+
+
+def shelf_bakunawa():
+    s = Skin("ShelfBakunawa")
+    bakunawa_mats2(s)
+    L, D = shelf_body(s, "Lacquer", "Gold", "Lacquer", "Lacquer", "Red")
+    fy = -(D - 0.4) / 2
+    for x in (-3.55, 3.55):
+        s.box("Red", (2.8, 0.05, 2.3), (x, fy - 0.025, 1.95))
+        frame_y(s, "Gold", x, fy - 0.06, 1.95, 2.9, 2.4)
+        scales_y(s, x - 1.25, x + 1.25, fy - 0.07, 1.2, 2.75)
+        key_fret(s, x - 1.3, x + 1.3, fy - 0.07, 2.92, 0.2)
+        key_fret(s, x - 1.3, x + 1.3, fy - 0.07, 0.98, 0.2)
+    s.box("Lacquer", (2.8, 0.05, 2.3), (0, fy - 0.025, 1.95))
+    frame_y(s, "Gold", 0, fy - 0.06, 1.95, 2.9, 2.4)
+    eclipse_big_y(s, 0, fy - 0.09, 1.95, 0.62)
+    for dx in (-1.0, 1.0):
+        cloud_scroll(s, dx * 0.95 - 0.15 * dx, fy - 0.08, 2.88, 0.12, -dx)
+        cloud_scroll(s, dx * 0.95 - 0.15 * dx, fy - 0.08, 1.0, 0.12, -dx)
+    twin_serpents_y(s, 5.0, 0.95, fy - 0.03, 2.0, 0.55, 1.5, 0.15)
+    for x in (-5.3, -1.775, 1.775, 5.3):
+        s.box("Lacquer", (0.46, 0.1, 2.9), (x, fy - 0.05, 2.02))
+        s.box("Gold", (0.07, 0.12, 2.6), (x, fy - 0.08, 2.02))
+        s.box("Gold", (0.6, 0.14, 0.12), (x, fy - 0.07, 3.45))
+        s.box("Gold", (0.6, 0.14, 0.12), (x, fy - 0.07, 0.6))
+        tassel(s, x, fy - 0.17, 3.4, 0.55)
+    s.box("Glow", (L - 0.6, 0.04, 0.06), (0, fy - 0.03, 0.53))  # crimson underglow
+    key_fret(s, -L / 2 + 0.2, L / 2 - 0.2, -D / 2 - 0.02, 3.92, 0.24)  # fret along the top slab edge
+    by = (D - 0.4) / 2
+    for x in (-3.55, 0.0, 3.55):
+        frame_y(s, "Gold", x, by + 0.03, 2.0, 2.9, 2.3)
+    key_fret(s, -L / 2 + 0.2, L / 2 - 0.2, D / 2 + 0.02, 3.92, 0.24)
+    s.box("Glow", (L - 0.6, 0.04, 0.06), (0, by + 0.03, 0.53))
+    for sg in (-1, 1):
+        xf = sg * (L - 0.4) / 2
+        s.box("Red", (0.05, 2.6, 2.3), (xf + sg * 0.025, 0, 1.95))
+        frame_x(s, "Gold", xf + sg * 0.06, 0, 1.95, 2.7, 2.4)
+        ring(s, "Gold", 0.62, 0.05, (xf + sg * 0.1, 0, 1.95), axis="x", seg=28)
+        ring(s, "Glow", 0.55, 0.035, (xf + sg * 0.09, 0, 1.95), axis="x", seg=28)
+        disc(s, "Moon", 0.48, 0.04, (xf + sg * 0.08, 0, 1.95), axis="x")
+        disc(s, "Lacquer", 0.46, 0.05, (xf + sg * 0.1, 0.18, 2.0), axis="x")
+        for k in range(12):
+            a = k * math.pi / 6
+            s.box("Gold", (0.03, 0.04, 0.2), (xf + sg * 0.1, math.cos(a) * 0.82, 1.95 + math.sin(a) * 0.82), rot_x=a - math.pi / 2)
+        s.box("Glow", (0.04, D - 0.6, 0.06), (xf + sg * 0.03, 0, 0.53))
+        for yy in (-1.0, 1.0):
+            tassel(s, xf + sg * 0.12, yy * 1.35, 3.4, 0.5)
+    return s.build()
+
+
+def pedestal_bakunawa():
+    s = Skin("PedestalBakunawa")
+    bakunawa_mats2(s)
+    pedestal_body(s, "Lacquer", "Gold", "Lacquer", "Lacquer", "Red")
+
+    def face(at, rot):
+        s.box("Red", (1.6, 0.05, 2.3), at(0, 1.12, 2.05), rot_z=rot)
+        for part, r, v, du, dz, depth in (("Glow", 0.44, 1.15, 0, 0, 0.03), ("Moon", 0.36, 1.16, 0, 0, 0.03), ("Lacquer", 0.35, 1.18, 0.13, 0.04, 0.03)):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=depth, location=at(du, v, 2.3 + dz))
+            g = bpy.context.active_object
+            g.rotation_euler = (math.pi / 2, 0, rot)
+            _apply_rot(g)
+            s.add(part, g)
+        cx, cy, cz = at(0, 1.17, 2.3)
+        o = c.torus(f"{s.id}_Gold", 0.48, 0.045, (cx, cy, cz), (math.pi / 2, 0, rot), major_seg=24, minor_seg=6)
+        _apply_rot(o)
+        s.add("Gold", o)
+        for k in range(12):
+            a = k * math.pi / 6
+            bx, by_, bz = at(math.cos(a) * 0.62, 1.15, 2.3 + math.sin(a) * 0.62)
+            o = s.box("Gold", (0.03, 0.03, 0.14), (bx, by_, bz))
+            o.rotation_euler = (0, -a + math.pi / 2, rot)
+            _apply_rot(o)
+        for zz in (3.1, 1.0):  # fret strips (plain gold bars: the full fret is too fine at this size)
+            for dz in (-0.06, 0.06):
+                s.box("Gold", (1.5, 0.04, 0.03), at(0, 1.15, zz + dz), rot_z=rot)
+            for u in (-0.6, -0.3, 0.0, 0.3, 0.6):
+                s.box("Gold", (0.03, 0.04, 0.12), at(u, 1.15, zz), rot_z=rot)
+        gx, gy, gz = at(0, 1.13, 0.68)
+        s.box("Glow", (2.0, 0.04, 0.06), (gx, gy, gz), rot_z=rot)
+    faces4(face)
+
+    def sq(a, R):
+        ca, sa = math.cos(a), math.sin(a)
+        return math.copysign(abs(ca) ** 0.5, ca) * R, math.copysign(abs(sa) ** 0.5, sa) * R
+
+    a_end = -math.pi / 2 + 4 * math.pi
+    a0 = a_end - 4.25 * math.pi
+    n = 210
+    pts = []
+    for i in range(n):
+        t = i / (n - 1)
+        a = a0 + (a_end - a0) * t
+        r = 0.05 + 0.1 * min(1.0, t * 1.8)
+        px, py = sq(a, 1.3 + r * 0.5)
+        pts.append((px, py, 0.75 + t * 2.55))
+    serpent_body(s, pts, 0.15)
+    hx, hy, hz = pts[-1]
+    dragon_head(s, hx + 0.25, hy + 0.14, hz, 1, 0.85)
+    for cx in (-1.25, 1.25):
+        for cy in (-1.25, 1.25):
+            s.box("Gold", (0.1, 0.1, 2.9), (cx * 0.88, cy * 0.88, 2.05))
+            tassel(s, cx, cy, 3.56, 0.5)
+    return s.build()
+
+
+def cashier_bakunawa():
+    s = Skin("CashierBakunawa")
+    bakunawa_mats2(s)
+    y_f, yb = counter_shell(s, "Lacquer", "Lacquer", "Red", "Gold")
+    for x in (-2.55, 2.55):
+        s.box("Red", (2.1, 0.05, 1.8), (x, y_f - 0.025, 1.4))
+        frame_y(s, "Gold", x, y_f - 0.06, 1.4, 2.2, 1.9)
+        scales_y(s, x - 0.9, x + 0.9, y_f - 0.07, 0.75, 2.0, size=0.2)
+        key_fret(s, x - 1.0, x + 1.0, y_f - 0.07, 2.18, 0.17)
+        key_fret(s, x - 1.0, x + 1.0, y_f - 0.07, 0.62, 0.17)
+    s.box("Lacquer", (2.1, 0.05, 1.8), (0, y_f - 0.025, 1.4))
+    frame_y(s, "Gold", 0, y_f - 0.06, 1.4, 2.2, 1.9)
+    eclipse_big_y(s, 0, y_f - 0.09, 1.4, 0.45)
+    twin_serpents_y(s, 3.7, 0.75, y_f - 0.03, 1.4, 0.45, 1.25, 0.13, 0.8)
+    for x in (-3.8, -1.275, 1.275, 3.8):
+        s.box("Lacquer", (0.3, 0.1, 2.3), (x, y_f - 0.05, 1.6))
+        s.box("Gold", (0.06, 0.12, 2.0), (x, y_f - 0.08, 1.6))
+        tassel(s, x, y_f - 0.15, 2.72, 0.45)
+    s.box("Glow", (CW - 0.5, 0.04, 0.06), (0, y_f - 0.03, 0.42))
+    key_fret(s, -CW / 2, CW / 2, -CD / 2 - 0.12, CH - 0.14, 0.2)
+    for x in (-3.0, -2.5):
+        for k in range(3):
+            s.box("Gold", (0.4, 0.22, 0.12), (x, yb, 1.66 + k * 0.13))
+    for x in (2.2, 3.0):
+        s.box("Red", (0.6, 0.6, 0.45), (x, yb, 0.62))
+        s.box("Gold", (0.64, 0.64, 0.05), (x, yb, 0.8))
+    top, rx = CH, -2.3
+    s.box("Lacquer", (1.8, 1.3, 0.32), (rx, 0.15, top + 0.16))
+    s.box("Gold", (1.86, 1.36, 0.06), (rx, 0.15, top + 0.34))
+    s.box("Red", (1.7, 1.0, 0.4), (rx, 0.0, top + 0.57))
+    scales_y(s, rx - 0.75, rx + 0.75, -0.52, top + 0.4, top + 0.74, size=0.16)
+    s.box("Gold", (1.3, 0.5, 0.06), (rx, 0.55, top + 0.8))
+    s.box("Gold", (0.8, 0.14, 0.3), (rx, -0.55, top + 0.95))
+    s.box("Glow", (0.62, 0.03, 0.16), (rx, -0.63, top + 0.95))
+    # the eclipse gong: a gold frame (two posts, a curved top beam), the moon hanging in it
+    gx = 1.6
+    s.box("Lacquer", (1.5, 0.45, 0.12), (gx, 0.25, top + 0.06))
+    for dx in (-0.62, 0.62):
+        s.box("Gold", (0.08, 0.08, 1.45), (gx + dx, 0.25, top + 0.78))
+        ball(s, "Gold", 0.07, (gx + dx, 0.25, top + 1.55), seg=8, rings=5)
+    s.box("Gold", (1.5, 0.1, 0.08), (gx, 0.25, top + 1.45))
+    for dx in (-0.2, 0.2):
+        s.box("Gold", (0.02, 0.02, 0.18), (gx + dx, 0.25, top + 1.33))
+    eclipse_big_y(s, gx, 0.2, top + 0.82, 0.3)
+    dragon_head(s, gx - 0.75, 0.2, top + 1.6, -1, 0.5)
+    dragon_head(s, gx + 0.75, 0.2, top + 1.6, 1, 0.5)
+    disc(s, "Gold", 0.26, 0.16, (0.0, 0.0, top + 0.08), axis="z")
+    disc(s, "Glow", 0.2, 0.02, (0.0, 0.0, top + 0.17), axis="z")
+    for k in range(3):
+        s.box("Gold", (0.03, 0.03, 0.4), (-0.06 + k * 0.06, 0.0, top + 0.36))
+    return s.build()
+
+
+# ===== RARE / EPIC shared shapes (2026-12-04) =====
+# Painted templates (Studio attribute Paint = true): SkinModelController.paint recolours Body / Frame / Top / Trim (and Glow
+# with look.light) from each skin's look, so ONE shape serves every skin of that rarity: Rare = Brass Trim, Marble, Narra,
+# Insider's Plinth; Epic = Teal Cabinet, Velvet Top, Capiz Pearl. Other parts (Brass, Glass, Dark, register props) keep
+# their colours. Default colours here are only the Blender preview.
+
+def tier_mats(s: Skin):
+    s.mat("Body", "785032", roughness=0.6)
+    s.mat("Frame", "4E3420", roughness=0.65)
+    s.mat("Top", "4E3420", roughness=0.5)
+    s.mat("Trim", "D6A846", metallic=0.8, roughness=0.35)
+
+
+def pull(s: Skin, x: float, y: float, z: float, w: float = 0.5):
+    """A drawer pull: two posts and a bar, standing off a front face at y (front = -Y)."""
+    for dx in (-w / 2, w / 2):
+        s.box("Trim", (0.06, 0.08, 0.06), (x + dx, y - 0.04, z))
+    s.box("Trim", (w + 0.06, 0.05, 0.06), (x, y - 0.1, z))
+
+
+def shelf_rare():
+    s = Skin("ShelfRare")
+    tier_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.4), (0, 0, 0.2))
+    s.box("Body", (L - 0.3, D - 0.3, 3.3), (0, 0, 0.4 + 3.3 / 2))
+    s.box("Trim", (L - 0.2, D - 0.2, 0.08), (0, 0, 3.66))  # thin rail under the top
+    s.box("Top", (L, D, 0.5), (0, 0, 3.7 + 0.5 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        for x in (-3.6, 0.0, 3.6):  # three framed drawer fronts with a pull each
+            s.box("Frame", (3.2, 0.05, 2.7), (x, sy * (plane + 0.025), 2.0))
+            s.box("Body", (2.9, 0.08, 2.4), (x, sy * (plane + 0.04), 2.0))
+            if sy < 0:
+                pull(s, x, -(plane + 0.08), 2.75)
+            else:
+                py = plane + 0.08
+                for dx in (-0.25, 0.25):
+                    s.box("Trim", (0.06, 0.08, 0.06), (x + dx, py + 0.04, 2.75))
+                s.box("Trim", (0.56, 0.05, 0.06), (x, py + 0.1, 2.75))
+    for sx in (-1, 1):  # end panels
+        s.box("Frame", (0.05, 3.2, 2.7), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.0))
+        s.box("Body", (0.08, 2.9, 2.4), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.0))
+        for sy in (-1, 1):  # brass corner caps, top and bottom
+            for z in (0.5, 3.5):
+                s.box("Trim", (0.3, 0.3, 0.26), (sx * (L / 2 - 0.12), sy * (D / 2 - 0.12), z))
+    return s.build()
+
+
+def pedestal_rare():
+    s = Skin("PedestalRare")
+    tier_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.3), (0, 0, 0.15))
+    s.box("Frame", (2.5, 2.5, 0.25), (0, 0, 0.3 + 0.125))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 0.59))
+    s.box("Body", (2.1, 2.1, 2.75), (0, 0, 0.63 + 2.75 / 2))
+    s.box("Trim", (2.24, 2.24, 0.08), (0, 0, 3.42))
+    s.box("Top", (2.5, 2.5, 0.2), (0, 0, 3.46 + 0.1))
+    s.box("Top", (W, W, 0.54), (0, 0, 3.66 + 0.54 / 2))
+    for k in range(4):  # a recessed panel on every face
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Frame", (1.5, 0.04, 2.1), (1.07 * sa, -1.07 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_rare():
+    s = Skin("CashierRare")
+    tier_mats(s)
+    s.mat("Dark", "23252A", roughness=0.5)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Bell", "C9A227", metallic=0.9, roughness=0.3)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    for x in (-2.55, 0.0, 2.55):  # three framed drawer fronts with pulls
+        s.box("Frame", (2.3, 0.05, 2.2), (x, y_f - 0.025, 1.5))
+        s.box("Body", (2.05, 0.08, 1.95), (x, y_f - 0.04, 1.5))
+        pull(s, x, y_f - 0.08, 2.2)
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        for z in (0.45, 2.65):
+            s.box("Trim", (0.24, 0.24, 0.24), (sx * (CW / 2 - 0.06), -CD / 2 + 0.06, z))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Grey", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Dark", "trim": "Grey", "body": "Dark", "deck": "Grey", "keys": "Receipt", "pole": "Grey",
+                     "frame": "Dark", "screen": "Screen", "drawer": "Dark", "tray": "Trim", "inset": "Dark",
+                     "bellbase": "Dark", "bell": "Bell", "bill": "Bill", "collar": "Grey"})
+    return s.build()
+
+
+def epic_mats(s: Skin):
+    s.mat("Body", "1F7A7A", roughness=0.4)
+    s.mat("Frame", "155454", roughness=0.5)
+    s.mat("Top", "155454", roughness=0.4)
+    s.mat("Trim", "F0E8D6", roughness=0.5)
+    s.mat("Brass", "D6A846", metallic=0.9, roughness=0.3)
+    s.mat("Glow", "FFE6B0", emission=3.0)
+    s.mat("Glass", "D8E8EE", roughness=0.05)
+    s.mat("Dark", "1E1A18", roughness=0.7)
+
+
+def glass_window(s: Skin, x: float, y_face: float, zc: float, w: float, h: float):
+    """A glass-front display niche on a front face (-Y): Trim frame, dark back, glowing top strip, glass, brass sill."""
+    s.box("Trim", (w + 0.24, 0.06, h + 0.24), (x, y_face - 0.03, zc))
+    s.box("Dark", (w, 0.04, h), (x, y_face - 0.07, zc))
+    s.box("Glow", (w - 0.1, 0.05, 0.06), (x, y_face - 0.1, zc + h / 2 - 0.08))
+    s.box("Glass", (w, 0.03, h), (x, y_face - 0.13, zc))
+    s.box("Brass", (w + 0.3, 0.12, 0.07), (x, y_face - 0.1, zc - h / 2 - 0.1))
+
+
+def shelf_epic():
+    s = Skin("ShelfEpic")
+    epic_mats(s)
+    L, D = 11.2, 4.2
+    s.box("Frame", (L, D, 0.42), (0, 0, 0.21))
+    s.box("Brass", (L - 0.1, D - 0.1, 0.06), (0, 0, 0.45))
+    s.box("Body", (L - 0.3, D - 0.3, 3.18), (0, 0, 0.48 + 3.18 / 2))
+    s.box("Glow", (L - 0.25, D - 0.25, 0.06), (0, 0, 3.69))
+    s.box("Top", (L, D, 0.48), (0, 0, 3.72 + 0.48 / 2))
+    plane = (D - 0.3) / 2
+    for sy in (-1, 1):
+        if sy < 0:
+            glass_window(s, 0.0, -plane, 2.05, 3.0, 2.2)
+            xs = (-3.75, 3.75)
+        else:
+            xs = (-3.75, 0.0, 3.75)
+        for x in xs:  # cream framed raised panels
+            s.box("Trim", (2.9, 0.05, 2.5), (x, sy * (plane + 0.025), 2.05))
+            s.box("Body", (2.6, 0.08, 2.2), (x, sy * (plane + 0.04), 2.05))
+            s.box("Trim", (1.6, 0.1, 0.06), (x, sy * (plane + 0.06), 2.05))
+    for sx in (-1, 1):
+        s.box("Trim", (0.05, 3.2, 2.5), (sx * ((L - 0.3) / 2 + 0.025), 0, 2.05))
+        s.box("Body", (0.08, 2.9, 2.2), (sx * ((L - 0.3) / 2 + 0.04), 0, 2.05))
+        for sy in (-1, 1):  # cream corner pilasters with brass caps
+            cx, cy = sx * (L / 2 - 0.15), sy * (D / 2 - 0.15)
+            s.box("Trim", (0.34, 0.34, 3.1), (cx, cy, 2.05))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 3.6))
+            s.box("Brass", (0.42, 0.42, 0.1), (cx, cy, 0.53))
+    return s.build()
+
+
+def pedestal_epic():
+    s = Skin("PedestalEpic")
+    epic_mats(s)
+    W = 2.8
+    s.box("Frame", (W, W, 0.32), (0, 0, 0.16))
+    s.box("Brass", (2.56, 2.56, 0.08), (0, 0, 0.36))
+    s.box("Body", (2.2, 2.2, 2.9), (0, 0, 0.4 + 2.9 / 2))
+    for cx in (-1.1, 1.1):
+        for cy in (-1.1, 1.1):
+            s.box("Trim", (0.16, 0.16, 2.9), (cx, cy, 0.4 + 2.9 / 2))
+    s.box("Brass", (2.36, 2.36, 0.1), (0, 0, 3.35))
+    s.box("Glow", (2.46, 2.46, 0.06), (0, 0, 3.43))
+    s.box("Frame", (W, W, 0.5), (0, 0, 3.46 + 0.25))  # 3.46 .. 3.96
+    # the cushion (Trim = the velvet colour) sits in a brass rim; its top is exactly 4.2
+    s.box("Brass", (2.5, 2.5, 0.08), (0, 0, 4.0))
+    s.box("Trim", (2.3, 2.3, 0.2), (0, 0, 4.1))
+    for k in range(4):  # rope trim round the cushion + a brass diamond on each face of the column
+        ang = k * math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        s.box("Trim", (2.5, 0.06, 0.08), (1.25 * sa, -1.25 * ca, 3.92), rot_z=ang)
+        s.box("Brass", (0.36, 0.04, 0.36), (1.12 * sa, -1.12 * ca, 2.0), rot_z=ang)
+    return s.build()
+
+
+def cashier_epic():
+    s = Skin("CashierEpic")
+    epic_mats(s)
+    s.mat("Paper", "C8A878", roughness=0.9)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    s.mat("Grey", "9AA0A6", metallic=0.5, roughness=0.4)
+    s.mat("Screen", "2B3D2B", roughness=0.2)
+    y_f, yb = counter_shell(s, "Top", "Frame", "Frame", "Trim")
+    glass_window(s, 0.0, y_f, 1.5, 2.4, 1.8)
+    for x in (-2.75, 2.75):
+        s.box("Trim", (2.2, 0.05, 2.1), (x, y_f - 0.025, 1.5))
+        s.box("Body", (1.95, 0.08, 1.85), (x, y_f - 0.04, 1.5))
+        s.box("Trim", (1.2, 0.1, 0.06), (x, y_f - 0.06, 1.5))
+    s.box("Glow", (CW - 0.3, 0.05, 0.07), (0, y_f - 0.05, 2.73))
+    for sx in (-1, 1):
+        xf = sx * (CW / 2 - 0.1)
+        s.box("Body", (0.08, 1.7, 1.9), (xf + sx * 0.04, 0, 1.5))
+        s.box("Trim", (0.3, 0.3, 2.5), (sx * (CW / 2 - 0.1), -CD / 2 + 0.1, 1.55))
+    for x in (-3.15, -2.15, 2.05, 3.05):
+        s.box("Paper", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+    s.box("Dark", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Brass", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Frame", "trim": "Brass", "body": "Trim", "deck": "Frame", "keys": "Brass", "pole": "Brass",
+                     "frame": "Brass", "screen": "Glow", "drawer": "Frame", "tray": "Brass", "inset": "Dark",
+                     "bellbase": "Frame", "bell": "Brass", "bill": "Bill", "collar": "Brass"})
+    return s.build()
+
+
 BUILDERS = {
+    "ShelfRare": shelf_rare,
+    "PedestalRare": pedestal_rare,
+    "CashierRare": cashier_rare,
+    "ShelfEpic": shelf_epic,
+    "PedestalEpic": pedestal_epic,
+    "CashierEpic": cashier_epic,
+    "ShelfRare": shelf_rare,
+    "PedestalRare": pedestal_rare,
+    "CashierRare": cashier_rare,
+    "ShelfEpic": shelf_epic,
+    "PedestalEpic": pedestal_epic,
+    "CashierEpic": cashier_epic,
+    "ShelfRare": shelf_rare,
+    "PedestalRare": pedestal_rare,
+    "CashierRare": cashier_rare,
+    "ShelfEpic": shelf_epic,
+    "PedestalEpic": pedestal_epic,
+    "CashierEpic": cashier_epic,
+    "ShelfRare": shelf_rare,
+    "PedestalRare": pedestal_rare,
+    "CashierRare": cashier_rare,
+    "ShelfEpic": shelf_epic,
+    "PedestalEpic": pedestal_epic,
+    "CashierEpic": cashier_epic,
+    "ShelfRare": shelf_rare,
+    "PedestalRare": pedestal_rare,
+    "CashierRare": cashier_rare,
+    "ShelfEpic": shelf_epic,
+    "PedestalEpic": pedestal_epic,
+    "CashierEpic": cashier_epic,
+    "ShelfGilded": shelf_gilded,
+    "PedestalGilded": pedestal_gilded,
+    "CashierGilded": cashier_gilded,
     "ShelfArcade": shelf_arcade,
     "PedestalArcade": pedestal_arcade,
     "CashierArcade": cashier_arcade,
@@ -3057,6 +5241,15 @@ BUILDERS = {
     "PedestalCelestial": pedestal_celestial,
     "ShelfCosmic": shelf_cosmic,
     "PedestalCosmic": pedestal_cosmic,
+    "ShelfGalleon": shelf_galleon,
+    "PedestalGalleon": pedestal_galleon,
+    "CashierGalleon": cashier_galleon,
+    "ShelfPerlas": shelf_perlas,
+    "PedestalPerlas": pedestal_perlas,
+    "CashierPerlas": cashier_perlas,
+    "ShelfBakunawa": shelf_bakunawa,
+    "PedestalBakunawa": pedestal_bakunawa,
+    "CashierBakunawa": cashier_bakunawa,
 }
 
 
@@ -3104,6 +5297,88 @@ def render_preview(path: str, objs, kind: str):
     _ = size
 
 
+# ===== Z-fighting fix (2026-12-04, Ace: "parts overlapping so the paint glitches") =====
+# Two faces of DIFFERENT objects in the same plane, facing the same way and overlapping, flicker in Roblox (the GPU can't
+# tell which is in front). tools/blender/find_zfight.py finds them in an exported .glb; this fixes them at build time: the
+# face of the object that should be ON TOP (trim over inlay over body, by RANK) is lifted ZF_LIFT along its normal. Only the
+# fighting faces move (by 0.01 studs: invisible), so shapes stay as built.
+ZF_RANK = {
+    "Lacquer": 0, "Wood": 0, "WoodDark": 0, "Ivory": 0, "Pearl": 0, "Deep": 0, "Body": 0, "Marble": 0,
+    "Red": 1, "Leather": 1, "Aqua": 1, "Blush": 1, "Glow": 1, "Coral": 1, "AquaGlow": 1, "Glass": 1, "Velvet": 1,
+    "Moon": 2,
+    "Gold": 3, "RoseGold": 3, "Fret": 3, "Serpent": 3, "Bone": 3, "Garland": 3, "Bead": 3, "Brass": 3, "Silver": 3,
+}
+ZF_TOL, ZF_LIFT, ZF_DOT, ZF_MIN_AREA = 0.004, 0.01, 0.999, 0.0004
+
+
+def fix_zfight(objs):
+    from collections import defaultdict
+    from mathutils import Vector
+
+    def part(o):
+        return o.name.split("_")[-1].split(".")[0]
+
+    faces = []  # (obj index, face index, world normal, plane d, lo, hi)
+    meshes = []
+    for oi, o in enumerate(objs):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.faces.ensure_lookup_table()
+        meshes.append(bm)
+        mw = o.matrix_world
+        nm = mw.to_3x3().inverted().transposed()
+        for f in bm.faces:
+            if f.calc_area() < ZF_MIN_AREA:
+                continue
+            n = (nm @ f.normal).normalized()
+            vs = [mw @ v.co for v in f.verts]
+            ctr = sum(vs, Vector()) / len(vs)
+            lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+            hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+            faces.append((oi, f.index, n, n.dot(ctr), lo, hi))
+    buckets = defaultdict(list)
+    for fc in faces:
+        n = fc[2]
+        buckets[(round(n.x, 2), round(n.y, 2), round(n.z, 2), round(fc[3] / 0.01))].append(fc)
+    lift = defaultdict(set)  # obj index -> face indices to lift
+    for key, mine in buckets.items():
+        group = []
+        for dk in (-1, 0, 1):
+            group += buckets.get((key[0], key[1], key[2], key[3] + dk), [])
+        for a in mine:
+            for b in group:
+                if a[0] >= b[0] or a[2].dot(b[2]) < ZF_DOT or abs(a[3] - b[3]) > ZF_TOL:
+                    continue
+                axes = sorted(range(3), key=lambda i: abs(a[2][i]))[:2]
+                if any(min(a[5][i], b[5][i]) - max(a[4][i], b[4][i]) <= 0.002 for i in axes):
+                    continue
+                ra, rb = ZF_RANK.get(part(objs[a[0]]), 1), ZF_RANK.get(part(objs[b[0]]), 1)
+                top = a if (ra > rb or (ra == rb and part(objs[a[0]]) > part(objs[b[0]]))) else b
+                lift[top[0]].add(top[1])
+    moved = 0
+    for oi, idxs in lift.items():
+        o, bm = objs[oi], meshes[oi]
+        mw = o.matrix_world
+        inv = mw.inverted()
+        nm = mw.to_3x3().inverted().transposed()
+        offsets = defaultdict(Vector)
+        for fi in idxs:
+            f = bm.faces[fi]
+            n = (nm @ f.normal).normalized()
+            for v in f.verts:
+                offsets[v.index] = offsets[v.index] + n * ZF_LIFT
+        bm.verts.ensure_lookup_table()
+        for vi, off in offsets.items():
+            v = bm.verts[vi]
+            v.co = inv @ ((mw @ v.co) + off)
+        bm.to_mesh(o.data)
+        o.data.update()
+        moved += len(idxs)
+    for bm in meshes:
+        bm.free()
+    return moved
+
+
 def main():
     c.reset_scene()
     wanted = os.environ.get("DF_SKINS")
@@ -3113,12 +5388,18 @@ def main():
     built = {}
     for i, sid in enumerate(ids):
         objs = BUILDERS[sid]()
+        lifted = fix_zfight([o for o in objs if o.type == "MESH"])
+        if lifted:
+            print(f"  z-fight fix {sid}: lifted {lifted} face(s)")
         # spread skins out so a kept .blend shows them side by side (export re-centres nothing: each skin is its own group)
         built[sid] = objs
         tris = c.triangle_count(objs)
         lo = [min((o.matrix_world @ v.co)[k] for o in objs for v in o.data.vertices) for k in range(3)]
         hi = [max((o.matrix_world @ v.co)[k] for o in objs for v in o.data.vertices) for k in range(3)]
         print(f"SKIN {sid}: {len(objs)} objects, {tris} triangles, size x {hi[0]-lo[0]:.2f} y {hi[1]-lo[1]:.2f} z {lo[2]:.2f}..{hi[2]:.3f}")
+        worst = max(objs, key=lambda o: c.triangle_count([o]))
+        if c.triangle_count([worst]) > 15000:  # Roblox refuses a mesh over 20k triangles; keep a margin
+            print(f"  WARNING {worst.name}: {c.triangle_count([worst])} triangles in one object")
     for sid, objs in built.items():
         kind = "Shelf" if sid.startswith("Shelf") else ("Cashier" if sid.startswith("Cashier") else "Pedestal")
         if sid == "KitsuneHead":

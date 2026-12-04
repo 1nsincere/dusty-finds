@@ -286,6 +286,43 @@ commands.normal = {
 	end,
 }
 
+-- /reveal: watch the end-of-box reveal cutscene (Client/RevealCutscene) without opening boxes. Looks only: no items are given.
+--   /reveal                       -> one Mythic, full version
+--   /reveal Relic,Mythic,Secret   -> three finds in one cutscene (rarities or item ids, comma separated)
+--   /reveal Secret old            -> the short "repeat" version
+--   /reveal Relic new CrateFlea   -> pick the crate that opens in the shop (an Assets.UnboxCrates name)
+local REVEAL_SAMPLES = { Relic = "StarlightOrrery", Mythic = "CrystalMusicBox", Secret = "SunIdol", Legendary = "StarlightOrrery", Epic = "StarlightOrrery" }
+commands.reveal = {
+	help = "/reveal [Relic,Mythic,Secret] [new|old] [CrateName] : play the reveal cutscene (looks only)",
+	run = function(args)
+		local Items = require(game:GetService("ReplicatedStorage").Shared.Config.Items)
+		local finds = {}
+		local secretCount = 0
+		for word in string.gmatch(args[1] or "Mythic", "[^,]+") do
+			local id = REVEAL_SAMPLES[word] or (Items[word] and word)
+			if word == "Secret" then
+				secretCount += 1
+				id = if secretCount == 2 then "Astrolabe" else id
+			end
+			if id then
+				table.insert(finds, { itemId = id, rarity = if REVEAL_SAMPLES[word] then word else nil, isNew = args[2] ~= "old" })
+			else
+				say("unknown rarity / item: " .. word)
+			end
+		end
+		if #finds == 0 then
+			return
+		end
+		local ok, ClientState = pcall(require, script.Parent.Parent:WaitForChild("ClientState"))
+		local reduce = ok and ClientState.Get("settings.reduceEffects") == true
+		local Reveal = require(script.Parent.Parent:WaitForChild("RevealCutscene"))
+		task.spawn(function()
+			local result = Reveal.Play(finds, { crate = args[3] or "CrateSovereign", reduce = reduce })
+			say("reveal finished: " .. tostring(result))
+		end)
+	end,
+}
+
 function AdminController.Init(_controllers) end
 
 function AdminController.Start()

@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local RestorationUIController = {}
@@ -64,15 +65,7 @@ local function closeOtherWindows()
 	if others == nil then
 		return
 	end
-	for _, name in { "InventoryController", "SettingsController", "CollectionController", "VisitController" } do
-		local controller = others[name]
-		if controller and controller.Close then
-			controller.Close()
-		end
-	end
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
-	end
+	OneWindow.CloseOthers(others, nil) -- the restoring screen takes over: close every window
 end
 
 -- ===== Drawing =====
