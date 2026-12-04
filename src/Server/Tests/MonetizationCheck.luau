@@ -223,6 +223,15 @@ function MonetizationCheck.run()
 		Config.BY_PASS.GlowPack.passId = realId
 		check("prompt: a tip opens the product window", Service.PromptProduct(p, "TipSmall") == true and prompts[2] == "product" .. Config.BY_PRODUCT.TipSmall.productId)
 		check("prompt: an unknown product is refused", select(2, Service.PromptProduct(p, "NoSuch")) == "unknown")
+		-- skin-set theme shortcut: 0 pieces = refused, 1-2 = prompted, all 3 = refused (it is free at the Paint Bar)
+		local before = #prompts
+		check("set theme: no piece of the set = refused, no window", select(2, Service.PromptPass(p, "ThemeSetSakura")) == "needSetPiece" and #prompts == before)
+		store[p].skins.owned.PedestalSakura = true
+		check("set theme: 1 piece = the Robux window opens", Service.PromptPass(p, "ThemeSetSakura") == true and prompts[#prompts] == "pass" .. Config.BY_PASS.ThemeSetSakura.passId)
+		store[p].skins.owned.ShelfSakura, store[p].skins.owned.CashierSakura = true, true
+		local afterOne = #prompts
+		check("set theme: all 3 pieces = refused (claim it free instead)", select(2, Service.PromptPass(p, "ThemeSetSakura")) == "setComplete" and #prompts == afterOne)
+		fresh()
 
 		-- grants and ownership
 		check("owns: nothing at the start", Service.Has(p, "BigStorage") == false)

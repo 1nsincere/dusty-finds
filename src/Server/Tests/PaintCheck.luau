@@ -407,7 +407,7 @@ function PaintCheck.run()
 				local pass = if theme.pass then Monetization.BY_PASS[theme.pass] else nil
 				for _, id in Themes.paintIds(theme) do
 					local paint = Paints.BY_ID[id]
-					if theme.tier == "pass" then
+					if theme.tier == "pass" or theme.tier == "skinset" then -- skinset: the Robux shortcut grants the same paints
 						if pass == nil or paint.pass ~= theme.pass or not table.find(pass.grants.paints, id) then
 							return false
 						end
@@ -476,6 +476,39 @@ function PaintCheck.run()
 			and store[p].paints.trim == "TrimSampaguita" and store[p].paints.accent == "AccentUbe" and Themes.isInUse(ube, store[p].paints))
 		check("theme apply: the starter look puts the default back on every slot", Paint.ApplyTheme(p, "CapizCream") == true and store[p].paints.wall == "" and store[p].paints.floor == "" and store[p].paints.trim == "" and store[p].paints.accent == "")
 		check("theme apply: an unknown theme is refused", select(2, Paint.ApplyTheme(p, "Nope")) == "unknown")
+
+		-- skin-set themes (2026-12-05): free with all 3 pieces of the set, never for cash
+		check("skinset: 9 themes, each with 4 real paints and at least one shelf, pedestal and cashier skin", (function()
+			local n = 0
+			for _, theme in Themes.LIST do
+				if theme.tier == "skinset" then
+					n += 1
+					for _, id in Themes.paintIds(theme) do
+						if Paints.BY_ID[id] == nil or Paints.BY_ID[id].skinset ~= theme.skinset then
+							return false
+						end
+					end
+					for _, kind in Themes.SET_KINDS do
+						if #Themes.setPieces(theme)[kind] == 0 then
+							return false
+						end
+					end
+				end
+			end
+			return n == 9
+		end)())
+		check("skinset: no cash price, and its paints can't be bought one by one", Themes.price(Themes.BY_ID.SetSakura, {}) == nil and select(2, Paint.Buy(p, "WallSetSakura")) == "setOnly")
+		check("skinset: pieces are counted per kind (two Machuca shelves = 1)", Themes.setProgress(Themes.BY_ID.SetMachuca, { ShelfMachucaTerracotta = true, ShelfMachucaTeal = true }) == 1
+			and Themes.setProgress(Themes.BY_ID.SetMachuca, { ShelfMachucaTeal = true, PedestalMachucaNavy = true, CashierMachucaTerracotta = true }) == 3)
+		store[p].skins.owned = { ShelfSakura = true, PedestalSakura = true }
+		local spentBefore = spent
+		check("skinset: 2 of 3 pieces can't claim it free, nothing owned", select(2, Paint.BuyTheme(p, "SetSakura")) == "setIncomplete" and store[p].paints.owned.WallSetSakura == nil)
+		store[p].skins.owned.CashierSakura = true
+		check("skinset: all 3 pieces claim it for $0 and own all four paints", (function()
+			local okSet, _, paid = Paint.BuyTheme(p, "SetSakura")
+			return okSet == true and paid == 0 and spent == spentBefore and Themes.ownsAll(Themes.BY_ID.SetSakura, store[p].paints.owned)
+		end)())
+		check("skinset: claiming again is refused", select(2, Paint.BuyTheme(p, "SetSakura")) == "owned")
 
 		-- the contrast guard
 		local dark, light = Color3.fromRGB(54, 57, 64), Color3.fromRGB(234, 227, 213)

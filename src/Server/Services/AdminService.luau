@@ -413,23 +413,76 @@ COMMANDS.reset = { usage = "/reset <who>  (wipes progress: cash, level, XP, item
 	tell(admin, string.format("Reset progress for %d player(s)", n))
 end }
 
--- Sean (Dev 3): give shelf / pedestal skins (Config.Skins) for free. A set name gives both pieces of the set
--- (e.g. "cosmic" = ShelfCosmic + PedestalCosmic); add "use" to put them on straight away.
-COMMANDS.skin = { usage = "/skin <who> <skin|set|all> [use]  (e.g. /skin me cosmic use; /skins lists them)", run = function(admin, a)
+-- ===== Looks: skins, paints, themes, passes (2026-12-05: piece-by-piece control so every unlock state can be tested) =====
+
+-- Which skins the words after <who> mean. Forms (case-insensitive; a trailing "use" is taken off first by the caller):
+--   all | a rarity ("legendary") | a set ("sakura" = its shelf + pedestal + cashier; "machuca" = every colourway)
+--   <shelf|pedestal|cashier> <set or colourway> ("pedestal sakura", "shelf machucateal") | an exact id ("CashierBakunawa")
+local KIND_WORDS = { shelf = "Shelf", shelves = "Shelf", pedestal = "Pedestal", pedestals = "Pedestal", cashier = "Cashier", counter = "Cashier", till = "Cashier" }
+local function findSkins(words: { string }): { string }
 	local Skins = require(Config:WaitForChild("Skins"))
-	local word = string.lower(a[2] or "")
-	if word == "" then return tell(admin, COMMANDS.skin.usage) end
+	local kind = KIND_WORDS[string.lower(words[1] or "")]
+	local rest = string.lower(table.concat(words, "", if kind then 2 else 1))
 	local ids = {}
 	for _, skin in Skins.LIST do
-		local id = string.lower(skin.id)
-		-- exact id ("shelfcosmic"), set name ("cosmic" matches Shelf/PedestalCosmic) or "all"
-		if word == "all" or id == word or id == "shelf" .. word or id == "pedestal" .. word or id == "cashier" .. word then
+		local id, set = string.lower(skin.id), string.lower(string.sub(skin.id, #skin.kind + 1)) -- "ShelfMachucaTeal" -> "machucateal"
+		local ok
+		if kind then
+			ok = skin.kind == kind and (rest == "" or rest == "all" or set == rest or string.sub(set, 1, #rest) == rest)
+		else
+			ok = rest == "all" or id == rest or set == rest or string.lower(skin.rarity or "") == rest
+				or (string.sub(set, 1, #rest) == rest and #rest >= 4) -- "machuca" = all three colourways
+		end
+		if ok then
 			table.insert(ids, skin.id)
 		end
 	end
-	if #ids == 0 then return tell(admin, "Unknown skin \"" .. tostring(a[2]) .. "\". Try /skins") end
-	local use = a[3] ~= nil and string.lower(a[3]) == "use" and word ~= "all"
-	local n = each(admin, a[1], function(p)
+	-- an exact piece wins over prefix matches ("pedestal sakura" should not also pick a "PedestalSakuraX")
+	if kind and rest ~= "" then
+		for _, id in ids do
+			if string.lower(id) == string.lower(kind) .. rest then
+				return { id }
+			end
+		end
+	end
+	return ids
+end
+
+-- splits "<who> ... [use]" into who, the middle words, and whether "use" was at the end
+local function splitUse(a: { string }): (string?, { string }, boolean)
+	local words = table.move(a, 2, #a, 1, {})
+	local use = false
+	if #words > 0 and string.lower(words[#words]) == "use" then
+		use = true
+		table.remove(words)
+	end
+	return a[1], words, use
+end
+
+-- Takes a skin away (and puts the original look back on that spot if it was in use).
+local function removeSkin(p: Player, skinId: string): boolean
+	local Skins = require(Config:WaitForChild("Skins"))
+	local skin = Skins.BY_ID[skinId]
+	local data = S.DataService.Get(p)
+	if skin == nil or data == nil or type(data.skins) ~= "table" then
+		return false
+	end
+	if data.skins[Skins.FIELD[skin.kind]] == skinId then
+		S.SkinService.Apply(p, skin.kind, "")
+	end
+	if data.skins.owned[skinId] then
+		return S.DataService.Set(p, "skins.owned." .. skinId, nil)
+	end
+	return true
+end
+
+COMMANDS.skin = { usage = "/skin <who> [shelf|pedestal|cashier] <set|id|rarity|all> [use]  (e.g. /skin me pedestal sakura use, /skin me sakura, /skin me legendary)", run = function(admin, a)
+	local who, words, use = splitUse(a)
+	if #words == 0 then return tell(admin, COMMANDS.skin.usage) end
+	local ids = findSkins(words)
+	if #ids == 0 then return tell(admin, "Unknown skin \"" .. table.concat(words, " ") .. "\". Try /skins") end
+	use = use and #ids <= 3 -- "use" with a whole rarity would just leave the last one on
+	local n = each(admin, who, function(p)
 		for _, id in ids do
 			if not (S.SkinService.Grant(p, id, use)) then
 				return false
@@ -437,7 +490,112 @@ COMMANDS.skin = { usage = "/skin <who> <skin|set|all> [use]  (e.g. /skin me cosm
 		end
 		return true
 	end)
-	tell(admin, string.format("Gave %s%s to %d player(s)", table.concat(ids, ", "), if use then " (in use)" else "", n))
+	tell(admin, string.format("Gave %s%s to %d player(s)", if #ids > 6 then #ids .. " skins" else table.concat(ids, ", "), if use then " (in use)" else "", n))
+end }
+
+COMMANDS.unskin = { usage = "/unskin <who> [shelf|pedestal|cashier] <set|id|rarity|all>  (takes skins away, e.g. /unskin me cashier sakura)", run = function(admin, a)
+	local who, words = splitUse(a)
+	if #words == 0 then return tell(admin, COMMANDS.unskin.usage) end
+	local ids = findSkins(words)
+	if #ids == 0 then return tell(admin, "Unknown skin \"" .. table.concat(words, " ") .. "\". Try /skins") end
+	local n = each(admin, who, function(p)
+		for _, id in ids do
+			removeSkin(p, id)
+		end
+		return true
+	end)
+	tell(admin, string.format("Took %s from %d player(s)", if #ids > 6 then #ids .. " skins" else table.concat(ids, ", "), n))
+end }
+
+-- Skin-set themes: own exactly 0-3 pieces of a set (shelf, then pedestal, then cashier) to test locked / Robux / free.
+COMMANDS.setpieces = { usage = "/setpieces <who> <set> <0-3>  (own exactly that many pieces of a skin set, e.g. /setpieces me sakura 2)", run = function(admin, a)
+	local Themes = require(Config:WaitForChild("Themes"))
+	local count = whole(a[3], 0, 3)
+	local word = string.lower(a[2] or "")
+	local theme
+	for _, t in Themes.LIST do
+		if t.tier == "skinset" and string.lower(t.skinset) == word then
+			theme = t
+		end
+	end
+	if theme == nil or count == nil then return tell(admin, COMMANDS.setpieces.usage .. "  Sets: Gilded Celestial Machuca Runic Galleon Cosmic Sakura Perlas Bakunawa") end
+	local pieces = Themes.setPieces(theme)
+	local n = each(admin, a[1], function(p)
+		for i, kind in Themes.SET_KINDS do
+			for j, id in pieces[kind] do
+				if i <= count and j == 1 then
+					S.SkinService.Grant(p, id, false)
+				else
+					removeSkin(p, id)
+				end
+			end
+		end
+		return true
+	end)
+	tell(admin, string.format("%s: %d/3 pieces for %d player(s). Open the Paint Bar > Themes to see the card.", theme.skinset, count, n))
+end }
+
+-- paints: an exact id, the start of one ("wallsakura"), a kind ("wall"), "theme <name>" or "all"
+local function findPaints(words: { string }): { string }
+	local Paints = require(Config:WaitForChild("Paints"))
+	local w = string.lower(table.concat(words, ""))
+	local ids = {}
+	for _, paint in Paints.LIST do
+		local id = string.lower(paint.id)
+		if w == "all" or id == w or string.lower(paint.kind) == w or (#w >= 4 and string.find(id, w, 1, true)) then
+			table.insert(ids, paint.id)
+		end
+	end
+	for _, id in ids do
+		if string.lower(id) == w then
+			return { id }
+		end
+	end
+	return ids
+end
+
+local function removePaint(p: Player, paintId: string)
+	local Paints = require(Config:WaitForChild("Paints"))
+	local paint = Paints.BY_ID[paintId]
+	local data = S.DataService.Get(p)
+	if paint == nil or data == nil or type(data.paints) ~= "table" then
+		return
+	end
+	if data.paints[Paints.FIELD[paint.kind]] == paintId then
+		S.PaintService.Apply(p, paint.kind, "")
+	end
+	if data.paints.owned[paintId] then
+		S.DataService.Set(p, "paints.owned." .. paintId, nil)
+	end
+end
+
+COMMANDS.paint = { usage = "/paint <who> <paintId|part of one|wall|floor|trim|accent|all> [use]  (e.g. /paint me WallSetSakura use, /paint me sakura)", run = function(admin, a)
+	local who, words, use = splitUse(a)
+	if #words == 0 then return tell(admin, COMMANDS.paint.usage) end
+	local ids = findPaints(words)
+	if #ids == 0 then return tell(admin, "No paint matches \"" .. table.concat(words, " ") .. "\"") end
+	use = use and #ids <= 4
+	local n = each(admin, who, function(p)
+		for _, id in ids do
+			S.PaintService.Grant(p, id, use)
+		end
+		return true
+	end)
+	tell(admin, string.format("Gave %s%s to %d player(s)", if #ids > 6 then #ids .. " paints" else table.concat(ids, ", "), if use then " (in use)" else "", n))
+end }
+
+COMMANDS.unpaint = { usage = "/unpaint <who> <paintId|part of one|wall|floor|trim|accent|all>  (takes paints away; in use = back to the original look)", run = function(admin, a)
+	local who, words = splitUse(a)
+	if #words == 0 then return tell(admin, COMMANDS.unpaint.usage) end
+	local ids = findPaints(words)
+	if #ids == 0 then return tell(admin, "No paint matches \"" .. table.concat(words, " ") .. "\"") end
+	local n = each(admin, who, function(p)
+		for _, id in ids do
+			removePaint(p, id)
+		end
+		return true
+	end)
+	tell(admin, string.format("Took %s from %d player(s)", if #ids > 6 then #ids .. " paints" else table.concat(ids, ", "), n))
 end }
 
 -- Dev 1: give / take a Robux pass for free while testing (Config.Monetization ids: ThemeArcade, ThemeCabin, GlowPack, SavedLayouts,
@@ -451,23 +609,41 @@ local function passIdOf(word: string?): string?
 	end
 	return nil
 end
-COMMANDS.pass = { usage = "/pass <who> <passId>  (e.g. /pass me vip; ids: ThemeArcade ThemeCabin GlowPack SavedLayouts Companion BigStorage VIP)", run = function(admin, a)
-	local id = passIdOf(a[2])
-	if id == nil then return tell(admin, COMMANDS.pass.usage) end
+-- "all" = every pass id; otherwise one id (or nil)
+local function passIdsOf(word: string?): { string }?
+	local Monetization = require(Config:WaitForChild("Monetization"))
+	if string.lower(word or "") == "all" then
+		local all = {}
+		for _, pass in Monetization.PASSES do
+			table.insert(all, pass.id)
+		end
+		return all
+	end
+	local id = passIdOf(word)
+	return if id then { id } else nil
+end
+COMMANDS.pass = { usage = "/pass <who> <passId|all>  (e.g. /pass me vip, /pass me ThemeSetSakura, /pass me all)", run = function(admin, a)
+	local ids = passIdsOf(a[2])
+	if ids == nil then return tell(admin, COMMANDS.pass.usage) end
 	local n = each(admin, a[1], function(p)
-		return (S.MonetizationService.Grant(p, id, false))
+		for _, id in ids do
+			S.MonetizationService.Grant(p, id, #ids > 1)
+		end
+		return true
 	end)
-	tell(admin, string.format("Gave the %s pass to %d player(s)", id, n))
+	tell(admin, string.format("Gave %s to %d player(s)", if #ids > 1 then #ids .. " passes" else "the " .. ids[1] .. " pass", n))
 end }
-COMMANDS.unpass = { usage = "/unpass <who> <passId>  (takes the pass flag back; theme items stay owned)", run = function(admin, a)
-	local id = passIdOf(a[2])
-	if id == nil then return tell(admin, COMMANDS.unpass.usage) end
+COMMANDS.unpass = { usage = "/unpass <who> <passId|all>  (takes the pass flag back; theme items stay owned)", run = function(admin, a)
+	local ids = passIdsOf(a[2])
+	if ids == nil then return tell(admin, COMMANDS.unpass.usage) end
 	local n = each(admin, a[1], function(p)
-		local ok = S.DataService.Set(p, "entitlements." .. id, nil)
+		for _, id in ids do
+			S.DataService.Set(p, "entitlements." .. id, nil)
+		end
 		S.MonetizationService.PublishCosmetics(p)
-		return ok
+		return true
 	end)
-	tell(admin, string.format("Took the %s pass from %d player(s)", id, n))
+	tell(admin, string.format("Took %s from %d player(s)", if #ids > 1 then #ids .. " passes" else "the " .. ids[1] .. " pass", n))
 end }
 
 -- Sean 2026-11-29: give AND put on a whole shop theme in one go: its 4 paints (walls, floor, trim, accent) and, for a pass theme,
@@ -509,6 +685,52 @@ COMMANDS.theme = { usage = "/theme <who> <theme>  (gives + uses a whole shop loo
 		return true
 	end)
 	tell(admin, string.format("Put the %s theme on %d player(s)' shop", theme.name or theme.id, n))
+end }
+
+-- Takes a whole theme back: its 4 paints and its pass (the look goes back to the original), so a claim / purchase can be tried again.
+COMMANDS.untheme = { usage = "/untheme <who> <theme>  (takes a theme's paints and pass away, e.g. /untheme me sakura)", run = function(admin, a)
+	local Themes = require(Config:WaitForChild("Themes"))
+	local word = string.lower(a[2] or "")
+	local theme
+	for _, t in Themes.LIST do
+		local id, name = string.lower(t.id), string.lower(t.name or "")
+		if word ~= "" and (id == word or string.find(id, word, 1, true) or string.find(name, word, 1, true)) then
+			theme = t
+			break
+		end
+	end
+	if theme == nil then return tell(admin, COMMANDS.untheme.usage) end
+	local n = each(admin, a[1], function(p)
+		for _, id in Themes.paintIds(theme) do
+			removePaint(p, id)
+		end
+		if theme.pass then
+			S.DataService.Set(p, "entitlements." .. theme.pass, nil)
+			S.MonetizationService.PublishCosmetics(p)
+		end
+		return true
+	end)
+	tell(admin, string.format("Took the %s theme from %d player(s)", theme.name or theme.id, n))
+end }
+
+-- "God mode" for testing: everything a player can own. Max level, $10M, every upgrade, skin, paint and pass.
+COMMANDS.unlockall = { usage = "/unlockall <who>  (max level, $10M, all upgrades, every skin, paint and pass)", run = function(admin, a)
+	local who = a[1] or "me"
+	COMMANDS.level.run(admin, { who, tostring(Economy.MaxLevel) })
+	COMMANDS.setcash.run(admin, { who, "10000000" })
+	COMMANDS.maxupgrades.run(admin, { who })
+	COMMANDS.skin.run(admin, { who, "all" })
+	COMMANDS.paint.run(admin, { who, "all" })
+	COMMANDS.pass.run(admin, { who, "all" })
+	tell(admin, "Everything unlocked. /lockall takes the looks back; /reset wipes progress.")
+end }
+
+-- The opposite for looks only: no skins, paints or passes, original shop look (level, cash, items and upgrades stay).
+COMMANDS.lockall = { usage = "/lockall <who>  (removes every skin, paint and pass; keeps level, cash, items, upgrades)", run = function(admin, a)
+	local who = a[1] or "me"
+	COMMANDS.unskin.run(admin, { who, "all" })
+	COMMANDS.unpaint.run(admin, { who, "all" })
+	COMMANDS.unpass.run(admin, { who, "all" })
 end }
 
 COMMANDS.skins ={ usage = "/skins  (list skin ids)", run = function(admin)
@@ -627,8 +849,9 @@ end }
 -- which tab of the panel a command lives in
 local CATEGORY: { [string]: string } = {}
 for cat, names in {
-	Progress = { "preset", "cash", "setcash", "level", "xp", "maxupgrades", "reset", "pass", "unpass", "theme", "skin" },
-	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "stars", "clearitems", "items", "crates", "skins" },
+	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset" },
+	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "lockall", "skins" },
+	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
 	Events = { "robber", "time" },
 } do

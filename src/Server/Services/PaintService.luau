@@ -136,6 +136,9 @@ function PaintService.Buy(player: Player, paintId: any): (boolean, string?)
 	if paint == nil then
 		return false, "unknown"
 	end
+	if paint.skinset ~= nil then
+		return false, "setOnly" -- skin-set theme paints: free with the whole set, or the Robux shortcut (never for cash)
+	end
 	if paint.pass ~= nil then
 		return false, "passOnly" -- theme paints come with a Robux pass (MonetizationService), never for cash
 	end
@@ -226,7 +229,8 @@ local function ownedTable(data: any): { [string]: boolean }
 end
 
 -- Buys (or claims, for free themes) a whole look. The price is worked out HERE from what the player does not own yet: the client's
--- number is never used. Returns ok, reason ("unknown", "passOnly", "noData", "owned", "far", "cash", "saveFailed"), price paid.
+-- number is never used. Returns ok, reason ("unknown", "passOnly", "noData", "owned", "setIncomplete", "far", "cash", "saveFailed"), price paid.
+-- A "skinset" theme is free and needs all 3 pieces of its skin set (Config.Themes).
 function PaintService.BuyTheme(player: Player, themeId: any): (boolean, string?, number?)
 	local theme = type(themeId) == "string" and Themes.BY_ID[themeId] or nil
 	if theme == nil then
@@ -243,10 +247,17 @@ function PaintService.BuyTheme(player: Player, themeId: any): (boolean, string?,
 	if Themes.ownsAll(theme, owned) then
 		return false, "owned", nil
 	end
+	-- skin-set theme: free, but only with all 3 pieces of the set (counted HERE from the saved skins, never from the client)
+	if theme.tier == "skinset" then
+		local skins = if type(data.skins) == "table" and type(data.skins.owned) == "table" then data.skins.owned else {}
+		if Themes.setProgress(theme, skins) < Themes.SET_PIECES_NEEDED then
+			return false, "setIncomplete", nil
+		end
+	end
 	if not nearCounter(player) then
 		return false, "far", nil
 	end
-	local price = Themes.price(theme, owned) or 0
+	local price = if theme.tier == "skinset" then 0 else (Themes.price(theme, owned) or 0)
 	if price > 0 and not EconomyService.Spend(player, price, "Shop", theme.id) then
 		return false, "cash", nil
 	end
@@ -318,6 +329,8 @@ end
 local REASON_TEXT = {
 	robuxOnly = "That one is a Premium paint: buy it in the Premium tab, or earn it as a collector.",
 	passOnly = "That look comes with a theme pass at the Collector's Corner.",
+	setOnly = "That paint is part of a skin-set theme: see the Themes tab.",
+	setIncomplete = "Own all 3 pieces of that skin set (shelf, pedestal and cashier) to claim its theme for free.",
 	owned = "You already own that paint.",
 	far = "Buy paints at the Paint Bar upstairs in the market.",
 	cash = "Not enough cash for that paint.",

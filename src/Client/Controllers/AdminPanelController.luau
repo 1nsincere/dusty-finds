@@ -39,7 +39,7 @@ local BG, SURFACE, SURFACE2 = Color3.fromRGB(24, 27, 33), Color3.fromRGB(34, 38,
 local ACCENT, TEXT, MUTED = Color3.fromRGB(78, 205, 196), Color3.fromRGB(214, 220, 228), Color3.fromRGB(128, 138, 152)
 local DANGER = Color3.fromRGB(224, 82, 77)
 
-local TABS = { "Quick Start", "Progress", "Items", "Player", "Events", "Other" }
+local TABS = { "Quick Start", "Progress", "Looks", "Items", "Player", "Events", "Other" }
 -- the handful a tester needs first: label, the command to copy
 local QUICK = {
 	{ "Jump to a game stage", "/preset me early", "start | early | mid | late | end" },
@@ -50,6 +50,9 @@ local QUICK = {
 	{ "Money", "/setcash me 50000", "/cash me 500 adds, negative takes" },
 	{ "Level", "/level me 20", "" },
 	{ "Everything maxed", "/preset me end", "level, cash, all upgrades" },
+	{ "God mode: own everything", "/unlockall me", "+ every skin, paint, pass; /lockall undoes looks" },
+	{ "One skin piece", "/skin me pedestal sakura use", "shelf | pedestal | cashier + set" },
+	{ "Test a set theme", "/setpieces me sakura 2", "0-3 pieces, then Paint Bar > Themes" },
 	{ "Start over", "/reset me", "wipes progress" },
 }
 

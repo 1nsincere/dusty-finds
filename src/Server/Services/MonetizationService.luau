@@ -21,6 +21,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Config = require(ReplicatedStorage.Shared.Config.Monetization)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
+local Themes = require(ReplicatedStorage.Shared.Config.Themes) -- skin-set theme passes need 1+ piece of the set
 
 -- the three devs (Ace, Sean, Dwayne) wear the One of One title: it is the admin list (Shared.Config.Admins)
 local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
@@ -160,7 +161,7 @@ end
 
 -- ===== Prompts (the client asks; Roblox shows the purchase window) =====
 
--- Returns ok, reason ("unknown", "comingSoon", "owned", "noData"). `ok` only means the prompt was opened.
+-- Returns ok, reason ("unknown", "comingSoon", "owned", "noData", "needSetPiece", "setComplete"). `ok` only means the prompt was opened.
 function MonetizationService.PromptPass(player: any, key: any): (boolean, string?)
 	local pass = type(key) == "string" and Config.BY_PASS[key] or nil
 	if pass == nil then
@@ -174,6 +175,19 @@ function MonetizationService.PromptPass(player: any, key: any): (boolean, string
 	end
 	if MonetizationService.Has(player, pass.id) then
 		return false, "owned"
+	end
+	-- a skin-set theme is only offered once the player owns at least 1 piece of that set (Config.Themes); with all 3 it is free,
+	-- so the shortcut is not offered at all (claim it at the Paint Bar instead)
+	local setTheme = Themes.bySetPass(pass.id)
+	if setTheme then
+		local skins = DataService.GetValue(player, "skins.owned")
+		local count = Themes.setProgress(setTheme, if type(skins) == "table" then skins else {})
+		if count == 0 then
+			return false, "needSetPiece"
+		end
+		if count >= Themes.SET_PIECES_NEEDED then
+			return false, "setComplete"
+		end
 	end
 	market:PromptGamePassPurchase(player, pass.passId)
 	return true, nil
@@ -428,6 +442,8 @@ end
 local REASON_TEXT = {
 	comingSoon = "That isn't available just yet. Coming soon!",
 	owned = "You already have that.",
+	needSetPiece = "Own any piece of that skin set (shelf, pedestal or cashier) to unlock its theme.",
+	setComplete = "You own the whole set: claim that theme for free at the Paint Bar!",
 	notVip = "Get VIP at the Collector's Corner to choose that.",
 	badTitle = "That title can't be used. Pick a preset or a short, friendly one.",
 	saveFailed = "Couldn't save that. Try again.",

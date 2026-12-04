@@ -138,18 +138,18 @@ Sounds.SFX = {
 -- stepMythic is a user upload (a choir swell): if it is silent in the live game, swap it for another choir here.
 Sounds.CUTSCENE = {
 	drone = { id = 1837081529, volume = 0.5, looped = true }, -- APM "Impending Vortex": the low tension bed under the climb
-	riser = { id = 94077390731779, volume = 0.6 }, -- Daily Sounds "Cinematic Riser" (3.1 s): the dive into the crate
-	whoosh = { id = 137081214744553, volume = 0.55, pitch = { 0.8, 0.9 } }, -- camera moves
+	riser = { id = 94077390731779, volume = 0.6, start = 1.6 }, -- Daily Sounds "Cinematic Riser" (3.1 s): the dive into the crate; peaks 2.5 s in, so start late enough that the peak lands on the flash
+	whoosh = { id = 137081214744553, volume = 0.55, pitch = { 0.8, 0.9 }, start = 0.22 }, -- camera moves (start skips its quiet lead-in)
 	whooshOut = { id = 127183292018512, volume = 0.45, pitch = { 0.85, 0.95 } }, -- out of the white flash
 	lightOn = { id = 9113591001, volume = 0.55, pitch = { 0.32, 0.36 } }, -- a deep "thunk" as a pedestal spotlight switches on
 	crack = { id = 9113591001, volume = 0.95, pitch = { 0.42, 0.48 } }, -- the case cracks one step higher
 	stepLegendary = { id = 77566342592571, volume = 0.6, pitch = { 1.15, 1.2 } }, -- gold shimmer
 	stepRelic = { id = 87058958593472, volume = 0.5, stopAfter = 3.5 }, -- Daily Sounds "Church Bell Toll": an ancient bell
-	stepMythic = { id = 140582315238747, volume = 0.6, stopAfter = 4.5 }, -- a mystical choir swell
+	stepMythic = { id = 140582315238747, volume = 0.6, stopAfter = 4.5, start = 1.0 }, -- a mystical choir swell (silent for its first 1.2 s)
 	heartbeat = { id = 132163421525060, volume = 0.9 }, -- Daily Sounds "Fast Heartbeat": the black-out before a Secret
 	glitch = { id = 140043289814504, volume = 0.7 }, -- white-noise glitch
 	glitch2 = { id = 139270878688020, volume = 0.55 },
-	impact = { id = 119977062667102, volume = 0.85 }, -- the reveal hit
+	impact = { id = 119977062667102, volume = 0.85, start = 0.5 }, -- the reveal hit (the hit is 0.62 s in; start just before it)
 	slam = { id = 1843023670, volume = 0.65, stopAfter = 4 }, -- APM "Rumble Slam": under a Mythic / Secret reveal
 	boom = { id = 1843025832, volume = 0.6, stopAfter = 5 }, -- APM "Bikini Boom": a Secret's extra low boom
 	sparkle = { id = 9120217544, volume = 0.6, pitch = { 0.95, 1.0 } }, -- the item turns in the light

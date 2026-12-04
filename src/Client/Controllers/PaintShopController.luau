@@ -316,6 +316,16 @@ local function themeCard(theme: any, order: number)
 	end
 	text(c, "Name", theme.name, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 44))
 	local tierText = ({ starter = "Your starter look", free = "Free", cash = "Bundle", pass = "Robux pass" })[theme.tier] or ""
+	-- skin-set themes: how many pieces of the set you own (the server counts the same way, Config.Themes.setProgress)
+	local setCount = 0
+	if theme.tier == "skinset" then
+		local skins = ClientState.Get("skins")
+		setCount = Themes.setProgress(theme, if type(skins) == "table" and type(skins.owned) == "table" then skins.owned else {})
+		local need = Themes.SET_PIECES_NEEDED
+		-- with 1-2 pieces the R$ shortcut shows, so the free route is named right here (docs/11: honest offers)
+		tierText = if setCount > 0 and setCount < need then `{theme.rarity} · {setCount}/{need} · all {need} = free`
+			else `{theme.rarity} set · {setCount}/{need} pieces`
+	end
 	text(c, "Tier", tierText, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 62), UiSkin.COLORS.textDim)
 	local ownedMap = state().owned or {}
 	local ownsAll = Themes.ownsAll(theme, ownedMap)
@@ -349,6 +359,27 @@ local function themeCard(theme: any, order: number)
 			Remotes.RequestBuyTheme:FireServer(theme.id)
 			log("asked to buy theme", theme.id)
 		end, if cash >= price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
+	elseif theme.tier == "skinset" then
+		button(c, "Try", "Try", UDim2.new(0.38, -8, 0, 30), UDim2.new(0, 8, 1, -36), try)
+		if setCount >= Themes.SET_PIECES_NEEDED then
+			-- the whole set: the theme is free
+			button(c, "Claim", "Free", UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+				Remotes.RequestBuyTheme:FireServer(theme.id)
+				log("asked to claim set theme", theme.id)
+			end, UiSkin.COLORS.good)
+		elseif setCount > 0 then
+			-- 1 or 2 pieces: the Robux shortcut, and always the free route next to it (docs/11: honest offers)
+			local pass = Monetization.BY_PASS[theme.pass]
+			local ready = pass ~= nil and pass.passId > 0
+			button(c, "Buy", if ready then `R$ {pass.price}` else "Coming soon", UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+				if ready then
+					Remotes.RequestPurchasePass:FireServer(pass.id)
+					log("asked to buy set theme pass", pass.id)
+				end
+			end, if ready then UiSkin.COLORS.accent else UiSkin.COLORS.textDim)
+		else
+			text(c, "Locked", `Own a {theme.skinset} piece`, UDim2.new(0.62, -10, 0, 22), UDim2.new(0.38, 4, 1, -32), UiSkin.COLORS.textDim)
+		end
 	else -- pass themes: try it here, buy the pass at the Collector's Corner
 		button(c, "Try", "Try", UDim2.new(0.5, -10, 0, 30), UDim2.new(0, 8, 1, -36), try)
 		text(c, "Pass", "At the Corner", UDim2.new(0.5, -10, 0, 22), UDim2.new(0.5, 2, 1, -32), UiSkin.COLORS.textDim)

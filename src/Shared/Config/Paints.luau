@@ -117,6 +117,50 @@ Paints.LIST = {
 	{ id = "FloorNoche", name = "Noche Buena Boards", kind = "Floor", price = 1, color = rgb(74, 56, 43), material = M.WoodPlanks, pass = "ThemePasko" },
 	{ id = "TrimNoche", name = "Noche Buena Cream", kind = "Trim", price = 1, color = rgb(240, 230, 210), pass = "ThemePasko" },
 	{ id = "AccentNoche", name = "Noche Buena Gold", kind = "Accent", price = 1, color = rgb(200, 150, 62), pass = "ThemePasko" },
+
+	-- ===== Premium skin-set themes (2026-12-05, approved by Ace): one whole-shop look per Legendary / Relic / Mythic / Secret skin set,
+	-- in that set's own colours (Config.Skins). Never sold for cash: own all 3 pieces of the set (shelf, pedestal, cashier) = free at the
+	-- Paint Bar; own at least 1 piece = a Robux shortcut (`pass`, Config.Monetization). `skinset` = the set name (Config.Themes).
+	-- Legendary
+	{ id = "WallSetGilded", name = "Gilded Umber", kind = "Wall", price = 1, color = rgb(92, 62, 44), finish = "gildedpanel", pass = "ThemeSetGilded", skinset = "Gilded" },
+	{ id = "FloorSetGilded", name = "Gilded Walnut", kind = "Floor", price = 1, color = rgb(70, 46, 32), material = M.WoodPlanks, pass = "ThemeSetGilded", skinset = "Gilded" },
+	{ id = "TrimSetGilded", name = "Gilded Gold", kind = "Trim", price = 1, color = rgb(236, 190, 80), pass = "ThemeSetGilded", skinset = "Gilded" },
+	{ id = "AccentSetGilded", name = "Gilded Lamplight", kind = "Accent", price = 1, color = rgb(255, 214, 150), pass = "ThemeSetGilded", skinset = "Gilded" },
+	{ id = "WallSetCelestial", name = "Celestial Marble", kind = "Wall", price = 1, color = rgb(242, 236, 225), finish = "celestialstar", pass = "ThemeSetCelestial", skinset = "Celestial" },
+	{ id = "FloorSetCelestial", name = "Celestial Floor", kind = "Floor", price = 1, color = rgb(228, 220, 204), material = M.Marble, pass = "ThemeSetCelestial", skinset = "Celestial" },
+	{ id = "TrimSetCelestial", name = "Celestial Gold", kind = "Trim", price = 1, color = rgb(214, 176, 96), pass = "ThemeSetCelestial", skinset = "Celestial" },
+	{ id = "AccentSetCelestial", name = "Celestial Dawn", kind = "Accent", price = 1, color = rgb(255, 205, 120), pass = "ThemeSetCelestial", skinset = "Celestial" },
+	{ id = "WallSetMachuca", name = "Machuca Cream", kind = "Wall", price = 1, color = rgb(240, 228, 200), finish = "machucatile", pass = "ThemeSetMachuca", skinset = "Machuca" },
+	{ id = "FloorSetMachuca", name = "Machuca Terracotta", kind = "Floor", price = 1, color = rgb(196, 98, 66), material = M.Concrete, pass = "ThemeSetMachuca", skinset = "Machuca" },
+	{ id = "TrimSetMachuca", name = "Machuca Teal Trim", kind = "Trim", price = 1, color = rgb(35, 120, 128), pass = "ThemeSetMachuca", skinset = "Machuca" },
+	{ id = "AccentSetMachuca", name = "Machuca Navy", kind = "Accent", price = 1, color = rgb(36, 56, 110), pass = "ThemeSetMachuca", skinset = "Machuca" },
+	-- Relic
+	{ id = "WallSetRunic", name = "Runic Slate", kind = "Wall", price = 1, color = rgb(74, 69, 82), finish = "runestone", pass = "ThemeSetRunic", skinset = "Runic" },
+	{ id = "FloorSetRunic", name = "Runic Flagstone", kind = "Floor", price = 1, color = rgb(58, 54, 66), material = M.Slate, pass = "ThemeSetRunic", skinset = "Runic" },
+	{ id = "TrimSetRunic", name = "Runic Violet", kind = "Trim", price = 1, color = rgb(142, 108, 239), pass = "ThemeSetRunic", skinset = "Runic" },
+	{ id = "AccentSetRunic", name = "Runic Glow", kind = "Accent", price = 1, color = rgb(190, 160, 255), pass = "ThemeSetRunic", skinset = "Runic" },
+	{ id = "WallSetGalleon", name = "Galleon Hull", kind = "Wall", price = 1, color = rgb(120, 64, 40), finish = "hullplanks", pass = "ThemeSetGalleon", skinset = "Galleon" },
+	{ id = "FloorSetGalleon", name = "Galleon Deck", kind = "Floor", price = 1, color = rgb(110, 72, 42), material = M.WoodPlanks, pass = "ThemeSetGalleon", skinset = "Galleon" },
+	{ id = "TrimSetGalleon", name = "Galleon Brass", kind = "Trim", price = 1, color = rgb(240, 196, 92), pass = "ThemeSetGalleon", skinset = "Galleon" },
+	{ id = "AccentSetGalleon", name = "Galleon Sea", kind = "Accent", price = 1, color = rgb(46, 84, 120), pass = "ThemeSetGalleon", skinset = "Galleon" },
+	-- Mythic
+	{ id = "WallSetCosmic", name = "Cosmic Night", kind = "Wall", price = 1, color = rgb(52, 50, 104), finish = "nebula", pass = "ThemeSetCosmic", skinset = "Cosmic" },
+	{ id = "FloorSetCosmic", name = "Cosmic Nebula", kind = "Floor", price = 1, color = rgb(40, 32, 80), material = M.Marble, pass = "ThemeSetCosmic", skinset = "Cosmic" },
+	{ id = "TrimSetCosmic", name = "Cosmic Violet", kind = "Trim", price = 1, color = rgb(150, 110, 230), pass = "ThemeSetCosmic", skinset = "Cosmic" },
+	{ id = "AccentSetCosmic", name = "Cosmic Aurora", kind = "Accent", price = 1, color = rgb(50, 160, 210), pass = "ThemeSetCosmic", skinset = "Cosmic" },
+	{ id = "WallSetSakura", name = "Sakura Blush", kind = "Wall", price = 1, color = rgb(248, 232, 238), finish = "sakura", pass = "ThemeSetSakura", skinset = "Sakura" },
+	{ id = "FloorSetSakura", name = "Sakura Cherrywood", kind = "Floor", price = 1, color = rgb(214, 182, 168), material = M.WoodPlanks, pass = "ThemeSetSakura", skinset = "Sakura" },
+	{ id = "TrimSetSakura", name = "Sakura Rose", kind = "Trim", price = 1, color = rgb(215, 70, 150), pass = "ThemeSetSakura", skinset = "Sakura" },
+	{ id = "AccentSetSakura", name = "Sakura Petal", kind = "Accent", price = 1, color = rgb(255, 150, 200), pass = "ThemeSetSakura", skinset = "Sakura" },
+	-- Secret
+	{ id = "WallSetPerlas", name = "Perlas Nacre", kind = "Wall", price = 1, color = rgb(241, 230, 226), finish = "capiz", pass = "ThemeSetPerlas", skinset = "Perlas" },
+	{ id = "FloorSetPerlas", name = "Perlas Shore", kind = "Floor", price = 1, color = rgb(232, 236, 238), material = M.Marble, pass = "ThemeSetPerlas", skinset = "Perlas" },
+	{ id = "TrimSetPerlas", name = "Perlas Lagoon", kind = "Trim", price = 1, color = rgb(110, 180, 190), pass = "ThemeSetPerlas", skinset = "Perlas" },
+	{ id = "AccentSetPerlas", name = "Perlas Champagne", kind = "Accent", price = 1, color = rgb(214, 184, 120), pass = "ThemeSetPerlas", skinset = "Perlas" },
+	{ id = "WallSetBakunawa", name = "Bakunawa Void", kind = "Wall", price = 1, color = rgb(64, 42, 50), finish = "dragonscale", pass = "ThemeSetBakunawa", skinset = "Bakunawa" },
+	{ id = "FloorSetBakunawa", name = "Bakunawa Obsidian", kind = "Floor", price = 1, color = rgb(34, 28, 36), material = M.Slate, pass = "ThemeSetBakunawa", skinset = "Bakunawa" },
+	{ id = "TrimSetBakunawa", name = "Bakunawa Blood Moon", kind = "Trim", price = 1, color = rgb(130, 16, 26), pass = "ThemeSetBakunawa", skinset = "Bakunawa" },
+	{ id = "AccentSetBakunawa", name = "Bakunawa Ember", kind = "Accent", price = 1, color = rgb(255, 80, 50), pass = "ThemeSetBakunawa", skinset = "Bakunawa" },
 }
 
 -- the ROYGBIV palette paints (Config.Palettes): every hue x shade x kind, generated, so the list below stays hand-sized

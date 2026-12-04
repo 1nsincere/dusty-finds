@@ -97,3 +97,5 @@ Needs its own plan: anti-scam confirmation screens, no Robux-for-item, value dis
 
 ## Stage 5 status (2026-11-25)
 Built and tested with a fake Marketplace: Collector's Corner window, 7 passes, tip jar, VIP choices, Saved Layouts, Big Storage, themes, Companion pet, Glow Pack. **Waiting on Sean** to create the passes and products on Roblox and paste the ids (see docs/WHILE_AWAY.md, "FOR SEAN"). Not built: VIP corner, Robux "buy-now" for single skins (vouchers).
+
+**Skin-set themes (2026-12-05):** 9 more theme passes, `ThemeSet<Set>` (49 / 79 / 99 / 149 R$ by rarity), passId 0 for now. These are a Robux *shortcut*, offered only to players who own 1–2 pieces of that premium skin set. With all 3 pieces the theme is free at the Paint Bar. Rules are in Config.Themes (tier `skinset`).

@@ -1,5 +1,57 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2: decor still to do)
+- 9 new Blender wall finishes, neutral and tinted by each theme's wall paint (`tools/blender/textures.py` `set_finish()`, run with `finishes.py`, `DF_FINISH_KEYS=...`):
+  - Gilded: raised gilt panels
+  - Celestial: marble with 8-point stars
+  - Machuca: encaustic tiles
+  - Runic: slate blocks with carved runes
+  - Galleon: ship-hull planks with treenails
+  - Cosmic: nebula with stars and constellations
+  - Sakura: cherry blossoms
+  - Perlas: capiz window lattice
+  - Bakunawa: dragon scales
+- PNGs are in `assets/textures/finishes/`. They were uploaded directly; the ids are in `Config/Finishes`.
+- `ReplicatedStorage.ShellTextures.<key>` holders were made by cloning the arcadegrid holder. These are Studio-only: **save the place**.
+- Cosmic and Bakunawa wall colours were lifted a little so the pattern shows through.
+- Play-tested: Sakura and Bakunawa show on the shop walls (a new texture can take a few seconds to load the first time). PaintCheck passes, including the ShellTextures check.
+- **Next:** the shop-front decor for each set (like Decor_Arcade), Legendary first.
+
+## 2026-12-05 (Ace + Claude): admin commands for looks + "god mode"
+- `/skin <who> [shelf|pedestal|cashier] <set|id|rarity|all> [use]`: now targets one piece (`/skin me pedestal sakura use`), a whole rarity (`/skin me legendary`) or a Machuca colourway (`/skin me shelf machucateal`).
+- New commands:
+  - `/unskin`: removes skins; a skin in use goes back to the original look.
+  - `/setpieces <who> <set> <0-3>`: own exactly that many pieces, to test the skin-set theme cards.
+  - `/paint` and `/unpaint`: give or remove paints.
+  - `/untheme`: removes a theme's paints and pass.
+  - `/pass` and `/unpass` now accept `all`.
+  - `/unlockall` ("god mode"): max level, $10M, every upgrade, skin, paint and pass.
+  - `/lockall`: removes every skin, paint and pass; keeps level and cash.
+- Admin panel: new **Looks** tab, and 3 new Quick Start rows.
+- Tested in Play: setpieces, skin (one piece), unskin, paint, unlockall ($10.0M, level 50) and lockall (82 skins / 321 paints / 22 passes removed) all ran with no errors.
+- Ace's Studio test profile was left at level 50 / $10M with no looks. Type `/reset me` to start fresh.
+
+## 2026-12-05 (Ace + Claude): premium skin-set shop themes
+- **9 new themes**, one per premium skin set, in the set's own colours (4 paints each, 36 paints, `skinset` in Config.Paints):
+  - Legendary: Gilded Showcase, Celestial Ascension, Machuca Tiles (all 3 colourways count)
+  - Relic: Runic Antique, Galleon Trade
+  - Mythic: Cosmic Harmony, Sakura Starlight
+  - Secret: Perlas ng Silangan, Bakunawa Eclipse
+- **How to get one** (Config.Themes tier `skinset`), shown on the Paint Bar Themes tab:
+  - 0 pieces: locked ("Own a <set> piece").
+  - 1–2 pieces: Robux shortcut (49 / 79 / 99 / 149 R$ by rarity), and the card says "all 3 = free".
+  - All 3 pieces (shelf + pedestal + cashier): **Free** claim.
+- Server-checked:
+  - PaintService.BuyTheme refuses without all 3 pieces (`setIncomplete`); single paints can't be bought for cash (`setOnly`).
+  - MonetizationService.PromptPass refuses with 0 pieces (`needSetPiece`) or all 3 (`setComplete`).
+- **9 passes `ThemeSet<Set>` have passId 0 ("Coming soon")**: Sean needs to create them on the Creator Dashboard and paste the ids into Config.Monetization. They are `hidden` (sold on the Paint Bar, not the Corner list).
+- No data template change, no new remotes.
+- Tests: PaintCheck 99/0, MonetizationCheck 89/0 (new skinset and set-theme checks), testAll passed.
+- **Not tested yet:** the cards by eye (desktop and phone emulator).
+- Known gaps:
+  - A pass can still be bought from the game's Roblox page without owning a piece (harmless, looks only).
+  - No refund if a player pays and later collects all 3.
+
 ## 2026-12-04 (Ace + Claude): item name tags in rarity colours + details card
 - `DisplayController` name tags, redone after Ace's check ("border overlapped the text far away, too small close up, feels AI slop"): sized in PIXELS every frame from camera distance (26-46 px tall), so text, edge and outline stay in proportion at any distance. Candy-glass pill in the rarity's colours, a gradient rim, a gloss, a little rarity gem, Luckiest Guy font. Effects by rarity (off with Reduce effects): shine sweep (Rare+), breathing halo (Epic+), spinning rim (Legendary+), ember flicker (Relic), rainbow rim (Mythic), red glitch jolt (Secret). Tags that overlap on screen: the nearer stays, the farther fades out. Shelf tags show within 24 studs, pedestal tags within 34.
 - Hover an item with the mouse (or tap it on a phone) for a details card: name, rarity, stars (n of 3), mutation (x mult), golden, and value (sellPrice x mutation, x my Display Lights in my own shop). Picked by screen position, no raycast; only reads slot attributes. Frame named `DetailsCard`, not `Card` (HudSkinController restyles any ScreenGui child named Card).
@@ -479,10 +531,14 @@
   gold (Relic+ only glitch on the last tap); the final tap swings the lid open in the find's colour. `DiscoveryController` passes
   `crate = Crates[box.crateId].boxModel`; without the model the old 2D crate is used. Not yet tried on a phone.
 - **Phase 2a built (2026-12-04): `src/Client/RevealCutscene.luau`** (client only, looks only). `Play(finds, { crate, anchor,
-  reduce })` -> `"done" | "skip" | "busy" | "error"`. Shop shot of the real crate rattling -> dive in -> a vault stage high above the map
-  (pedestal per find, sealed case, lowest rarity first, Secret last) -> each case climbs Epic -> Legendary -> Relic -> Mythic -> Secret
-  with a crack beat per step and stops at the real rarity (Secret: blackout + heartbeat + red glitch first) -> reveal (case explodes,
-  light pillar, item rises restored, dolly zoom, name + NEW DISCOVERY stamp) -> hero shot of the row when 2+ -> back to the shop.
+  reduce })` -> `"done" | "skip" | "busy" | "error"`. Shop shot of the real crate rattling -> dive in -> **an appraiser's bench**
+  (redone 2026-12-05 for a realistic look: a dim workshop high above the map, a pendant lamp flickers on over walnut and brass jewellery
+  cases on a green blotter, one per find, lowest rarity first, Secret last; built in Blender by `tools/blender/reveal_set.py` ->
+  `assets/models/RevealSet.glb`, imported as `ReplicatedStorage.Assets.RevealSet` (room, pivot faces into the room) and
+  `Assets.RevealCase` (pivot = bottom centre, front -Z); PBR textures incl. flat metalness/roughness maps; interior lighting grade) -> each case climbs Epic -> Legendary -> Relic -> Mythic -> Secret
+  with a strain beat per step (latches kick, seam and keyhole glow the step colour, lamp flickers, insert cuts) and stops at the real
+  rarity (Secret: the lamp dies, red heartbeat in the keyhole, glitch) -> reveal (latches snap, lid swings open, item rises restored,
+  rarity + name title in Garamond) -> dolly along the bench when 2+ -> lamp clicks off, back to the shop.
   `isNew = false` gives the short version; 4+ finds go fast; Reduce effects shortens and softens. Hold (mouse / touch / Space / E /
   ButtonA) 0.85 s to skip. Everything it hides (HUD, name tags, aura, chat bubbles, music, delivery boxes, bloom) is put back by one
   guard, also on skip / error. Sounds in `Config/Sounds.CUTSCENE`. Test in Studio: chat `/reveal`, `/reveal Relic,Mythic,Secret`,
@@ -492,7 +548,20 @@
   the Secret reveal looks weak until Dwayne's real model lands.
 - Phase 2b (next): DiscoveryController gets all results first, sealed "Saved for last..." cards, cutscene at the end, isNew from the
   collection. 2c: `RequestAnnounceFind` / `FindAnnounced` remotes (needs Ace's go), Mythic toast + Secret banner, pillar for others.
-- Leftover: an empty `Workspace.Scene` model from the import (safe to delete).
+- Leftover: empty `Workspace.Scene` models from the imports (safe to delete; not deleted yet).
+- 2026-12-05 cutscene sounds no longer late: every `Sounds.CUTSCENE` sound is preloaded once (`ContentProvider:PreloadAsync`, folder
+  `SoundService.DF_RevealSounds`; AdminController requires the cutscene at start, 2b must do the same in DiscoveryController) and
+  cloned at play time; new optional `start` field skips a measured silent lead-in (impact 0.5, riser 1.6, stepMythic 1.0, whoosh
+  0.22). Measured in Play: cues loud 0.02-0.05 s after play (was ~0.7 s download wait + lead-ins up to 1.2 s). 0 errors.
+- 2026-12-05 **8 item models** (2 missing, 6 greybox): RubberDuck, PlatinumRubberDuck, SpinningTop, JadeDragonClock, SunIdol, Astrolabe,
+  HourglassOfInfiniteDust, RestorersMiniatureShop built by `tools/blender/items_fix.py` (previews `assets/previews/<Id>.png`, one
+  file `assets/models/ItemFixes.glb`), wrapped by `tools/studio/WrapItemFixes.luau` (generated from the `.template.luau`; old
+  greybox kept in `ServerStorage.ItemGreyboxArchive` as `<Id>_preFix`). 3.5k-12.8k tris each, footprints <= 2.1.
+  **Imported and wrapped in Studio (place not saved yet: File > Save).** Raw import in `ServerStorage.ItemImports.ItemFixes_raw`.
+  Checked: RestorationSweep view check (desktop + phone) and play-through, 8/8 finish every recipe step; contract check OK (Base
+  lowest, footprint <= 2.1, <= 29 parts, sockets per recipe); testAll 0 failed; `/reveal Secret` shows the real Sun Idol, 0 errors.
+  Sweep fixes: clock Dirt2 moved off the Hand socket, Hourglass sand + decoys on side trays and Glass/Trim out of polish, Sun Idol
+  Gem and Mini Shop Sign 1.3x (also in the Python / template). Dwayne: please review the looks; not yet tried on a phone by hand.
 - 2026-12-04: the 5 "Coming soon" crates (Royal Auction, Clockwork, Porcelain, Grand Museum, Sovereign) can be bought **in Studio
   only** (ShipmentService + ShopController check `RunService:IsStudio()`), so every crate can be tested. The live game still shows
   "Coming soon"; remove `comingSoon = true` in `Config/Crates` to launch them.
