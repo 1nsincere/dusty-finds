@@ -18,7 +18,7 @@ local TitleConfig = require(ReplicatedStorage.Shared.Config.Titles)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 
 local ProgressionService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("ProgressionService", DEBUG)
 
 local DataService, ShipmentService = nil, nil

@@ -21,7 +21,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin")) -- toast styles per kind (NotificationDock)
 
 local HudController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- The HUD layout is about 325 px tall at scale 1 (top row → last left button) + bottom margin.
 -- Scale = usable screen height / REFERENCE_HEIGHT, clamped so buttons never drop below ~44 px (52 × 0.85)

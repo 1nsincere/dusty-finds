@@ -3,7 +3,8 @@
 -- night, 3D waves at the lagoon), UI clicks, and game-event sounds (sale, level up, box, restoration work + snaps,
 -- customer doorbell). Respects the Settings switches "music" and "sfx". Client only; the server never plays these.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Config.Sounds (ids/volumes), Shared.Remotes (SaleMade, ItemRestored, BoxOpened,
--- Notify, Announcement), ClientState (settings), Lighting attribute DayNightClock (set by LightingController).
+-- Notify, Announcement), ClientState (settings), Lighting attribute DayNightClock (set by LightingController),
+-- Shared.Config.Zones (a zone's own playlist, e.g. ShinShin's House).
 -- Other controllers call SoundController.Play(name) / SoundController.Work(stepType) through the shared controller table.
 
 local Lighting = game:GetService("Lighting")
@@ -15,12 +16,14 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Sounds"))
+local ChristmasUi = require(Shared:WaitForChild("ChristmasUi"))
 local Events = require(Shared:WaitForChild("Config"):WaitForChild("Events")) -- event moods: their music while one is on
+local Zones = require(Shared:WaitForChild("Config"):WaitForChild("Zones")) -- special places with their own playlist
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local SoundController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local function log(...)
 	if DEBUG then
@@ -350,8 +353,26 @@ function SoundController.Start()
 		end
 		return nil
 	end
+	-- a special place (Config/Zones, e.g. ShinShin's House) plays its own playlist and wins over everything else
+	local function zoneMood(): string?
+		local character = game:GetService("Players").LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local zone = root and Zones.at(root.Position)
+		if zone and zone.music and Config.MUSIC[zone.music] then
+			return zone.music
+		end
+		return nil
+	end
 	local function wanted(n: boolean, inside: boolean): string
-		return eventMood() or (if inside then "shop" elseif n then "night" else "day")
+		local z = zoneMood()
+		if z then
+			return z
+		end
+		local base = if inside then "shop" elseif n then "night" else "day"
+		if ChristmasUi.IsActive() and Config.MUSIC["pasko_" .. base] then
+			base = "pasko_" .. base
+		end
+		return eventMood() or base
 	end
 	setAmbience(night, indoors)
 	playMusic(wanted(night, indoors))

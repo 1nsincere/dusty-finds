@@ -20,7 +20,7 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local ShipmentService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("ShipmentService", DEBUG)
 
 local rng = Random.new()
@@ -304,7 +304,9 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	if crate.price <= 0 then
 		return false, "free", nil
 	end
-	if crate.comingSoon then -- shown in the Supply window, not sold yet (Config/Crates, 2026-11-29)
+	-- shown in the Supply window, not sold yet (Config/Crates, 2026-11-29). Studio sells them anyway so the team can test them
+	-- (2026-12-04, Ace); the live game still refuses until comingSoon is removed in Config/Crates.
+	if crate.comingSoon and not game:GetService("RunService"):IsStudio() then
 		return false, "comingSoon", nil
 	end
 	local level = DataService.GetValue(player, "level")

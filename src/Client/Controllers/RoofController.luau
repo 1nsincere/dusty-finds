@@ -9,7 +9,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local RoofController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Ace, 2026-11-26: roofs and upper walls are ALWAYS visible now (fading them looked awkward next to the Back Room's real roof and ceiling).
 -- Set to false to bring the old fade-when-inside behaviour back.

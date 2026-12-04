@@ -74,8 +74,10 @@ function ProgressionCheck.run()
 		check("titles: Auto picks VIP above Insider", Titles.Auto(22, { DF_VIP = true, DF_Insider = true }).id == "VIP")
 		check("titles: Founder can't be worn without the role", Titles.Resolve("Founder", 50, insider).id == "Insider")
 		check("titles: a founder can still wear a level title", Titles.Resolve("Apprentice", 22, founder).id == "Apprentice")
-		check("titles: the Founder shows with a crown, One of One with its diamonds",
-			Titles.Display(Titles.Find("Founder")) == "👑 Founder" and Titles.Display(Titles.Find("OneOfOne")) == "◆ ONE OF ONE ◆")
+		check("titles: the Founder shows with a crown, the dev title as THE ARCHITECT",
+			Titles.Display(Titles.Find("Founder")) == "👑 Founder" and Titles.Display(Titles.Find("OneOfOne")) == "THE ARCHITECT")
+		check("titles: only Ace is The Architect; the other devs show LEAD DEVELOPER", TitleConfig.ArchitectUserId == 2515374038
+			and Titles.Display(Titles.Find("Developer")) == "LEAD DEVELOPER" and Titles.Auto(22, { DF_Developer = true }).id == "Developer")
 		check("titles: a VIP's own text replaces \"VIP\"", Titles.Display(Titles.Find("VIP"), "Dust Whisperer") == "★ Dust Whisperer"
 			and Titles.Display(Titles.Find("VIP"), "") == "★ VIP")
 		check("titles: styles by id", Titles.Style("Founder") == "Founder" and Titles.Style("Master") == "Level" and Titles.Style(nil) == "Level")

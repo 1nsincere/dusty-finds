@@ -17,7 +17,7 @@ local MOVE_KEYS = {
 }
 
 local AutoRunController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local MANUAL_INPUT_DEADZONE = 0.2 -- how hard the stick / keys must be pushed to count as "I took over"
 local GRACE_SECONDS = 0.15 -- ignore input for a moment after turning on (the tap that turned it on)
 

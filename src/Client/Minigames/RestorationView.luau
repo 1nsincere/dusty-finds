@@ -448,6 +448,7 @@ function RestorationView.new(ctx, onCancel)
 		self.savedCamera = { kind = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, focus = camera.Focus, fov = camera.FieldOfView }
 		self.savedMouse = UserInputService.MouseBehavior
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		Players.LocalPlayer:SetAttribute("DF_Restoring", true) -- FlairController hides every overhead title while this is on
 		nextViewId += 1
 		self.binding = "RestorationView" .. nextViewId
 		ContextActionService:BindActionAtPriority(self.binding, function() return Enum.ContextActionResult.Sink end, false, 3000, table.unpack(Enum.PlayerActions:GetEnumItems()))
@@ -571,6 +572,7 @@ function RestorationView:Destroy()
 		camera.CameraType = saved.kind
 	end
 	if self.savedMouse then UserInputService.MouseBehavior = self.savedMouse end
+	Players.LocalPlayer:SetAttribute("DF_Restoring", nil)
 end
 
 return RestorationView

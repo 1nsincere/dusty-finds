@@ -17,7 +17,10 @@ import textures as tx  # noqa: E402
 c.reset_scene()
 OUT = os.path.join(c.ROOT, "assets", "textures", "finishes")
 os.makedirs(OUT, exist_ok=True)
-for key in ("pearl", "velvet", "brass", "goldleaf", "marblewall"):
+# DF_FINISH_KEYS=whitewash,banig builds only those (and writes ShopU_Finishes_New.glb), so the ids of the finishes already uploaded stay as they are
+KEYS = tuple(k.strip() for k in os.environ["DF_FINISH_KEYS"].split(",")) if os.environ.get("DF_FINISH_KEYS") else ("pearl", "velvet", "brass", "goldleaf", "marblewall")
+GLB = "ShopU_Finishes_New.glb" if os.environ.get("DF_FINISH_KEYS") else "ShopU_Finishes.glb"
+for key in KEYS:
     color, normal = tx.make(key)
     for img, suffix in ((color, "color"), (normal, "normal")):
         img.filepath_raw = os.path.join(OUT, f"{key}_{suffix}.png")
@@ -31,7 +34,7 @@ print("done")
 import bmesh  # noqa: E402
 
 objs = []
-for i, key in enumerate(("pearl", "velvet", "brass", "goldleaf", "marblewall")):
+for i, key in enumerate(KEYS):
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1.0)
     layer = bm.loops.layers.uv.verify()
@@ -47,5 +50,5 @@ for i, key in enumerate(("pearl", "velvet", "brass", "goldleaf", "marblewall")):
     tx.apply(ob, key, name=f"Finish_{key}_mat")
     objs.append(ob)
 os.makedirs(c.OUT_MODELS, exist_ok=True)
-c.export_glb(os.path.join(c.OUT_MODELS, "ShopU_Finishes.glb"), objs)
+c.export_glb(os.path.join(c.OUT_MODELS, GLB), objs)
 print("exported ShopU_Finishes.glb")

@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- the tap-to-open show (before the card)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -26,7 +27,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local DiscoveryController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local OPEN_TIMEOUT = 4 -- seconds to wait for BoxOpened; no answer = server refused (it sends a toast, e.g. "inventory full")
 local CLAIM_COOLDOWN = 2 -- seconds the claim prompt stays off after a press (the box appearing is the confirmation)
@@ -439,12 +440,7 @@ local function openBox(boxId: string)
 		return
 	end
 	opening = true
-	if others and others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll() -- Supply + Upgrades; one modal at a time (docs/01 J4)
-	end
-	if others and others.InventoryController and others.InventoryController.Close then
-		others.InventoryController.Close()
-	end
+	OneWindow.CloseOthers(others, nil) -- the reveal takes over: close every window (docs/01 J4)
 
 	local total = #box.uids
 	local skipShow = false
@@ -473,6 +469,7 @@ local function openBox(boxId: string)
 				{ itemId = info.itemId, name = def and def.name, rarity = def and def.rarity, golden = info.golden },
 				{
 					quick = index > 1,
+					crate = box.crateId and Crates[box.crateId] and Crates[box.crateId].boxModel or nil, -- the real crate opens (UnboxingKit)
 					reduce = type(settings) == "table" and settings.reduceEffects == true,
 					sfx = function(name)
 						if others and others.SoundController and others.SoundController.Play then

@@ -5,7 +5,7 @@
 -- his head), writes his verdict, scores the shop out of 100 (Score: exhibit, full, tidy, style, owner present, greeted), gives
 -- 1-5 stars, rolls MUTATIONS on that shop's pedestal items (RollMutations: always good, only upgrades), tells the owner
 -- (CriticVerdict card) and everyone (toast), and walks out. His score goes to EventService.RecordCritic (Top 3 card). When the
--- event ends, TourEnded makes the best shop "Critic's Choice" (a gold sign over its shop sign) until his next visit.
+-- event ends, TourEnded makes the best shop "Critic's Choice" (a gold sign floating above the shop front) until his next visit.
 -- He glows gold through walls with a ▼ marker for everyone. The shop owner can "Greet Don Kritiko" (a ProximityPrompt; server
 -- checks who and how far) for bonus points. Everything is decided here on the server; mutations are saved on the item.
 -- Owner: Dev 3 (Sean). Depends on: DataService, InventoryService (Update, CountWaitingBoxes), DisplayService (SyncSlots),
@@ -28,7 +28,7 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Events = require(ReplicatedStorage.Shared.Config.Events)
 
 local CriticService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CriticService", DEBUG)
 
 local DataService, InventoryService, DisplayService, EventService, PlotService, HoursService, CustomerNpcService =
@@ -611,13 +611,45 @@ function CriticService.TourEnded(winnerUserId: number?)
 	choicePlot = plot
 	plot:SetAttribute("CriticChoice", true)
 	winner:SetAttribute("DF_CriticChoice", true)
+	-- Above the shop itself (2026-12-04, Ace: over the name sign it covered the shop's name): anchored to the Sign part, lifted
+	-- above the top of the shop front (Facade), sized in studs so it reads as part of the building from across the street.
 	local anchor = plot:FindFirstChild("Sign") or plot:FindFirstChild("Floor")
 	if anchor and anchor:IsA("BasePart") then
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "CriticChoiceSign"
-		gui.Size = UDim2.fromOffset(260, 46)
-		gui.StudsOffset = Vector3.new(0, if anchor.Name == "Sign" then 3 else 26, 0)
-		gui.MaxDistance = 220
+		gui.Size = UDim2.fromScale(20, 4) -- studs
+		gui.LightInfluence = 0
+		gui.MaxDistance = 320
+		local function place()
+			local top = anchor.Position.Y + anchor.Size.Y / 2
+			local facade = plot:FindFirstChild("Facade")
+			if facade then
+				for _, d in facade:GetDescendants() do
+					if d:IsA("BasePart") and d.Transparency < 1 then
+						top = math.max(top, d.Position.Y + d.Size.Y / 2)
+					end
+				end
+			end
+			gui.StudsOffsetWorldSpace = Vector3.new(0, top - anchor.Position.Y + 2.2, 0)
+		end
+		place()
+		local facade = plot:FindFirstChild("Facade")
+		if facade then -- a new shop theme swaps the front: follow its height
+			local pending = false
+			local function later()
+				if not pending then
+					pending = true
+					task.delay(1, function()
+						pending = false
+						if gui.Parent then
+							place()
+						end
+					end)
+				end
+			end
+			facade.DescendantAdded:Connect(later)
+			facade.DescendantRemoving:Connect(later)
+		end
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundColor3 = Color3.fromRGB(40, 26, 12)
@@ -626,12 +658,16 @@ function CriticService.TourEnded(winnerUserId: number?)
 		label.TextColor3 = GOLD
 		label.Font = Enum.Font.GothamBlack
 		label.TextScaled = true
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
+		pad.Parent = label
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 12)
+		corner.CornerRadius = UDim.new(0.3, 0)
 		corner.Parent = label
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = GOLD
-		stroke.Thickness = 2
+		stroke.Thickness = 3
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = label
 		label.Parent = gui

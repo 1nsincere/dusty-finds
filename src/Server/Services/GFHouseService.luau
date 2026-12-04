@@ -1,10 +1,13 @@
 -- GFHouseService.luau (ServerScriptService.Server.Services.GFHouseService)
 -- Purpose: ShinShin's House (Workspace.TownT2.Phase7.DistrictG.GFHouse): a private two-story house whose front door
--- only opens for its owner (UserId 12000157673). The owner can use the "Invite guests" prompt on the door frame to
+-- only opens for its owners (OWNER_IDS: ShinShin 12000157673 and Ace 2515374038). The owner can use the "Invite guests" prompt on the door frame to
 -- let everyone knock-and-enter for a short window. Nobody else gets in (friendly toast, never a pay prompt).
 -- How: two collision groups. The door part is in group GFDoor; admitted characters are in group GFMember; those two
--- groups do not collide, everything else collides as normal. Admitted players keep their group while near the house;
+-- groups do not collide, everything else collides as normal. Admitted players (owners included) keep it only while near the house;
 -- their normal group (VIP / shop owner / Default via AccessGroups.characterGroup) is restored when they walk away.
+-- The lot's front gate (GFHouse.Grounds.Gate, built 2026-12-04) uses the same tags and group: its leaves and blocker are
+-- in GFDoor, its Knock prompt is tagged GFDoorPrompt and its Invite prompt GFInvitePrompt. The fence has an invisible
+-- 20-stud blocker so nobody jumps over it.
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -18,15 +21,19 @@ local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local GFHouseService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("GFHouseService", DEBUG)
 
-local OWNER_ID = 12000157673
+-- Who may always enter (and send invites): ShinShin, and Ace (2026-12-04: "make me able to enter too just like shinshin").
+local OWNER_IDS = {
+	[12000157673] = true, -- ShinShin
+	[2515374038] = true, -- Ace
+}
 local HOUSE_NAME = "ShinShin's House"
 local DOOR_TAG, DOOR_PROMPT_TAG, INVITE_PROMPT_TAG = "GFDoor", "GFDoorPrompt", "GFInvitePrompt"
 local DOOR_GROUP, MEMBER_GROUP = "GFDoor", "GFMember"
 local INVITE_WINDOW = 60 -- seconds guests may knock and enter after the owner invites
-local NEAR_RADIUS = 50 -- studs: admitted players keep door access while this close
+local NEAR_RADIUS = 90 -- studs: admitted players keep door access while this close (the front gate is ~56 from the door)
 
 -- state
 local invitedUntil = 0 -- os.clock timestamp of the open invite window
@@ -77,7 +84,7 @@ local function setCharacterGroup(character: Instance, group: string)
 end
 
 local function isOwner(player: Player): boolean
-	return player.UserId == OWNER_ID
+	return OWNER_IDS[player.UserId] == true
 end
 
 local function inviteOpen(): boolean
@@ -203,11 +210,12 @@ function GFHouseService.Start(_services)
 		end
 	end)
 
-	-- The owner keeps access across respawns; guests lose it when the invite window closes or they walk away.
+	-- Guests lose access when the invite window closes or they walk away. Owners get it back whenever they come near.
 	Players.PlayerAdded:Connect(function(player)
 		player.CharacterAdded:Connect(function(character)
 			task.defer(function()
-				if isOwner(player) or (admitted[player] and inviteOpen()) then
+				-- owners too only while near the house (see the loop below); a fresh character starts in its normal group
+				if (isOwner(player) or (admitted[player] and inviteOpen())) and distanceToDoor(player) <= NEAR_RADIUS then
 					setCharacterGroup(character, MEMBER_GROUP)
 				end
 			end)
@@ -216,7 +224,8 @@ function GFHouseService.Start(_services)
 	for _, player in Players:GetPlayers() do
 		player.CharacterAdded:Connect(function(character)
 			task.defer(function()
-				if isOwner(player) or (admitted[player] and inviteOpen()) then
+				-- owners too only while near the house (see the loop below); a fresh character starts in its normal group
+				if (isOwner(player) or (admitted[player] and inviteOpen())) and distanceToDoor(player) <= NEAR_RADIUS then
 					setCharacterGroup(character, MEMBER_GROUP)
 				end
 			end)
@@ -234,11 +243,20 @@ function GFHouseService.Start(_services)
 			if not inviteOpen() then
 				invitedUntil = 0
 			end
-			for player in admitted do
-				if isOwner(player) then
-					continue
+			-- 2026-12-04 fix: owners used to stay in GFMember everywhere, and a part has only one group, so they lost their
+			-- shop-owner group and their OWN shop shutter blocked them. Now owners are in GFMember only near the house.
+			for _, player in Players:GetPlayers() do
+				if isOwner(player) and distanceToDoor(player) <= NEAR_RADIUS then
+					-- also when something else (a plot claim, VIP) put them back in their normal group while near
+					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if admitted[player] == nil or (root and (root :: BasePart).CollisionGroup ~= MEMBER_GROUP) then
+						admit(player)
+					end
 				end
-				if not inviteOpen() or distanceToDoor(player) > NEAR_RADIUS or player.Parent == nil then
+			end
+			for player in admitted do
+				local allowed = isOwner(player) or inviteOpen()
+				if not allowed or distanceToDoor(player) > NEAR_RADIUS or player.Parent == nil then
 					restore(player)
 				end
 			end

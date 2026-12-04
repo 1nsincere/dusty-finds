@@ -19,7 +19,7 @@ local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- Post.Where: wh
 
 local DisplayService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot go back on display
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("DisplayService", DEBUG)
 
 local DataService, InventoryService, PlotService = nil, nil, nil
@@ -239,6 +239,8 @@ local MESSAGES = {
 	stolen = "That item was taken. Get it back at the Tanod post " .. Robber.Post.Where .. ".",
 	slotTaken = "That spot is already used.",
 	slotLocked = "That spot isn't unlocked yet. Buy more shelves in the shop.",
+	noFreeSlot = "Every spot is full. Buy more in Upgrades, or take an item back first.",
+	notInShop = "Go inside your shop to do that.",
 	reserved = "A customer is looking at that item right now.",
 	full = "Your inventory is full. Sell something first.",
 }
@@ -256,6 +258,67 @@ local function nearSlot(player: Player, kind: string, slotIndex: number): boolea
 	return part ~= nil and part:IsA("BasePart") and Validate.withinDistance(player, part, Economy.InteractMaxStuds)
 end
 
+-- Is the player standing anywhere inside their own shop (the plot's box, a little padding, any floor)? The Inventory's
+-- "Put on shelf" / "Take back" buttons work from here (2026-12-04): no walking up to a crowded shelf, where the nearest
+-- full slot's prompt used to steal the E press.
+local SHOP_PADDING = 4
+local function inMyShop(player: Player): boolean
+	local plot = PlotService.GetPlot(player)
+	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if plot == nil or body == nil or not body:IsA("BasePart") then
+		return false
+	end
+	local cf, size = plot:GetBoundingBox()
+	local here = cf:PointToObjectSpace(body.Position)
+	local half = size / 2 + Vector3.one * SHOP_PADDING
+	return math.abs(here.X) <= half.X and math.abs(here.Y) <= half.Y and math.abs(here.Z) <= half.Z
+end
+
+-- The lowest-numbered unlocked, empty slot of this kind in the player's shop, or nil.
+function DisplayService.FirstFreeSlot(player: any, kind: string): number?
+	local plot = PlotService.GetPlot(player)
+	local info = KINDS[kind]
+	local folder = plot and info and plot:FindFirstChild(info.folder)
+	if folder == nil then
+		return nil
+	end
+	local taken = {}
+	for _, item in DataService.GetValue(player, "inventory") or {} do
+		if item.state == info.state and type(item.slot) == "number" then
+			taken[item.slot] = true
+		end
+	end
+	for index = 1, MAX_SLOT_INDEX do
+		local part = folder:FindFirstChild(info.prefix .. index)
+		if part and part:GetAttribute("Enabled") == true and not taken[index] then
+			return index
+		end
+	end
+	return nil
+end
+
+-- slotIndex nil = "any free spot" (from the Inventory, needs the player inside their shop); a number = that slot (near it,
+-- or anywhere in the shop). Returns the slot to use, or nil + the reason to tell the player.
+local function resolvePlace(player: Player, kind: string, slotIndex: any): (number?, string?)
+	if slotIndex == nil then
+		if not inMyShop(player) then
+			return nil, "notInShop"
+		end
+		local free = DisplayService.FirstFreeSlot(player, kind)
+		if free == nil then
+			return nil, "noFreeSlot"
+		end
+		return free, nil
+	end
+	if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) then
+		return nil, nil
+	end
+	if not (nearSlot(player, kind, slotIndex) or inMyShop(player)) then
+		return nil, "notInShop"
+	end
+	return slotIndex, nil
+end
+
 function DisplayService.Init(services)
 	DataService = services.DataService
 	InventoryService = services.InventoryService
@@ -268,10 +331,12 @@ function DisplayService.Start()
 		if not Validate.rateLimit(player, "RequestPlaceDisplay", 4) or type(uid) ~= "string" then
 			return
 		end
-		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) or not nearSlot(player, "Display", slotIndex) then
+		local slot, why = resolvePlace(player, "Display", slotIndex)
+		if slot == nil then
+			tell(player, why)
 			return
 		end
-		local _, reason = DisplayService.PlaceDisplay(player, uid, slotIndex)
+		local _, reason = DisplayService.PlaceDisplay(player, uid, slot)
 		tell(player, reason)
 	end)
 
@@ -279,10 +344,12 @@ function DisplayService.Start()
 		if not Validate.rateLimit(player, "RequestPlaceExhibit", 4) or type(uid) ~= "string" then
 			return
 		end
-		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) or not nearSlot(player, "Exhibit", slotIndex) then
+		local slot, why = resolvePlace(player, "Exhibit", slotIndex)
+		if slot == nil then
+			tell(player, why)
 			return
 		end
-		local _, reason = DisplayService.PlaceExhibit(player, uid, slotIndex)
+		local _, reason = DisplayService.PlaceExhibit(player, uid, slot)
 		tell(player, reason)
 	end)
 
@@ -290,7 +357,11 @@ function DisplayService.Start()
 		if not Validate.rateLimit(player, "RequestRemoveFromSlot", 4) or type(kind) ~= "string" or KINDS[kind] == nil then
 			return
 		end
-		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) or not nearSlot(player, kind, slotIndex) then
+		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) then
+			return
+		end
+		if not (nearSlot(player, kind, slotIndex) or inMyShop(player)) then
+			tell(player, "notInShop")
 			return
 		end
 		local _, reason = DisplayService.RemoveFromSlot(player, kind, slotIndex)

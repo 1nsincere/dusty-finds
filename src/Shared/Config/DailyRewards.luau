@@ -8,6 +8,10 @@ local DailyRewards = {
 	-- One reward day. Days flip at 00:00 UTC for everyone (08:00 in the Philippines).
 	DaySeconds = 86400,
 
+	-- Simbang Gabi (2026-12-03): the nine dawn masses before Christmas, Dec 16-24 (UTC). Every daily claim in that window also pays a small
+	-- cash gift, on top of the streak reward. Free, never Robux.
+	SimbangGabi = { fromMonth = 12, fromDay = 16, toMonth = 12, toDay = 24, cash = 150 },
+
 	-- Day n of the streak. cash / xp are added; crate = one free box of that crate. A crate above the player's level is
 	-- swapped for the best crate they have unlocked (Shared/Daily.crateFor), so a reward never skips progression.
 	-- big = the Day 7 payoff (gold card + a bigger toast).

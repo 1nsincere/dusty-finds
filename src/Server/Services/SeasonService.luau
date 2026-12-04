@@ -13,12 +13,13 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local Seasons = require(ReplicatedStorage.Shared.Config.Seasons)
 
 local SeasonService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("SeasonService", DEBUG)
 
 local REFRESH_EVERY = 5 -- seconds: cheap (six shops), and picks up a pass bought a moment ago
 
 local MonetizationService = nil
+local DataService = nil
 
 -- Replaceable so tests can use fake owners / passes / a fixed season.
 local ownerHasPass = function(plot: Instance, passId: string): boolean
@@ -26,14 +27,23 @@ local ownerHasPass = function(plot: Instance, passId: string): boolean
 	local owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
 	return owner ~= nil and MonetizationService ~= nil and MonetizationService.Has(owner, passId)
 end
+-- The wall paint the shop's owner has on ("" = the default look). A decor Model with the attribute ShowWithWall = <paint id> only shows while that
+-- paint is applied, so two theme packs never draw on top of each other (the decor follows the look in use, not just the pass owned).
+local ownerWallPaint = function(plot: Instance): string
+	local userId = plot:GetAttribute("OwnerUserId")
+	local owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+	local wall = if owner ~= nil and DataService ~= nil then DataService.GetValue(owner, "paints.wall") else nil
+	return if type(wall) == "string" then wall else ""
+end
 local activeSeasons = function(): { [string]: boolean }
 	local override = if RunService:IsStudio() then workspace:GetAttribute("SeasonOverride") else nil
 	return Seasons.activeNow(if type(override) == "string" then override else nil)
 end
 
-function SeasonService.SetLookups(hasPass: ((Instance, string) -> boolean)?, active: (() -> { [string]: boolean })?)
+function SeasonService.SetLookups(hasPass: ((Instance, string) -> boolean)?, active: (() -> { [string]: boolean })?, wallPaint: ((Instance) -> string)?)
 	ownerHasPass = hasPass or ownerHasPass
 	activeSeasons = active or activeSeasons
+	ownerWallPaint = wallPaint or ownerWallPaint
 end
 
 local function setShown(part: BasePart, shown: boolean)
@@ -60,7 +70,9 @@ function SeasonService.Refresh(plot: Instance, active: { [string]: boolean }?)
 		if folder then
 			for _, model in folder:GetChildren() do
 				local required = model:GetAttribute("RequiresPass")
-				local shown = on[seasonId] == true and (required == nil or (type(required) == "string" and ownerHasPass(plot, required)))
+				local needWall = model:GetAttribute("ShowWithWall")
+				local shown = (on[seasonId] == true or season.always == true) and (required == nil or (type(required) == "string" and ownerHasPass(plot, required)))
+					and (needWall == nil or ownerWallPaint(plot) == needWall)
 				local parts = if model:IsA("BasePart") then { model } else model:GetDescendants()
 				for _, part in parts do
 					if part:IsA("BasePart") then
@@ -85,6 +97,7 @@ end
 
 function SeasonService.Init(services)
 	MonetizationService = services.MonetizationService
+	DataService = services.DataService
 	log.info("Init")
 end
 

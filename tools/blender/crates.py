@@ -7,6 +7,9 @@ Env:
   DF_PREVIEW_DIR  where preview PNGs go (default assets/previews/crates)
   DF_EXPORT=1     also export assets/models/Crates.glb (one empty per crate, its meshes under it)
   DF_KEEP=path    save the built scene as a .blend (to open and tweak by hand)
+  DF_SPLIT=1      unboxing models (2026-12-04): cut each crate's lid / flaps / props off as their own objects and export
+                  assets/models/Crates_Unbox.glb (the door boxes keep using Crates.glb). Names: <Id>_<Part> (body),
+                  <Id>_Lid_<Part>, <Id>_FlapL_<Part> / <Id>_FlapR_<Part>, <Id>_Prop_<Part>. See LIDS.
 
 Rules (same as tools/blender/skins.py): 1 Blender unit = 1 stud, origin = bottom centre, front faces -Y, Z up.
 One object per colour per crate, named <CrateId>_<Part> (Studio colours MeshParts by that name; Glow -> Neon).
@@ -1007,6 +1010,184 @@ def aim(cam, location, target, lens=50):
     cam.data.lens = lens
 
 
+# ===== Lids for the unboxing show (DF_SPLIT=1) =====
+# style: flaps (cardboard: two flaps hinged at the left / right edges), lid (one board hinged at the back), chest (the dome
+# hinged at the back), open (no lid: whatever pokes out of the top bursts out). cut = height of the cut (studs above the base).
+# props = things resting ON the lid (they pop off on the first tap): the lid's loose pieces whose bottom is above prop_z.
+def _lids():
+    out = {}
+    for cid, (w, d, h) in BODY.items():
+        out[cid] = {"style": "lid", "cut": h - 0.15, "prop_z": None}
+    out["CrateFree"] = {"style": "flaps", "cut": BODY["CrateFree"][2] - 0.06, "prop_z": None}
+    out["CrateYardSale"] = {"style": "flaps", "cut": BODY["CrateYardSale"][2] - 0.07, "prop_z": BODY["CrateYardSale"][2] + 0.01}
+    out["CrateStarter"] = {"style": "open", "cut": BODY["CrateStarter"][2] + 0.01, "prop_z": -1}
+    out["CrateFlea"] = {"style": "lid", "cut": BODY["CrateFlea"][2] - 0.04, "prop_z": BODY["CrateFlea"][2] + 0.25}
+    out["CrateAntique"]["cut"] = BODY["CrateAntique"][2] - 0.16
+    for cid in ("CrateClockwork", "CrateRoyalAuction", "CrateGrandMuseum"):
+        out[cid]["prop_z"] = BODY[cid][2] + 0.01
+    out["CrateGrandMuseum"]["cut"] = BODY["CrateGrandMuseum"][2] - 0.12
+    out["CrateEstate"] = {"style": "chest", "cut": BODY["CrateEstate"][2] + 0.035, "prop_z": None}
+    out["CratePorcelain"] = {"style": "chest", "cut": BODY["CratePorcelain"][2] + 0.025, "prop_z": None}
+    out["CrateSovereign"] = {"style": "chest", "cut": BODY["CrateSovereign"][2] + 0.035, "prop_z": None}
+    return out
+
+
+LIDS = _lids()
+
+
+def _cut(obj, co, no, keep_positive):
+    """Bisect obj's mesh at the plane and keep one side, closing the cut so nothing looks hollow. False if nothing is left."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    res = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no,
+                                 clear_inner=keep_positive, clear_outer=not keep_positive)
+    edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_valid]
+    if edges:
+        bmesh.ops.holes_fill(bm, edges=edges, sides=4096)
+    alive = len(bm.faces) > 0
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return alive
+
+
+def _dupe(obj, name):
+    o = obj.copy()
+    o.data = obj.data.copy()
+    o.name = name
+    o.data.name = name + "_mesh"
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+def _loose(obj):
+    """Split obj into its loose pieces (a list of objects)."""
+    _select_only(obj)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.separate(type="LOOSE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return list(bpy.context.selected_objects)
+
+
+def _bounds(o):
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    lo = mathutils.Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+    hi = mathutils.Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    return lo, hi
+
+
+def _merge(objs, name):
+    objs = [o for o in objs if o and o.type == "MESH" and len(o.data.polygons) > 0]
+    if not objs:
+        return None
+    o = c.join(objs, name) if len(objs) > 1 else objs[0]
+    o.name = name
+    o.data.name = name + "_mesh"
+    return o
+
+
+def split_crate(cid, objs):
+    """Cut one built crate into body / lid (or flaps) / props objects. Returns the new object list."""
+    spec = LIDS[cid]
+    w, d, _ = BODY[cid]
+    cut = spec["cut"]
+    out = []
+    for obj in objs:
+        part = obj.name[len(cid) + 1:]
+        lo, hi = _bounds(obj)
+        if hi.z <= cut:  # all below the cut: stays on the body
+            out.append(obj)
+            continue
+        top = _dupe(obj, f"{cid}_Lid_{part}")
+        body_alive = _cut(obj, (0, 0, cut), (0, 0, 1), keep_positive=False)
+        _cut(top, (0, 0, cut), (0, 0, 1), keep_positive=True)
+        if body_alive:
+            out.append(obj)
+        else:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        if len(top.data.polygons) == 0:
+            bpy.data.objects.remove(top, do_unlink=True)
+            continue
+        # sort the lid's pieces: far outside the footprint -> back to the body (floating sparkles); resting on top -> props
+        lid_bits, prop_bits, body_bits = [], [], []
+        for piece in _loose(top):
+            plo, phi = _bounds(piece)
+            ctr = (plo + phi) / 2
+            if abs(ctr.x) > w / 2 + 0.15 or abs(ctr.y) > d / 2 + 0.15:
+                body_bits.append(piece)
+            elif spec["prop_z"] is not None and plo.z >= spec["prop_z"]:
+                prop_bits.append(piece)
+            else:
+                lid_bits.append(piece)
+        if body_bits:
+            survivor = obj if body_alive else None
+            m = _merge(body_bits + ([survivor] if survivor else []), f"{cid}_{part}")
+            if survivor and survivor in out:
+                out.remove(survivor)
+            if m:
+                out.append(m)
+        pm = _merge(prop_bits, f"{cid}_Prop_{part}")
+        if pm:
+            out.append(pm)
+        lm = _merge(lid_bits, f"{cid}_Lid_{part}")
+        if lm:
+            if spec["style"] == "flaps":  # cardboard: cut the top in two down the middle
+                right = _dupe(lm, f"{cid}_FlapR_{part}")
+                left_alive = _cut(lm, (0, 0, 0), (1, 0, 0), keep_positive=False)
+                _cut(right, (0, 0, 0), (1, 0, 0), keep_positive=True)
+                if left_alive:
+                    lm.name = f"{cid}_FlapL_{part}"
+                    lm.data.name = lm.name + "_mesh"
+                    out.append(lm)
+                else:
+                    bpy.data.objects.remove(lm, do_unlink=True)
+                if len(right.data.polygons) > 0:
+                    out.append(right)
+                else:
+                    bpy.data.objects.remove(right, do_unlink=True)
+            elif spec["style"] == "open":  # nothing to hinge: all of it bursts out
+                lm.name = f"{cid}_Prop_{part}" if not pm else lm.name
+                if pm:
+                    pm2 = _merge([pm, lm], f"{cid}_Prop_{part}")
+                    out.remove(pm)
+                    out.append(pm2)
+                else:
+                    lm.data.name = lm.name + "_mesh"
+                    out.append(lm)
+            else:
+                out.append(lm)
+    return out
+
+
+def pose_open(cid, objs, amount=1.0):
+    """For the preview only: swing the lid / flaps open and lift the props, so the split can be checked. Returns an undo."""
+    spec = LIDS[cid]
+    saved = [(o, o.matrix_world.copy()) for o in objs]
+    lids = [o for o in objs if "_Lid_" in o.name or "_FlapL_" in o.name or "_FlapR_" in o.name]
+    if lids:
+        lo = mathutils.Vector((min(_bounds(o)[0].x for o in lids), min(_bounds(o)[0].y for o in lids), spec["cut"]))
+        hi = mathutils.Vector((max(_bounds(o)[1].x for o in lids), max(_bounds(o)[1].y for o in lids), spec["cut"]))
+    for o in objs:
+        name = o.name
+        if "_Prop_" in name:
+            o.matrix_world = mathutils.Matrix.Translation((0, 0, 0.9 * amount)) @ o.matrix_world
+        elif "_FlapL_" in name or "_FlapR_" in name:
+            left = "_FlapL_" in name
+            pivot = mathutils.Vector((lo.x if left else hi.x, 0, spec["cut"]))
+            rot = mathutils.Matrix.Rotation((-1 if left else 1) * 2.0 * amount, 4, "Y")
+            o.matrix_world = mathutils.Matrix.Translation(pivot) @ rot @ mathutils.Matrix.Translation(-pivot) @ o.matrix_world
+        elif "_Lid_" in name:
+            pivot = mathutils.Vector((0, hi.y, spec["cut"]))
+            rot = mathutils.Matrix.Rotation(-1.6 * amount, 4, "X")
+            o.matrix_world = mathutils.Matrix.Translation(pivot) @ rot @ mathutils.Matrix.Translation(-pivot) @ o.matrix_world
+
+    def undo():
+        for o, m in saved:
+            o.matrix_world = m
+    return undo
+
+
 def main():
     c.reset_scene()
     wanted = os.environ.get("DF_CRATES")
@@ -1014,8 +1195,13 @@ def main():
     preview_dir = os.environ.get("DF_PREVIEW_DIR") or os.path.join(c.OUT_PREVIEWS, "crates")
     os.makedirs(preview_dir, exist_ok=True)
     built = {}
+    split = os.environ.get("DF_SPLIT") == "1"
     for cid in ids:
         objs = BUILDERS[cid]()
+        if split:
+            objs = split_crate(cid, objs)
+            kinds = sorted({o.name[len(cid) + 1:].split("_")[0] if "_" in o.name[len(cid) + 1:] else "Body" for o in objs})
+            print(f"  split {cid} ({LIDS[cid]['style']}): {', '.join(kinds)}")
         built[cid] = objs
         tris = c.triangle_count(objs)
         lo = [min((o.matrix_world @ v.co)[k] for o in objs for v in o.data.vertices) for k in range(3)]
@@ -1032,7 +1218,10 @@ def main():
         dist = 2.6 + w * 1.25
         aim(cam, (dist * 0.62, -dist, 1.2 + dist * 0.5), (0, 0, h * 0.62), lens=50)
         scene.render.filepath = os.path.join(preview_dir, cid + ".png")
+        undo = pose_open(cid, objs) if split else None
         bpy.ops.render.render(write_still=True)
+        if undo:
+            undo()
 
     x = 0.0
     offsets = {}
@@ -1050,7 +1239,7 @@ def main():
     scene.render.filepath = os.path.join(preview_dir, "lineup.png")
     bpy.ops.render.render(write_still=True)
 
-    if os.environ.get("DF_EXPORT"):
+    if os.environ.get("DF_EXPORT") or split:
         # one empty per crate (becomes a Model in Studio) with its colour parts under it, each crate back at the origin
         allobjs = []
         for cid, objs in built.items():
@@ -1061,7 +1250,7 @@ def main():
                 o.parent = empty
                 o.matrix_parent_inverse = empty.matrix_world.inverted()
             allobjs += [empty] + objs
-        out = os.path.join(c.OUT_MODELS, "Crates.glb")
+        out = os.path.join(c.OUT_MODELS, "Crates_Unbox.glb" if split else "Crates.glb")
         os.makedirs(c.OUT_MODELS, exist_ok=True)
         c.export_glb(out, allobjs)
         print("EXPORTED", out)

@@ -20,7 +20,7 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local TutorialController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local FINISH_SECONDS = 7

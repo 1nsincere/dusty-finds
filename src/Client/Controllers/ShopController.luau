@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -34,7 +35,7 @@ local DecorRooms = require(Shared:WaitForChild("Config"):WaitForChild("DecorRoom
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 
 local ShopController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local BUY_COOLDOWN = 1.5 -- seconds the button shows "Ordering…" (also stops double taps)
 
@@ -152,7 +153,7 @@ local function refreshButtons()
 		if ordering[crateId] then
 			continue
 		end
-		if crate.comingSoon then -- late-game crates (Config/Crates, 2026-11-29): shown, not sold yet
+		if crate.comingSoon and not RunService:IsStudio() then -- late-game crates (Config/Crates, 2026-11-29): shown, not sold yet (Studio sells them for testing, same rule as ShipmentService)
 			WindowKit.Chunky(button, WindowKit.BUTTON.Disabled, 16, 13)
 			button.Text = "Coming soon"
 		elseif locked then
@@ -168,7 +169,7 @@ end
 local function onBuy(crateId: string)
 	local crate = Crates[crateId]
 	local level = ClientState.Get("level") or 1
-	if ordering[crateId] or level < crate.requiredLevel or crate.comingSoon then
+	if ordering[crateId] or level < crate.requiredLevel or (crate.comingSoon and not RunService:IsStudio()) then
 		return
 	end
 	ordering[crateId] = true
@@ -496,10 +497,7 @@ function ShopController.OpenSupply()
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return -- finish the reveal first
 	end
-	local inventory = others and others.InventoryController
-	if inventory and inventory.Close then
-		inventory.Close() -- one modal at a time (docs/01 J4)
-	end
+	OneWindow.CloseOthers(others, ShopController) -- one modal at a time (docs/01 J4); Upgrades closes just below
 	if upgradesGui then
 		upgradesGui.Window.Visible = false
 	end
@@ -929,10 +927,7 @@ function ShopController.OpenUpgrades()
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return
 	end
-	local inventory = others and others.InventoryController
-	if inventory and inventory.Close then
-		inventory.Close()
-	end
+	OneWindow.CloseOthers(others, ShopController) -- one window at a time
 	ShopController.CloseSupply()
 	renderUpgrades()
 	upgradesGui.Window.Visible = true
@@ -948,10 +943,7 @@ function ShopController.OpenDecorStall(room: string)
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return
 	end
-	local inventory = others and others.InventoryController
-	if inventory and inventory.Close then
-		inventory.Close()
-	end
+	OneWindow.CloseOthers(others, ShopController) -- one window at a time
 	ShopController.CloseSupply()
 	stallMode, currentDecorRoom, currentUpgradeTab = true, room, DecorRooms.TAB
 	applyTabMode()

@@ -5,7 +5,7 @@
 -- Client only. The server enforces the same distance on RequestBuyCrate (ShipmentService.IsNearSupply), so this file cannot be abused.
 
 local WarehouseController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local others: { [string]: any } = {}
 

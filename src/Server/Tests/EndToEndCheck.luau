@@ -75,7 +75,8 @@ function EndToEndCheck.run(services: { [string]: any }, player: Player, devCall:
 
 		local cashBefore, xpBefore, soldBefore = D().cash, D().xp, D().stats.sold
 		local customer, why = Cust.TrySpawn(player)
-		step("a customer arrives (TrySpawn)", customer ~= nil, why or (customer and customer.typeId))
+		-- "tooSoon" / "full" = a natural customer is already on the way (the spawn gap rule): fine, the loop below waits for any buyer
+		step("a customer arrives (TrySpawn)", customer ~= nil or why == "tooSoon" or why == "full", why or (customer and customer.typeId))
 		-- Customers no longer pay by themselves (2026-11-25): they walk, look, decide (maybe "let me think", maybe pass), queue at
 		-- the till and WAIT. So the test plays the owner: when a customer is waiting at the counter it checks them out; if that
 		-- customer left without buying (a pass is a normal outcome), a new one is let in.
@@ -98,7 +99,7 @@ function EndToEndCheck.run(services: { [string]: any }, player: Player, devCall:
 			end
 		end
 		step(`a customer bought it (after {waited}s)`, D().stats.sold > soldBefore, `cash {cashBefore} -> {D().cash}, xp {xpBefore} -> {D().xp}, sold {D().stats.sold}`)
-		step("cash went up after the sale (XP comes from restoring, not selling: docs/01)", D().cash > cashBefore and D().xp == xpBefore, `cash +{D().cash - cashBefore}`)
+		step("cash went up after the sale (selling also gives a little XP, docs/02 section XP sources)", D().cash > cashBefore and D().xp >= xpBefore, `cash +{D().cash - cashBefore}, xp +{D().xp - xpBefore}`)
 		step("the item left the inventory and the shelf attributes are cleared", D().inventory[itemUid] == nil and slot:GetAttribute("ItemId") == nil)
 		local left = {}
 		for id, c in Cust.GetCustomers(player) do

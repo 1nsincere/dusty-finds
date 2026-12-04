@@ -13,7 +13,7 @@ local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Con
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local StorageShelfController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local MAX_HEIGHT = 2.1 -- studs between a shelf board and the one above it (upper tier is the tightest)
 local MAX_FOOTPRINT = 2.0 -- slots are 2.35 apart: keep items from touching their neighbours

@@ -21,11 +21,14 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Config = require(ReplicatedStorage.Shared.Config.Monetization)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
+local Themes = require(ReplicatedStorage.Shared.Config.Themes) -- skin-set theme passes need 1+ piece of the set
 
-local DEVELOPER_TITLE_USER_ID = 2515374038
+-- the three devs (Ace, Sean, Dwayne) wear the One of One title: it is the admin list (Shared.Config.Admins)
+local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
+local TitleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Titles"))
 
 local MonetizationService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("MonetizationService", DEBUG)
 
 local DataService = nil
@@ -77,7 +80,10 @@ function MonetizationService.PublishCosmetics(player: any)
 		end
 	end
 	set("DF_VIP", if vip then true else nil)
-	set("DF_OneOfOne", if player.UserId == DEVELOPER_TITLE_USER_ID then true else nil)
+	-- THE ARCHITECT: Ace only; the other devs get Lead Developer (2026-12-04)
+	local architect = player.UserId == TitleConfig.ArchitectUserId
+	set("DF_OneOfOne", if architect then true else nil)
+	set("DF_Developer", if not architect and DevAdmins[player.UserId] ~= nil then true else nil)
 	set("DF_Pet", pet)
 	set("DF_PetColor", if pet and vipData.petColor ~= "" then vipData.petColor else nil)
 	set("DF_Title", if vip and vipData.title ~= "" then vipData.title else nil)
@@ -111,6 +117,12 @@ function MonetizationService.Grant(player: any, passId: string, silent: boolean?
 			if not (DataService.GetValue(player, "skins.owned." .. id) == true) then
 				DataService.Set(player, "skins.owned." .. id, true)
 			end
+		end
+	end
+	-- a bundle grants every pass it includes (each grants its own paints and skins; the decor checks the individual pass)
+	if pass.grants and pass.grants.passes then
+		for _, includedId in pass.grants.passes do
+			MonetizationService.Grant(player, includedId, true)
 		end
 	end
 	MonetizationService.PublishCosmetics(player)
@@ -149,7 +161,7 @@ end
 
 -- ===== Prompts (the client asks; Roblox shows the purchase window) =====
 
--- Returns ok, reason ("unknown", "comingSoon", "owned", "noData"). `ok` only means the prompt was opened.
+-- Returns ok, reason ("unknown", "comingSoon", "owned", "noData", "needSetPiece", "setComplete"). `ok` only means the prompt was opened.
 function MonetizationService.PromptPass(player: any, key: any): (boolean, string?)
 	local pass = type(key) == "string" and Config.BY_PASS[key] or nil
 	if pass == nil then
@@ -164,6 +176,19 @@ function MonetizationService.PromptPass(player: any, key: any): (boolean, string
 	if MonetizationService.Has(player, pass.id) then
 		return false, "owned"
 	end
+	-- a skin-set theme is only offered once the player owns at least 1 piece of that set (Config.Themes); with all 3 it is free,
+	-- so the shortcut is not offered at all (claim it at the Paint Bar instead)
+	local setTheme = Themes.bySetPass(pass.id)
+	if setTheme then
+		local skins = DataService.GetValue(player, "skins.owned")
+		local count = Themes.setProgress(setTheme, if type(skins) == "table" then skins else {})
+		if count == 0 then
+			return false, "needSetPiece"
+		end
+		if count >= Themes.SET_PIECES_NEEDED then
+			return false, "setComplete"
+		end
+	end
 	market:PromptGamePassPurchase(player, pass.passId)
 	return true, nil
 end
@@ -172,7 +197,7 @@ end
 
 local SEEN_KEEP = 20 -- how many recent receipt ids are remembered
 
-local function voucherState(player: any): { Epic: number, Legendary: number, seen: { string } }?
+local function voucherState(player: any): { [string]: any }?
 	local v = DataService.GetValue(player, "vouchers")
 	if type(v) ~= "table" then
 		return nil
@@ -185,14 +210,18 @@ local function voucherState(player: any): { Epic: number, Legendary: number, see
 			end
 		end
 	end
-	return { Epic = math.max(0, math.floor(tonumber(v.Epic) or 0)), Legendary = math.max(0, math.floor(tonumber(v.Legendary) or 0)), seen = seen }
+	local state: { [string]: any } = { seen = seen }
+	for _, tier in Config.VOUCHER_TIERS do -- a tier an old save doesn't have yet counts as 0 (Relic / Mythic since 2026-12-04)
+		state[tier] = math.max(0, math.floor(tonumber(v[tier]) or 0))
+	end
+	return state
 end
 
 -- A voucher receipt: +1 voucher of the product's tier, saved BEFORE the purchase is confirmed; the receipt id is remembered so a repeat
 -- (Roblox may send one twice) never gives a second voucher. Returns true when the voucher is saved (a repeat counts as saved).
 local function grantVoucher(player: any, product: any, purchaseId: any): boolean
 	local state = voucherState(player)
-	if state == nil or (product.tier ~= "Epic" and product.tier ~= "Legendary") then
+	if state == nil or not table.find(Config.VOUCHER_TIERS, product.tier) then
 		return false
 	end
 	local pid = tostring(purchaseId)
@@ -213,7 +242,7 @@ function MonetizationService.RedeemVoucher(player: any, skinId: any): (boolean, 
 	if skin == nil then
 		return false, "unknown"
 	end
-	if skin.pass ~= nil or (skin.rarity ~= "Epic" and skin.rarity ~= "Legendary") then
+	if skin.pass ~= nil or not table.find(Config.VOUCHER_TIERS, skin.rarity) then
 		return false, "notRedeemable" -- theme / pass skins and the other rarities are not sold with vouchers
 	end
 	local state = voucherState(player)
@@ -413,6 +442,8 @@ end
 local REASON_TEXT = {
 	comingSoon = "That isn't available just yet. Coming soon!",
 	owned = "You already have that.",
+	needSetPiece = "Own any piece of that skin set (shelf, pedestal or cashier) to unlock its theme.",
+	setComplete = "You own the whole set: claim that theme for free at the Paint Bar!",
 	notVip = "Get VIP at the Collector's Corner to choose that.",
 	badTitle = "That title can't be used. Pick a preset or a short, friendly one.",
 	saveFailed = "Couldn't save that. Try again.",
@@ -454,7 +485,7 @@ function MonetizationService.Start()
 		elseif reason == "noVoucher" then
 			notify(player, "You don't have a voucher for that rarity.")
 		elseif reason == "notRedeemable" then
-			notify(player, "Vouchers work for Epic and Legendary skins only.")
+			notify(player, "Vouchers work for Epic, Legendary, Relic and Mythic skins only.")
 		elseif reason and REASON_TEXT[reason] then
 			notify(player, REASON_TEXT[reason])
 		end

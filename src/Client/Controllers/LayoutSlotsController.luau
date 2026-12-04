@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 
 local LayoutSlotsController = {}
 
@@ -147,6 +148,7 @@ function LayoutSlotsController.Open()
 	if gui == nil then
 		build()
 	end
+	OneWindow.CloseOthers(others, LayoutSlotsController) -- one window at a time
 	render();
 	(gui :: ScreenGui).Enabled = true
 end

@@ -81,6 +81,21 @@ With tier 3 items the values go up; re-tune prices then. Tier 2 has only 1 Epic 
 (players compare the percentages on the Supply board). Yard Sale was 45/30/16/7/2 and beat Flea Market (55/27/12/5/1) on
 all three, so Yard Sale went to 54/28/12/4/2 and Flea Market to 53/28/12/5/2. Check this rule when adding a crate.
 
+**Crate price pass (2026-12-02, Ace + Claude).** The tables above still show the old first-guess numbers. Prices now come from a
+measured 2-star expected value (6,000 simulated rolls per crate, `Ship.RollItem` + `Formulas.sellPrice`), with the return ratio
+stepping down as crates get pricier (the rarer pulls are the jackpot in the expensive ones). Starter / Yard Sale untouched.
+
+| Crate | Old price | New price | 2-star EV per crate | Ratio |
+|---|---|---|---|---|
+| Flea Market | $300 | **$600** | ~$1,500 | ~2.5x (was 5.0x: far too generous) |
+| Antique Dealer | $800 | **$1,200** | ~$2,750 | ~2.3x |
+| Estate Sale | $11,000 | **$2,500** | ~$4,960 | ~2.0x (was 0.45x: a guaranteed loss) |
+| Royal Auction | $15,000 | **$13,000** | ~$25,000 | ~1.9x |
+| Clockwork Collector | $25,000 | **$15,000** | ~$27,100 | ~1.8x |
+| Porcelain & Silk Vault | $40,000 | **$21,500** | ~$36,900 | ~1.7x |
+| Grand Museum | $65,000 | **$35,500** | ~$56,800 | ~1.6x |
+| Sovereign Legacy Chest | $100,000 | **$45,000** | ~$67,200 | ~1.5x |
+
 Antique Dealer and Estate Sale use tier 2 items for now (there are no tier 3 items yet); move them to tier 3 when Dev 2
 adds those. The new crates are set to about 3× value so they don't make Starter / Flea Market pointless; their real
 draw is fewer Commons per inventory slot and more Relic / Mythic / Secret chances. Models: `tools/blender/crates.py`.

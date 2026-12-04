@@ -59,7 +59,9 @@ function SkinCheck.run()
 		local perKind: { [string]: number } = {}
 		for _, skin in list do
 			perKind[skin.kind] = (perKind[skin.kind] or 0) + 1
-			if skin.kind == "Cashier" and (skin.look.model ~= "CashierClassic" or typeof(skin.look.frame) ~= "Color3") then
+			-- the Rare / Epic families use the painted shapes (shape = "Rare" -> CashierRare); the others the classic counter
+			local wantModel = if skin.shape then "Cashier" .. skin.shape else "CashierClassic"
+			if skin.kind == "Cashier" and (skin.look.model ~= wantModel or typeof(skin.look.frame) ~= "Color3") then
 				cashierOk = false
 			end
 		end
@@ -76,7 +78,7 @@ function SkinCheck.run()
 	end
 	check("families: Rattan, Narra, Capiz and Machuca exist", byFamily.Rattan ~= nil and byFamily.Narra ~= nil and byFamily.Capiz ~= nil and byFamily.Machuca ~= nil)
 	check("families: every family has matching shelf, pedestal and cashier skins", famOk)
-	check("families: cashier skins use the shared counter model and have a frame colour", cashierOk)
+	check("families: cashier skins use their shared counter model (classic, or the Rare / Epic shape) and have a frame colour", cashierOk)
 	check("families: Legendary+ families have 3 colourways, the rest 1", colorwayOk)
 	check("families: a colourway skin names its colour", Skins.BY_ID.ShelfMachucaTeal ~= nil and Skins.BY_ID.ShelfMachucaTeal.colorway == "Teal" and string.find(Skins.BY_ID.ShelfMachucaTeal.name, "Teal", 1, true) ~= nil)
 	check("families: the Legendary shelf pool now holds 3 Machuca colours (one is in stock at a time)", (function()

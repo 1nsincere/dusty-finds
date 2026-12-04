@@ -102,6 +102,7 @@ local Economy = {
 	CustomerSpawnMinSeconds = 10,
 	MaxCustomers = 3,
 	MaxCustomersShowroom = 5,
+	MaxCustomersHardCap = 6, -- 2026-12-02: never more than this inside at once, whatever the upgrades / Rush Hour add (crowds hid the Checkout / Accept prompts)
 
 	-- §6 Shop rating: points -> stars. Index = stars, value = minimum points for that star.
 	RatingStarMinPoints = { 0, 8, 20, 40, 65 },

@@ -15,7 +15,7 @@ local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local CustomerUIController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local BUBBLE_WIDTH_STUDS = 4 -- BillboardGui scale sizes are in studs, so the bubble shrinks with distance like a real object

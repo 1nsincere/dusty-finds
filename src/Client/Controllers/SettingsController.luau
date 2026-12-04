@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -18,7 +19,7 @@ local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local TweenService = game:GetService("TweenService")
 
 local SettingsController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Keys must match what SettingsService accepts (and the data template). Order = order on screen.
 local TOGGLES = {
@@ -295,14 +296,7 @@ function SettingsController.Open()
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return -- finish the reveal first
 	end
-	local inventory = others and others.InventoryController
-	if inventory and inventory.Close then
-		inventory.Close()
-	end
-	local shop = others and others.ShopController
-	if shop and shop.CloseAll then
-		shop.CloseAll()
-	end
+	OneWindow.CloseOthers(others, SettingsController) -- one window at a time
 	drawAll()
 	settingsGui.Window.Visible = true
 	log("opened")

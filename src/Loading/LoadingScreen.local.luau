@@ -11,7 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TweenService = game:GetService("TweenService")
 
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local SKIP_AFTER = 0 -- seconds before the Skip button shows (0 = straight away); Skip works during the minimum time too
 local MAX_WAIT = 40 -- the screen closes by itself after this, whatever happens
 local MIN_SHOW = 15 -- a fast join still shows the screen for 15 s (Sean, 2026-11-25): about two full box animations
@@ -100,6 +100,19 @@ local column = new("Frame", {
 	Size = UDim2.fromScale(0.9, 0.9),
 	BackgroundTransparency = 1,
 }, bg)
+-- Pasko (Dec 1 - Jan 6): swaying parols and a light fall of sparkles over the loading screen. Optional: if the shared module is not
+-- there yet, the loading screen is exactly as before (it must never block loading).
+do
+	local ok, Xmas = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared", 4):WaitForChild("ChristmasUi", 4))
+	end)
+	if ok and Xmas.IsActive() then
+		local cleanup = Xmas.Decorate(bg, { zIndex = 6, count = 6, size = 46, flakes = 22 })
+		gui.Destroying:Connect(cleanup)
+		table.insert(TIPS, 1, "Maligayang Pasko! The parols are lit all month long.")
+		table.insert(TIPS, 2, "Visit the big Christmas tree in the town square.")
+	end
+end
 new("UIAspectRatioConstraint", { AspectRatio = 1.2 }, column)
 new("UISizeConstraint", { MaxSize = Vector2.new(620, 520) }, column)
 

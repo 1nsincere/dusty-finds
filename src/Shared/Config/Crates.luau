@@ -69,7 +69,7 @@ local Crates = {
 		id = "FleaMarket",
 		name = "Flea Market Crate",
 		boxModel = "CrateFlea",
-		price = 300,
+		price = 600, -- 2026-12-02 price pass: 2-star EV ~$1,500 = ~2.5x (was 300)
 		requiredLevel = 5,
 		itemCount = 6, -- was 3
 		tier = 2,
@@ -85,7 +85,7 @@ local Crates = {
 		id = "AntiqueDealer",
 		name = "Antique Dealer Crate",
 		boxModel = "CrateAntique",
-		price = 800,
+		price = 1200, -- 2026-12-02 price pass: EV ~$2,750 = ~2.3x (was 800)
 		requiredLevel = 10,
 		itemCount = 6,
 		tier = 2,
@@ -98,7 +98,7 @@ local Crates = {
 		id = "EstateSale",
 		name = "Estate Sale Crate",
 		boxModel = "CrateEstate",
-		price = 11000, -- Sean 2026-11-25 (was 1,500): a premium chase crate; expected value ~$4,660, so it pays back less than it costs on average
+		price = 2500, -- 2026-12-02 price pass: EV ~$4,960 = ~2.0x; it was 0.45x, a guaranteed loss (was 11,000)
 		requiredLevel = 13, -- Sean 2026-11-25 (was 18)
 		itemCount = 6,
 		tier = 2,
@@ -120,7 +120,7 @@ local Crates = {
 		id = "RoyalAuction",
 		name = "Royal Auction Crate",
 		boxModel = "CrateRoyalAuction",
-		price = 15000,
+		price = 13000, -- 2026-12-02 price pass: EV ~$25,000 = ~1.9x (was 15,000)
 		requiredLevel = 18,
 		itemCount = 6,
 		tier = 3,
@@ -135,7 +135,7 @@ local Crates = {
 		id = "Clockwork",
 		name = "Clockwork Collector Crate",
 		boxModel = "CrateClockwork",
-		price = 25000,
+		price = 15000, -- 2026-12-02 price pass: EV ~$27,100 = ~1.8x (was 25,000)
 		requiredLevel = 24,
 		itemCount = 7,
 		tier = 3,
@@ -150,7 +150,7 @@ local Crates = {
 		id = "PorcelainVault",
 		name = "Porcelain & Silk Vault",
 		boxModel = "CratePorcelain",
-		price = 40000,
+		price = 21500, -- 2026-12-02 price pass: EV ~$36,900 = ~1.7x (was 40,000)
 		requiredLevel = 30,
 		itemCount = 7,
 		tier = 3,
@@ -165,7 +165,7 @@ local Crates = {
 		id = "GrandMuseum",
 		name = "Grand Museum Reliquary",
 		boxModel = "CrateGrandMuseum",
-		price = 65000,
+		price = 35500, -- 2026-12-02 price pass: EV ~$56,800 = ~1.6x (was 65,000)
 		requiredLevel = 38,
 		itemCount = 8,
 		tier = 3,
@@ -180,7 +180,7 @@ local Crates = {
 		id = "SovereignChest",
 		name = "Sovereign Legacy Chest",
 		boxModel = "CrateSovereign",
-		price = 100000,
+		price = 45000, -- 2026-12-02 price pass: EV ~$67,200 = ~1.5x (was 100,000)
 		requiredLevel = 45,
 		itemCount = 8,
 		tier = 3,

@@ -10,6 +10,15 @@ MainMenu.VERSION = "v0.9"
 
 MainMenu.UPDATES = {
 	{
+		title = "Shop theme packs",
+		date = "Dec 3",
+		lines = {
+			"New shop themes: Beach, Banig, Spooky, Winter!",
+			"Each has its own shelves, counter and shop front.",
+			"Plus Arcade, Cabin and Pasko upgrades.",
+		},
+	},
+	{
 		title = "Sakura Starlight",
 		date = "Nov 25",
 		lines = {

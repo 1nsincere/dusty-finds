@@ -15,7 +15,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 
 local DataService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Live and test data are kept apart so testing in Studio never touches real players' data.
 local STORE_NAME = if RunService:IsStudio() then "PlayerData_DEV" else "PlayerData_v1"
@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 12, -- 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 13, -- 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	xp = 0,
 	level = 1,
@@ -56,7 +56,7 @@ local TEMPLATE = {
 	-- passes owned: { [passId] = true }. Written ONLY by the server after a MarketplaceService check (not built yet, Stage 5).
 	entitlements = {},
 	-- Robux skin vouchers (2026-11-26, Ace OK, data v6): how many you hold per tier, and the last receipt ids so a repeated receipt never gives twice
-	vouchers = { Epic = 0, Legendary = 0, seen = {} },
+	vouchers = { Epic = 0, Legendary = 0, Relic = 0, Mythic = 0, seen = {} }, -- Relic + Mythic 2026-12-04 (Ace OK; Reconcile fills old saves)
 	-- VIP cosmetic choices (not built yet, Stage 5): cosmetic only, never cash, XP, speed or odds.
 	vip = { title = "", pet = "", petColor = "", auraStyle = "" },
 	-- saved shop layouts (Saved Layouts pass 3 slots, VIP +1; LayoutService.SaveSlot / LoadSlot): layoutSlots["1"] = a copy of `layout`

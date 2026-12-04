@@ -14,7 +14,7 @@ local RunService = game:GetService("RunService")
 local TrafficRules = require(script.Parent.Parent.Lib.TrafficRules)
 
 local TricycleService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local MAX_SPEED = 10 -- studs per second on the straights
 local MIN_CURVE_SPEED = 4 -- slowest in the tightest turns

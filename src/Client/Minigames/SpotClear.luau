@@ -8,7 +8,7 @@ local RestorationFx = require(script.Parent.RestorationFx)
 
 local SpotClear = {}
 SpotClear.__index = SpotClear
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 function SpotClear.new(model, stepConfig, onProgress, onComplete)
 	assert(stepConfig.type == "Wipe", "SpotClear supports Wipe only")

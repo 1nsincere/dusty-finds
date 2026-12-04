@@ -16,7 +16,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local FounderArrivalController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local SHOW_SECONDS = 7

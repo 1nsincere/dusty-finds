@@ -16,9 +16,10 @@ local SocialService = game:GetService("SocialService")
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 
 local VisitController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local LOCAL_PLAYER = Players.LocalPlayer
 local TAP_COOLDOWN = 1.2 -- the server allows 1 visit per second; a bit more so a double tap never gets dropped
@@ -150,16 +151,7 @@ function VisitController.Open()
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return -- finish the reveal first
 	end
-	for _, name in { "InventoryController", "SettingsController", "CollectionController" } do
-		local controller = others and others[name]
-		if controller and controller.Close then
-			controller.Close()
-		end
-	end
-	local shop = others and others.ShopController
-	if shop and shop.CloseAll then
-		shop.CloseAll()
-	end
+	OneWindow.CloseOthers(others, VisitController) -- one window at a time
 	drawList()
 	visitGui.Window.Visible = true
 	log("opened")

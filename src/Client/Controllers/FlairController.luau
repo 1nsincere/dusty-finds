@@ -18,14 +18,18 @@ local Collector = require(Shared:WaitForChild("Config"):WaitForChild("Collector"
 local GroupReward = require(Shared:WaitForChild("Config"):WaitForChild("GroupReward"))
 local Titles = require(Shared:WaitForChild("Titles")) -- Style(id): how a worn title looks
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local ArchitectEmblem = require(script.Parent.Parent:WaitForChild("ArchitectEmblem")) -- Ace's mark on The Architect title
 
 local FlairController = {}
 
+-- Monochrome "Ink Sovereign" (Ace, 2026-12-03): white lettering, silver sheen, a near-black underline and stroke. The only
+-- black-and-white thing in a colourful game is what makes people look; no colour accent on purpose.
 local ONE_OF_ONE = {
-	ink = Color3.fromRGB(246, 244, 252), -- platinum-white; the Sheen gradient dims it and sweeps a bright band across
-	light = Color3.fromRGB(171, 139, 211),
-	deep = Color3.fromRGB(73, 54, 99),
-	plaque = Color3.fromRGB(28, 23, 38),
+	ink = Color3.fromRGB(250, 250, 252), -- white; the Sheen gradient dims it to silver and sweeps a bright band across
+	light = Color3.fromRGB(206, 206, 212), -- silver (the ◆ on top)
+	deep = Color3.fromRGB(12, 12, 14), -- ink black (text stroke)
+	plaque = Color3.fromRGB(16, 16, 18),
+	line = Color3.fromRGB(18, 18, 20), -- the thin ink underline
 }
 local ONE_OF_ONE_FONT = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium)
 -- Fonts by name, with a fallback, so a missing font never breaks the title (Enum.Font:FromName gives nil for an unknown name).
@@ -182,10 +186,18 @@ end
 --   VIP = gold text, Insider = the group pink, Level = cream.
 local PLAQUES = {
 	OneOfOne = {
-		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque,
-		shade = Color3.fromRGB(210, 203, 220), rimMid = Color3.fromRGB(240, 238, 250),
-		sheenEdge = Color3.fromRGB(190, 176, 222), sheenNear = Color3.fromRGB(205, 192, 232),
-		sub = "— The —", size = Vector2.new(280, 56),
+		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque, line = ONE_OF_ONE.line,
+		shade = Color3.fromRGB(214, 214, 218), rimMid = Color3.fromRGB(244, 244, 246),
+		sheenEdge = Color3.fromRGB(168, 168, 174), sheenNear = Color3.fromRGB(212, 212, 218),
+		sub = "", size = Vector2.new(240, 74), clean = true, emblem = true, -- the Founder layout in monochrome (2026-12-03), devs only;
+		-- 2026-12-04: renamed THE ARCHITECT, Ace's emblem (ArchitectEmblem) replaces the ◆ on top
+	},
+	-- Lead Developer (2026-12-04): the clean Founder layout in steel blue, a gear on top. A notch under The Architect: no emblem, no aura
+	Developer = {
+		ink = Color3.fromRGB(226, 240, 255), light = Color3.fromRGB(120, 176, 232), deep = Color3.fromRGB(14, 32, 58),
+		plaque = Color3.fromRGB(14, 24, 40), shade = Color3.fromRGB(190, 206, 224), rimMid = Color3.fromRGB(230, 242, 255),
+		sheenEdge = Color3.fromRGB(110, 160, 214), sheenNear = Color3.fromRGB(176, 212, 246),
+		sub = "", size = Vector2.new(220, 58), clean = true, crown = "⚙",
 	},
 	Founder = {
 		ink = Color3.fromRGB(255, 236, 170), light = Color3.fromRGB(242, 193, 78), deep = Color3.fromRGB(92, 58, 12),
@@ -194,6 +206,11 @@ local PLAQUES = {
 		sub = "", size = Vector2.new(220, 58), clean = true, -- Sean 2026-11-29: "make it look clean": no box, crown + FOUNDER + gold line
 	},
 }
+-- The One of One title (2026-12-02): "THE" small and calligraphic on top, "ONE of ONE" as the big line (the little "of" in italic
+-- purple between two wide Michroma words), and a spaced tagline under it, with HUD-style corner brackets and two turning gems that
+-- twinkle (animateOneOfOne). Rich text keeps it one label, so the sheen that sweeps the lettering still works.
+local ONE_OF_ONE_RICH = 'ONE <font size="22" color="#B79BDD" face="GothamMedium">of</font> ONE'
+
 local SIMPLE_COLORS = {
 	VIP = Color3.fromRGB(255, 214, 120),
 	Level = Color3.fromRGB(255, 241, 214),
@@ -278,22 +295,101 @@ local function buildPlaque(board: BillboardGui, label: TextLabel, look)
 	sub.Parent = board
 end
 
+local function decorateOneOfOne(board: BillboardGui, label: TextLabel, look)
+	label.RichText = true
+	label.TextScaled = false
+	label.TextSize = 40
+	label.Text = ONE_OF_ONE_RICH
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.86, 0.46)
+	local sub = board:FindFirstChild("The")
+	if sub and sub:IsA("TextLabel") then
+		sub.Position = UDim2.new(0.5, 0, 0, 6)
+		sub.Size = UDim2.new(0.34, 0, 0.2, 0)
+	end
+	local tag = Instance.new("TextLabel")
+	tag.Name = "Tagline"
+	tag.BackgroundTransparency = 1
+	tag.AnchorPoint = Vector2.new(0.5, 1)
+	tag.Position = UDim2.new(0.5, 0, 1, -8)
+	tag.Size = UDim2.new(0.8, 0, 0, 12)
+	tag.FontFace = TITLE_FONT
+	tag.TextSize = 9
+	tag.Text = "O N L Y   O N E   E X I S T S"
+	tag.TextColor3 = look.light
+	tag.TextTransparency = 0.15
+	tag.ZIndex = 2
+	tag.Parent = board
+	-- HUD corner brackets (two thin bars per corner)
+	for _, c in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+		for _, vertical in { false, true } do
+			local bar = Instance.new("Frame")
+			bar.Name = "Bracket"
+			bar.AnchorPoint = Vector2.new(c[1], c[2])
+			bar.Position = UDim2.new(c[1], if c[1] == 0 then 5 else -5, c[2], if c[2] == 0 then 5 else -5)
+			bar.Size = if vertical then UDim2.fromOffset(1, 12) else UDim2.fromOffset(12, 1)
+			bar.BackgroundColor3 = look.light
+			bar.BorderSizePixel = 0
+			bar.ZIndex = 2
+			bar.Parent = board
+		end
+	end
+	-- two turning gems beside the big line
+	for _, side in { 0.035, 0.965 } do
+		local gem = Instance.new("Frame")
+		gem.Name = "Gem"
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Position = UDim2.fromScale(side, 0.5)
+		gem.Size = UDim2.fromOffset(12, 12)
+		gem.Rotation = 45
+		gem.BackgroundColor3 = look.light
+		gem.BorderSizePixel = 0
+		gem.ZIndex = 2
+		gem.Parent = board
+		local ring = Instance.new("UIStroke")
+		ring.Color = look.rimMid
+		ring.Thickness = 1
+		ring.Parent = gem
+	end
+end
+
 -- The clean premium look (Founder, Sean 2026-11-29): no box. A small crown on top, the wide gold title with a sweeping shine (the
 -- same "Sheen" gradient animateOneOfOne moves) and a thin gold line under it that fades out at both ends. Reads well on any background
 -- thanks to a soft dark stroke.
 local function buildClean(board: BillboardGui, label: TextLabel, look)
-	local crown = Instance.new("TextLabel")
-	crown.Name = "Crown"
-	crown.BackgroundTransparency = 1
-	crown.AnchorPoint = Vector2.new(0.5, 0)
-	crown.Position = UDim2.fromScale(0.5, 0)
-	crown.Size = UDim2.fromScale(1, 0.3)
-	crown.TextScaled = true
-	crown.Text = "👑"
-	crown.Parent = board
-	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position = UDim2.fromScale(0.5, 0.3)
-	label.Size = UDim2.fromScale(1, 0.52)
+	if look.emblem then
+		-- The Architect: Ace's emblem on top (white, with a soft ink shadow so it reads on bright walls too)
+		local holder = Instance.new("Frame")
+		holder.Name = "Crown"
+		holder.BackgroundTransparency = 1
+		holder.AnchorPoint = Vector2.new(0.5, 0)
+		holder.Position = UDim2.fromScale(0.5, 0)
+		holder.Size = UDim2.fromScale(1, 0.4)
+		holder.Parent = board
+		local shadow = ArchitectEmblem.Build(holder, look.deep, 28)
+		shadow.Name = "EmblemShadow"
+		shadow.Position = UDim2.new(0.5, 1, 0.5, 1)
+		ArchitectEmblem.SetTransparency(shadow, 0.4)
+		ArchitectEmblem.Build(holder, look.ink, 28)
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.fromScale(0.5, 0.42)
+		label.Size = UDim2.fromScale(1, 0.4)
+	else
+		local crown = Instance.new("TextLabel")
+		crown.Name = "Crown"
+		crown.BackgroundTransparency = 1
+		crown.AnchorPoint = Vector2.new(0.5, 0)
+		crown.Position = UDim2.fromScale(0.5, 0)
+		crown.Size = UDim2.fromScale(1, 0.3)
+		crown.TextScaled = true
+		crown.Text = look.crown or "👑"
+		if look.crown then crown.TextColor3 = look.light end
+		crown.Parent = board
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.fromScale(0.5, 0.3)
+		label.Size = UDim2.fromScale(1, 0.52)
+	end
 	label.TextStrokeTransparency = 0.55
 	local sheen = Instance.new("UIGradient")
 	sheen.Name = "Sheen"
@@ -308,9 +404,9 @@ local function buildClean(board: BillboardGui, label: TextLabel, look)
 	local line = Instance.new("Frame")
 	line.Name = "Line"
 	line.AnchorPoint = Vector2.new(0.5, 0)
-	line.Position = UDim2.fromScale(0.5, 0.86)
+	line.Position = UDim2.fromScale(0.5, if look.emblem then 0.88 else 0.86)
 	line.Size = UDim2.new(0.78, 0, 0, 2)
-	line.BackgroundColor3 = look.light
+	line.BackgroundColor3 = look.line or look.light
 	line.BorderSizePixel = 0
 	line.Parent = board
 	local fade = Instance.new("UIGradient")
@@ -337,7 +433,8 @@ local function syncTitle(player: Player)
 		return
 	end
 	local look = PLAQUES[style]
-	local shown = if style == "Founder" then string.upper(string.gsub(text, "^👑%s*", "")) else text
+	local shown = if style == "OneOfOne" then "THE ARCHITECT" elseif style == "Founder" then string.upper(string.gsub(text, "^👑%s*", ""))
+		elseif style == "Developer" then "LEAD DEVELOPER" else text
 	if existing and existing:GetAttribute("Style") == style then
 		local label = existing:FindFirstChild("Label")
 		if label and label:IsA("TextLabel") then
@@ -377,63 +474,411 @@ local function syncTitle(player: Player)
 	board.Parent = head
 end
 
--- ===== The One of One aura: a dark-purple flame that traces the avatar's own outline =====
--- Like a Saiyan aura, but thin and only along the silhouette of the body: a Highlight draws a glowing dark-purple outline around the
--- avatar (no fill, hidden behind walls), the outline breathes and shifts between two purples, and thin wisps of dark flame rise off
--- the head, torso, arms and legs and stream upward. No rings or discs on the ground. Local only (each screen draws it; nothing is sent).
--- Reduce effects removes it all; it also hides beyond Collector.AuraDrawDistance. About 40 soft particles + 1 Highlight: fine for phones.
-type DevAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number }
+-- ===== The One of One aura: "Ink Sovereign" (Ace, 2026-12-03; replaces the dark-purple flame) =====
+-- The only black-and-white figure in a colourful game. Hand-made art from tools/blender/ink_aura_vfx.py (ink wisp, dry-brush
+-- stroke, dust puff, glint, sculpted stones), never Roblox's default particle textures.
+--   * always: a thin WHITE outline that breathes; ink smoke off the shoulders; a few white glints rising
+--   * walking: the smoke trails behind like a cape. STOP after walking: one ink ripple across the floor
+--   * standing still ~1 s: a white-to-ink flame column rises around the whole body, slow debris floats up off the floor, and
+--     dust is pushed out from the feet (replaced the stones, then the comets/ribbons: "aura farm" look, slow and heavy, 2026-12-03)
+--   * standing still ~3.5 s (CHARGED): the flame grows taller and denser, white lightning crackles around the body, the smoke thickens, the outline and the
+--     glow brighten, and a soft aura pulse ripples out every few seconds
+-- Local only (each screen draws it; nothing is sent). Reduce effects removes it all; it hides beyond Collector.AuraDrawDistance.
+-- Cost: 1 Highlight, 1 light, 8 emitters, 10 bolt segments, 1 ripple disc, 1 raycast per frame while the ground effects show.
+
+-- Uploaded with OneOfOne_AuraVfx.glb (Import 3D; ids read from the carrier quads). "" = not imported yet: built-in fallback.
+local INK_ART = {
+	wisp = "rbxassetid://111083308098341",
+	brush = "rbxassetid://129845026707279",
+	dust = "rbxassetid://125578379251738",
+	glint = "rbxassetid://92700536422878",
+}
+local FALLBACK_ART = {
+	wisp = "rbxasset://textures/particles/smoke_main.dds",
+	brush = "",
+	dust = "rbxasset://textures/particles/smoke_main.dds",
+	glint = "rbxasset://textures/particles/sparkles_main.dds",
+}
+local function art(key: string): string
+	local id = INK_ART[key]
+	return if id ~= "" then id else FALLBACK_ART[key]
+end
+
+type RingStroke = { stroke: UIStroke, base: number }
+type Bolt = { segs: { BasePart }, t: number? }
+type DevAura = {
+	highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, seed: number,
+	smoke: { { emitter: ParticleEmitter, rate: number } }, trail: ParticleEmitter, dust: ParticleEmitter,
+	anchor: BasePart, flames: ParticleEmitter, flameField: BasePart, drops: ParticleEmitter, dropField: BasePart,
+	bolts: { Bolt }, boltIn: number, rng: Random, lift: number, charge: number, stillFor: number,
+	ripple: BasePart, rippleStrokes: { RingStroke }, rippleT: number?, rippleSize: number, rippleStrength: number,
+	movedFor: number, wasMoving: boolean, pulseIn: number, lastNow: number?, groundY: number?,
+	energy: ParticleEmitter, streaks: ParticleEmitter,
+}
 local devAuraState: { [Player]: DevAura } = {}
 
-local OUTLINE_DEEP = Color3.fromRGB(70, 24, 128) -- dark purple
-local OUTLINE_GLOW = Color3.fromRGB(128, 62, 214) -- the brighter purple the outline breathes towards
-local FLAME_DARK = Color3.fromRGB(34, 10, 66)
--- body parts that shed wisps, how many per second, and how big (R15 names; parts a rig does not have are skipped)
-local WISP_PARTS = {
-	{ "Head", 7, 0.55 },
-	{ "UpperTorso", 9, 0.8 },
-	{ "LowerTorso", 6, 0.7 },
-	{ "LeftUpperArm", 5, 0.5 },
-	{ "RightUpperArm", 5, 0.5 },
-	{ "LeftUpperLeg", 4, 0.55 },
-	{ "RightUpperLeg", 4, 0.55 },
+local OUTLINE_WHITE = Color3.fromRGB(250, 250, 252)
+local SMOKE_PALE = Color3.fromRGB(150, 150, 156) -- a pale start so the smoke still reads on dark floors
+local SMOKE_GREY = Color3.fromRGB(78, 78, 84)
+local SMOKE_BLACK = Color3.fromRGB(10, 10, 12)
+local INK = Color3.fromRGB(14, 14, 16)
+local LIFT_AFTER, LIFT_IN, LIFT_OUT = 1, 1.6, 0.35 -- seconds still before the ground gives way; rise; fall
+local CHARGE_AFTER, CHARGE_IN, CHARGE_OUT = 3.5, 0.9, 0.3
+local PULSE_EVERY = 2.8 -- seconds between aura pulses while charged
+local RIPPLE_SECONDS, STOP_RIPPLE_SIZE, PULSE_RIPPLE_SIZE = 0.55, 8.5, 7
+local MOVE_BEFORE_RIPPLE = 0.5
+local BOLT_COUNT, BOLT_SEGMENTS = 2, 5
+local BOLT_SECONDS = 0.13 -- how long one crackle shows
+local BOLT_GAP_MIN, BOLT_GAP_MAX = 0.45, 1.3 -- seconds between crackles while charged
+local BOLT_HEIGHT = 2.6 -- centre of the lightning shell above the feet (chest)
+local SMOKE_PARTS = {
+	{ "UpperTorso", 2.4, 1.1 },
+	{ "LeftUpperArm", 1, 0.7 },
+	{ "RightUpperArm", 1, 0.7 },
 }
 
-local function buildWisp(part: BasePart, rate: number, size: number): ParticleEmitter
-	local wisp = Instance.new("ParticleEmitter")
-	wisp.Name = "OneOfOneWisp"
-	wisp.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	wisp.Shape = Enum.ParticleEmitterShape.Box
-	wisp.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface -- they leave from the skin of the part, which is what makes it hug the outline
-	wisp.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
-	wisp.EmissionDirection = Enum.NormalId.Top
-	wisp.Rate = rate
-	wisp.Lifetime = NumberRange.new(0.9, 1.5)
-	wisp.Speed = NumberRange.new(0.8, 1.8)
-	wisp.SpreadAngle = Vector2.new(10, 10)
-	wisp.Acceleration = Vector3.new(0, 3.2, 0) -- the flame streams upward and speeds up
-	wisp.Drag = 0.6
-	wisp.RotSpeed = NumberRange.new(-40, 40)
-	wisp.Rotation = NumberRange.new(0, 360)
-	wisp.LightEmission = 0.25
-	wisp.LightInfluence = 0
-	wisp.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, OUTLINE_GLOW),
-		ColorSequenceKeypoint.new(0.45, OUTLINE_DEEP),
-		ColorSequenceKeypoint.new(1, FLAME_DARK),
+local function smokeLook(e: ParticleEmitter, size: number)
+	e.Texture = art("wisp")
+	e.LightEmission = 0 -- dark smoke must not glow
+	e.LightInfluence = 0
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, SMOKE_PALE),
+		ColorSequenceKeypoint.new(0.3, SMOKE_GREY),
+		ColorSequenceKeypoint.new(1, SMOKE_BLACK),
 	})
-	wisp.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * 0.55),
-		NumberSequenceKeypoint.new(0.35, size),
-		NumberSequenceKeypoint.new(1, 0),
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.5),
+		NumberSequenceKeypoint.new(1, size * 1.5),
 	})
-	wisp.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
-		NumberSequenceKeypoint.new(0.5, 0.45),
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.58),
+		NumberSequenceKeypoint.new(0.6, 0.72),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	wisp.Parent = part
-	return wisp
+	e.RotSpeed = NumberRange.new(-24, 24)
+	e.Rotation = NumberRange.new(0, 360)
+end
+
+local function buildSmoke(part: BasePart, rate: number, size: number): ParticleEmitter
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "OneOfOneSmoke"
+	smokeLook(smoke, size)
+	smoke.Shape = Enum.ParticleEmitterShape.Box
+	smoke.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	smoke.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	smoke.EmissionDirection = Enum.NormalId.Top
+	smoke.Rate = rate
+	smoke.Lifetime = NumberRange.new(2, 3.2)
+	smoke.Speed = NumberRange.new(0.35, 0.8)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.Acceleration = Vector3.new(0, 0.9, 0)
+	smoke.Drag = 1.2
+	smoke.Parent = part
+	return smoke
+end
+
+-- The cape of smoke: world-space particles with no speed stay where they were born, so they trail behind while walking.
+local function buildTrail(part: BasePart): ParticleEmitter
+	local trail = Instance.new("ParticleEmitter")
+	trail.Name = "OneOfOneTrail"
+	smokeLook(trail, 1.5)
+	trail.Shape = Enum.ParticleEmitterShape.Box
+	trail.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	trail.Rate = 14
+	trail.Lifetime = NumberRange.new(1.1, 1.7)
+	trail.Speed = NumberRange.new(0, 0.2)
+	trail.Acceleration = Vector3.new(0, 0.6, 0)
+	trail.Drag = 2
+	trail.LockedToPart = false
+	trail.Enabled = false
+	trail.Parent = part
+	return trail
+end
+
+local function buildGlints(part: BasePart): ParticleEmitter
+	local glints = Instance.new("ParticleEmitter")
+	glints.Name = "OneOfOneGlints"
+	glints.Texture = art("glint")
+	glints.Shape = Enum.ParticleEmitterShape.Box
+	glints.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	glints.EmissionDirection = Enum.NormalId.Top
+	glints.Rate = 1.4
+	glints.Lifetime = NumberRange.new(2.4, 3.6)
+	glints.Speed = NumberRange.new(0.4, 1)
+	glints.SpreadAngle = Vector2.new(35, 35)
+	glints.Acceleration = Vector3.new(0, 0.5, 0)
+	glints.Drag = 0.4
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Color = ColorSequence.new(OUTLINE_WHITE)
+	glints.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.32),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	glints.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.05),
+		NumberSequenceKeypoint.new(0.75, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	glints.Parent = part
+	return glints
+end
+
+-- Pressure dust: a flat fan of puffs pushed out along the floor in every direction from the feet.
+local function buildDust(anchor: BasePart): ParticleEmitter
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "OneOfOneDust"
+	dust.Texture = art("dust")
+	dust.EmissionDirection = Enum.NormalId.Front
+	dust.SpreadAngle = Vector2.new(180, 4) -- a full circle, flat to the floor
+	dust.Rate = 0
+	dust.Lifetime = NumberRange.new(0.7, 1.1)
+	dust.Speed = NumberRange.new(3.5, 5.5)
+	dust.Drag = 3.2
+	dust.Acceleration = Vector3.new(0, 0.4, 0)
+	dust.LightEmission = 0
+	dust.LightInfluence = 0.6
+	dust.Color = ColorSequence.new(Color3.fromRGB(196, 192, 186), Color3.fromRGB(120, 118, 114))
+	dust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(1, 1.6),
+	})
+	dust.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.62),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	dust.RotSpeed = NumberRange.new(-60, 60)
+	dust.Rotation = NumberRange.new(0, 360)
+	dust.Parent = anchor
+	return dust
+end
+
+local function invisiblePart(name: string, size: Vector3): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Transparency = 1
+	part.Size = size
+	return part
+end
+
+-- Rising motes: white and ink specks drift up off the floor around the feet, as if gravity let go (reversed rain).
+local function buildDrops(field: BasePart): ParticleEmitter
+	local drops = Instance.new("ParticleEmitter")
+	drops.Name = "OneOfOneDrops"
+	drops.Texture = art("dust")
+	drops.Shape = Enum.ParticleEmitterShape.Box
+	drops.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	drops.EmissionDirection = Enum.NormalId.Top
+	drops.Rate = 0
+	drops.Lifetime = NumberRange.new(1.4, 2.2)
+	drops.Speed = NumberRange.new(0.5, 1.1) -- slow, weightless drift
+	drops.SpreadAngle = Vector2.new(6, 6)
+	drops.Acceleration = Vector3.new(0, 0.6, 0)
+	drops.Drag = 0.3
+	drops.LightEmission = 0.3
+	drops.LightInfluence = 0
+	drops.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, OUTLINE_WHITE),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 150, 156)),
+		ColorSequenceKeypoint.new(1, INK),
+	})
+	drops.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, 0.22),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+	drops.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	drops.Parent = field
+	return drops
+end
+
+-- The aura flame: wisps born in a box around the feet shoot straight up and fade, wrapping the whole body in a column of
+-- white-to-ink fire. Slow and heavy, nothing spins.
+local function buildFlames(field: BasePart): ParticleEmitter
+	local flames = Instance.new("ParticleEmitter")
+	flames.Name = "OneOfOneFlames"
+	flames.Texture = art("wisp")
+	flames.Shape = Enum.ParticleEmitterShape.Box
+	flames.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	flames.EmissionDirection = Enum.NormalId.Top
+	flames.Rate = 0
+	flames.Lifetime = NumberRange.new(0.6, 0.95)
+	flames.Speed = NumberRange.new(3.5, 5)
+	flames.SpreadAngle = Vector2.new(8, 8)
+	flames.Acceleration = Vector3.new(0, 2, 0)
+	flames.Drag = 0.8
+	flames.LightEmission = 0.15
+	flames.LightInfluence = 0
+	flames.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, OUTLINE_WHITE),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(170, 170, 176)),
+		ColorSequenceKeypoint.new(0.7, SMOKE_GREY),
+		ColorSequenceKeypoint.new(1, INK),
+	})
+	flames.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(0.4, 1.5),
+		NumberSequenceKeypoint.new(1, 0.2),
+	})
+	flames.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.12, 0.45),
+		NumberSequenceKeypoint.new(0.6, 0.6),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	flames.Rotation = NumberRange.new(-20, 20)
+	flames.RotSpeed = NumberRange.new(-15, 15)
+	flames.Parent = field
+	return flames
+end
+
+-- Lightning: each bolt is a few thin neon segments along a jagged line, shown for a split second, flickering.
+local function buildBolts(): { Bolt }
+	local bolts: { Bolt } = {}
+	for b = 1, BOLT_COUNT do
+		local segs: { BasePart } = {}
+		for i = 1, BOLT_SEGMENTS do
+			local seg = Instance.new("Part")
+			seg.Name = "OneOfOneBolt" .. b .. "_" .. i
+			seg.Material = Enum.Material.Neon
+			seg.Color = OUTLINE_WHITE
+			seg.Size = Vector3.new(0.07, 0.07, 1)
+			seg.Anchored, seg.CanCollide, seg.CanQuery, seg.CanTouch, seg.CastShadow = true, false, false, false, false
+			seg.Transparency = 1
+			seg.Parent = workspace.CurrentCamera
+			table.insert(segs, seg)
+		end
+		table.insert(bolts, { segs = segs, t = nil })
+	end
+	return bolts
+end
+
+local function randomUnit(rng: Random): Vector3
+	local v = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
+	return if v.Magnitude > 0.01 then v.Unit else Vector3.yAxis
+end
+
+-- A bolt jumps between two points on a shell around the body, zig-zagging sideways at each joint.
+local function fireBolt(bolt: Bolt, center: Vector3, rng: Random)
+	local shell = Vector3.new(1.7, 2.3, 1.7)
+	local from = center + randomUnit(rng) * shell
+	local to = center + randomUnit(rng) * shell
+	for _ = 1, 4 do -- keep the arc a decent length
+		if (to - from).Magnitude >= 1.8 then
+			break
+		end
+		to = center + randomUnit(rng) * shell
+	end
+	local points = { from }
+	for i = 1, BOLT_SEGMENTS - 1 do
+		table.insert(points, from:Lerp(to, i / BOLT_SEGMENTS) + randomUnit(rng) * 0.4)
+	end
+	table.insert(points, to)
+	for i, seg in bolt.segs do
+		local a, b = points[i], points[i + 1]
+		seg.Size = Vector3.new(0.07, 0.07, math.max(0.05, (b - a).Magnitude))
+		seg.CFrame = CFrame.lookAt((a + b) / 2, b)
+	end
+	bolt.t = 0
+end
+
+-- A flat invisible part with a SurfaceGui on top holding circles drawn as strokes (the ripple). Parented to the camera: local only.
+local function flatDisc(name: string, size: number): (BasePart, SurfaceGui)
+	local disc = invisiblePart(name, Vector3.new(size, 0.05, size))
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Ink"
+	gui.Face = Enum.NormalId.Top
+	gui.CanvasSize = Vector2.new(512, 512)
+	gui.LightInfluence = 0
+	gui.Adornee = disc
+	gui.Parent = disc
+	return disc, gui
+end
+
+local function circle(gui: SurfaceGui, strokes: { RingStroke }, inset: number, thickness: number, color: Color3, base: number)
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = thickness
+	stroke.Color = color
+	stroke.Transparency = 1
+	stroke.Parent = frame
+	table.insert(strokes, { stroke = stroke, base = base })
+end
+
+local function buildRipple(): (BasePart, { RingStroke })
+	local ripple, gui = flatDisc("OneOfOneRipple", 1)
+	local strokes: { RingStroke } = {}
+	circle(gui, strokes, 8, 22, OUTLINE_WHITE, 0.8)
+	circle(gui, strokes, 12, 10, INK, 0.25)
+	return ripple, strokes
+end
+
+-- ===== Power-up energy (Ace, 2026-12-04; replaced the floor sigil: "small particles floating up, super saiyan"): =====
+-- bright motes and thin streaks shoot up around the body while standing still, building with the lift and blasting when charged.
+-- Both ride on the flame field at the feet, so they follow the player; rates are set in animateOneOfOne.
+local ENERGY_WHITE = Color3.fromRGB(255, 255, 255)
+local ENERGY_SILVER = Color3.fromRGB(196, 200, 214)
+
+local function buildEnergy(field: BasePart): (ParticleEmitter, ParticleEmitter)
+	-- motes: small bright specks rising fast with a little wobble
+	local motes = Instance.new("ParticleEmitter")
+	motes.Name = "ArchitectEnergy"
+	motes.Texture = "rbxasset://textures/particles/sparkles_main.dds" -- a bright round spark (the ink glint art is too faint here)
+	motes.Color = ColorSequence.new(ENERGY_WHITE, ENERGY_SILVER)
+	motes.LightEmission = 1
+	motes.LightInfluence = 0
+	motes.Rate = 0
+	motes.Lifetime = NumberRange.new(0.5, 0.9)
+	motes.Speed = NumberRange.new(5, 9)
+	motes.EmissionDirection = Enum.NormalId.Top
+	motes.SpreadAngle = Vector2.new(8, 8)
+	motes.Acceleration = Vector3.new(0, 4, 0)
+	motes.Drag = 1
+	motes.Shape = Enum.ParticleEmitterShape.Box
+	motes.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.6, 0.32), NumberSequenceKeypoint.new(1, 0) })
+	motes.Brightness = 3
+	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.15, 0), NumberSequenceKeypoint.new(1, 0.4) })
+	motes.ZOffset = 0.5
+	motes.Parent = field
+	-- streaks: thin lines of energy stretched along their path, the "aura flaring up" look
+	local streaks = Instance.new("ParticleEmitter")
+	streaks.Name = "ArchitectStreaks"
+	streaks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	streaks.Color = ColorSequence.new(ENERGY_WHITE)
+	streaks.LightEmission = 1
+	streaks.LightInfluence = 0
+	streaks.Rate = 0
+	streaks.Lifetime = NumberRange.new(0.25, 0.45)
+	streaks.Speed = NumberRange.new(12, 18)
+	streaks.EmissionDirection = Enum.NormalId.Top
+	streaks.SpreadAngle = Vector2.new(4, 4)
+	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
+	streaks.Squash = NumberSequence.new(-2.5) -- tall and thin
+	streaks.Shape = Enum.ParticleEmitterShape.Box
+	streaks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.38), NumberSequenceKeypoint.new(1, 0.12) })
+	streaks.Brightness = 4
+	streaks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.3, 0), NumberSequenceKeypoint.new(1, 1) })
+	streaks.ZOffset = 0.5
+	streaks.Parent = field
+	return motes, streaks
 end
 
 local function removeDevAura(player: Player)
@@ -441,6 +886,15 @@ local function removeDevAura(player: Player)
 	if state then
 		state.highlight:Destroy()
 		state.light:Destroy()
+		state.ripple:Destroy()
+		state.anchor:Destroy() -- the dust lives on it
+		state.dropField:Destroy()
+		state.flameField:Destroy()
+		for _, bolt in state.bolts do
+			for _, seg in bolt.segs do
+				seg:Destroy()
+			end
+		end
 		for _, e in state.emitters do
 			e:Destroy()
 		end
@@ -466,25 +920,53 @@ local function syncDevAura(player: Player)
 	highlight.Name = "OneOfOneOutline"
 	highlight.Adornee = character
 	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
-	highlight.OutlineColor = OUTLINE_DEEP
+	highlight.OutlineColor = OUTLINE_WHITE
 	highlight.OutlineTransparency = 0.3
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = character
 	local emitters: { ParticleEmitter } = {}
-	for _, spec in WISP_PARTS do
+	local smoke = {}
+	for _, spec in SMOKE_PARTS do
 		local part = character:FindFirstChild(spec[1])
 		if part and part:IsA("BasePart") then
-			table.insert(emitters, buildWisp(part, spec[2], spec[3]))
+			local e = buildSmoke(part, spec[2], spec[3])
+			table.insert(emitters, e)
+			table.insert(smoke, { emitter = e, rate = spec[2] })
 		end
 	end
+	local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if chest and chest:IsA("BasePart") then
+		table.insert(emitters, buildGlints(chest))
+	end
+	local trail = buildTrail(hrp)
+	table.insert(emitters, trail)
 	local light = Instance.new("PointLight")
 	light.Name = "OneOfOneGlow"
-	light.Color = OUTLINE_GLOW
-	light.Brightness = 0.55
-	light.Range = 9
+	light.Color = OUTLINE_WHITE
+	light.Brightness = 0.25
+	light.Range = 7
 	light.Shadows = false
 	light.Parent = hrp
-	devAuraState[player] = { highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10 }
+	local anchor = invisiblePart("OneOfOneAuraAnchor", Vector3.new(0.2, 0.2, 0.2))
+	anchor.Parent = workspace.CurrentCamera
+	local dust = buildDust(anchor)
+	local dropField = invisiblePart("OneOfOneDropField", Vector3.new(6, 0.1, 6))
+	dropField.Parent = workspace.CurrentCamera
+	local flameField = invisiblePart("OneOfOneFlameField", Vector3.new(2.4, 0.2, 2))
+	flameField.Parent = workspace.CurrentCamera
+	local energy, streaks = buildEnergy(flameField)
+	local ripple, rippleStrokes = buildRipple()
+	ripple.Parent = workspace.CurrentCamera
+	devAuraState[player] = {
+		highlight = highlight, emitters = emitters, light = light, character = character, seed = (player.UserId % 97) / 10,
+		smoke = smoke, trail = trail, dust = dust,
+		anchor = anchor, flames = buildFlames(flameField), flameField = flameField, drops = buildDrops(dropField), dropField = dropField,
+		bolts = buildBolts(), boltIn = 0.4, rng = Random.new(player.UserId),
+		lift = 0, charge = 0, stillFor = 0,
+		ripple = ripple, rippleStrokes = rippleStrokes, rippleT = nil, rippleSize = STOP_RIPPLE_SIZE, rippleStrength = 1,
+		energy = energy, streaks = streaks,
+		movedFor = 0, wasMoving = false, pulseIn = PULSE_EVERY,
+	}
 end
 
 -- ===== The Founder aura (Sean, 2026-11-29): while the Founder title is worn =====
@@ -609,7 +1091,16 @@ local function animateFounder(now: number)
 	end
 end
 
--- Every frame: the outline breathes and shifts purple, wisps calm down while running, and the title's shine sweeps.
+-- One RaycastParams reused for the aura's ground effects (they must not land on the dev's own body).
+local ringParams = RaycastParams.new()
+ringParams.FilterType = Enum.RaycastFilterType.Exclude
+ringParams.IgnoreWater = true
+local function ringRayParams(character: Model): RaycastParams
+	ringParams.FilterDescendantsInstances = { character, workspace.CurrentCamera }
+	return ringParams
+end
+
+-- Every frame: the outline breathes, the smoke reacts, the ground gives way and the aura charges, and the title's shine sweeps.
 local function animateOneOfOne(now: number)
 	local mine = root(localPlayer)
 	for player, state in devAuraState do
@@ -621,21 +1112,142 @@ local function animateOneOfOne(now: number)
 		state.highlight.Enabled = near
 		state.light.Enabled = near
 		local t = now + state.seed
-		local pulse = 0.5 + 0.5 * math.sin(t * 2.2)
-		state.highlight.OutlineColor = OUTLINE_DEEP:Lerp(OUTLINE_GLOW, pulse * 0.55)
-		state.highlight.OutlineTransparency = 0.18 + 0.3 * (1 - pulse)
-		state.light.Brightness = 0.4 + 0.3 * pulse
+		local pulse = 0.5 + 0.5 * math.sin(t * 1.3) -- slow breath
 		local humanoid = state.character:FindFirstChildOfClass("Humanoid")
 		local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+		local airborne = humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
+		local dt = if state.lastNow then math.clamp(now - state.lastNow, 0, 0.1) else 0
+		state.lastNow = now
+		state.stillFor = if moving or airborne then 0 else state.stillFor + dt
+		-- STOP: one ink ripple when they plant their feet after walking
+		if moving then
+			state.movedFor += dt
+		elseif state.wasMoving and not airborne and state.movedFor >= MOVE_BEFORE_RIPPLE and near then
+			state.rippleT, state.rippleSize, state.rippleStrength = 0, STOP_RIPPLE_SIZE, 1
+		end
+		if not moving then
+			state.movedFor = 0
+		end
+		state.wasMoving = moving
+		-- the ground gives way (lift), then the aura charges
+		local liftTarget = if near and state.stillFor >= LIFT_AFTER then 1 else 0
+		state.lift = if liftTarget > state.lift then math.min(1, state.lift + dt / LIFT_IN) else math.max(0, state.lift - dt / LIFT_OUT)
+		local chargeTarget = if near and state.stillFor >= CHARGE_AFTER then 1 else 0
+		state.charge = if chargeTarget > state.charge then math.min(1, state.charge + dt / CHARGE_IN) else math.max(0, state.charge - dt / CHARGE_OUT)
+		local lift, charge = state.lift, state.charge
+		state.highlight.OutlineTransparency = (0.12 + 0.32 * (1 - pulse)) * (1 - 0.8 * charge)
+		state.light.Brightness = 0.18 + 0.14 * pulse + 0.35 * charge
+		state.light.Range = 7 + 3 * charge
 		for _, e in state.emitters do
 			e.Enabled = near
-			e.Speed = if moving then NumberRange.new(0.4, 1) else NumberRange.new(0.8, 1.8)
+		end
+		for _, entry in state.smoke do
+			entry.emitter.Rate = entry.rate * (if moving then 1.3 else 1) * (1 + 0.8 * charge)
+			entry.emitter.Acceleration = if moving then Vector3.new(0, 0.3, 0) else Vector3.new(0, 0.9 + 0.6 * charge, 0)
+		end
+		state.trail.Enabled = near and moving
+		-- aura pulse: a softer ripple every few seconds while charged
+		if charge >= 1 then
+			state.pulseIn -= dt
+			if state.pulseIn <= 0 and state.rippleT == nil then
+				state.pulseIn = PULSE_EVERY
+				state.rippleT, state.rippleSize, state.rippleStrength = 0, PULSE_RIPPLE_SIZE, 0.6
+			end
+		else
+			state.pulseIn = 0.6 -- the first pulse comes right after charging
+		end
+		local groundShown = lift > 0 or charge > 0 or state.rippleT ~= nil
+		if groundShown then
+			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -8, 0), ringRayParams(state.character))
+			state.groundY = if hit then hit.Position.Y else hrp.Position.Y - 3
+		end
+		local ground = state.groundY or (hrp.Position.Y - 3)
+		local feet = Vector3.new(hrp.Position.X, ground, hrp.Position.Z)
+		state.anchor.CFrame = CFrame.new(feet + Vector3.new(0, 0.25, 0))
+		state.dust.Rate = if near then 22 * lift * (1 - 0.5 * charge) + (if charge > 0 then 6 else 0) else 0
+		-- rising debris: slow specks drift up off the floor around the feet while still
+		state.dropField.CFrame = CFrame.new(feet + Vector3.new(0, 0.1, 0))
+		state.drops.Rate = if near then 7 * lift + 5 * charge else 0
+		-- the aura flame: a white-and-ink column rising around the whole body, taller and denser when charged
+		state.flameField.CFrame = CFrame.new(feet + Vector3.new(0, 0.3, 0))
+		state.flames.Rate = if near then 26 * lift + 30 * charge else 0
+		state.flames.Speed = NumberRange.new(3.5 + 2.5 * charge, 5 + 3 * charge)
+		-- lightning: white arcs crackle around the body every so often while fully charged
+		if near and charge >= 1 then
+			state.boltIn -= dt
+			if state.boltIn <= 0 then
+				state.boltIn = state.rng:NextNumber(BOLT_GAP_MIN, BOLT_GAP_MAX)
+				for _, bolt in state.bolts do
+					if bolt.t == nil then
+						fireBolt(bolt, feet + Vector3.new(0, BOLT_HEIGHT, 0), state.rng)
+						break
+					end
+				end
+			end
+		else
+			state.boltIn = 0.4 -- the first crackle comes right after charging
+		end
+		local flash = 0
+		for _, bolt in state.bolts do
+			if bolt.t then
+				bolt.t += dt
+				if bolt.t >= BOLT_SECONDS or not near then
+					bolt.t = nil
+					for _, seg in bolt.segs do
+						seg.Transparency = 1
+					end
+				else
+					local flicker = if math.floor(bolt.t * 45) % 2 == 0 then 0 else 0.55
+					for _, seg in bolt.segs do
+						seg.Transparency = flicker
+					end
+					flash = math.max(flash, 1 - bolt.t / BOLT_SECONDS)
+				end
+			end
+		end
+		state.light.Brightness += 1.2 * flash -- each crackle flashes the glow
+		-- power-up energy: motes and streaks shoot up, building with the lift, blasting when charged (each crackle adds a burst)
+		state.energy.Rate = if near then 14 * lift + 30 * charge else 0
+		state.streaks.Rate = if near then 4 * lift + 16 * charge else 0
+		if near and flash > 0.9 then
+			state.streaks:Emit(6)
+		end
+		-- the ripple (stop or pulse): grows fast, eases out, fades
+		if state.rippleT then
+			state.rippleT += dt
+			local k = math.clamp(state.rippleT / RIPPLE_SECONDS, 0, 1)
+			if k >= 1 then
+				state.rippleT = nil
+				for _, entry in state.rippleStrokes do
+					entry.stroke.Transparency = 1
+				end
+			else
+				local grow = 1 - (1 - k) ^ 3
+				local size = 1 + (state.rippleSize - 1) * grow
+				state.ripple.Size = Vector3.new(size, 0.05, size)
+				state.ripple.CFrame = CFrame.new(feet + Vector3.new(0, 0.05, 0))
+				for _, entry in state.rippleStrokes do
+					entry.stroke.Transparency = 1 - (1 - entry.base) * (1 - k) * state.rippleStrength
+				end
+			end
 		end
 	end
 	-- the plaque titles (One of One, Founder): a bright band sweeps across the lettering, the rim slowly turns
+	local restoring = localPlayer:GetAttribute("DF_Restoring") == true -- every title hides while you restore (RestorationView sets it)
 	for _, player in Players:GetPlayers() do
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		local board = head and head:FindFirstChild("FlairTitle")
+		if board and board:IsA("BillboardGui") then
+			board.Enabled = not restoring
+		end
+		if board and board:GetAttribute("Style") == "OneOfOne" then
+			for _, d in board:GetChildren() do
+				if d.Name == "Gem" and d:IsA("Frame") then
+					d.Rotation = 45 + (now * 40) % 360
+					d.BackgroundTransparency = 0.25 + 0.5 * (0.5 + 0.5 * math.sin(now * 3 + d.Position.X.Scale * 6))
+				end
+			end
+		end
 		if board and PLAQUES[board:GetAttribute("Style")] then
 			local label = board:FindFirstChild("Label")
 			local sheen = label and label:FindFirstChild("Sheen")

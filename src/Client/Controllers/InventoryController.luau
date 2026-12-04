@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit")) -- the inventory-full chip (same look as the Day chip)
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit")) -- Figma pieces: Fit, Chunky buttons, Badge
@@ -35,7 +36,7 @@ local UiSkin = require(Config:WaitForChild("UiSkin"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons")) -- flat cartoon icons for the cards
 
 local InventoryController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 -- Figma "Window · Inventory" (92:6180 phone 560 x 325, 92:7247 desktop = 1.4x), Sean 2026-11-25. Numbers below are the
 -- 560 x 325 design in px; WindowKit.Fit scales the whole window up on bigger screens.
@@ -86,6 +87,7 @@ local soldMessageUntil = 0
 -- Picker mode: opened from a shelf/pedestal prompt (DisplayController) to choose a Restored item for that slot.
 local pickTarget: { kind: string, slotIndex: number, label: string }? = nil
 local placingUid: string? = nil
+local placingKind: string? = nil -- "Display", "Exhibit" or "Remove" while a request from the details buttons is on its way
 -- Dispose (2026-11-25): throw away Dirty items for ~40% of their estimated value (the server decides the price and re-checks).
 local disposeMode = false -- the "pick what to throw away" view
 local picked: { [string]: boolean } = {}
@@ -317,6 +319,13 @@ local function applyFigmaLayout(window: Frame)
 		b.Size = UDim2.fromOffset(104, 36)
 		WindowKit.Chunky(b, WindowKit.BUTTON.Primary, 16, 13)
 	end
+	-- "Pedestal": next to "Put on shelf" for a Restored item (2026-12-04, place from anywhere in my shop)
+	-- a fresh button, not a clone: Chunky wires its face to the button's Text when it first styles it
+	local pedestal = new("TextButton", {
+		Name = "PedestalButton", Position = UDim2.fromOffset(116, 176), Size = UDim2.fromOffset(74, 36), Text = "Pedestal",
+		Visible = false, ZIndex = place.ZIndex,
+	}, details)
+	WindowKit.Chunky(pedestal, WindowKit.BUTTON.Violet, 16, 13)
 	quickSell.AnchorPoint = Vector2.zero
 	quickSell.Position = UDim2.fromOffset(8, 176)
 	quickSell.Size = UDim2.new(1, -16, 0, 36)
@@ -463,9 +472,29 @@ local function updateDetails()
 	end
 
 	-- Picker mode: the only action is "put it on the slot I came from" (Quick Sell/Restore hidden).
+	-- Otherwise (2026-12-04): a Restored item gets "Put on shelf" + "Pedestal" (the server picks the first free spot, from
+	-- anywhere in my shop), and an item on a shelf / pedestal gets "Take back". No walking up to a crowded shelf.
 	local place = details.PlaceButton :: TextButton
-	place.Visible = pickTarget ~= nil and item.state == "Restored"
+	local pedestal = details:FindFirstChild("PedestalButton") :: TextButton?
+	local onSlot = item.state == "Displayed" or item.state == "Exhibited"
+	place.Visible = item.state == "Restored" or (onSlot and pickTarget == nil)
+	place.Size = UDim2.fromOffset(if onSlot then 182 else 104, 36)
+	if pedestal then
+		pedestal.Visible = pickTarget == nil and item.state == "Restored"
+		pedestal.Text = if placingUid == selectedUid and placingKind == "Exhibit" then "…" else "Pedestal"
+	end
+	if pickTarget == nil and place.Visible then
+		quickSell.Visible = false -- "Put on shelf" is right here now, so the "sell it on a shelf" warning isn't needed
+		if onSlot then
+			place.Text = if placingUid == selectedUid then "Taking back…" else "Take back"
+			WindowKit.Chunky(place, WindowKit.BUTTON.Walnut, 16, 13)
+		else
+			place.Text = if placingUid == selectedUid and placingKind == "Display" then "Placing…" else "Put on shelf"
+			WindowKit.Chunky(place, WindowKit.BUTTON.Primary, 16, 13)
+		end
+	end
 	if pickTarget then
+		WindowKit.Chunky(place, WindowKit.BUTTON.Primary, 16, 13)
 		quickSell.Visible = false
 		details.RestoreButton.Visible = false
 		if place.Visible then
@@ -938,8 +967,43 @@ function InventoryController.OpenPicker(kind: string, slotIndex: number, label: 
 	openWindow("Restored")
 end
 
+-- From the details buttons outside picker mode: put a Restored item on the first free shelf / pedestal spot, or take an
+-- item that is on one back (the server checks I'm in my shop, the spot, a customer's reservation, inventory room).
+local function sendFromDetails(kind: string)
+	local item = selectedUid and ClientState.Get("inventory." .. selectedUid)
+	if placingUid or type(item) ~= "table" then
+		return
+	end
+	if kind == "Remove" then
+		local slotKind = if item.state == "Exhibited" then "Exhibit" elseif item.state == "Displayed" then "Display" else nil
+		if slotKind == nil or type(item.slot) ~= "number" then
+			return
+		end
+		Remotes.RequestRemoveFromSlot:FireServer(slotKind, item.slot)
+	elseif item.state == "Restored" then
+		local remote = if kind == "Exhibit" then Remotes.RequestPlaceExhibit else Remotes.RequestPlaceDisplay
+		remote:FireServer(selectedUid, nil) -- nil = any free spot
+	else
+		return
+	end
+	placingUid, placingKind = selectedUid, kind
+	updateDetails()
+	log("asked", kind, selectedUid)
+	local uid = placingUid
+	task.delay(2, function() -- refused (full, a customer is coming...): a toast explains it; unlock the buttons
+		if placingUid == uid then
+			placingUid, placingKind = nil, nil
+			updateDetails()
+		end
+	end)
+end
+
 local function onPlace()
 	local item = selectedUid and ClientState.Get("inventory." .. selectedUid)
+	if pickTarget == nil and type(item) == "table" then
+		sendFromDetails(if item.state == "Restored" then "Display" else "Remove")
+		return
+	end
 	if pickTarget == nil or placingUid or type(item) ~= "table" or item.state ~= "Restored" then
 		return
 	end
@@ -966,10 +1030,7 @@ openWindow = function(filter: string?)
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return -- finish the reveal first
 	end
-	local shop = others and others.ShopController
-	if shop and shop.CloseAll then
-		shop.CloseAll() -- Supply + Upgrades
-	end
+	OneWindow.CloseOthers(others, InventoryController) -- one window at a time
 	buildDisposeUi() -- first time only
 	selectTab(filter or currentFilter)
 	inventoryGui.Window.Visible = true
@@ -1067,18 +1128,27 @@ function InventoryController.Start()
 		end
 		window.Details.QuickSellButton.Activated:Connect(onQuickSell)
 		window.Details.PlaceButton.Activated:Connect(onPlace)
+		local pedestalButton = window.Details:FindFirstChild("PedestalButton")
+		if pedestalButton then
+			pedestalButton.Activated:Connect(function()
+				sendFromDetails("Exhibit")
+			end)
+		end
 		window.Details.RestoreButton.Activated:Connect(onRestore)
 
 		ClientState.OnChanged("inventory", function()
 			selling = false
 			-- Placed: the item is now Displayed/Exhibited, so the picker's job is done.
-			if placingUid then
+			if placingUid and pickTarget then
 				local placed = ClientState.Get("inventory." .. placingUid)
 				if type(placed) ~= "table" or placed.state ~= "Restored" then
 					log("placed", placingUid)
 					InventoryController.Close()
 					return
 				end
+			elseif placingUid then
+				-- from the details buttons: the window stays open so I can place (or take back) several in a row
+				placingUid, placingKind = nil, nil
 			end
 			renderGrid()
 		end)

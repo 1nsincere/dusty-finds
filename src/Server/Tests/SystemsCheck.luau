@@ -479,7 +479,7 @@ function SystemsCheck.run()
 			fleaTier2 = fleaTier2 and Items[itemId].tier == 2
 		end
 		check("Shipment: Flea Market only drops tier 2", fleaTier2)
-		check("Shipment: Flea Market average ~ $241 ($204 + Relic + Mythic/Secret chances, docs/02 §3b)", near(fleaSum / total, 241, 14), fleaSum / total)
+		check("Shipment: Flea Market average ~ $256 ($227 from the 53/28/12/5/2 odds + Relic + Mythic/Secret chances, docs/02 §3b)", near(fleaSum / total, 256, 14), fleaSum / total)
 		local freeCommonOnlyUpTo = true
 		seeded = Random.new(7)
 		for _ = 1, 20000 do
@@ -552,12 +552,14 @@ function SystemsCheck.run()
 		end)())
 		check("Shipment: Flea Market needs level 5", select(2, Shipment.BuyCrate(b, "FleaMarket")) == "level" and cash(b) == 950)
 		check("Shipment: Free Delivery can't be bought", select(2, Shipment.BuyCrate(b, "FreeDelivery")) == "free")
-		-- late-game crates (2026-11-29) are shown as "Coming soon" and not sold yet
+		-- late-game crates (2026-11-29) are shown as "Coming soon" and not sold yet. Studio (where this test runs) sells them for
+		-- testing (2026-12-04), so here they are refused by level instead; either way no money is taken
 		local soonCount = 0
+		local expected = if game:GetService("RunService"):IsStudio() then "level" else "comingSoon"
 		for id, crate in Crates do
 			if crate.comingSoon then
 				soonCount += 1
-				if select(2, Shipment.BuyCrate(b, id)) ~= "comingSoon" then
+				if select(2, Shipment.BuyCrate(b, id)) ~= expected then
 					soonCount = -100
 				end
 			end

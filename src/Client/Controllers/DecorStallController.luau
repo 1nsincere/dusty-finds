@@ -15,7 +15,7 @@ local DecorRooms = require(Shared:WaitForChild("Config"):WaitForChild("DecorRoom
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 
 local DecorStallController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local others = nil
 local counters: { [BasePart]: string } = {} -- [counter part] = room id
 local openRoom: string? = nil

@@ -446,8 +446,9 @@ function HudKit.Plate(parent: Instance): { [string]: any }
 
 	local level = HudKit.Label(plate, {
 		Name = "Level", Text = "LEVEL 1", FontFace = Skin.FONT_NUMBER, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(152, 5), Size = UDim2.fromOffset(66, 18), ZIndex = 4,
+		Position = UDim2.fromOffset(152, 5), Size = UDim2.fromOffset(50, 18), ZIndex = 4, TextScaled = true,
 	})
+	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9 }, level) -- "LEVEL 50" must stop before the stars (2026-12-03)
 	local stars = {}
 	for i = 1, 5 do
 		stars[i] = make("ImageLabel", {

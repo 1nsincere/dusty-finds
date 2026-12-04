@@ -27,35 +27,44 @@ Skins.LIST = {
 	{ id = "ShelfCoral", name = "Coral Lacquer", kind = "Shelf", rarity = "Uncommon", price = 600,
 		look = { color = rgb(232, 120, 100), material = M.SmoothPlastic, reflectance = 0.05 } },
 	{ id = "ShelfBrass", name = "Brass Trim", kind = "Shelf", rarity = "Rare", price = 1500,
-		look = { color = rgb(120, 80, 50), material = M.Wood, trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
+		look = { model = "ShelfRare", color = rgb(120, 80, 50), material = M.Wood, trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
 	{ id = "ShelfTeal", name = "Teal Cabinet", kind = "Shelf", rarity = "Epic", price = 4000,
-		look = { color = rgb(31, 122, 122), material = M.SmoothPlastic, reflectance = 0.08, trim = rgb(240, 232, 214), trimMaterial = M.SmoothPlastic } },
+		look = { model = "ShelfEpic", color = rgb(31, 122, 122), material = M.SmoothPlastic, reflectance = 0.08, trim = rgb(240, 232, 214), trimMaterial = M.SmoothPlastic } },
 	{ id = "ShelfGilded", name = "Gilded Showcase", kind = "Shelf", rarity = "Legendary", price = 10000,
-		look = { color = rgb(58, 38, 28), material = M.Wood, trim = rgb(236, 190, 80), trimMaterial = M.Metal, light = rgb(255, 214, 150) } },
+		look = { model = "ShelfGilded", color = rgb(58, 38, 28), material = M.Wood, trim = rgb(236, 190, 80), trimMaterial = M.Metal, light = rgb(255, 214, 150),
+			sparkle = rgb(255, 230, 160), starDust = rgb(255, 214, 120), pulse = true, itemStyle = "turntable",
+			motif = { kind = "goldleaf", colors = { rgb(236, 190, 80), rgb(255, 214, 120), rgb(214, 160, 60) } } } },
 	-- Relic and Mythic are only Sean's model skins (placeholders Relic Oak / Relic Stone / Starlight Shelf /
 	-- Floating Crystal removed 2026-11-24; a save that owns or uses one just shows the classic look).
 	-- Model skins (Sean's designs, built in tools/blender/skins.py): `model` = ReplicatedStorage.Assets.Skins.<model>,
 	-- drawn on each screen by SkinModelController over the classic block; `color` / `material` are the fallback if the
 	-- model can't be drawn. `aura` = dark glowing mist round the base (off with Reduce effects).
-	{ id = "ShelfRunic", name = "Runic Antique", kind = "Shelf", rarity = "Relic", price = 20000,
-		look = { model = "ShelfRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88) } },
+	{ id = "ShelfRunic", name = "Runic Antique", kind = "Shelf", rarity = "Relic", price = 60000,
+		look = { model = "ShelfRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
 	-- pulse = the glow breathes slowly (light brightness + neon), an "alive" feel without moving parts
 	{ id = "ShelfCelestial", name = "Celestial Ascension", kind = "Shelf", rarity = "Legendary", price = 8500,
 		look = { model = "ShelfCelestial", color = rgb(242, 236, 225), material = M.Marble, light = rgb(255, 222, 160),
-			aura = rgb(255, 196, 92), pulse = true } },
+			aura = rgb(255, 196, 92), pulse = true, sparkle = rgb(255, 240, 200), starDust = rgb(255, 222, 160), itemStyle = "ascend",
+			motif = { kind = "ascension", colors = { rgb(255, 228, 170), rgb(255, 250, 230), rgb(255, 205, 120) } } } },
 	-- Galaxy effects (all off with Reduce effects): sparkle = twinkles round the top rim and the glowing parts;
-	-- starDust = tiny stars drifting up from the base; orbit = glowing star orbs circling the piece (one colour each);
+	-- starDust = tiny stars drifting up from the base; motif = the set's own moving companions (SkinModelController MOTIFS:
+	-- constellation, pixels, embers, parols, bubbles, fireflies, wisps, snow; 2026-12-04, replaced the circling orbs);
 	-- swirl = the model's Nebula / NebulaCore parts slowly shift through these colours
-	{ id = "ShelfCosmic", name = "Cosmic Harmony", kind = "Shelf", rarity = "Mythic", price = 35000,
+	-- itemStyle = how the items ON this shelf / pedestal move (DisplayController STYLES: zerog, ascend, turntable, rune, swivel, pixel, rock,
+	-- ornament, buoy, weave, haunt, skate; Sakura keeps floatItems = "float"). Drawn only on each screen, off with Reduce effects.
+	-- itemFx (Relic / Mythic only, 2026-12-04: the "premium" tier above the Robux theme packs): every item ON the piece gets one
+	-- calm signature showcase (runes = Rune Seal, stars = Event Horizon ring + comet, petals = Hanami Bloom) and a soft light.
+	-- DisplayController draws it on the nearest items only. These sets dropped their motif companions and starDust (too busy).
+	{ id = "ShelfCosmic", name = "Cosmic Harmony", kind = "Shelf", rarity = "Mythic", price = 105000,
 		look = { model = "ShelfCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
-			sparkle = rgb(255, 242, 204), starDust = rgb(255, 242, 204), pulse = true,
-			orbit = { rgb(255, 140, 220), rgb(140, 232, 232), rgb(255, 242, 204) },
-			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) } } },
+			sparkle = rgb(255, 242, 204), pulse = true,
+			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
 	-- Sakura Starlight (Sean, 2026-11-24): gems = glowing pink cut diamonds floating round the piece with pink trails;
 	-- aura = a rose-pink mist round the base (all off with Reduce effects)
-	{ id = "ShelfSakura", name = "Sakura Starlight", kind = "Shelf", rarity = "Mythic", price = 35000,
+	{ id = "ShelfSakura", name = "Sakura Starlight", kind = "Shelf", rarity = "Mythic", price = 105000,
 		look = { model = "ShelfSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
-			sparkle = rgb(255, 209, 230), starDust = rgb(255, 170, 210), pulse = true, gems = rgb(255, 70, 160), petals = true, floatItems = true,
+			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
 
 	-- ===== Pedestal skins (all exhibit pedestals in the shop) =====
@@ -68,24 +77,27 @@ Skins.LIST = {
 	{ id = "PedestalWalnut", name = "Walnut & Brass", kind = "Pedestal", rarity = "Uncommon", price = 600,
 		look = { color = rgb(112, 74, 46), material = M.Wood, trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
 	{ id = "PedestalMarble", name = "Marble", kind = "Pedestal", rarity = "Rare", price = 1500,
-		look = { color = rgb(236, 236, 240), material = M.Marble } },
+		look = { model = "PedestalRare", color = rgb(236, 236, 240), material = M.Marble, frame = rgb(212, 212, 220) } }, -- light frame: the Rare shape darkens `color` for its base, top and panels by default
 	{ id = "PedestalVelvet", name = "Velvet Top", kind = "Pedestal", rarity = "Epic", price = 4000,
-		look = { color = rgb(40, 32, 30), material = M.Wood, trim = rgb(142, 31, 47), trimMaterial = M.Fabric } },
+		look = { model = "PedestalEpic", color = rgb(40, 32, 30), material = M.Wood, trim = rgb(142, 31, 47), trimMaterial = M.Fabric } },
 	{ id = "PedestalGilded", name = "Gilded Pillar", kind = "Pedestal", rarity = "Legendary", price = 10000,
-		look = { color = rgb(246, 240, 228), material = M.Marble, trim = rgb(236, 190, 80), trimMaterial = M.Metal, light = rgb(255, 220, 160) } },
-	{ id = "PedestalRunic", name = "Runic Antique", kind = "Pedestal", rarity = "Relic", price = 21000,
-		look = { model = "PedestalRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88) } },
+		look = { model = "PedestalGilded", color = rgb(246, 240, 228), material = M.Marble, trim = rgb(236, 190, 80), trimMaterial = M.Metal, light = rgb(255, 220, 160),
+			sparkle = rgb(255, 230, 160), starDust = rgb(255, 214, 120), pulse = true, itemStyle = "turntable",
+			motif = { kind = "goldleaf", colors = { rgb(236, 190, 80), rgb(255, 214, 120), rgb(214, 160, 60) } } } },
+	{ id = "PedestalRunic", name = "Runic Antique", kind = "Pedestal", rarity = "Relic", price = 63000,
+		look = { model = "PedestalRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
 	{ id = "PedestalCelestial", name = "Celestial Ascension", kind = "Pedestal", rarity = "Legendary", price = 9100,
 		look = { model = "PedestalCelestial", color = rgb(242, 236, 225), material = M.Marble, light = rgb(255, 222, 160),
-			aura = rgb(255, 196, 92), pulse = true } },
-	{ id = "PedestalCosmic", name = "Cosmic Harmony", kind = "Pedestal", rarity = "Mythic", price = 37000,
+			aura = rgb(255, 196, 92), pulse = true, sparkle = rgb(255, 240, 200), starDust = rgb(255, 222, 160), itemStyle = "ascend",
+			motif = { kind = "ascension", colors = { rgb(255, 228, 170), rgb(255, 250, 230), rgb(255, 205, 120) } } } },
+	{ id = "PedestalCosmic", name = "Cosmic Harmony", kind = "Pedestal", rarity = "Mythic", price = 110000,
 		look = { model = "PedestalCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
-			sparkle = rgb(255, 242, 204), starDust = rgb(255, 242, 204), pulse = true,
-			orbit = { rgb(255, 140, 220), rgb(140, 232, 232), rgb(255, 242, 204) },
-			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) } } },
-	{ id = "PedestalSakura", name = "Sakura Starlight", kind = "Pedestal", rarity = "Mythic", price = 25000,
+			sparkle = rgb(255, 242, 204), pulse = true,
+			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
+	{ id = "PedestalSakura", name = "Sakura Starlight", kind = "Pedestal", rarity = "Mythic", price = 100000,
 		look = { model = "PedestalSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
-			sparkle = rgb(255, 209, 230), starDust = rgb(255, 170, 210), pulse = true, gems = rgb(255, 70, 160), petals = true, floatItems = true,
+			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
 
 	-- ===== Cashier skins (the shop's cash counter; model skins only) =====
@@ -103,28 +115,66 @@ Skins.LIST = {
 		look = { model = "CashierClassic", color = rgb(232, 120, 100), material = M.SmoothPlastic, reflectance = 0.05,
 			frame = rgb(246, 236, 214), top = rgb(176, 122, 72) } },
 	{ id = "CashierBrass", name = "Brass Trim", kind = "Cashier", rarity = "Rare", price = 1500,
-		look = { model = "CashierClassic", color = rgb(120, 80, 50), material = M.Wood, trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
+		look = { model = "CashierRare", color = rgb(120, 80, 50), material = M.Wood, trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
 	{ id = "CashierTeal", name = "Teal Cabinet", kind = "Cashier", rarity = "Epic", price = 4000,
-		look = { model = "CashierClassic", color = rgb(31, 122, 122), material = M.SmoothPlastic, reflectance = 0.08,
+		look = { model = "CashierEpic", color = rgb(31, 122, 122), material = M.SmoothPlastic, reflectance = 0.08,
 			frame = rgb(240, 232, 214), top = rgb(240, 232, 214), trim = rgb(214, 168, 70), trimMaterial = M.Metal } },
 	{ id = "CashierGilded", name = "Gilded Counter", kind = "Cashier", rarity = "Legendary", price = 10000,
-		look = { model = "CashierClassic", color = rgb(58, 38, 28), material = M.Wood, trim = rgb(236, 190, 80), trimMaterial = M.Metal,
-			top = rgb(246, 240, 228), topMaterial = M.Marble, light = rgb(255, 214, 150) } },
+		look = { model = "CashierGilded", color = rgb(58, 38, 28), material = M.Wood, trim = rgb(236, 190, 80), trimMaterial = M.Metal,
+			top = rgb(246, 240, 228), topMaterial = M.Marble, light = rgb(255, 214, 150),
+			sparkle = rgb(255, 230, 160), starDust = rgb(255, 214, 120), pulse = true, itemStyle = "turntable",
+			motif = { kind = "goldleaf", colors = { rgb(236, 190, 80), rgb(255, 214, 120), rgb(214, 160, 60) } } } },
 	-- Sean's designed counters (assets/skin-designs "Cashier skins (1-3)")
 	{ id = "CashierCelestial", name = "Celestial Ascension", kind = "Cashier", rarity = "Legendary", price = 9700,
 		look = { model = "CashierCelestial", color = rgb(242, 236, 225), material = M.Marble, light = rgb(255, 222, 160),
-			aura = rgb(255, 196, 92), pulse = true } },
-	{ id = "CashierRunic", name = "Runic Antique", kind = "Cashier", rarity = "Relic", price = 22000,
-		look = { model = "CashierRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88) } },
-	{ id = "CashierCosmic", name = "Cosmic Harmony", kind = "Cashier", rarity = "Mythic", price = 39000,
+			aura = rgb(255, 196, 92), pulse = true, sparkle = rgb(255, 240, 200), starDust = rgb(255, 222, 160), itemStyle = "ascend",
+			motif = { kind = "ascension", colors = { rgb(255, 228, 170), rgb(255, 250, 230), rgb(255, 205, 120) } } } },
+	{ id = "CashierRunic", name = "Runic Antique", kind = "Cashier", rarity = "Relic", price = 66000,
+		look = { model = "CashierRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
+	{ id = "CashierCosmic", name = "Cosmic Harmony", kind = "Cashier", rarity = "Mythic", price = 115000,
 		look = { model = "CashierCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
-			sparkle = rgb(255, 242, 204), starDust = rgb(255, 242, 204), pulse = true,
-			orbit = { rgb(255, 140, 220), rgb(140, 232, 232), rgb(255, 242, 204) },
-			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) } } },
-	{ id = "CashierSakura", name = "Sakura Starlight", kind = "Cashier", rarity = "Mythic", price = 50000,
+			sparkle = rgb(255, 242, 204), pulse = true,
+			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
+	{ id = "CashierSakura", name = "Sakura Starlight", kind = "Cashier", rarity = "Mythic", price = 150000,
 		look = { model = "CashierSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
-			sparkle = rgb(255, 209, 230), starDust = rgb(255, 170, 210), pulse = true, gems = rgb(255, 70, 160), petals = true, floatItems = true,
+			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
+
+	-- ===== Luxury sets (Ace + Claude, 2026-12-04): one Relic, two Secret. Blender models in Skins_Luxury.glb =====
+	-- Secret skins only ever come from the stall stock (Stock.RarityChance.Secret, very rare) and have no Robux voucher.
+	-- secret = SecretFx kind (Client/SecretFx: spirit serpent / god-rays etc., Secret skins only).
+	-- itemStyle: ship = afloat (pitch + roll), pearl = rises out of the shell and turns, eclipse = hangs before the blood moon.
+	-- Galleon Trade (Relic): polished mahogany, navy leather, gold compass roses and anchor, amber portholes.
+	{ id = "ShelfGalleon", name = "Galleon Trade", kind = "Shelf", rarity = "Relic", price = 90000,
+		look = { model = "ShelfGalleon", color = rgb(90, 36, 24), material = M.Wood, light = rgb(255, 180, 90), aura = rgb(120, 70, 20),
+			sparkle = rgb(255, 220, 140), pulse = true, itemStyle = "ship", itemFx = { kind = "compass", color = rgb(240, 196, 92), light = rgb(255, 180, 90) } } },
+	{ id = "PedestalGalleon", name = "Galleon Trade", kind = "Pedestal", rarity = "Relic", price = 95000,
+		look = { model = "PedestalGalleon", color = rgb(90, 36, 24), material = M.Wood, light = rgb(255, 180, 90), aura = rgb(120, 70, 20),
+			sparkle = rgb(255, 220, 140), pulse = true, itemStyle = "ship", itemFx = { kind = "compass", color = rgb(240, 196, 92), light = rgb(255, 180, 90) } } },
+	{ id = "CashierGalleon", name = "Galleon Trade", kind = "Cashier", rarity = "Relic", price = 100000,
+		look = { model = "CashierGalleon", color = rgb(90, 36, 24), material = M.Wood, light = rgb(255, 180, 90), aura = rgb(120, 70, 20),
+			sparkle = rgb(255, 220, 140), pulse = true, itemStyle = "ship", itemFx = { kind = "compass", color = rgb(240, 196, 92), light = rgb(255, 180, 90) } } },
+	-- Perlas ng Silangan (Secret): mother-of-pearl, rose gold, scallop shells, strings of pearls, glowing pearls.
+	{ id = "ShelfPerlas", name = "Perlas ng Silangan", kind = "Shelf", rarity = "Secret", price = 250000,
+		look = { model = "ShelfPerlas", secret = "perlas", color = rgb(241, 230, 226), material = M.Marble, light = rgb(223, 243, 255), aura = rgb(140, 207, 214),
+			sparkle = rgb(255, 255, 255), pulse = true, itemStyle = "pearl", itemFx = { kind = "pearl", color = rgb(252, 250, 255), light = rgb(223, 243, 255) } } },
+	{ id = "PedestalPerlas", name = "Perlas ng Silangan", kind = "Pedestal", rarity = "Secret", price = 240000,
+		look = { model = "PedestalPerlas", secret = "perlas", color = rgb(241, 230, 226), material = M.Marble, light = rgb(223, 243, 255), aura = rgb(140, 207, 214),
+			sparkle = rgb(255, 255, 255), pulse = true, itemStyle = "pearl", itemFx = { kind = "pearl", color = rgb(252, 250, 255), light = rgb(223, 243, 255) } } },
+	{ id = "CashierPerlas", name = "Perlas ng Silangan", kind = "Cashier", rarity = "Secret", price = 300000,
+		look = { model = "CashierPerlas", secret = "perlas", color = rgb(241, 230, 226), material = M.Marble, light = rgb(223, 243, 255), aura = rgb(140, 207, 214),
+			sparkle = rgb(255, 255, 255), pulse = true, itemStyle = "pearl", itemFx = { kind = "pearl", color = rgb(252, 250, 255), light = rgb(223, 243, 255) } } },
+	-- Bakunawa Eclipse (Secret): black lacquer, gold dragon scales, crimson, the eclipse, a gold serpent winding round.
+	{ id = "ShelfBakunawa", name = "Bakunawa Eclipse", kind = "Shelf", rarity = "Secret", price = 250000,
+		look = { model = "ShelfBakunawa", secret = "bakunawa", color = rgb(20, 18, 24), material = M.SmoothPlastic, light = rgb(255, 70, 50), aura = rgb(110, 10, 20),
+			sparkle = rgb(255, 200, 120), pulse = true, itemStyle = "eclipse", itemFx = { kind = "eclipse", color = rgb(255, 60, 40), light = rgb(255, 70, 50) } } },
+	{ id = "PedestalBakunawa", name = "Bakunawa Eclipse", kind = "Pedestal", rarity = "Secret", price = 240000,
+		look = { model = "PedestalBakunawa", secret = "bakunawa", color = rgb(20, 18, 24), material = M.SmoothPlastic, light = rgb(255, 70, 50), aura = rgb(110, 10, 20),
+			sparkle = rgb(255, 200, 120), pulse = true, itemStyle = "eclipse", itemFx = { kind = "eclipse", color = rgb(255, 60, 40), light = rgb(255, 70, 50) } } },
+	{ id = "CashierBakunawa", name = "Bakunawa Eclipse", kind = "Cashier", rarity = "Secret", price = 300000,
+		look = { model = "CashierBakunawa", secret = "bakunawa", color = rgb(20, 18, 24), material = M.SmoothPlastic, light = rgb(255, 70, 50), aura = rgb(110, 10, 20),
+			sparkle = rgb(255, 200, 120), pulse = true, itemStyle = "eclipse", itemFx = { kind = "eclipse", color = rgb(255, 60, 40), light = rgb(255, 70, 50) } } },
 }
 
 -- ===== Filipino-inspired families (Ace + Claude, 2026-11-25; docs/12 Stage 2) =====
@@ -132,16 +182,19 @@ Skins.LIST = {
 -- One definition becomes a shelf, a pedestal AND a cashier skin, so a player can match the whole shop. Looks only.
 -- `colorways` (Legendary and above): one skin per colour, all sharing `family`. Shared.Stock rolls ONE skin per kind and
 -- rarity from the pool, so only one colourway of a family is in stock at a time: you wait for the colour you want.
--- Cashier looks need `model = "CashierClassic"` (see the Cashier note above); `frame` (default: `color` darkened) is the body.
+-- Cashier looks need a model: `shape = "Rare" | "Epic"` uses the painted Rare / Epic shapes for all three kinds, otherwise the
+-- cashier falls back to `model = "CashierClassic"` (see the Cashier note above); `frame` (default: `color` darkened) is the body.
 local FAMILIES = {
 	{ family = "Rattan", name = "Rattan Weave", rarity = "Common", price = 250,
 		look = { color = rgb(222, 190, 130), material = M.WoodPlanks }, frame = rgb(186, 146, 90) },
-	{ family = "Narra", name = "Narra Wood", rarity = "Rare", price = 1500,
+	{ family = "Narra", name = "Narra Wood", rarity = "Rare", price = 1500, shape = "Rare",
 		look = { color = rgb(122, 52, 38), material = M.Wood, trim = rgb(44, 24, 18), trimMaterial = M.Wood } },
-	{ family = "Capiz", name = "Capiz Pearl", rarity = "Epic", price = 4000,
+	{ family = "Capiz", name = "Capiz Pearl", rarity = "Epic", price = 4000, shape = "Epic",
 		look = { color = rgb(244, 240, 230), material = M.SmoothPlastic, reflectance = 0.18, trim = rgb(212, 196, 160),
 			trimMaterial = M.Metal, light = rgb(255, 238, 205) }, frame = rgb(226, 214, 190) },
-	{ family = "Machuca", name = "Machuca Tiles", rarity = "Legendary", price = 9000, colorways = {
+	-- Machuca (Legendary): the painted Epic shape (it was a plain block), and every colourway gets the premium effects: sparkle in its
+	-- light colour, a breathing glow, flipping mosaic tiles in its own colours and a swivel showcase for items (set in the loop below)
+	{ family = "Machuca", name = "Machuca Tiles", rarity = "Legendary", price = 9000, shape = "Epic", premium = true, colorways = {
 		{ colorway = "Terracotta", look = { color = rgb(196, 98, 66), material = M.Concrete, reflectance = 0.08,
 			trim = rgb(240, 228, 200), trimMaterial = M.SmoothPlastic, light = rgb(255, 206, 150) } },
 		{ colorway = "Teal", look = { color = rgb(35, 120, 128), material = M.Concrete, reflectance = 0.08,
@@ -164,8 +217,18 @@ for _, fam in FAMILIES do
 	for _, variant in variants do
 		for _, kind in { "Shelf", "Pedestal", "Cashier" } do
 			local look = copyLook(variant.look)
+			if fam.premium then
+				look.sparkle = look.light
+				look.pulse = true
+				look.itemStyle = "swivel"
+				look.motif = { kind = "tiles", colors = { look.color, look.trim, look.light } }
+			end
+			if fam.shape then
+				-- the painted Rare / Epic shapes (ShelfRare, PedestalEpic, ...): same model as the single skins of that rarity
+				look.model = kind .. fam.shape
+			end
 			if kind == "Cashier" then
-				look.model = "CashierClassic"
+				look.model = look.model or "CashierClassic"
 				look.frame = fam.frame or look.trim or look.color
 				look.top = look.top or look.trim
 			end
@@ -178,6 +241,7 @@ for _, fam in FAMILIES do
 				price = fam.price,
 				family = fam.family,
 				colorway = variant.colorway,
+				shape = fam.shape,
 				look = look,
 			})
 		end
@@ -189,17 +253,62 @@ end
 -- never sold for cash: owning the pass puts them in your Owned tab. The price field is unused (kept so every skin has one).
 local THEME_SKINS = {
 	{ pass = "ThemeArcade", name = "Retro Arcade", shelf = { color = rgb(30, 26, 56), material = M.SmoothPlastic, reflectance = 0.1,
-			trim = rgb(255, 70, 160), trimMaterial = M.Neon, light = rgb(255, 90, 170) },
-		frame = rgb(54, 40, 96), id = "Arcade" },
+			trim = rgb(255, 70, 160), trimMaterial = M.Neon, light = rgb(255, 90, 170),
+			-- full pack (2026-12-03): pixel-art cabinet models + neon effects (all off with Reduce effects)
+			sparkle = rgb(255, 120, 200), starDust = rgb(120, 230, 255), pulse = true,
+			itemStyle = "pixel", motif = { kind = "pixels", colors = { rgb(255, 90, 170), rgb(90, 230, 255), rgb(255, 225, 90) } }, aura = rgb(120, 70, 220) },
+		frame = rgb(54, 40, 96), id = "Arcade", models = { Shelf = "ShelfArcade", Pedestal = "PedestalArcade", Cashier = "CashierArcade" } },
 	{ pass = "ThemeCabin", name = "Cozy Cabin", shelf = { color = rgb(150, 100, 62), material = M.Wood,
-			trim = rgb(86, 54, 32), trimMaterial = M.Wood, light = rgb(255, 214, 150) },
-		frame = rgb(112, 72, 44), id = "Cabin" },
+			trim = rgb(86, 54, 32), trimMaterial = M.Wood, light = rgb(255, 190, 120),
+			-- full pack (2026-12-03): log, stone and buffalo-plaid models + a hearth glow with rising embers
+			sparkle = rgb(255, 190, 110), starDust = rgb(255, 150, 70), pulse = true,
+			itemStyle = "rock", motif = { kind = "embers", colors = { rgb(255, 170, 80), rgb(255, 120, 60), rgb(255, 225, 160) } }, aura = rgb(190, 110, 60) },
+		frame = rgb(112, 72, 44), id = "Cabin", models = { Shelf = "ShelfCabin", Pedestal = "PedestalCabin", Cashier = "CashierCabin" } },
+	-- Pasko (2026-12-03): the Pasko pass had NO skins; now model skins (capiz lattice, parols, poinsettias) that fit both looks (Parol Pasko and Noche Buena).
+	{ pass = "ThemePasko", name = "Pasko", shelf = { color = rgb(155, 43, 43), material = M.SmoothPlastic,
+			trim = rgb(217, 164, 65), trimMaterial = M.Metal, light = rgb(255, 190, 90),
+			sparkle = rgb(255, 215, 120), starDust = rgb(255, 235, 170), pulse = true,
+			itemStyle = "ornament", motif = { kind = "parols", colors = { rgb(255, 200, 90), rgb(235, 70, 60), rgb(250, 240, 210) } }, aura = rgb(200, 120, 50) },
+		frame = rgb(75, 52, 39), id = "Pasko", models = { Shelf = "ShelfPasko", Pedestal = "PedestalPasko", Cashier = "CashierPasko" } },
+	-- Beach House (2026-12-03 pilot): MODEL skins, `models` = ReplicatedStorage.Assets.Skins.<name> per kind (Blender, tools/blender/skins.py).
+	-- Until a model exists the plain block shows with these colours. Models are in tools/blender/skins.py (ShelfBeach / PedestalBeach / CashierBeach).
+	{ pass = "ThemeBeach", name = "Beach House", shelf = { color = rgb(194, 165, 124), material = M.WoodPlanks,
+			trim = rgb(227, 176, 75), trimMaterial = M.Metal, light = rgb(176, 124, 84), -- a dim warm glow (the first try, rgb(255, 184, 107), was too bright with 26 pieces on screen)
+			-- effects (all off with Reduce effects): a warm sunset glow that breathes, sand-gold sparkle and drifting embers, three glowing
+			-- glassy bubbles wobbling up the front, and a faint sea-mist at the base
+			sparkle = rgb(255, 226, 170), starDust = rgb(255, 205, 140), pulse = true,
+			itemStyle = "buoy", motif = { kind = "bubbles", colors = { rgb(200, 240, 245), rgb(235, 250, 255), rgb(160, 225, 230) } }, aura = rgb(40, 150, 150) },
+		frame = rgb(94, 74, 56), id = "Beach", models = { Shelf = "ShelfBeach", Pedestal = "PedestalBeach", Cashier = "CashierBeach" } },
+	-- Banig Weave (2026-12-03, theme pack #2): model skins ShelfBanig / PedestalBanig / CashierBanig (tools/blender/skins.py). Effects (all off with
+	-- Reduce effects): a soft warm glow, golden sparkle and drifting dust, blinking fireflies wandering round the piece and a pandan-green mist.
+	{ pass = "ThemeBanig", name = "Banig Weave", shelf = { color = rgb(217, 185, 122), material = M.WoodPlanks,
+			trim = rgb(217, 169, 74), trimMaterial = M.Metal, light = rgb(170, 130, 80),
+			sparkle = rgb(255, 224, 150), starDust = rgb(255, 210, 130), pulse = true,
+			itemStyle = "weave", motif = { kind = "fireflies", colors = { rgb(190, 255, 120), rgb(255, 215, 110), rgb(160, 235, 120) } }, aura = rgb(70, 150, 100) },
+		frame = rgb(92, 65, 38), id = "Banig", models = { Shelf = "ShelfBanig", Pedestal = "PedestalBanig", Cashier = "CashierBanig" } },
+	-- Spooky Parlor (2026-12-03, theme pack #3): model skins ShelfSpooky / PedestalSpooky / CashierSpooky. Effects: candle-orange glow, orange sparkle, drifting
+	-- embers, ghost wisps looping figure-eights and a violet mist.
+	{ pass = "ThemeSpooky", name = "Spooky Parlor", shelf = { color = rgb(74, 47, 94), material = M.WoodPlanks,
+			trim = rgb(226, 218, 196), trimMaterial = M.SmoothPlastic, light = rgb(190, 110, 50),
+			sparkle = rgb(255, 170, 80), starDust = rgb(255, 140, 60), pulse = true,
+			itemStyle = "haunt", motif = { kind = "wisps", colors = { rgb(235, 235, 255), rgb(150, 240, 170), rgb(200, 170, 255) } }, aura = rgb(130, 70, 190) },
+		frame = rgb(30, 20, 40), id = "Spooky", models = { Shelf = "ShelfSpooky", Pedestal = "PedestalSpooky", Cashier = "CashierSpooky" } },
+	-- Winter Lodge (2026-12-03, theme pack #4): model skins ShelfWinter / PedestalWinter / CashierWinter. Effects: warm lantern glow, ice-blue sparkle,
+	-- drifting snow, snowflakes spinning down and a pale blue mist.
+	{ pass = "ThemeWinter", name = "Winter Lodge", shelf = { color = rgb(138, 90, 52), material = M.WoodPlanks,
+			trim = rgb(191, 227, 245), trimMaterial = M.Glass, light = rgb(200, 150, 100),
+			sparkle = rgb(200, 232, 255), starDust = rgb(235, 245, 255), pulse = true,
+			itemStyle = "skate", motif = { kind = "snow", colors = { rgb(250, 252, 255), rgb(220, 238, 255), rgb(195, 225, 250) } }, aura = rgb(120, 170, 220) },
+		frame = rgb(70, 44, 26), id = "Winter", models = { Shelf = "ShelfWinter", Pedestal = "PedestalWinter", Cashier = "CashierWinter" } },
 }
 for _, theme in THEME_SKINS do
 	for _, kind in { "Shelf", "Pedestal", "Cashier" } do
 		local look = copyLook(theme.shelf)
+		if theme.models and theme.models[kind] then
+			look.model = theme.models[kind]
+		end
 		if kind == "Cashier" then
-			look.model = "CashierClassic"
+			look.model = (theme.models and theme.models.Cashier) or "CashierClassic"
 			look.frame = theme.frame
 			look.top = theme.shelf.trim
 		end
@@ -225,7 +334,7 @@ table.insert(Skins.LIST, {
 	rarity = "Rare",
 	price = 1500,
 	group = true,
-	look = { color = rgb(52, 40, 66), material = M.Marble, trim = rgb(255, 150, 190), trimMaterial = M.SmoothPlastic, light = rgb(255, 170, 205) },
+	look = { model = "PedestalRare", color = rgb(52, 40, 66), material = M.Marble, trim = rgb(255, 150, 190), trimMaterial = M.SmoothPlastic, light = rgb(255, 170, 205) },
 })
 
 Skins.BY_ID = {}

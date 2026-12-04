@@ -252,9 +252,9 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RequestStartRestore` | `uid, benchName` | Dev 2 | item mine & `Dirty`/`InProgress`, bench in my plot, free, near bench |
 | `ReportStepComplete` | `uid, stepIndex, score, sessionId` | Dev 2 | active session (id matches), correct step, min duration passed, score number 0–100 |
 | `RequestExitRestore` | `uid` | Dev 2 | active session (progress kept) |
-| `RequestPlaceDisplay` | `uid, slotIndex` | Dev 1 (server), Dev 3 (UI) | item mine & `Restored`, slot unlocked & empty, within InteractMaxStuds of the slot, rate limit 4/s |
-| `RequestPlaceExhibit` | `uid, slotIndex` | Dev 1 (server), Dev 3 (UI) | same, exhibit slot |
-| `RequestRemoveFromSlot` | `kind, slotIndex` | Dev 1 (server), Dev 3 (UI) | slot mine, not reserved by a customer, capacity (kind is "Display" or "Exhibit") |
+| `RequestPlaceDisplay` | `uid, slotIndex?` | Dev 1 (server), Dev 3 (UI) | item mine & `Restored`, slot unlocked & empty; player near the slot OR inside their own shop (plot box + 4 studs). `slotIndex` nil = the server picks the first free unlocked slot (Inventory "Put on shelf", 2026-12-04; needs inside the shop). Rate limit 4/s |
+| `RequestPlaceExhibit` | `uid, slotIndex?` | Dev 1 (server), Dev 3 (UI) | same, exhibit slot (Inventory "Pedestal") |
+| `RequestRemoveFromSlot` | `kind, slotIndex` | Dev 1 (server), Dev 3 (UI) | slot mine, near it OR inside my shop (Inventory "Take back"), not reserved by a customer, capacity (kind is "Display" or "Exhibit") |
 | `RequestCheckout` | — | Dev 3 | a customer waiting at my counter, near counter |
 | `RequestQuickSell` | `uid` | Dev 1 | **Switched off for players (Sean + Ace, 2026-11-25):** restored items sell only on display shelves; a request is refused with an Info toast. `InventoryService.QuickSell` stays for tests / DevTools |
 | `RequestDisposeItems` | `{ uid, ... }` (max `Economy.DisposeMaxPerRequest`) | Dev 1 | each item mine & `Dirty` (never InProgress/Restored); pays `Formulas.disposePrice` = `Economy.DisposeFraction` (40%) of est. value at 2★, min $1; rate-limited; bad uids skipped; one `Notify "Sale"` toast |
@@ -293,7 +293,7 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RestoreSession` | `uid, recipe, stepIndex, enabledSpotsSeed, sessionId` | Begin/resume bench view |
 | `ItemRestored` | `uid, stars, value` | RESTORED! card |
 | `SaleMade` | `amount, wishMatched, tip` | Coins and `+$` popup |
-| `Announcement` | `text, rarity` | Server-wide rare find (also posted via TextChatService) |
+| `Announcement` | `text, rarity, info?` | Server-wide rare find (also posted via TextChatService). `info` (2026-12-04) only for Secret skins: `{ secret = "stock" \| "bought", skinId, name? }` → SecretRevealController cinematic |
 | `CashierUpdate` | `{state, due, paid, item, attempts, bills, fastSeconds, fastPercent, maxMistakes, mood?, bonusPercent?}` | The till: state "open" (3D drawer opens), "wrong", "done" (with `mood` Delighted/Happy/Upset/Angry and `bonusPercent`, negative when angry), "closed". Moods also show over the NPC (attributes `CashierPaid`, `Mood` via `CustomerNpcService.SetCashierState`) |
 
 | `EventEnded` | `{ eventId, name, hotCategory?, top = { { userId, name, score, count } }, you = { rank, score, count }? }` | Mini events (Sean, 2026-11-29, `EventService`, Ace OK): fired to every player when an event ends; the Top 3 card. `top` has up to `Config/Events.TopCount` rows (highest score, then highest count); `you` is nil if this player scored nothing. What score / count mean per event is `Config/Events.List[id].results` (Rush Hour: $ earned / customers served; Restoration Contest: step points / items finished; Lost Boxes: boxes found). The event's phases are Workspace attributes (`EventId`, `EventPhase`, `EventPhaseEndsAt`, `EventHotCategory`, `EventBoxesLeft`) plus the Player attribute `EventScore`, not remotes |

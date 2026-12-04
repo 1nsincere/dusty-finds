@@ -20,7 +20,7 @@ local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 local RestorationService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("RestorationService", DEBUG)
 
 local DataService, InventoryService, CollectionBookService, EconomyService, PlotService = nil, nil, nil, nil, nil

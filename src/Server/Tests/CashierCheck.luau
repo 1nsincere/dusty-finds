@@ -60,6 +60,46 @@ function CashierCheck.run()
 	check("$40 upset = +$0", bonusOn(40, late.fraction) == 0)
 	check("$40 angry = -$4 (pays $36)", bonusOn(40, wrongLast.fraction) == -4, bonusOn(40, wrongLast.fraction))
 
+	-- ===== Themed register look (Config.CashierStyles, 2026-12-03): cosmetic only, but every cashier skin must resolve to a full style =====
+	local CashierStyles = require(ReplicatedStorage.Shared.Config.CashierStyles)
+	local SkinsConfig = require(ReplicatedStorage.Shared.Config.Skins)
+	local TIERS = { plain = true, trim = true, theme = true, shine = true, rune = true, mythic = true, secret = true } -- secret: 2026-12-04
+	local def = CashierStyles.resolve(nil)
+	check("style: no skin gives the default register (plain)", def.tier == "plain" and typeof(def.wood) == "Color3")
+	check("style: a non-cashier skin gives the default register", CashierStyles.resolve(SkinsConfig.BY_ID.ShelfWinter).tier == "plain")
+	local allFull, allTiers, cashiers = true, true, 0
+	local badId
+	for _, skin in SkinsConfig.LIST do
+		if skin.kind == "Cashier" then
+			cashiers += 1
+			local st = CashierStyles.resolve(skin)
+			for _, key in { "wood", "edge", "slot", "tile", "tileEdge", "accent", "sparkle" } do
+				if typeof(st[key]) ~= "Color3" then
+					allFull = false
+					badId = skin.id .. "." .. key
+				end
+			end
+			if not TIERS[st.tier] then
+				allTiers = false
+				badId = skin.id
+			end
+		end
+	end
+	check(`style: all {cashiers} cashier skins resolve to a full palette`, allFull and cashiers > 10, badId)
+	check("style: every tier is a known one", allTiers, badId)
+	check("style: Mythic counters get the mythic tier", CashierStyles.resolve(SkinsConfig.BY_ID.CashierSakura).tier == "mythic" and CashierStyles.resolve(SkinsConfig.BY_ID.CashierCosmic).tier == "mythic")
+	check("style: the Relic counter gets the rune tier", CashierStyles.resolve(SkinsConfig.BY_ID.CashierRunic).tier == "rune")
+	check("style: a Legendary counter gets at least shine", CashierStyles.resolve(SkinsConfig.BY_ID.CashierGilded).tier == "shine")
+	check("style: every theme pack counter has the theme tier", (function()
+		for _, id in { "CashierArcade", "CashierCabin", "CashierPasko", "CashierBeach", "CashierBanig", "CashierSpooky", "CashierWinter" } do
+			if not SkinsConfig.BY_ID[id] or CashierStyles.resolve(SkinsConfig.BY_ID[id]).tier ~= "theme" then
+				return false
+			end
+		end
+		return true
+	end)())
+	check("style: a Common counter stays plain", CashierStyles.resolve(SkinsConfig.BY_ID.CashierPine).tier == "plain")
+
 	for _, line in lines do
 		if string.sub(line, 1, 4) == "FAIL" then
 			warn("[CashierCheck]", line)

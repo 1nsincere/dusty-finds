@@ -32,7 +32,7 @@ local function isNearDecorStall(player: Player, room: any): boolean
 	return false
 end
 local UpgradeService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("UpgradeService", DEBUG)
 
 local DataService, EconomyService, PlotService, CollectionBookService = nil, nil, nil, nil

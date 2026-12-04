@@ -15,7 +15,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Collector = require(ReplicatedStorage.Shared.Collector)
 
 local CollectorService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("CollectorService", DEBUG)
 
 local CHECK_SECONDS = 5

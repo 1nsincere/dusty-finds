@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Socket = {}
 Socket.__index = Socket
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local PENALTY_PER_WRONG = 10
 local MIN_SCORE = 50

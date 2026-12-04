@@ -19,8 +19,6 @@ local SPRITE = {
 	flare = "rbxassetid://111849707739506",
 	ring = "rbxassetid://119128261946876",
 }
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
 local THROTTLE = { dust = 0.07, rust = 0.05, shine = 0.09 } -- seconds between two emissions of the same kind
 local last: { [string]: number } = {}
@@ -87,7 +85,7 @@ local function build(kind: string): { part: Part, emitters: { [string]: Particle
 			RotSpeed = NumberRange.new(-60, 60), Acceleration = Vector3.new(0, 0.9, 0), Drag = 2, LightInfluence = 1,
 		})
 		e.speck = emitter(part, {
-			Texture = SPARKLE, Color = ColorSequence.new(Color3.fromRGB(255, 240, 205)),
+			Texture = SPRITE.shard, Color = ColorSequence.new(Color3.fromRGB(236, 220, 190)), -- fine grit
 			Size = seq(0, 0.12, 1, 0), Transparency = seq(0, 0.1, 1, 1), LightEmission = 0.6,
 			Lifetime = NumberRange.new(0.5, 1.0), Speed = NumberRange.new(1.2, 3), SpreadAngle = Vector2.new(85, 85),
 		})
@@ -106,7 +104,7 @@ local function build(kind: string): { part: Part, emitters: { [string]: Particle
 			Acceleration = Vector3.new(0, -9, 0),
 		})
 		e.dust = emitter(part, {
-			Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(150, 96, 66)),
+			Texture = SPRITE.puff, Color = ColorSequence.new(Color3.fromRGB(150, 96, 66)), -- rust dust
 			Size = seq(0, 0.2, 1, 0.8), Transparency = seq(0, 0.6, 1, 1),
 			Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(0.5, 1.5), SpreadAngle = Vector2.new(80, 80),
 		})

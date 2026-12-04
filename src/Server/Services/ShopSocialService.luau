@@ -16,7 +16,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 
 local ShopSocialService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("ShopSocialService", DEBUG)
 
 local PlotService, RestorationService, DataService, EconomyService = nil, nil, nil, nil

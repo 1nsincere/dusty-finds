@@ -12,7 +12,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CameraWallController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local TAG = "ShellCamBlock"
 local HEAD_HEIGHT = 1.5 -- the ray starts at the player's head

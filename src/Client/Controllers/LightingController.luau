@@ -5,7 +5,8 @@
 -- windows only take a warm tint, and every shop gets one fixed warm ceiling light. No lights follow the camera, so
 -- nothing switches on/off as you move. Client only: every change is local.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Config.DayNight, ClientState (settings.reduceEffects), Lighting children
--- (Atmosphere, BloomEffect, ColorCorrectionEffect, SunRaysEffect, Sky), Workspace.Plots.PlotN.Floor.
+-- (Atmosphere, BloomEffect, ColorCorrectionEffect, SunRaysEffect, Sky), Workspace.Plots.PlotN.Floor,
+-- Shared.Config.Zones (special places blend in their own look, e.g. ShinShin's House).
 -- Time = workspace:GetServerTimeNow(), so all players on a server share the same time of day without any remote.
 
 local Lighting = game:GetService("Lighting")
@@ -15,9 +16,10 @@ local RunService = game:GetService("RunService")
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local DayNight = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DayNight"))
 local Hours = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hours"))
+local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Zones"))
 
 local LightingController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local UPDATE_EVERY = 0.1 -- seconds between look updates (the clock moves slowly; 10 Hz is smooth)
 local LAMP_NAMES = { StairPostLamp = true, Lantern = true, Bulb = true, PierLamp = true }
@@ -297,6 +299,8 @@ local function isIndoors(): boolean
 	return false
 end
 local indoorBlend = 0 -- eases 0 -> 1 when walking in, so the grade change is smooth
+local zoneBlend = 0 -- same for a special zone's look (Config/Zones)
+local zoneLook: { [string]: any }? = nil -- the blended look of the zone(s) I'm in / just left
 
 local function updateLook()
 	local clock, segment = currentClock()
@@ -337,6 +341,51 @@ local function updateLook()
 	if sunRays then
 		sunRays.Enabled = not reduceEffects
 		sunRays.Intensity = n("sunRays")
+	end
+
+	-- a special place (Config/Zones, e.g. ShinShin's House): blend its own look on top of the day/night one
+	local character = game:GetService("Players").LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local zone = root and Zones.at(root.Position)
+	local zoneSpeed = zone and zone.blendSpeed or 0.06
+	if zone then
+		-- zoneLook eases toward the current zone's look, so garden -> inside (or back) is a smooth change too
+		if zoneLook == nil then
+			zoneLook = table.clone(zone.look)
+		else
+			for key, target in zone.look do
+				local cur = zoneLook[key]
+				if type(target) == "number" then
+					zoneLook[key] = lerp(cur, target, zoneSpeed)
+				else
+					zoneLook[key] = { lerp(cur[1], target[1], zoneSpeed), lerp(cur[2], target[2], zoneSpeed), lerp(cur[3], target[3], zoneSpeed) }
+				end
+			end
+		end
+	end
+	zoneBlend += ((if zone then 1 else 0) - zoneBlend) * zoneSpeed
+	if zone == nil and zoneBlend < 0.001 then
+		zoneLook = nil
+	end
+	if zoneLook and zoneBlend > 0.001 then
+		local z, k = zoneLook, zoneBlend
+		Lighting.Brightness = lerp(Lighting.Brightness, z.brightness, k)
+		Lighting.ExposureCompensation = lerp(Lighting.ExposureCompensation, z.exposure, k)
+		Lighting.Ambient = Lighting.Ambient:Lerp(rgb(z.ambient), k)
+		Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(rgb(z.outdoor), k)
+		if atmosphere then
+			atmosphere.Color = atmosphere.Color:Lerp(rgb(z.atmoColor), k)
+			atmosphere.Density = lerp(atmosphere.Density, z.atmoDensity, k)
+			atmosphere.Haze = lerp(atmosphere.Haze, z.atmoHaze, k)
+		end
+		if grade then
+			grade.TintColor = grade.TintColor:Lerp(rgb(z.ccTint), k * z.tintAmount)
+			grade.Saturation += z.ccSat * k
+			grade.Contrast += z.ccContrast * k
+		end
+		if bloom then
+			bloom.Intensity += z.bloom * k
+		end
 	end
 
 	setLights(n("lights") > DayNight.LIGHTS_ON_ABOVE)

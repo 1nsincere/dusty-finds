@@ -44,7 +44,7 @@ function VipLoungeCheck.run()
 	Service.ApplyToCharacter(character, true)
 	check("apply: a VIP's parts, accessories included, join the member group", root.CollisionGroup == "VipMember" and handle.CollisionGroup == "VipMember")
 	Service.ApplyToCharacter(character, false)
-	check("apply: a player who is no longer VIP goes back to the normal group", root.CollisionGroup == "Default" and handle.CollisionGroup == "Default")
+	check("apply: a player who is no longer VIP goes back to the normal group (Players)", root.CollisionGroup == "Players" and handle.CollisionGroup == "Players")
 	character:Destroy()
 
 	-- The VIP Lounge room was removed from the place on purpose (Ace, 2026-11-26), so its Studio-only checks run only when a lounge exists.

@@ -27,7 +27,7 @@ local STORE_NAME = if RunService:IsStudio() then "LeaderboardRecords_DEV" else "
 local DANCE_ANIM_IDS = { 507771019, 507776043, 507777268 }
 
 local LeaderboardService = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local boards = {} -- ["Cash"/"BestItem"] = Model (re-found if it goes missing)
 local avatarCache = {} -- [userId] = thumbnail content string

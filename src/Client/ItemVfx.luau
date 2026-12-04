@@ -24,7 +24,7 @@ local SPRITE = {
 	star = "rbxassetid://70480965980346",
 	ember = "rbxassetid://85800166901274",
 }
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local SMOKE = "rbxassetid://99671732803183" -- the soft puff sprite (not the built-in round smoke)
 
 local lightsOn = 0
 

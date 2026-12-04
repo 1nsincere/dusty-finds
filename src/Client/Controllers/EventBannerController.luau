@@ -22,7 +22,7 @@ local Items = require(Config:WaitForChild("Items"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons"))
 
 local EventBannerController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local C = Skin.COLORS
 local make = HudKit.make

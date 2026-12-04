@@ -12,16 +12,18 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Paints = require(Shared:WaitForChild("Config"):WaitForChild("Paints"))
+local Palettes = require(Shared:WaitForChild("Config"):WaitForChild("Palettes"))
 local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local Themes = require(Shared:WaitForChild("Config"):WaitForChild("Themes"))
 local Contrast = require(Shared:WaitForChild("Contrast"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local CollectorConfig = require(Shared:WaitForChild("Config"):WaitForChild("Collector"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local PaintShopController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
@@ -40,6 +42,8 @@ local TABS = {
 	{ key = "Owned", label = "Owned" },
 }
 local tab = "Theme"
+local family = "All" -- colour-tab filter: "All" | "Classic" (the hand-made paints) | a Palettes hue key
+local barFrame: ScrollingFrame? = nil -- the strip above the list: your four colours (Themes tab) or the family filter (colour tabs)
 
 local function log(...)
 	if DEBUG then
@@ -192,6 +196,103 @@ local function card(paint: any, kind: string, order: number)
 	end
 end
 
+-- ===== The strip above the list (2026-12-03) =====
+-- Themes tab: your four colours in use as chips. Tap one to jump to that kind's tab with the list filtered to its colour family, so
+-- you can swap just that slot ("templated but customisable"). Colour tabs: a family filter (All / Classic / each hue).
+local render: () -> () -- defined below (renderBar's chips call it)
+local KINDS_TAB = { Wall = "Wall", Floor = "Floor", Trim = "Trim", Accent = "Accent" }
+local function isColorTab(): boolean
+	return KINDS_TAB[tab] ~= nil
+end
+
+local function chip(label: string, color: Color3?, width: number, active: boolean, onClick: () -> ()): ImageButton
+	local b = button(barFrame :: Instance, "Chip_" .. label, label, UDim2.fromOffset(width, 28), nil, onClick)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = if active then UiSkin.COLORS.accent else UiSkin.COLORS.edge
+	stroke.Transparency = if active then 0.05 else 0.6
+	stroke.Parent = b
+	local t = b:FindFirstChild("Text")
+	if color and t and t:IsA("TextLabel") then
+		t.Size = UDim2.new(1, -30, 1, -8)
+		t.Position = UDim2.fromOffset(26, 4)
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(16, 16)
+		dot.Position = UDim2.new(0, 6, 0.5, -8)
+		dot.BackgroundColor3 = color
+		dot.BorderSizePixel = 0
+		dot.ZIndex = b.ZIndex + 2
+		Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+		Instance.new("UIStroke", dot).Transparency = 0.6
+		dot.Parent = b
+	end
+	return b
+end
+
+local function renderBar()
+	if barFrame == nil then
+		return
+	end
+	for _, c in barFrame:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local function setList(offset: number)
+		if list then
+			list.Position = UDim2.fromOffset(12, 90 + offset)
+			list.Size = UDim2.new(1, -24, 1, -100 - offset)
+		end
+	end
+	if tab == "Theme" then
+		barFrame.Visible = true
+		setList(36)
+		local s = state()
+		local count = 0
+		for _, kind in Paints.KINDS do
+			local id = s[Paints.FIELD[kind]]
+			local paint = if type(id) == "string" and id ~= "" then Paints.BY_ID[id] else nil
+			count += 1
+			chip(kind, if paint then paint.color else Paints.DEFAULTS[kind].color, 104, false, function()
+				tab = kind
+				family = if paint and paint.palette then paint.palette elseif paint then "Classic" else "All"
+				render()
+			end).LayoutOrder = count
+		end
+		local hint = Instance.new("TextLabel")
+		hint.Name = "Tip"
+		hint.BackgroundTransparency = 1
+		hint.Size = UDim2.fromOffset(250, 28)
+		hint.LayoutOrder = 9
+		hint.TextScaled = true
+		hint.FontFace = UiSkin.FONT_TEXT
+		hint.TextColor3 = UiSkin.COLORS.textDim
+		hint.TextXAlignment = Enum.TextXAlignment.Left
+		hint.Text = "Your colours. Tap one to swap just that part."
+		hint.Parent = barFrame
+	elseif isColorTab() then
+		barFrame.Visible = true
+		setList(36)
+		local order = 0
+		local function add(key: string, label: string, color: Color3?, width: number)
+			order += 1
+			chip(label, color, width, family == key, function()
+				family = key
+				render()
+			end).LayoutOrder = order
+		end
+		add("All", "All", nil, 54)
+		add("Classic", "Classic", nil, 78)
+		for _, hue in Palettes.HUES do
+			local sample = Palettes.color(hue, Palettes.SHADES[3], Palettes.KINDS[tab])
+			add(hue.key, hue.name, sample, 24 + #hue.name * 9)
+		end
+	else
+		barFrame.Visible = false
+		setList(0)
+	end
+end
+
 -- A theme card: four colour chips (wall, floor, trim, accent), the name, and what you can do with it.
 local THEME_DEFAULT_CHIPS = { Wall = "Wall", Floor = "Floor", Trim = "Trim", Accent = "Accent" }
 local function themeCard(theme: any, order: number)
@@ -215,6 +316,16 @@ local function themeCard(theme: any, order: number)
 	end
 	text(c, "Name", theme.name, UDim2.new(1, -10, 0, 18), UDim2.fromOffset(5, 44))
 	local tierText = ({ starter = "Your starter look", free = "Free", cash = "Bundle", pass = "Robux pass" })[theme.tier] or ""
+	-- skin-set themes: how many pieces of the set you own (the server counts the same way, Config.Themes.setProgress)
+	local setCount = 0
+	if theme.tier == "skinset" then
+		local skins = ClientState.Get("skins")
+		setCount = Themes.setProgress(theme, if type(skins) == "table" and type(skins.owned) == "table" then skins.owned else {})
+		local need = Themes.SET_PIECES_NEEDED
+		-- with 1-2 pieces the R$ shortcut shows, so the free route is named right here (docs/11: honest offers)
+		tierText = if setCount > 0 and setCount < need then `{theme.rarity} · {setCount}/{need} · all {need} = free`
+			else `{theme.rarity} set · {setCount}/{need} pieces`
+	end
 	text(c, "Tier", tierText, UDim2.new(1, -10, 0, 14), UDim2.fromOffset(5, 62), UiSkin.COLORS.textDim)
 	local ownedMap = state().owned or {}
 	local ownsAll = Themes.ownsAll(theme, ownedMap)
@@ -248,6 +359,27 @@ local function themeCard(theme: any, order: number)
 			Remotes.RequestBuyTheme:FireServer(theme.id)
 			log("asked to buy theme", theme.id)
 		end, if cash >= price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
+	elseif theme.tier == "skinset" then
+		button(c, "Try", "Try", UDim2.new(0.38, -8, 0, 30), UDim2.new(0, 8, 1, -36), try)
+		if setCount >= Themes.SET_PIECES_NEEDED then
+			-- the whole set: the theme is free
+			button(c, "Claim", "Free", UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+				Remotes.RequestBuyTheme:FireServer(theme.id)
+				log("asked to claim set theme", theme.id)
+			end, UiSkin.COLORS.good)
+		elseif setCount > 0 then
+			-- 1 or 2 pieces: the Robux shortcut, and always the free route next to it (docs/11: honest offers)
+			local pass = Monetization.BY_PASS[theme.pass]
+			local ready = pass ~= nil and pass.passId > 0
+			button(c, "Buy", if ready then `R$ {pass.price}` else "Coming soon", UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+				if ready then
+					Remotes.RequestPurchasePass:FireServer(pass.id)
+					log("asked to buy set theme pass", pass.id)
+				end
+			end, if ready then UiSkin.COLORS.accent else UiSkin.COLORS.textDim)
+		else
+			text(c, "Locked", `Own a {theme.skinset} piece`, UDim2.new(0.62, -10, 0, 22), UDim2.new(0.38, 4, 1, -32), UiSkin.COLORS.textDim)
+		end
 	else -- pass themes: try it here, buy the pass at the Collector's Corner
 		button(c, "Try", "Try", UDim2.new(0.5, -10, 0, 30), UDim2.new(0, 8, 1, -36), try)
 		text(c, "Pass", "At the Corner", UDim2.new(0.5, -10, 0, 22), UDim2.new(0.5, 2, 1, -32), UiSkin.COLORS.textDim)
@@ -346,7 +478,7 @@ local function paintTabs()
 	end
 end
 
-local function render()
+render = function()
 	if list == nil then
 		return
 	end
@@ -384,7 +516,8 @@ local function render()
 		end
 	elseif tab ~= "Owned" then
 		for _, paint in Paints.LIST do
-			if paint.kind == tab and paint.pass == nil and not paint.premium then -- theme and premium paints (Robux passes) never show in the shop; they are in Owned
+			local fam = paint.palette or "Classic"
+			if paint.kind == tab and paint.pass == nil and not paint.premium and (family == "All" or family == fam) then -- theme and premium paints (Robux passes) never show in the shop; they are in Owned
 				order += 1
 				card(paint, tab, order)
 			end
@@ -401,6 +534,7 @@ local function render()
 			end
 		end
 	end
+	renderBar()
 	paintTabs()
 end
 
@@ -431,14 +565,34 @@ local function build()
 	hintLabel = text(w, "Hint", HINT, UDim2.new(0.55, 0, 0, 18), UDim2.new(0.45, -50, 0, 16), UiSkin.COLORS.accent, UiSkin.FONT_TEXT, Enum.TextXAlignment.Right)
 	button(w, "Close", "X", UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 6), PaintShopController.Close)
 	for i, t in TABS do
-		tabButtons[t.key] = button(w, "Tab" .. t.key, t.label, UDim2.fromOffset(98, 34), UDim2.fromOffset(14 + (i - 1) * 104, 46), function()
+		tabButtons[t.key] = button(w, "Tab" .. t.key, t.label, UDim2.fromOffset(74, 34), UDim2.fromOffset(14 + (i - 1) * 79, 46), function()
 			tab = t.key
+			family = "All"
 			render()
 		end)
 		tabButtons[t.key].MouseLeave:Connect(function()
 			task.defer(paintTabs)
 		end)
 	end
+	local strip = Instance.new("ScrollingFrame")
+	strip.Name = "Strip"
+	strip.BackgroundTransparency = 1
+	strip.BorderSizePixel = 0
+	strip.Position = UDim2.fromOffset(12, 86)
+	strip.Size = UDim2.new(1, -24, 0, 32)
+	strip.ScrollBarThickness = 0
+	strip.ScrollingDirection = Enum.ScrollingDirection.X
+	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
+	strip.CanvasSize = UDim2.new()
+	strip.Visible = false
+	strip.Parent = w
+	local stripLayout = Instance.new("UIListLayout")
+	stripLayout.FillDirection = Enum.FillDirection.Horizontal
+	stripLayout.Padding = UDim.new(0, 6)
+	stripLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	stripLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	stripLayout.Parent = strip
+	barFrame = strip
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
@@ -465,17 +619,9 @@ function PaintShopController.Open()
 	if gui == nil then
 		build()
 	end
-	-- one window at a time
-	for _, name in { "InventoryController", "SettingsController", "CollectionController", "VisitController", "SkinShopController" } do
-		local c = others[name]
-		if c and c.Close then
-			c.Close()
-		end
-	end
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
-	end
+	OneWindow.CloseOthers(others, PaintShopController) -- one window at a time
 	tab = TABS[1].key
+	family = "All"
 	render();
 	(gui :: ScreenGui).Enabled = true
 	log("opened")

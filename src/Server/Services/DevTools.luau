@@ -18,7 +18,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 
 local DevTools = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("DevTools", DEBUG)
 
 local S: { [string]: any } = {}
@@ -92,6 +92,56 @@ function commands.givePass(player: Player, passId: any, on: any)
 		return ok, nil
 	end
 	return S.MonetizationService.Grant(player, passId, true)
+end
+
+-- useSkin(player, skinId): grants a skin and puts it in use (e.g. "ShelfArcade", "CashierClassic"); for testing skin looks in Play
+function commands.useSkin(player: Player, skinId: any)
+	if type(skinId) ~= "string" then
+		return false, "skinId must be a string (see Config.Skins)"
+	end
+	return S.SkinService.Grant(player, skinId, true)
+end
+
+-- useTheme(player, themeId): the same as the admin /theme command (pass, paints, skins, then apply), e.g. "RetroArcade", "ParolPasko".
+-- "CapizCream" is the default look (pair it with clearSkins to undo a test).
+function commands.useTheme(player: Player, themeId: any)
+	local Themes = require(ReplicatedStorage.Shared.Config.Themes)
+	local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+	local theme
+	for _, t in Themes.LIST or Themes do
+		if type(t) == "table" and t.id == themeId then
+			theme = t
+			break
+		end
+	end
+	if theme == nil then
+		return false, "unknown theme id (see Config.Themes)"
+	end
+	local pass = theme.pass and Monetization.BY_PASS[theme.pass]
+	if pass and not S.MonetizationService.Grant(player, pass.id, true) then
+		return false, "pass grant failed"
+	end
+	for _, slot in Themes.SLOTS do
+		local paintId = theme.looks and theme.looks[slot]
+		if type(paintId) == "string" and paintId ~= "" and not S.PaintService.Grant(player, paintId, false) then
+			return false, "paint grant failed: " .. paintId
+		end
+	end
+	if not S.PaintService.ApplyTheme(player, theme.id) then
+		return false, "ApplyTheme failed"
+	end
+	return true, nil
+end
+
+-- clearSkins(player): back to the default shelf / pedestal / cashier (empty slots), e.g. after testing skin looks
+function commands.clearSkins(player: Player)
+	for _, kind in { "Shelf", "Pedestal", "Cashier" } do
+		local ok, why = S.SkinService.Apply(player, kind, "")
+		if not ok then
+			return false, `{kind}: {why}`
+		end
+	end
+	return true, nil
 end
 
 -- setLevel(player, level): sets level directly and clears XP (no level-up rewards)

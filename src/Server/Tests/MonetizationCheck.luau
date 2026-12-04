@@ -56,6 +56,21 @@ function MonetizationCheck.run()
 		unique[product.id] = true
 	end
 	check("config: pass and product ids are unique and indexed", idsOk)
+	check("config: the Theme Bundle only includes real theme passes and costs less than buying them one by one", (function()
+		local bundle = Config.BY_PASS.ThemeBundle
+		if bundle == nil or bundle.grants == nil or type(bundle.grants.passes) ~= "table" or #bundle.grants.passes < 2 then
+			return false
+		end
+		local sum = 0
+		for _, id in bundle.grants.passes do
+			local inc = Config.BY_PASS[id]
+			if inc == nil or inc.kind ~= "Theme" then
+				return false
+			end
+			sum += inc.price
+		end
+		return bundle.price < sum
+	end)())
 	local PaintsConfig = require(ReplicatedStorage.Shared.Config.Paints)
 	check("config: every premium paint has a Robux product that lists it, and every paint product only lists premium paints", (function()
 		for _, paint in PaintsConfig.LIST do
@@ -76,12 +91,12 @@ function MonetizationCheck.run()
 		end
 		return true
 	end)())
-	check("config: premium prices are 25-49 R$ for one paint and 99-129 R$ for a set", (function()
+	check("config: premium prices are 25-49 R$ for one paint and 99-199 R$ for a set (Signature sets up to 199)", (function()
 		for _, product in Config.PRODUCTS do
 			if product.kind == "Paint" and (product.price < 25 or product.price > 49) then
 				return false
 			end
-			if product.kind == "PaintSet" and (product.price < 99 or product.price > 129) then
+			if product.kind == "PaintSet" and (product.price < 99 or product.price > 199) then
 				return false
 			end
 		end
@@ -208,6 +223,15 @@ function MonetizationCheck.run()
 		Config.BY_PASS.GlowPack.passId = realId
 		check("prompt: a tip opens the product window", Service.PromptProduct(p, "TipSmall") == true and prompts[2] == "product" .. Config.BY_PRODUCT.TipSmall.productId)
 		check("prompt: an unknown product is refused", select(2, Service.PromptProduct(p, "NoSuch")) == "unknown")
+		-- skin-set theme shortcut: 0 pieces = refused, 1-2 = prompted, all 3 = refused (it is free at the Paint Bar)
+		local before = #prompts
+		check("set theme: no piece of the set = refused, no window", select(2, Service.PromptPass(p, "ThemeSetSakura")) == "needSetPiece" and #prompts == before)
+		store[p].skins.owned.PedestalSakura = true
+		check("set theme: 1 piece = the Robux window opens", Service.PromptPass(p, "ThemeSetSakura") == true and prompts[#prompts] == "pass" .. Config.BY_PASS.ThemeSetSakura.passId)
+		store[p].skins.owned.ShelfSakura, store[p].skins.owned.CashierSakura = true, true
+		local afterOne = #prompts
+		check("set theme: all 3 pieces = refused (claim it free instead)", select(2, Service.PromptPass(p, "ThemeSetSakura")) == "setComplete" and #prompts == afterOne)
+		fresh()
 
 		-- grants and ownership
 		check("owns: nothing at the start", Service.Has(p, "BigStorage") == false)
@@ -231,6 +255,10 @@ function MonetizationCheck.run()
 		fresh()
 		check("themes: the Arcade pass gives its paints and skins", Service.Grant(p, "ThemeArcade", true) == true and store[p].paints.owned.WallArcade == true and store[p].paints.owned.FloorArcade == true and store[p].skins.owned.ShelfArcade == true and store[p].skins.owned.PedestalArcade == true and store[p].skins.owned.CashierArcade == true)
 		check("themes: another theme's items are not given", store[p].paints.owned.WallCabin == nil and store[p].skins.owned.ShelfCabin == nil)
+		fresh()
+		check("bundle: it owns itself and every included pass, with all their paints and skins", Service.Grant(p, "ThemeBundle", true) == true and Service.Has(p, "ThemeBundle") and Service.Has(p, "ThemeBeach") and Service.Has(p, "ThemeBanig") and Service.Has(p, "ThemeSpooky") and Service.Has(p, "ThemeWinter") and store[p].paints.owned.WallBeach == true and store[p].paints.owned.AccentWinter == true and store[p].skins.owned.CashierSpooky == true and store[p].skins.owned.ShelfBanig == true)
+		check("bundle: passes outside it are not given", Service.Has(p, "ThemeArcade") == false and store[p].paints.owned.WallArcade == nil)
+		check("bundle: granting it twice is harmless", Service.Grant(p, "ThemeBundle", true) == true)
 
 		-- join-time re-check
 		fresh()

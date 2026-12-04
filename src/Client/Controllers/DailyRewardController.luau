@@ -20,11 +20,12 @@ local DailyRewards = require(Shared:WaitForChild("Config"):WaitForChild("DailyRe
 local Crates = require(Shared:WaitForChild("Config"):WaitForChild("Crates"))
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 
 local DailyRewardController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local C = Skin.COLORS
 local make = HudKit.make
@@ -308,13 +309,7 @@ function DailyRewardController.Open()
 	if gui == nil then
 		build()
 	end
-	-- one window at a time (like Settings / Visit / the Paint Bar)
-	if others.ShopController and others.ShopController.CloseAll then
-		others.ShopController.CloseAll()
-	end
-	if others.GroupRewardController and others.GroupRewardController.Close then
-		others.GroupRewardController.Close()
-	end
+	OneWindow.CloseOthers(others, DailyRewardController) -- one window at a time
 	render();
 	(gui :: ScreenGui).Enabled = true
 end

@@ -30,10 +30,16 @@ Titles.Level = {
 -- `style` = the look FlairController / PlayerListController give it.
 Titles.Special = {
 	{ id = "Founder", text = "Founder", icon = "👑", attribute = "DF_Founder", hidden = true, style = "Founder" }, -- team group role "Founder..." (GroupRewardService)
-	{ id = "OneOfOne", text = "One of One", display = "◆ ONE OF ONE ◆", attribute = "DF_OneOfOne", hidden = true, style = "OneOfOne" }, -- MonetizationService
+	{ id = "OneOfOne", text = "The Architect", display = "THE ARCHITECT", attribute = "DF_OneOfOne", hidden = true, style = "OneOfOne" }, -- MonetizationService
+	-- 2026-12-04: THE ARCHITECT is Ace's alone (Titles.ArchitectUserId); the other devs in Config/Admins wear Lead Developer
+	-- (a clean steel plaque with a gear, no aura, no join intro)
+	{ id = "Developer", text = "Lead Developer", display = "LEAD DEVELOPER", attribute = "DF_Developer", hidden = true, style = "Developer" }, -- MonetizationService
 	{ id = "VIP", text = "VIP", icon = "★", attribute = "DF_VIP", hidden = true, style = "VIP" }, -- the VIP pass; a VIP's own title text replaces "VIP"
 	{ id = "Insider", text = "Shop Insider", icon = "🏷️", attribute = "DF_Insider", style = "Insider" }, -- community group (GroupRewardService)
 }
+
+-- The one player who is The Architect (Ace). Other ids in Config/Admins get Lead Developer.
+Titles.ArchitectUserId = 2515374038
 
 -- Milestone boxes: [level] = { crate, capsule? }. capsule = a Time Capsule inside (2 bonus Rare / Epic / Legendary items).
 Titles.Milestones = {

@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Items = require(Config:WaitForChild("Items"))
@@ -16,7 +17,7 @@ local Crates = require(Config:WaitForChild("Crates"))
 local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- Unboxing.ItemViewport: the item model in a small viewport
 
 local CollectionController = {}
-local DEBUG = true
+local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
 local NOT_FOUND_COLOR = Color3.fromRGB(70, 75, 85)
 local NOT_FOUND_STROKE = Color3.fromRGB(190, 190, 190)
@@ -326,18 +327,7 @@ function CollectionController.Open()
 	if discovery and discovery.IsOpen and discovery.IsOpen() then
 		return -- finish the reveal first
 	end
-	local inventory = others and others.InventoryController
-	if inventory and inventory.Close then
-		inventory.Close()
-	end
-	local shop = others and others.ShopController
-	if shop and shop.CloseAll then
-		shop.CloseAll()
-	end
-	local settings = others and others.SettingsController
-	if settings and settings.Close then
-		settings.Close()
-	end
+	OneWindow.CloseOthers(others, CollectionController) -- one window at a time
 	render()
 	collectionGui.Book.Visible = true
 	log("opened on page", pageIndex)

@@ -87,23 +87,32 @@ local function newEmitter(parent: Instance, kind: string): ParticleEmitter
 	e.Speed = NumberRange.new(0.8, 2)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-90, 90)
-	if kind == "cloth" then -- soft grey-brown dust
-		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		e.Color = ColorSequence.new(Color3.fromRGB(190, 170, 140))
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.55) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
-	elseif kind == "scraper" then -- rust flakes
-		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Color = ColorSequence.new(Color3.fromRGB(190, 96, 40))
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
-		e.Acceleration = Vector3.new(0, -6, 0)
-	else -- polish: golden glints
-		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Color = ColorSequence.new(Color3.fromRGB(255, 244, 200))
+	-- real dust / rust / shine sprites (2026-12-02): the old built-in smoke / sparkle textures read as round blobs
+	if kind == "cloth" then -- soft tan dust puffs that swell and drift up
+		e.Texture = "rbxassetid://99671732803183"
+		e.Color = ColorSequence.new(Color3.fromRGB(206, 184, 150), Color3.fromRGB(150, 130, 104))
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1.1) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime = NumberRange.new(0.6, 1.1)
+		e.Acceleration = Vector3.new(0, 0.9, 0)
+		e.Drag = 2
+		e.LightInfluence = 1
+	elseif kind == "scraper" then -- dark-orange rust flakes that fall
+		e.Texture = "rbxassetid://98894193057604"
+		e.Color = ColorSequence.new(Color3.fromRGB(176, 88, 40), Color3.fromRGB(96, 52, 30))
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.08) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.8, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		e.RotSpeed = NumberRange.new(-260, 260)
+		e.Speed = NumberRange.new(1.5, 4)
+		e.Acceleration = Vector3.new(0, -15, 0)
+		e.LightInfluence = 1
+	else -- polish: bright four-point star glints
+		e.Texture = "rbxassetid://70480965980346"
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 255, 240), Color3.fromRGB(255, 226, 140))
 		e.LightEmission = 1
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		e.ZOffset = 1
 	end
 	e.Parent = parent
 	return e
