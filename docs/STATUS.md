@@ -39,6 +39,9 @@
     power-down on stepping off. Clip start / length cuts were measured from each clip's loudness (AudioAnalyzer).
   Verified in Play: skate legs alternate (hip out to 25°, body shift ±0.18, steady height), jump tuck (knee 89°), board up
   0.37 studs + 10° nose, hover up 0.40, all 6 jump / land sounds and both hover power sounds fire, 0 errors.
+- **Ride trails longer + brighter (same day):** Lifetime 0.55 -> 1.3 s, glowing (LightEmission 1, Brightness 1.4; higher washes the
+  colours to white in daylight), solid for the first two thirds then fading, tapering to a point; skate ribbons wider (0.3 -> 0.5).
+  Seen in Play on the hoverboard, 0 errors. Respects Reduce Effects (no trail) as before.
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 

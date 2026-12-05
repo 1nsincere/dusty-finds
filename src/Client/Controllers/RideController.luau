@@ -142,10 +142,18 @@ local function trail(holder: BasePart, a: Vector3, b: Vector3, colors: { Color3 
 	local t = Instance.new("Trail")
 	t.Attachment0, t.Attachment1 = a0, a1
 	t.Color = ColorSequence.new(colors[1], colors[2] or colors[1])
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-	t.Lifetime = 0.55
+	-- long and bright (2026-12-05: Sean asked for longer, brighter trails): solid near the ride, fading only in its last third,
+	-- glowing (LightEmission 1 + Brightness 1.4) and tapering to a point so the long ribbon still looks light
+	t.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.65, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
+	t.Lifetime = 1.3
 	t.MinLength = 0.05
-	t.LightEmission = 0.5
+	t.LightEmission = 1
+	t.Brightness = 1.4 -- above ~1.5 the colours wash out to white in daylight
 	t.FaceCamera = false
 	t.Parent = holder
 end
@@ -176,7 +184,7 @@ local function buildSkates(model: Model, character: Model, ride: any)
 				end
 			end
 			if not reduceEffects() then
-				trail(plate, Vector3.new(-0.15, -0.2, plate.Size.Z / 2), Vector3.new(0.15, -0.2, plate.Size.Z / 2), ride.trail)
+				trail(plate, Vector3.new(-0.25, -0.2, plate.Size.Z / 2), Vector3.new(0.25, -0.2, plate.Size.Z / 2), ride.trail)
 			end
 		end
 	end
