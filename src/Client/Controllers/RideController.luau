@@ -7,7 +7,7 @@
 --     poses the rider with a procedural animation that matches the ride (see "Ride animations" below) and plays its 3D
 --     rolling / hum loop, louder with speed.
 -- Owner: Dev 3 (Sean). Depends on: Shared.Config.Monetization (ride passes), Shared.Remotes (RequestSetRide),
--- Shared.Config.Sounds (RIDES loops), ClientState (entitlements, settings.reduceEffects), HudSkinController (HUD tile),
+-- Shared.Config.Sounds (RIDES loops), ReplicatedStorage.Assets.Rides (Blender models, optional), ClientState (entitlements, settings.reduceEffects), HudSkinController (HUD tile),
 -- HudKit (active outline), SoundService.DF_sfx (made by SoundController: the Settings sfx switch mutes ride sounds too).
 -- Speed is client-side like Sprint (a player's own walk speed is theirs in Roblox); docs/11 §2 lists this as the rule 1 exception.
 
@@ -166,7 +166,83 @@ local function feetDrop(humanoid: Humanoid, root: BasePart, hip: number): number
 	return hip + root.Size.Y / 2
 end
 
+-- ===== Blender models (tools/blender/rides.py, set up in Studio by tools/studio/SetupRides.luau) =====
+-- ReplicatedStorage.Assets.Rides.Board / Hover / Skate: a Model whose PrimaryPart is an invisible anchor ("Deck" / "Plate")
+-- lying where the soles go, with the meshes around it. If a template is missing (not imported yet) the block-built ride below
+-- is drawn instead, so the game never breaks. Parts named here are recoloured from the ride's two trail colours.
+local TEMPLATE = { Board = "Board", Hover = "Hover", Skates = "Skate" }
+local TRAIL_COLOUR = { Wheel = 1, StripeA = 1, StripeB = 2, GlowRail = 2, GlowFin = 2, GlowPad = 1, Toe = 2 }
+
+local function template(style: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local rides = assets and assets:FindFirstChild("Rides")
+	local t = rides and rides:FindFirstChild(TEMPLATE[style] or "")
+	return if t and t:IsA("Model") and t.PrimaryPart then t else nil
+end
+
+-- Clone a template into `model` with its anchor at `anchorCf` (scaled by `scale`), every mesh welded to the anchor.
+local function placeTemplate(model: Model, tpl: Model, anchorCf: CFrame, ride: any, scale: number): BasePart
+	local clone = tpl:Clone()
+	if scale ~= 1 then
+		clone:ScaleTo(scale)
+	end
+	local anchor = clone.PrimaryPart :: BasePart
+	local base = anchor.CFrame
+	for _, p in clone:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CFrame = anchorCf * base:ToObjectSpace(p.CFrame)
+			p.Anchored = false
+			local i = TRAIL_COLOUR[p.Name]
+			if i then
+				p.Color = ride.trail[i] or ride.trail[1]
+			end
+		end
+	end
+	for _, p in clone:GetChildren() do
+		p.Parent = model
+		if p ~= anchor and p:IsA("BasePart") then
+			weld(anchor, p)
+		end
+	end
+	clone:Destroy()
+	return anchor
+end
+
+-- The skate boot is modelled for a 1-stud-wide foot. Scale it to the avatar's foot, but never below 85% (small-footed
+-- avatars would hide tiny skates under their trousers; chunky skates look right anyway).
+local function skateScale(foot: BasePart, tpl: Model): number
+	return math.clamp(foot.Size.X * 1.05 / tpl.PrimaryPart.Size.X, 0.85, 2.5)
+end
+
+-- How high my skates lift me (the sole sits on the template anchor's top), so the wheels touch the ground whatever the
+-- scale. nil = no Blender skates (the config lift is used).
+local function skateLift(character: Model): number?
+	local tpl = template("Skates")
+	local foot = character:FindFirstChild("LeftFoot") or character:FindFirstChild("Left Leg")
+	if not (tpl and foot and foot:IsA("BasePart")) then
+		return nil
+	end
+	local anchor = tpl.PrimaryPart :: BasePart
+	return (anchor.Position.Y + anchor.Size.Y / 2) * skateScale(foot, tpl)
+end
+
 local function buildSkates(model: Model, character: Model, ride: any)
+	local tpl = template("Skates")
+	if tpl then
+		for _, footName in { { "LeftFoot", "Left Leg" }, { "RightFoot", "Right Leg" } } do
+			local foot = character:FindFirstChild(footName[1]) or character:FindFirstChild(footName[2])
+			if foot and foot:IsA("BasePart") then
+				local scale = skateScale(foot, tpl)
+				local sole = foot.CFrame * CFrame.new(0, -foot.Size.Y / 2, 0)
+				local plate = placeTemplate(model, tpl, sole * CFrame.new(0, -tpl.PrimaryPart.Size.Y * scale / 2, -0.05), ride, scale)
+				weld(foot, plate)
+				if not reduceEffects() then
+					trail(plate, Vector3.new(-0.25, -0.2, plate.Size.Z / 2), Vector3.new(0.25, -0.2, plate.Size.Z / 2), ride.trail)
+				end
+			end
+		end
+		return
+	end
 	local wood = Color3.fromRGB(255, 245, 230)
 	local wheel = ride.trail[1]
 	for _, footName in { { "LeftFoot", "Left Leg" }, { "RightFoot", "Right Leg" } } do
@@ -195,7 +271,16 @@ local function buildBoard(model: Model, root: BasePart, drop: number, ride: any,
 	local deckColor = if hover then Color3.fromRGB(40, 34, 60) else Color3.fromRGB(196, 140, 84)
 	-- the deck's top touches the soles; the rider is lifted by ride.lift so wheels / the glow fill the gap to the ground
 	local deckCf = root.CFrame * CFrame.new(0, -drop - thick / 2, 0)
-	local deck = part(model, "Deck", Vector3.new(width, thick, length), deckCf, deckColor, if hover then Enum.Material.SmoothPlastic else Enum.Material.Wood)
+	local tpl = template(if hover then "Hover" else "Board")
+	local deck
+	if tpl then
+		-- the Blender board: its invisible Deck anchor goes where the block deck went; the meshes hang off it
+		length, width, thick = tpl.PrimaryPart.Size.Z, tpl.PrimaryPart.Size.X, tpl.PrimaryPart.Size.Y
+		deckCf = root.CFrame * CFrame.new(0, -drop - thick / 2, 0)
+		deck = placeTemplate(model, tpl, deckCf, ride, 1)
+	else
+		deck = part(model, "Deck", Vector3.new(width, thick, length), deckCf, deckColor, if hover then Enum.Material.SmoothPlastic else Enum.Material.Wood)
+	end
 	-- a Weld (not a WeldConstraint) so the animation can tilt the board into turns and bob the hoverboard (DeckWeld.C0)
 	local deckWeld = Instance.new("Weld")
 	deckWeld.Name = "DeckWeld"
@@ -203,6 +288,23 @@ local function buildBoard(model: Model, root: BasePart, drop: number, ride: any,
 	deckWeld.C0 = root.CFrame:ToObjectSpace(deckCf)
 	deckWeld.Parent = deck
 	deck:SetAttribute("BaseC0", deckWeld.C0)
+	if tpl then
+		local pad = model:FindFirstChild("GlowPad")
+		if hover and pad then
+			local light = Instance.new("SpotLight") -- shines down: a glow pool on the street under the board
+			light.Color = ride.trail[1]
+			light.Range = 8
+			light.Brightness = 3
+			light.Angle = 120
+			light.Face = Enum.NormalId.Bottom
+			light.Parent = pad
+		end
+		if not reduceEffects() then
+			local y = if hover then -thick / 2 - 0.15 else -thick / 2
+			trail(deck, Vector3.new(-width / 2 + 0.1, y, length / 2), Vector3.new(width / 2 - 0.1, y, length / 2), ride.trail)
+		end
+		return
+	end
 	-- kicktails: the ends tip up a little
 	for _, dir in { -1, 1 } do
 		local tail = part(model, "Tail", Vector3.new(width, thick, 0.55),
@@ -660,7 +762,11 @@ local function mount(rideId: string, h: Humanoid)
 	dismount()
 	local ride = RIDES[rideId]
 	mounted = { ride = rideId, humanoid = h, baseHip = h.HipHeight, track = nil }
-	h.HipHeight = mounted.baseHip + ride.ride.lift
+	local lift = ride.ride.lift
+	if ride.ride.style == "Skates" and h.Parent then
+		lift = skateLift(h.Parent :: Model) or lift -- the Blender skates' real height for my feet
+	end
+	h.HipHeight = mounted.baseHip + lift
 	if h.WalkSpeed > 0 then
 		h.WalkSpeed = ride.ride.speed
 	end

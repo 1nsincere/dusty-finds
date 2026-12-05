@@ -42,6 +42,17 @@
 - **Ride trails longer + brighter (same day):** Lifetime 0.55 -> 1.3 s, glowing (LightEmission 1, Brightness 1.4; higher washes the
   colours to white in daylight), solid for the first two thirds then fading, tapering to a point; skate ribbons wider (0.3 -> 0.5).
   Seen in Play on the hoverboard, 0 errors. Respects Reduce Effects (no trail) as before.
+- **Hoverboard louder (same day):** hum ~2.5x (it was ~0.13 standing still through the 0.6 sfx group: inaudible), pitched lower,
+  idle near full; jump / land / power sounds louder too. Verified: both hum layers 0.85-0.9 standing still, PlaybackLoudness > 0.
+- **Blender rides (same day, Ace's dusty-blender skill):** `tools/blender/rides.py` builds Ride_Skateboard (kicktail deck,
+  woodgrain + grip tape textures, metal trucks), Ride_Hoverboard (pearly shell, grip pad, metal trim, neon side rails, glow pad,
+  tail fins), Ride_Skate (rounded suede boot, cuff, laces, toe stop, quad wheels): 3.5k-5k triangles each. Sean imported them;
+  `tools/studio/SetupRides.luau` turned them into `ReplicatedStorage.Assets.Rides.Board / Hover / Skate` (an invisible
+  Deck / Plate anchor where the soles go + the meshes). RideController clones them (wheels / stripes / glow / toe recoloured from
+  the trail colours), falls back to the block rides if a template is missing. Skates scale to the foot (min 85%) and lift
+  the rider by their real height. Verified in Play: all three draw, wheels on the ground standing still (0.00 / 0.03 gap),
+  hover floats 1.1, fins at the back, toe at the front, ride / jump / land, step off restores hip + speed, 0 errors.
+  Known: wide layered trousers hide most of the skate boot. **The templates only exist in the place: File > Save.**
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 
