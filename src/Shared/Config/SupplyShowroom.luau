@@ -9,8 +9,8 @@ return {
 	Enabled = true,
 	Scale = 1.5, -- the box models are only 2-3.5 studs; 1.5x reads from the counter
 	-- Centre of the display's footprint on the stall floor (floor top y = 5). The six crate pallets that stood here were removed
-	-- from the Warehouse generator and its meshes on 2026-12-05 (Ace's OK). Free floor: x -28..-7, z 264..300.
-	Center = Vector3.new(-17.5, 5, 273.5),
+	-- from the Warehouse generator and its meshes on 2026-12-05 (Ace's OK). Stall floor: x -29.5..7.5 (wall shelves from x ~5.7).
+	Center = Vector3.new(-11, 5, 273.5), -- x = the Supply Crates stall's centre line (its counter and sign; moved from -17.5 on 2026-12-05)
 	Width = 21,
 	TierDepth = 6,
 	TierHeights = { 1, 3.5, 6 }, -- front to back; each step is high enough that its crates show over the row in front

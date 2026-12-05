@@ -38,13 +38,14 @@ local Stock = {
 	-- The live stock showroom (Sean, 2026-12-05; SkinShowroomController, client only): the Rare-and-up skins in stock right now, shown as
 	-- real models behind the Skins Booth counter, where the four tool-skin tables stood (removed from the Warehouse generator and
 	-- its meshes the same day, with Ace's OK). A 2-step display ranked by rarity (rarest on the high back step); every piece spins
-	-- on a turntable and is scaled so its whole turn fits (free floor here: x -94..-72, z 265..281; paint racks from z ~282).
+	-- on a turntable and is scaled so its whole turn fits. Centred on the booth (counter and sign at x -89; booth floor x -107.5..-70.5,
+	-- z 265..281 free behind the counter; paint racks from z ~285). 2026-12-05: moved from x -83 to the booth centre.
 	Showroom = {
 		Enabled = true,
 		MinRarity = "Rare", -- lowest rarity put on show (Common / Uncommon stay in the booth window)
 		MaxPieces = 6, -- 3 per step; if more are in stock the commonest are left out
 		PerRow = 3,
-		Center = Vector3.new(-83, 5, 273), -- centre of the display's footprint (floor top y = 5)
+		Center = Vector3.new(-89, 5, 273), -- centre of the display's footprint (floor top y = 5); x = the booth's centre line
 		Width = 22,
 		TierDepth = 8, -- turntables are min(Width / PerRow, TierDepth - 1.2) = 6.8 studs: shelves ~0.57x, cashiers ~0.81x
 		TierHeights = { 1, 5.5 }, -- front step, back step (high enough that the back pieces show over a full-size front pedestal)

@@ -1,5 +1,15 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): both Warehouse displays centred + snow caps third pass
+- **Centred:** the skin display now sits on the Skins Booth's centre line (x -89, its counter and sign) and the crate display on the
+  Supply Crates stall's (x -11). Only `Config/Stock.Showroom.Center` and `Config/SupplyShowroom.Center` changed (data). The old "free
+  floor" numbers were wrong: raycasts hit the merged Warehouse meshes' collision hulls, not real objects. Checked by eye that both
+  booths are open floor out to the side walls.
+- **Snow caps** (`Shared/ChristmasUi.luau`, `SnowCap`): rebuilt as a snow blanket cut from the tile's own rounded shape, so it follows
+  the tile's corners instead of floating lumps. Icy-blue edge, blue shade line, two mounds, three drips kept clear of the icon, holly on the
+  right, same shared glint loop. Same API; nothing else calls new code.
+- Tested in Play: both display centres measured (-89.0 / -11.0), buttons checked at 3.2x zoom, 0 errors. Not tested yet: phone.
+
 ## 2026-12-05 (Sean + Claude): skin showroom is now a ranked 2-step display with turntables
 - `SkinShowroomController` layout redone like the crate display: a 2-step oak display behind the Skins Booth counter (x -94..-72, z 265..281; the old platform overlapped the left wall shelves), steps 1 and 5.5 studs high.
   - Ranked by rarity: the Rare-and-up skins in stock, commonest at the front, rarest on the high back step (rarest half, rounded up, at the back); left to right by rarity as seen from the hall. Up to 6 (3 per step); if more are in stock the commonest are left out.
