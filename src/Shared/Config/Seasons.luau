@@ -56,6 +56,12 @@ Seasons.LIST = {
 	},
 }
 
+-- Skin-set themes (2026-12-05): permanent shop-front decor (Facade.Decor_Set<Set>, built by tools/studio/BuildSetDecor.luau). No `pass`:
+-- the theme can also be claimed free with the whole skin set, so the decor follows the wall paint in use (ShowWithWall) instead.
+for _, set in { "Gilded", "Celestial", "Machuca", "Runic", "Galleon", "Cosmic", "Sakura", "Perlas", "Bakunawa" } do
+	Seasons.LIST["Set" .. set] = { id = "Set" .. set, name = set .. " theme", fromMonth = 1, fromDay = 1, toMonth = 12, toDay = 31, always = true }
+end
+
 local function dayNumber(month: number, day: number): number
 	return month * 100 + day
 end

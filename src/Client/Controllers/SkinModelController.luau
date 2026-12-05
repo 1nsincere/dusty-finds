@@ -949,6 +949,13 @@ local function hookPlot(plot: Instance)
 	end)
 end
 
+-- A piece outside the shops (the Warehouse showroom, SkinShowroomController): drawn exactly like a shop piece (model, light, aura,
+-- motifs, Secret effects) and counted in the same EFFECT_MAX / distance limits. The part needs a PieceId and a PieceKind (Shelf /
+-- Pedestal), or must be a part named Body inside a model named CashCounter; its Skin attribute says what to draw.
+function SkinModelController.Track(part: BasePart)
+	hook(part)
+end
+
 -- A still copy of a skin for a 3D card picture (SkinShopController, 2026-12-04, Ace: "show the look of the skin like the
 -- inventory"). The same template and paint as in the shop, with the effects stripped (a ViewportFrame draws no particles
 -- or lights). A colour-only skin (no look.model) is the plain block in its colour / material, as SkinService paints it;

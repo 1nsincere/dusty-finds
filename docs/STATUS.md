@@ -1,5 +1,16 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): live skin stock showroom in the Warehouse
+- New `SkinShowroomController` (client only): a display stage behind the Skins Booth counter shows the Rare-and-up skins in stock **right now** as the real models (full size, real light / aura / motifs). It covers the four baked tool-skin tables; the Warehouse art is untouched.
+  - It looks like a little theatre stage: red velvet side curtains with gold tie-backs, a scalloped valance with tassels and "★ RARE STOCK ON STAGE ★", a dark velvet backdrop, a pleated velvet skirt, footlights and a plank floor (8 studs deep).
+  - Up to 3 pieces (rarest kept, rarest in the middle), each on a low riser with a glowing rarity-colour edge that comes up out of the floor with it, a spotlight beam from the valance for Legendary+, gentle sway (pedestals turn). The front band shows each piece's name, rarity and price under it.
+  - Restock: old pieces sink, new ones rise with a sparkle burst. Nothing rare: a turning "?" crate + "NEXT STOCK IN m:ss".
+  - Studio test switch: Workspace attribute `ShowroomTest = "ShelfPerlas,PedestalGilded"` (ignored outside Studio).
+- `SkinModelController.Track(part)` added (public, one line) so the showroom's model skins use the normal drawer and effect limits.
+- **Ace:** `Config/Stock` has a new `Showroom` section (data only: on/off, min rarity, max pieces, stage position/size, sway). Your rarity chances are untouched.
+- Tested in Play (Studio MCP, 1 player): the real stock (Rare cashier + Rare pedestal), a test with a shelf + pedestal + cashier from Rare to Secret, the empty state, and a live swap (old models removed from `SkinModels`, none left over); labels line up with the pieces; 0 errors.
+- **Not yet:** 2 players, phone (Device Emulator), Reduce effects on, a colour-only skin (all Rare+ skins are models today, so that path is untested).
+
 ## 2026-12-05 (Sean + Claude): Pasko snow caps on HUD buttons restyled
 - `ChristmasUi.SnowCap` (Dec 1 - Jan 6): a thin lumpy snow layer (about 11 px, half the first try): one silhouette (low drift + 4 small lumps) with a soft icy-blue edge (the dark ink outline made it look like a white blob), a blue shade underneath, 3 see-through icicles, a small holly sprig and a white glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.
 - The cap now sits on the tile's `DfFace`, so it moves with the face on hover / press. All glints share ONE throttled Heartbeat loop (was one `task.spawn` loop per button).
