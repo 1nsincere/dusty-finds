@@ -161,7 +161,7 @@ local function refreshButtons()
 			button.Text = `Reach Lv {crate.requiredLevel}`
 		else
 			WindowKit.Chunky(button, WindowKit.BUTTON.Primary, 16, 13)
-			button.Text = `Buy  {UiTheme.formatCash(crate.price)}`
+			button.Text = `Buy  {select(2, UiTheme.myPrice(crate.price))}` -- VIP sees (and pays) 10% less
 		end
 	end
 end
@@ -614,9 +614,9 @@ local function upgradeButtonState(def, owned: number): (string, boolean, boolean
 	if COMING_SOON_TABS[def.tab] then
 		return "Coming soon", false, false
 	end
-	local cost = def.costs[nextLevel]
+	local cost, costText = UiTheme.myPrice(def.costs[nextLevel]) -- VIP sees (and pays) 10% less
 	local affordable = (ClientState.Get("cash") or 0) >= cost
-	return UiTheme.formatCash(cost), true, affordable
+	return costText, true, affordable
 end
 
 local function upgradesInTab(tab: string)

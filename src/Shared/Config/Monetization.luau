@@ -88,8 +88,25 @@ Monetization.PASSES = {
 		blurb = "A little friend that follows you around the market and your shop. Everyone can see it." },
 	{ id = "BigStorage", kind = "Convenience", name = "Big Storage Room", price = 149, passId = 0, storageSlots = 16,
 		blurb = "+16 inventory slots. (You can also grow your storage with Storage Racks in the game.)" },
+	-- Sean, Ace OK 2026-12-05: your shop's sound. Cosmetic only; the choices live in Config/Sounds (MUSIC_BOX, DOORBELLS).
+	{ id = "MusicBox", kind = "Sound", name = "Shop Music Box", price = 99, passId = 0,
+		blurb = "Pick your shop's music from extra playlists. Everyone inside your shop hears it." },
+	{ id = "Doorbell", kind = "Bell", name = "Custom Doorbell", price = 49, passId = 0,
+		blurb = "Pick the chime that rings when a customer walks into your shop. Visitors hear it too." },
+	-- Rides (Sean, Ace OK 2026-12-05; docs/11 §2 rule 1 exception): faster than Sprint (walk 16, sprint 26), with a trail. Prices are
+	-- PROPOSALS for Ace (faster = pricier). ride = what RideController draws: style ("Skates" | "Board" | "Hover"), speed, trail colours,
+	-- lift (studs the rider is raised to stand on it). The server only checks ownership; speed is client-side like Sprint.
+	{ id = "RollerSkates", kind = "Ride", name = "Roller Skates", price = 149, passId = 0,
+		ride = { style = "Skates", speed = 35, lift = 0.35, trail = { Color3.fromRGB(255, 107, 142), Color3.fromRGB(255, 200, 58) } },
+		blurb = "Glide around town at 35 speed (Sprint is 26) with a pink-and-gold trail. Tap the Ride button to put them on." },
+	{ id = "Skateboard", kind = "Ride", name = "Skateboard", price = 199, passId = 0,
+		ride = { style = "Board", speed = 38, lift = 0.55, trail = { Color3.fromRGB(63, 167, 255), Color3.fromRGB(31, 194, 165) } },
+		blurb = "Cruise at 38 speed on a wooden board with a blue-teal trail. Tap the Ride button to hop on." },
+	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 0,
+		ride = { style = "Hover", speed = 41, lift = 1.6, trail = { Color3.fromRGB(145, 104, 255), Color3.fromRGB(120, 240, 255) } },
+		blurb = "Float above the street at 41 speed, the fastest ride, with a glowing violet trail. Tap the Ride button to hop on." },
 	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0,
-		blurb = "Choose a pet, a title, an aura style and a nameplate colour. Looks only: never cash, XP, speed or odds." },
+		blurb = "10% off everything you buy with cash, plus your own pet, title, aura style and nameplate colour." },
 }
 
 -- The tip jar (developer products, can be bought again and again): a thank-you toast, never a gameplay effect.
@@ -177,6 +194,22 @@ Monetization.VIP = {
 	-- preset titles that need no text filtering
 	Titles = { "Treasure Hunter", "Dust Whisperer", "Master Restorer", "Antique Lover", "Shop Keeper", "Collector" },
 }
+
+-- ===== VIP cash discount (Sean + Ace, 2026-12-05; docs/11 section 4.5) =====
+-- VIP pays this much less for EVERYTHING bought with in-game cash (crates, upgrades, decor, skins, paints, cash themes). Never on
+-- Robux items. The server charges cashPrice() and the windows show it, so both always agree; the client never sends a price.
+Monetization.VipCashDiscount = 0.10
+
+-- What a player with these `entitlements` (data.entitlements) pays for a cash price. One copy for the server and the UI.
+function Monetization.cashPrice(price: number, entitlements: any): number
+	if type(price) ~= "number" or price <= 0 then
+		return price
+	end
+	if type(entitlements) == "table" and entitlements.VIP == true then
+		return math.max(1, math.floor(price * (1 - Monetization.VipCashDiscount) + 0.5))
+	end
+	return price
+end
 
 -- ===== Saved layouts (Edit Mode) =====
 Monetization.SavedLayoutSlots = 3 -- the Saved Layouts pass

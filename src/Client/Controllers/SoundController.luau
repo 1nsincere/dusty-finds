@@ -65,7 +65,9 @@ end
 local INDOOR_HEIGHT = 16
 local UPSTAIRS_HEIGHT = 34 -- with the Showroom (second floor): its floor is at ~18.5, the roof starts above 30
 local BACK_ROOM_DEPTH = 62 / 56 -- the Back Room ends this far back, as a fraction of the shop's floor size
+local currentPlot: Instance? = nil -- the shop I'm standing in (set by isIndoors): its owner's Music Box pick plays here
 local function isIndoors(): boolean
+	currentPlot = nil
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local plots = workspace:FindFirstChild("Plots")
 	if not root or not plots then
@@ -79,6 +81,7 @@ local function isIndoors(): boolean
 			local maxZ = if plot:FindFirstChild("Expansion_BackRoom") then floor.Size.Z * BACK_ROOM_DEPTH else half.Z
 			local maxY = if plot:FindFirstChild("Expansion_Showroom") then UPSTAIRS_HEIGHT else INDOOR_HEIGHT
 			if math.abs(rel.X) <= half.X and rel.Z >= -half.Z and rel.Z <= maxZ and rel.Y > -2 and rel.Y < maxY then
+				currentPlot = plot
 				return true
 			end
 		end
@@ -328,7 +331,8 @@ function SoundController.Start()
 	end
 	playerGui.DescendantAdded:Connect(hookButton)
 
-	-- a customer walking in rings the shop door bell (3D, so only people nearby hear it)
+	-- a customer walking in rings the shop door bell (3D, so only people nearby hear it); the shop owner's Custom Doorbell
+	-- pick (DF_ShopBell, MonetizationService) if they have one, else the classic bell
 	task.spawn(function()
 		local customers = workspace:WaitForChild("Customers", 30)
 		if customers then
@@ -336,7 +340,11 @@ function SoundController.Start()
 				task.wait(0.2)
 				local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChildWhichIsA("BasePart")
 				if root then
-					SoundController.Play("doorbell", root)
+					local ownerId = model:GetAttribute("OwnerUserId")
+					local owner = type(ownerId) == "number" and Players:GetPlayerByUserId(ownerId) or nil
+					local pick = owner and owner:GetAttribute("DF_ShopBell")
+					local name = if type(pick) == "string" and sfxTemplates["bell_" .. pick] then "bell_" .. pick else "doorbell"
+					SoundController.Play(name, root)
 				end
 			end)
 		end
@@ -367,6 +375,14 @@ function SoundController.Start()
 		local z = zoneMood()
 		if z then
 			return z
+		end
+		-- inside a shop whose owner has the Music Box pass and picked a playlist (DF_ShopMusic): that playlist, for everyone in there
+		if inside and currentPlot then
+			local owner = Players:GetPlayerByUserId(currentPlot:GetAttribute("OwnerUserId") or 0)
+			local pick = owner and owner:GetAttribute("DF_ShopMusic")
+			if type(pick) == "string" and Config.MUSIC["box_" .. pick] then
+				return eventMood() or ("box_" .. pick)
+			end
 		end
 		local base = if inside then "shop" elseif n then "night" else "day"
 		if ChristmasUi.IsActive() and Config.MUSIC["pasko_" .. base] then

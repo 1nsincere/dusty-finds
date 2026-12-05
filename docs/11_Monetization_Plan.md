@@ -12,7 +12,9 @@ in-game cash**, and put the price in plain view. Revenue comes from desire and p
 
 ## 2. Rules that never change (the trust contract)
 
-1. No pay-to-win: Robux never buys cash, XP, speed, better odds, or anything that earns more. (docs/05 K1)
+1. No pay-to-win: Robux never buys cash, XP, better odds, or anything that earns more. (docs/05 K1)
+   **Two exceptions, decided by Sean + Ace on 2026-12-05:** VIP pays 10% less for everything bought with in-game cash, and the
+   ride passes (Roller Skates, Skateboard, Hoverboard) move faster than Sprint. Both stay small and never give cash, XP or odds directly.
 2. Nothing random is sold for Robux, directly or through Robux-bought currency. (K2, K3)
 3. No hidden or "forced" buying: no fake scarcity timers, no purchase prompts on spawn, no "your friend just bought…" nudges, no confusing
    currency tricks. Every price is shown in Robux, up front, with a Preview button.
@@ -57,6 +59,31 @@ required), +8 storage, an exclusive pet. Cancel any time, clearly explained.
 
 ### 4.4 Bundles
 **"Shop Makeover" bundle** = theme + fixture set + Glow Pack at about 20% off the parts. Shown only inside the store, never as a pop-up.
+
+### 4.5 Launch list + new proposals (Sean + Claude, 2026-12-05). NEEDS ACE'S OK before anything is built or created on Roblox
+**Launch passes (already built, ids still 0):** VIP 349, Shopkeeper's Companion 199, Restoration Glow Pack 99, Big Storage Room 149,
+Theme: Pasko Pack 149 (in season now), Theme: Retro Arcade 149, Theme: Cozy Cabin 149, Beach House / Banig Weave / Spooky Parlor /
+Winter Lodge 149 each + Theme Bundle 399 (the bundle needs the 4 passes to exist). **Not yet:** Saved Layouts (Edit Mode is off) and the
+9 skin-set theme passes (add after launch). The config prices (themes 149, Glow Pack 99) replace the older guesses in 4.1.
+
+**VIP perk (BUILT 2026-12-05, Ace OK): 10% off EVERYTHING bought with in-game cash** (crates, upgrades, decor, skins, paints, cash
+themes). Never on Robux items. Sean asked for all cash items, not only cosmetics; Ace agreed, as the exception to rule 1 in §2. The
+server charges `Config/Monetization.cashPrice(price, entitlements)` (`VipCashDiscount = 0.10`, rounded, at least 1); every Buy button
+shows the price a VIP really pays with "VIP" next to it (`UiTheme.myPrice`), so nothing is hidden. Verified in Play: a $50 crate cost $45.
+
+**New passes (BUILT 2026-12-05, ids still 0; cosmetic, nothing that earns):**
+| Pass | Price | What it does |
+|---|---|---|
+| **Shop Music Box** | 99 R$ | Pick your shop's background music from extra tracks (plays inside your own shop, for you and your visitors). |
+| **Custom Doorbell** | 49 R$ | Pick the chime that plays when a customer walks into your shop. |
+| **Roller Skates / Skateboard / Hoverboard** (BUILT 2026-12-05, Ace OK) | 149 / 199 / 299 R$ (**proposed, Ace to confirm**) | A ride with a trail: 35 / 38 / 41 speed (walk 16, sprint 26). Ride tile or Q. The rule 1 exception in §2. |
+
+The Collector's Corner window now has 4 tabs: **Passes** (VIP banner + every non-theme pass), **Themes** (bundle + theme packs),
+**My Perks** (VIP pet / colour / aura / title, Music Box playlist, Doorbell chime) and **Tip jar**.
+
+**Ideas parked for later:** Exhibit Spotlights, Golden Apron & Name Tag, Shopkeeper Emotes, Gilded Tools, Reveal Styles, Custom Shop
+Sign (needs the text filter), Cozy Lighting, Dust Sparkle Trail, More Companions, Photo Mode, Gift a Pass. Private servers (a Roblox
+setting, no code) can also be priced.
 
 ## 5. How players come to WANT these (the clever, honest part)
 

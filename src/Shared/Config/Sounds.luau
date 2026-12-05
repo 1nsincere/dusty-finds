@@ -132,6 +132,58 @@ Sounds.SFX = {
 	founderFanfare = { id = 1838583668, volume = 0.8 },
 }
 
+-- ===== Shop Music Box + Custom Doorbell passes (Sean, Ace OK 2026-12-05; docs/11 §4.5) =====
+-- The owner picks one (data shopSounds.music / .doorbell, RequestSetShopSound); everyone inside that shop hears it
+-- (Player attributes DF_ShopMusic / DF_ShopBell, SoundController). "" = the normal shop playlist / the classic bell.
+-- Picked from Roblox-licensed libraries (APM, DistroKid, Pro Sound Effects) by title. Listen once in Play and swap ids freely.
+Sounds.MUSIC_BOX = {
+	{ id = "Swing", name = "Swing Parlor", tracks = {
+		{ id = 1842120104, name = "The High Hat Swing Club" },
+		{ id = 1836570946, name = "Late Night With Ray" },
+	} },
+	{ id = "Cafe", name = "Cafe Strings", tracks = {
+		{ id = 75448176032681, name = "Cafe Serenade" },
+		{ id = 138376823086129, name = "Moonlit Cafe" },
+		{ id = 72541940905399, name = "Eternal Cafe Nights" },
+	} },
+	{ id = "Guitar", name = "Window Guitar", tracks = {
+		{ id = 121258493858244, name = "Quiet Guitar Near the Window" },
+		{ id = 83546335370083, name = "Soft Guitar in the Morning Light" },
+		{ id = 122624027580555, name = "Background Guitar for Reading Time" },
+	} },
+	{ id = "Lofi", name = "Lo-fi Corner", tracks = {
+		{ id = 89402602954424, name = "Pastel Corner Life" },
+		{ id = 136228570470406, name = "Apartment Windows with Modern Chill Jazz" },
+		{ id = 140722099430139, name = "Morning" },
+	} },
+	{ id = "Lullaby", name = "Music Box Lullaby", tracks = {
+		{ id = 9047785119, name = "Music Box Lullaby" },
+	} },
+}
+Sounds.DOORBELLS = {
+	{ id = "Counter", name = "Counter Bell", sound = 9125485591, volume = 0.5, stopAfter = 2.5 },
+	{ id = "Cuckoo", name = "Cuckoo Clock", sound = 9114016549, volume = 0.6 },
+	{ id = "Bicycle", name = "Bicycle Bell", sound = 9125390321, volume = 0.5, stopAfter = 2.5 },
+	{ id = "Wind", name = "Wind Chimes", sound = 9119447936, volume = 0.45, stopAfter = 3 },
+	{ id = "Sparkle", name = "Sparkle", sound = 9116394545, volume = 0.5 },
+	{ id = "Notes", name = "Music Box Notes", sound = 9117040377, volume = 0.5, stopAfter = 3 },
+}
+-- each choice becomes a normal playlist ("box_<id>") and a normal 3D effect ("bell_<id>"), so SoundController plays them like any other
+for _, station in Sounds.MUSIC_BOX do
+	Sounds.MUSIC["box_" .. station.id] = station.tracks
+end
+for _, bell in Sounds.DOORBELLS do
+	Sounds.SFX["bell_" .. bell.id] = { id = bell.sound, volume = bell.volume, rolloff = 60, stopAfter = bell.stopAfter }
+end
+function Sounds.findChoice(list: { any }, id: any): any
+	for _, entry in list do
+		if entry.id == id then
+			return entry
+		end
+	end
+	return nil
+end
+
 -- The end-of-box reveal cutscene (Client/RevealCutscene, 2026-12-04): played by the cutscene itself (it needs to stop / fade the
 -- drone and the heartbeat), through the SFX SoundGroup so the Settings "sfx" switch still mutes them. looped = a bed that the
 -- cutscene fades out. APM library ids + Daily Sounds (free synthesized SFX); all checked to load in this place on 2026-12-04.

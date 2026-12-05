@@ -16,6 +16,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Paints = require(ReplicatedStorage.Shared.Config.Paints)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local PlotTargets = require(ReplicatedStorage.Shared.PlotTargets)
 local Contrast = require(ReplicatedStorage.Shared.Contrast)
 local Themes = require(ReplicatedStorage.Shared.Config.Themes)
@@ -155,15 +156,16 @@ function PaintService.Buy(player: Player, paintId: any): (boolean, string?)
 	if not nearCounter(player) then
 		return false, "far"
 	end
-	if not EconomyService.Spend(player, paint.price, "Shop", paintId) then
+	local price = Monetization.cashPrice(paint.price, data.entitlements) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", paintId) then
 		return false, "cash"
 	end
 	if not DataService.Set(player, "paints.owned." .. paintId, true) then
-		EconomyService.AddCash(player, paint.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, "saveFailed"
 	end
 	Analytics.Event(player, "PaintBought", 1, paint.kind, paintId)
-	log.info(`{player.Name} bought {paintId} for ${paint.price}`)
+	log.info(`{player.Name} bought {paintId} for ${price}`)
 	return true, nil
 end
 
@@ -257,7 +259,7 @@ function PaintService.BuyTheme(player: Player, themeId: any): (boolean, string?,
 	if not nearCounter(player) then
 		return false, "far", nil
 	end
-	local price = if theme.tier == "skinset" then 0 else (Themes.price(theme, owned) or 0)
+	local price = if theme.tier == "skinset" then 0 else Monetization.cashPrice(Themes.price(theme, owned) or 0, data.entitlements) -- VIP pays 10% less
 	if price > 0 and not EconomyService.Spend(player, price, "Shop", theme.id) then
 		return false, "cash", nil
 	end

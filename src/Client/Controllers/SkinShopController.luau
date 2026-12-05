@@ -698,10 +698,11 @@ local function card(skin: any, kind: string, order: number)
 				buySize = if tryable(kind) then UDim2.new(0.62, -10, 0, 30) else UDim2.new(1, -16, 0, 30)
 				buyPos = if tryable(kind) then UDim2.new(0.38, 4, 1, -36) else UDim2.new(0, 8, 1, -36)
 			end
-			button(c, "Buy", UiTheme.formatCash(skin.price), buySize, buyPos, function()
+			local pay, payText = UiTheme.myPrice(skin.price) -- VIP sees (and pays) 10% less
+			button(c, "Buy", payText, buySize, buyPos, function()
 				Remotes.RequestBuySkin:FireServer(skin.id)
 				log("asked to buy", skin.id)
-			end, if cash >= skin.price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
+			end, if cash >= pay then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
 			if voucher then
 				local live = voucher.productId > 0
 				button(c, "Robux", if live then `R$ {voucher.price}` else "R$ soon",

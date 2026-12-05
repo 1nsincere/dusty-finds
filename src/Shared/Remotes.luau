@@ -41,6 +41,8 @@ local CLIENT_TO_SERVER = {
 	"RequestPurchasePass", -- Collector's Corner: (passKey) open Roblox's purchase window for a pass (the server checks the key, owned, comingSoon; saves only after Roblox confirms ownership)
 	"RequestPurchaseProduct", -- Collector's Corner tip jar: (productKey) open Roblox's purchase window for a tip
 	"RequestRedeemVoucher", -- skins stall: (skinId) spend one Epic / Legendary skin voucher on a skin of that rarity (server checks the voucher, the skin, owned)
+	"RequestSetRide", -- (passId or "") hop on a ride pass you own (Roller Skates / Skateboard / Hoverboard) or step off; server checks the pass, sets DF_Ride
+	"RequestSetShopSound", -- (kind "music"|"doorbell", choice id or "") Music Box / Doorbell pass pick; server checks the pass and the Config/Sounds list
 	"RequestSetVip", -- VIP: (field "title"|"pet"|"petColor"|"auraStyle", value) cosmetic choice; server checks VIP, the choice list, and filters a custom title
 	"RequestSaveLayoutSlot", -- edit mode: (slot 1-4) copy your SAVED shop layout into a layout slot (needs the Saved Layouts pass or VIP; LayoutService.SaveSlot)
 	"RequestLoadLayoutSlot", -- edit mode: (slot 1-4) put a saved layout slot on your shop; validated like a normal save, all or nothing (LayoutService.LoadSlot)

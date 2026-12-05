@@ -51,6 +51,7 @@ local ORDER = {
 	"PlayerListController", -- Dev 1: our own player list (Roblox's is switched off); Players HUD tile / Tab key. Needs HudSkinController first, HudLayoutController after
 	"SprintController", -- Dev 1: hold Shift / lightning button to sprint
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
+	"RideController", -- Sean: ride passes (Ride tile / Q): skates, skateboard, hoverboard + trails for everyone (DF_Ride); Sprint asks it
 	"DailyRewardController", -- Sean: Daily reward Menu cell + red dot + 7-day window (RequestClaimDaily); before HudLayoutController, which places the cell
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
 	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell

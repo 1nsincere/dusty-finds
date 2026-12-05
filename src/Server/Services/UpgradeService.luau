@@ -11,6 +11,7 @@ local Validate = require(script.Parent.Parent.Lib.Validate)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local DecorStock = require(ReplicatedStorage.Shared.DecorStock)
 local DecorRooms = require(ReplicatedStorage.Shared.Config.DecorRooms)
@@ -95,7 +96,7 @@ function UpgradeService.BuyUpgrade(player: Player, upgradeId: string): (boolean,
 	end
 
 	-- 5. afford + pay (Spend checks again and can't be raced), then save the new level; refund if saving fails
-	local cost = def.costs[nextLevel]
+	local cost = Monetization.cashPrice(def.costs[nextLevel], data.entitlements) -- VIP pays 10% less
 	if not EconomyService.Spend(player, cost, "Shop", upgradeId) then
 		return false, "cash", nil
 	end

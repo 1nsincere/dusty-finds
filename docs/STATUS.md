@@ -1,5 +1,27 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude, Ace OK): VIP cash discount, Music Box + Doorbell + ride passes, Corner tabs
+- **VIP: 10% off everything bought with cash** (crates, upgrades / decor, skins, paints, cash themes; never Robux items).
+  `Config/Monetization.cashPrice` is the one rule; ShipmentService, UpgradeService, SkinService and PaintService (paints + themes)
+  charge it, and the Supply / Upgrades / Paint Bar / Skins buttons show it as "$45 VIP" (`UiTheme.myPrice`).
+  Verified in Play: a $50 Starter Crate cost $45. The world plaques (skin / crate showrooms) still show the full price.
+- **Shop Music Box (99 R$) + Custom Doorbell (49 R$)** passes (pass ids 0 = Coming soon). Picks: 5 playlists and 6 chimes in
+  `Config/Sounds` (MUSIC_BOX, DOORBELLS); saved in the new data field `shopSounds` (data v14); remote `RequestSetShopSound`
+  (pass + list checked). MonetizationService publishes DF_ShopMusic / DF_ShopBell; SoundController plays the owner's playlist for
+  everyone inside that shop and their chime when a customer walks in. Verified in Play: playlist switches, bad ids refused, picks save.
+- **Collector's Corner tabs:** PASSES (VIP banner + other passes), THEMES (bundle + theme packs), MY PERKS (VIP choices + music +
+  doorbell pickers, locked cards for passes you don't own), TIP JAR.
+- **Ride passes: Roller Skates (35 speed), Skateboard (38), Hoverboard (41)**, each with a trail (walk 16, Sprint 26). Prices
+  149 / 199 / 299 R$ are proposals for Ace; pass ids 0. New `src/Client/Controllers/RideController.luau` (+ Main ORDER): a Ride HUD
+  tile above Sprint (shown only to owners) and the Q key hop on / off; My Perks has a RIDE row to pick one. Remote `RequestSetRide`
+  (server checks the pass, sets DF_Ride, not saved). Every client draws the ride from DF_Ride (part-built models: skates on the
+  feet, a wooden board, a neon hoverboard with a downward glow); trails off with Reduce effects. Sprint steps aside while riding.
+  You step off when you sit, restore, die or respawn.
+  Verified in Play: all 3 rides draw and set speed / lift, Q on / off, Shift while riding keeps the ride speed, an unowned ride and a
+  non-ride id are refused, losing the pass mid-ride steps you off, 0 errors.
+- **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
+  the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
+
 ## 2026-12-05 (Sean + Claude): VIP Collector's Corner booth (Ace OK'd the swap)
 - **New booth** in the Warehouse entrance hall, built from Sean's reference (`assets/models/collectors corner.png`):
   - `tools/blender/vip_collectors_corner.py` writes `assets/models/VIPCollectorsCorner.glb` (26 one-colour meshes,

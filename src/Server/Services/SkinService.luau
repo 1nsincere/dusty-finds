@@ -17,6 +17,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local StockConfig = require(ReplicatedStorage.Shared.Config.Stock)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 
@@ -253,16 +254,17 @@ function SkinService.Buy(player: Player, skinId: any, now: number?): (boolean, s
 	if not near then
 		return false, "far"
 	end
-	if not EconomyService.Spend(player, skin.price, "Shop", skinId) then
+	local price = Monetization.cashPrice(skin.price, data.entitlements) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", skinId) then
 		return false, "cash"
 	end
 	if not DataService.Set(player, "skins.owned." .. skinId, true) then
-		EconomyService.AddCash(player, skin.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, "saveFailed"
 	end
 	Analytics.Step(player, Analytics.STEP.BoughtSkin)
 	Analytics.Event(player, "SkinBought", 1, skin.kind, skin.rarity, skinId)
-	log.info(`{player.Name} bought {skinId} for ${skin.price}`)
+	log.info(`{player.Name} bought {skinId} for ${price}`)
 	if skin.rarity == "Secret" then -- the whole server sees it claimed (SecretRevealController)
 		Remotes.Announcement:FireAllClients(`🔱 {player.DisplayName} claimed the SECRET {skin.name}!`, "Secret",
 			{ secret = "bought", skinId = skinId, name = player.DisplayName })

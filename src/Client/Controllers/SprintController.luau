@@ -1,6 +1,7 @@
 -- SprintController.luau
 -- Purpose: sprinting. Hold Left Shift (PC) or tap the lightning HUD button (phone / any device, toggles) to run faster,
--- with a small camera FOV kick. Stops by itself while seated (jeepney/tricycle) or restoring (scriptable camera).
+-- with a small camera FOV kick. Stops by itself while seated (jeepney/tricycle) or restoring (scriptable camera), and while
+-- riding a ride pass (RideController sets the speed then: every ride is already faster than Sprint).
 -- Owner: Dev 1 (Ace). Depends on: HudSkinController (HUD button), Shared.Config.UiSkin. Client only: a player's own
 -- walk speed is theirs to control in Roblox, and it gives no advantage in money or items.
 
@@ -41,7 +42,7 @@ local function setRunning(on: boolean)
 	end
 	running = on
 	local h = humanoid()
-	if h then
+	if h and (on or h.WalkSpeed == RUN) then -- stopping: back to a walk only if it is still my sprint speed (a ride may own it now)
 		h.WalkSpeed = if on then RUN else WALK
 	end
 	local camera = workspace.CurrentCamera
@@ -86,7 +87,8 @@ function SprintController.Start()
 	RunService.Heartbeat:Connect(function()
 		local h = humanoid()
 		local camera = workspace.CurrentCamera
-		local blocked = h == nil or h.SeatPart ~= nil or h.Health <= 0 or (camera and camera.CameraType == Enum.CameraType.Scriptable)
+		local riding = others.RideController ~= nil and others.RideController.IsRiding()
+		local blocked = h == nil or h.SeatPart ~= nil or h.Health <= 0 or (camera and camera.CameraType == Enum.CameraType.Scriptable) or riding
 		local want = (held or toggled) and not blocked
 		setRunning(want)
 		if running and h and h.WalkSpeed ~= RUN then

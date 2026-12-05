@@ -13,6 +13,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Conditions = require(ReplicatedStorage.Shared.Config.Conditions)
@@ -319,14 +320,15 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	if deliveriesLocked(player) then
 		return false, "tooManyBoxes", nil
 	end
-	if not EconomyService.Spend(player, crate.price, "Shop", crateId) then
+	local price = Monetization.cashPrice(crate.price, DataService.GetValue(player, "entitlements")) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", crateId) then
 		return false, "cash", nil
 	end
 	-- Lucky Delivery (mini event): better odds for crates bought right now
 	local luck = if EventService then EventService.CrateLuck(player) else 1
 	local uids, reason = addBox(player, crateId, luck)
 	if uids == nil then
-		EconomyService.AddCash(player, crate.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, reason, nil
 	end
 	if luck > 1 and EventService then

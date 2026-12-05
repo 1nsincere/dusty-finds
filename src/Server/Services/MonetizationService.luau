@@ -22,6 +22,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Config = require(ReplicatedStorage.Shared.Config.Monetization)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
 local Themes = require(ReplicatedStorage.Shared.Config.Themes) -- skin-set theme passes need 1+ piece of the set
+local Sounds = require(ReplicatedStorage.Shared.Config.Sounds) -- Music Box / Doorbell choice lists
 
 -- the three devs (Ace, Sean, Dwayne) wear the One of One title: it is the admin list (Shared.Config.Admins)
 local DevAdmins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Admins"))
@@ -89,6 +90,18 @@ function MonetizationService.PublishCosmetics(player: any)
 	set("DF_Title", if vip and vipData.title ~= "" then vipData.title else nil)
 	set("DF_AuraStyle", if vip and vipData.auraStyle ~= "" then vipData.auraStyle else nil)
 	set("DF_Glow", if MonetizationService.Has(player, "GlowPack") then true else nil)
+	-- a ride (RequestSetRide) stays only while its pass is owned
+	local ride = player:GetAttribute("DF_Ride")
+	if ride ~= nil and not MonetizationService.Has(player, ride) then
+		set("DF_Ride", nil)
+	end
+	-- the shop's sound (Music Box / Doorbell passes): every client inside this player's shop plays it (SoundController)
+	local shopSounds = DataService.GetValue(player, "shopSounds")
+	shopSounds = if type(shopSounds) == "table" then shopSounds else {}
+	local music = shopSounds.music
+	local bell = shopSounds.doorbell
+	set("DF_ShopMusic", if MonetizationService.Has(player, "MusicBox") and Sounds.findChoice(Sounds.MUSIC_BOX, music) then music else nil)
+	set("DF_ShopBell", if MonetizationService.Has(player, "Doorbell") and Sounds.findChoice(Sounds.DOORBELLS, bell) then bell else nil)
 end
 
 -- Saves the pass and gives what it includes. Safe to call twice. `silent` = no thank-you (the join-time re-check).
@@ -439,12 +452,64 @@ function MonetizationService.SetVip(player: any, field: any, value: any): (boole
 	return true, nil
 end
 
+-- ===== Shop Music Box / Custom Doorbell (cosmetic only) =====
+
+local SHOP_SOUND = {
+	music = { pass = "MusicBox", list = Sounds.MUSIC_BOX },
+	doorbell = { pass = "Doorbell", list = Sounds.DOORBELLS },
+}
+
+-- kind: "music" | "doorbell"; choice: an id from Config/Sounds MUSIC_BOX / DOORBELLS, or "" for the normal one.
+-- Returns ok, reason ("badField", "notOwned", "badValue", "noData", "saveFailed").
+function MonetizationService.SetShopSound(player: any, kind: any, choice: any): (boolean, string?)
+	local rule = type(kind) == "string" and SHOP_SOUND[kind] or nil
+	if rule == nil then
+		return false, "badField"
+	end
+	if not MonetizationService.Has(player, rule.pass) then
+		return false, "notOwned"
+	end
+	if type(choice) ~= "string" or (choice ~= "" and Sounds.findChoice(rule.list, choice) == nil) then
+		return false, "badValue"
+	end
+	if type(DataService.GetValue(player, "shopSounds")) ~= "table" then
+		return false, "noData"
+	end
+	if not DataService.Set(player, "shopSounds." .. kind, choice) then
+		return false, "saveFailed"
+	end
+	MonetizationService.PublishCosmetics(player)
+	log.info(`{player.Name} shop {kind} -> {if choice == "" then "(normal)" else choice}`)
+	return true, nil
+end
+
+-- ===== Rides (Roller Skates / Skateboard / Hoverboard) =====
+
+-- passId: a "Ride" pass the player owns, or "" to step off. Sets the Player attribute DF_Ride that every client draws from
+-- (RideController). Nothing is saved: you start every session on foot. Returns ok, reason ("badValue", "notOwned").
+function MonetizationService.SetRide(player: any, passId: any): (boolean, string?)
+	if passId == "" then
+		player:SetAttribute("DF_Ride", nil)
+		return true, nil
+	end
+	local pass = type(passId) == "string" and Config.BY_PASS[passId] or nil
+	if pass == nil or pass.kind ~= "Ride" then
+		return false, "badValue"
+	end
+	if not MonetizationService.Has(player, passId) then
+		return false, "notOwned"
+	end
+	player:SetAttribute("DF_Ride", passId)
+	return true, nil
+end
+
 local REASON_TEXT = {
 	comingSoon = "That isn't available just yet. Coming soon!",
 	owned = "You already have that.",
 	needSetPiece = "Own any piece of that skin set (shelf, pedestal or cashier) to unlock its theme.",
 	setComplete = "You own the whole set: claim that theme for free at the Paint Bar!",
 	notVip = "Get VIP at the Collector's Corner to choose that.",
+	notOwned = "Get that pass at the Collector's Corner to choose it.",
 	badTitle = "That title can't be used. Pick a preset or a short, friendly one.",
 	saveFailed = "Couldn't save that. Try again.",
 }
@@ -495,6 +560,24 @@ function MonetizationService.Start()
 			return
 		end
 		local _, reason = MonetizationService.SetVip(player, field, value)
+		if reason and REASON_TEXT[reason] then
+			notify(player, REASON_TEXT[reason])
+		end
+	end)
+	Remotes.RequestSetRide.OnServerEvent:Connect(function(player, passId)
+		if not Validate.rateLimit(player, "RequestSetRide", 3) then
+			return
+		end
+		local _, reason = MonetizationService.SetRide(player, passId)
+		if reason and REASON_TEXT[reason] then
+			notify(player, REASON_TEXT[reason])
+		end
+	end)
+	Remotes.RequestSetShopSound.OnServerEvent:Connect(function(player, kind, choice)
+		if not Validate.rateLimit(player, "RequestSetShopSound", 3) then
+			return
+		end
+		local _, reason = MonetizationService.SetShopSound(player, kind, choice)
 		if reason and REASON_TEXT[reason] then
 			notify(player, REASON_TEXT[reason])
 		end
