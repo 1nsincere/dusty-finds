@@ -4,7 +4,8 @@
 -- attributes DF_LevelTitle (text) and DF_LevelTitleId; tells the player when a level unlocks a new title or a milestone box;
 -- handles RequestSetTitle and RequestClaimMilestone. A milestone box is a free crate through ShipmentService.GrantCrate, so a
 -- full delivery spot must be cleared first (the box waits: `milestonesClaimed` only changes once it is given).
--- Owner: Dev 3 (Sean). Depends on: DataService, ShipmentService (GrantCrate, MaybeAddTimeCapsule), Shared.Titles,
+-- Achievement titles (2026-12-05): wearable once Shared/Achievements says so from the saved stats + collection (unlockAttrs).
+-- Owner: Dev 3 (Sean). Depends on: DataService, ShipmentService (GrantCrate, MaybeAddTimeCapsule), Shared.Titles, Shared.Achievements,
 -- Shared.Config (Titles, Crates), Remotes (RequestSetTitle, RequestClaimMilestone, Notify), Lib.Validate.
 
 local Players = game:GetService("Players")
@@ -14,6 +15,7 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Titles = require(ReplicatedStorage.Shared.Titles)
+local Achievements = require(ReplicatedStorage.Shared.Achievements) -- achievement titles (2026-12-05)
 local TitleConfig = require(ReplicatedStorage.Shared.Config.Titles)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 
@@ -30,7 +32,8 @@ local function notify(player: any, kind: string, text: string)
 	end
 end
 
--- The attributes that unlock special titles (Config/Titles.Special), read from the Player.
+-- The attributes that unlock special titles (Config/Titles.Special), read from the Player, plus `achievements` = the achievements
+-- unlocked, worked out HERE from the saved stats + collection (never from the client), so an achievement title can't be faked.
 local function unlockAttrs(player: any): { [string]: any }
 	local attrs = {}
 	if typeof(player) == "Instance" then
@@ -38,8 +41,12 @@ local function unlockAttrs(player: any): { [string]: any }
 			attrs[def.attribute] = player:GetAttribute(def.attribute)
 		end
 	elseif type(player) == "table" then
-		attrs = player.attrs or {} -- tests
+		attrs = table.clone(player.attrs or {}) -- tests
 	end
+	attrs.achievements = Achievements.UnlockedSet({
+		stats = DataService.GetValue(player, "stats"),
+		collection = DataService.GetValue(player, "collection"),
+	})
 	return attrs
 end
 

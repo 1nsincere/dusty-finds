@@ -351,6 +351,7 @@ end
 local SECRET_PAL = {
 	bakunawa = { bg = Color3.fromRGB(22, 8, 12), tint = Color3.fromRGB(120, 14, 22), glow = Color3.fromRGB(255, 70, 50) },
 	perlas = { bg = Color3.fromRGB(8, 26, 34), tint = Color3.fromRGB(30, 110, 124), glow = Color3.fromRGB(150, 236, 244) },
+	kitsune = { bg = Color3.fromRGB(14, 12, 26), tint = Color3.fromRGB(170, 40, 30), glow = Color3.fromRGB(120, 170, 255) },
 }
 local SECRET_GOLD = Color3.fromRGB(246, 206, 110)
 

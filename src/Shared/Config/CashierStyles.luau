@@ -14,7 +14,7 @@
 --   secret (Secret, 2026-12-04) its own league: gold filigree corners, the set's crest on a medallion over the top edge with
 --                              a SECRET sash, a light running round the border, an outer glow, the set's pattern drifting behind,
 --                              a gold serpent (Bakunawa) / a string of pearls (Perlas) travelling round the frame, embers /
---                              bubbles rising, and a burst of glints on every sale. `secret` = the set ("bakunawa" | "perlas").
+--                              bubbles rising, and a burst of glints on every sale. `secret` = the set ("bakunawa" | "perlas" | "kitsune").
 -- Reduce effects (Settings) turns every moving part off; the recolour and the diamonds stay.
 
 local CashierStyles = {}
@@ -37,6 +37,7 @@ CashierStyles.DEFAULT = {
 -- Hand-made palettes: the Mythic / Relic / Legendary showcase counters and the theme packs. wood, edge, accent (+ tier, sparkle).
 local HAND = {
 	CashierBakunawa = { wood = rgb(24, 10, 14), edge = rgb(226, 176, 74), accent = rgb(255, 196, 92), tier = "secret", secret = "bakunawa", sparkle = rgb(255, 70, 50), glow = rgb(255, 50, 36) },
+	CashierKitsune = { wood = rgb(24, 20, 30), edge = rgb(226, 176, 74), accent = rgb(240, 110, 80), tier = "secret", secret = "kitsune", sparkle = rgb(190, 215, 255), glow = rgb(110, 165, 255) },
 	CashierPerlas = { wood = rgb(12, 40, 50), edge = rgb(232, 168, 130), accent = rgb(255, 222, 236), tier = "secret", secret = "perlas", sparkle = rgb(230, 252, 255), glow = rgb(120, 230, 240) },
 	CashierSakura = { wood = rgb(58, 28, 46), edge = rgb(255, 150, 200), accent = rgb(255, 205, 228), tier = "mythic", sparkle = rgb(255, 209, 230) },
 	CashierCosmic = { wood = rgb(16, 18, 46), edge = rgb(140, 110, 230), accent = rgb(190, 150, 255), tier = "mythic", sparkle = rgb(255, 242, 204) },

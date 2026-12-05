@@ -36,7 +36,7 @@ TOP = 4.2
 SET_TEXTURES = {
     "Gilded": {"Wood": ("woodgrain", "7A4A2A"), "WoodDark": ("woodgrain", "4A2C18"),
                "Marble": ("marblewall", "FFFBF2"), "Velvet": ("velvet", "8E2445")},
-    "Runic": {"Body": ("slate", "6A6476"), "Dark": ("slate", "433D4E"),
+    "Runic": {"Body": ("slate", "7A7488"), "Dark": ("slate", "4B4458"),
               "Wood": ("woodgrain", "6E5642")},
     "Celestial": {"Marble": ("marblewall", "FFFBF2"), "Teal": ("marblewall", "2A8F8C")},
     "Cosmic": {"Space": ("starfield", "1C2358"), "Violet": ("starfield", "47307E"), "Void": ("starfield", "0C0E2A")},
@@ -44,6 +44,7 @@ SET_TEXTURES = {
                "Plum": ("marblewall", "7A3A62")},
     # 2026-12-04 luxury sets: polished mahogany grain, navy leather; mother-of-pearl swirl (lacquer stays plain: it must gloss)
     "Galleon": {"Wood": ("woodgrain", "5A2418"), "WoodDark": ("woodgrain", "3A160E"), "Leather": ("velvet", "1E2A4A")},
+    "Kitsune": {"Ivory": ("marblewall", "F8F2E8")},  # Secret v2 (the shrine's plaster walls); lacquer stays plain
     "Perlas": {"Pearl": ("pearl", "F4ECE8"), "Blush": ("pearl", "E79AB6"), "Aqua": ("pearl", "2F8A96"), "Deep": ("pearl", "143C49")},
 }
 UV_STUDS = 4.0  # one texture tile per 4 studs on a skin (finer than the town's 8)
@@ -198,6 +199,7 @@ def shelf_runic():
         s.box("Dark", (0.06, 2.9, 2.3), (x + sign * 0.03, 0, 1.95))
         s.box("Body", (0.08, 2.5, 1.9), (x + sign * 0.05, 0, 1.95))
         rune_band(s, "Glow", -1.25, 1.25, x + sign * 0.09, 3.32, face="side")
+    runic_crown(s, "Shelf")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -246,6 +248,7 @@ def pedestal_runic():
         for i in range(n):
             u = u0 + (u1 - u0) * (i + 0.5) / n
             s.box("Glow", (0.14, 0.04, 0.24 if i % 2 == 0 else 0.18), at(u, 1.42, 3.92), rot_z=rot)
+    runic_crown(s, "Pedestal")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -553,6 +556,7 @@ def shelf_cosmic():
             crystal(s, "Glow", (cx, cy - sy * 0.42, 1.75), 1.9, 0.42, (sx * 0.3, -sy * 0.95), 12)
             crystal(s, "Glow", (cx - sx * 0.45, cy, 1.85), 1.7, 0.4, (-sx * 0.95, sy * 0.3), 12)
             crystal(s, "Glow", (cx - sx * 0.25, cy - sy * 0.25, 3.05), 0.9, 0.3, (-sx * 0.7, -sy * 0.7), 18)
+    cosmic_crown(s, "Shelf")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -588,6 +592,7 @@ def pedestal_cosmic():
             crystal(s, "Glow", (cx, cy - sy * 0.3, 1.5), 1.3, 0.3, (sx * 0.3, -sy * 0.95), 12)
             crystal(s, "Glow", (cx - sx * 0.3, cy, 1.6), 1.2, 0.28, (-sx * 0.95, sy * 0.3), 12)
             crystal(s, "Glow", (cx, cy, 3.15), 0.8, 0.26, d, 14)
+    cosmic_crown(s, "Pedestal")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -705,6 +710,7 @@ def cashier_runic():
     s.box("Bronze", (0.06, 0.06, 0.1), (1.7, 0.1, top + 0.3))
     cyl(s, "Glass", 0.3, 0.62, (3.15, -0.4, top + 0.31), verts=14)
     s.box("Glow", (0.3, 0.04, 0.2), (3.15, -0.4, top + 0.25))  # the glowing bill inside
+    runic_crown(s, "Cashier")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -882,6 +888,7 @@ def cashier_cosmic():
     for sx in (-1, 1):
         crystal(s, "Glow", (-2.3 + sx * 0.98, 0.0, CH + 0.5), 0.8, 0.22, (sx, 0), 15)
     crystal(s, "Glow", (1.7, 0.1, CH + 0.42), 0.22, 0.12, (0, 0), 0)  # crystal on the bell
+    cosmic_crown(s, "Cashier")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -1182,6 +1189,7 @@ def shelf_sakura():
         for sy in (-1, 1):
             spire(s, sx * (L / 2 - 0.3), sy * (D / 2 - 0.3), TOP, 1.3, 0.26)
     gem(s, 1.0, (0, 0, 2.0))  # hidden inside the body
+    sakura_crown(s, "Shelf")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -1215,6 +1223,7 @@ def pedestal_sakura():
         for sy in (-1, 1):
             spire(s, sx * 1.22, sy * 1.22, TOP, 0.9, 0.2)
     gem(s, 0.6, (0, 0, 2.0))
+    sakura_crown(s, "Pedestal")  # premium crown (2026-12-05)
     return s.build()
 
 
@@ -1278,7 +1287,226 @@ def cashier_sakura():
         for sy in (-1, 1):
             spire(s, sx * (CW / 2 - 0.2), sy * (CD / 2 - 0.2), CH, 1.1, 0.22)
     gem(s, 0.8, (0, -0.5, 1.5))
+    sakura_crown(s, "Cashier")  # premium crown (2026-12-05)
     return s.build()
+
+
+# ===== PREMIUM CROWNS (Relic / Mythic, Sean 2026-12-05: "make it feel better than legendary") =====
+# Each Relic / Mythic piece gets a silhouette that rises above its top at the ENDS (the item spots stay clear: shelf spots
+# reach x = +-4.9, so a shelf's crown lives in 4.95..5.6; a pedestal's at its four corners; a cashier's beside the register).
+# The template carries FitHeight = 4.2 (shelf / pedestal) so the game fits the block, not the crown, to the piece.
+#   Runic  : standing stones with a gold band and carved glowing runes, a floating rune crystal and a hovering capstone
+#   Cosmic : gold orreries (a planet in a tilted ring with a moon) and crystal spires
+#   Sakura : cherry-blossom branches rising from the ends, blossom clusters round the spires
+
+def pseg(s: Skin, part: str, a, b, width: float):
+    """A square rod from point a to point b (a branch segment)."""
+    import mathutils
+
+    va, vb = mathutils.Vector(a), mathutils.Vector(b)
+    d = vb - va
+    o = c.box(f"{s.id}_{part}", (width, width, d.length + width * 0.6), tuple((va + vb) / 2))
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    s.add(part, o)
+    return o
+
+
+def pball(s: Skin, part: str, r: float, center, seg_n: int = 8, rings: int = 5, scale=(1, 1, 1)):
+    return s.add(part, c.sphere(f"{s.id}_{part}", r, center, scale=scale, segments=seg_n, rings=rings))
+
+
+def standing_stone(s: Skin, x: float, y: float, z0: float, w: float, d: float, h: float, runes_on=("front", "back", "out"),
+                   cap: bool = True):
+    """Runic: a carved standing stone (slate, gold band, glowing rune on its faces), a floating rune crystal, a hovering capstone."""
+    s.box("Brass", (w + 0.1, d + 0.1, 0.08), (x, y, z0 + 0.04))
+    s.box("Body", (w, d, h), (x, y, z0 + 0.08 + h / 2))
+    s.box("Body", (w * 0.78, d * 0.78, 0.26), (x, y, z0 + 0.08 + h + 0.13))  # tapered head
+    s.box("Brass", (w + 0.04, d + 0.04, 0.06), (x, y, z0 + 0.08 + h * 0.3))  # gold band
+    top = z0 + 0.08 + h + 0.26
+    zr = z0 + 0.08 + h * 0.65
+    out = 1 if x > 0 else -1
+    for face in runes_on:  # a glyph: a stroke, two arms and a foot
+        if face in ("front", "back"):
+            fy = (-1 if face == "front" else 1) * (d / 2 + 0.02)
+            s.box("Glow", (0.07, 0.04, h * 0.42), (x, y + fy, zr))
+            s.box("Glow", (w * 0.5, 0.04, 0.06), (x + w * 0.08, y + fy, zr + h * 0.13))
+            s.box("Glow", (w * 0.36, 0.04, 0.06), (x - w * 0.06, y + fy, zr - h * 0.02))
+            s.box("Glow", (w * 0.3, 0.04, 0.06), (x, y + fy, zr - h * 0.21), rot_y=math.radians(30))
+        else:
+            fx = out * (w / 2 + 0.02)
+            for k, dy in enumerate((-d * 0.25, d * 0.25)):
+                s.box("Glow", (0.04, 0.07, h * 0.42), (x + fx, y + dy, zr))
+                s.box("Glow", (0.04, d * 0.22, 0.06), (x + fx, y + dy + (0.04 if k else -0.04), zr + h * 0.13))
+                s.box("Glow", (0.04, d * 0.18, 0.06), (x + fx, y + dy, zr - h * 0.12))
+    crystal(s, "Glow", (x, y, top + 0.3), 0.44, w * 0.46, (0, 0), 0)  # floats: a gap under and over it
+    if not cap:
+        return top + 0.52  # a gate's lintel hovers here instead
+    s.box("Dark", (w * 1.05, d * 0.95, 0.15), (x, y, top + 0.66))  # the hovering capstone
+    s.box("Brass", (w * 0.6, d * 0.5, 0.03), (x, y, top + 0.75))
+    return top + 0.75
+
+
+def arc(x0: float, x1: float, y: float, z0: float, rise: float, n: int):
+    """Points along a round arch over the back edge, from (x0, z0) up `rise` and down to (x1, z0)."""
+    return [(x0 + (x1 - x0) * i / n, y, z0 + rise * math.sin(math.pi * i / n)) for i in range(n + 1)]
+
+
+def runic_gate(s: Skin, x_half: float, y: float, z0: float, stone_w: float, stone_d: float, h: float):
+    """Runic: a shrine gate over the back edge: two standing stones and a lintel hovering above them on rune crystals."""
+    tops = [standing_stone(s, sx * x_half, y, z0, stone_w, stone_d, h, runes_on=("front", "out"), cap=False) for sx in (-1, 1)]
+    zl = max(tops) + 0.04
+    span = 2 * x_half + stone_w
+    s.box("Dark", (span, stone_d * 0.7, 0.3), (0, y, zl + 0.15))  # the lintel
+    s.box("Body", (span - 0.3, stone_d * 0.5, 0.12), (0, y, zl + 0.36))
+    s.box("Brass", (span + 0.06, stone_d * 0.72, 0.05), (0, y, zl + 0.03))
+    rune_band(s, "Glow", -x_half + 0.2, x_half - 0.2, y - stone_d * 0.35 - 0.01, zl + 0.15, height=0.2)
+    for sx in (-1, 1):  # crystal finials on the lintel's ends
+        crystal(s, "Glow", (sx * (x_half + 0.05), y, zl + 0.62), 0.42, stone_w * 0.4, (sx, 0), 10)
+
+
+def runic_crown(s: Skin, kind: str):
+    if kind == "Shelf":
+        runic_gate(s, 5.27, 1.35, TOP, 0.56, 1.2, 1.45)
+        # gold edging round the front panels (the dark slab read flat from across the shop)
+        fy = -(4.2 - 0.4) / 2 - 0.04
+        for x in (-3.55, 0.0, 3.55):
+            for z in (0.8, 3.1):
+                s.box("Brass", (2.94, 0.04, 0.06), (x, fy - 0.03, z))
+            for dx in (-1.47, 1.47):
+                s.box("Brass", (0.06, 0.04, 2.36), (x + dx, fy - 0.03, 1.95))
+    elif kind == "Pedestal":
+        runic_gate(s, 1.12, 1.12, TOP, 0.34, 0.5, 0.8)
+        for sx in (-1, 1):  # short rune posts on the front corners
+            x, y = sx * 1.2, -1.2
+            s.box("Brass", (0.36, 0.36, 0.06), (x, y, TOP + 0.03))
+            s.box("Body", (0.28, 0.28, 0.5), (x, y, TOP + 0.31))
+            s.box("Glow", (0.04, 0.04, 0.3), (x, y - 0.15, TOP + 0.3))
+            crystal(s, "Glow", (x, y, TOP + 0.8), 0.34, 0.16, (0, 0), 0)
+        # a gold rune-ring frame round each face's channel
+        for k in range(4):
+            ang = k * math.pi / 2
+            ca, sa = math.cos(ang), math.sin(ang)
+
+            def at(u, v, z):
+                return (u * ca + v * sa, u * sa - v * ca, z)
+
+            for z in (0.62, 3.38):
+                s.box("Brass", (1.2, 0.04, 0.06), at(0, 1.24, z), rot_z=ang)
+    else:  # cashier: a stone at each end on the owner half, clear of the register and the tip jar
+        for sx in (-1, 1):
+            standing_stone(s, sx * (CW / 2 - 0.3), 0.55, CH, 0.44, 0.8, 1.25, runes_on=("front", "out"))
+
+
+def orrery(s: Skin, x: float, y: float, z0: float, h: float, r: float):
+    """Cosmic: a gold orrery: a disc foot, a thin post, a colour-shifting planet in a tilted gold ring with a starlight moon."""
+    cyl(s, "Brass", r * 0.85, 0.08, (x, y, z0 + 0.04), verts=14)
+    cyl(s, "Brass", 0.05, h, (x, y, z0 + h / 2), verts=8)
+    zc = z0 + h + r * 0.75
+    pball(s, "NebulaCore", r * 0.68, (x, y, zc), seg_n=14, rings=8)
+    s.add("Brass", c.torus(f"{s.id}_Brass", r, 0.03, (x, y, zc), (math.radians(68), math.radians(18), 0), 28, 6))
+    s.add("Star", c.torus(f"{s.id}_Star", r * 1.32, 0.015, (x, y, zc), (math.radians(60), math.radians(-24), 0), 28, 4))
+    pball(s, "Star", 0.07, (x + r * 0.2, y - r * 1.25, zc + 0.12), seg_n=8, rings=5)
+    pball(s, "Glow", 0.05, (x - r * 0.25, y + r * 1.28, zc - 0.1), seg_n=8, rings=5)
+    return zc
+
+
+def cosmic_spire(s: Skin, x: float, y: float, z0: float, length: float, width: float):
+    out = (1 if x > 0 else -1, 1 if y > 0 else -1)
+    s.box("Brass", (width * 1.7, width * 1.7, 0.08), (x, y, z0 + 0.04))
+    crystal(s, "Glow", (x, y, z0 + length / 2), length, width, (out[0] * 0.7, out[1] * 0.7), 5)
+    crystal(s, "Glow", (x - out[0] * 0.06, y - out[1] * 0.06, z0 + length * 0.28), length * 0.45, width * 0.7,
+            (out[0] * 0.7, out[1] * 0.7), 18)
+    pball(s, "Star", width * 0.32, (x + out[0] * length * 0.04, y + out[1] * length * 0.04, z0 + length + 0.08))
+
+
+def orbit_arc(s: Skin, x_half: float, y: float, z0: float, rise: float, n: int, planet: float):
+    """Cosmic: a gold orbit arc over the back edge, set with starlight beads, a planet at its crown."""
+    pts = arc(-x_half, x_half, y, z0, rise, n)
+    for a, b in zip(pts, pts[1:]):
+        pseg(s, "Brass", a, b, 0.07)
+    for i, p in enumerate(pts[1:-1]):
+        pball(s, "Star" if i % 2 == 0 else "Glow", 0.07 if i % 2 == 0 else 0.055, (p[0], p[1] - 0.05, p[2]))
+    top = pts[n // 2]
+    pball(s, "NebulaCore", planet, (top[0], top[1], top[2] + planet * 0.9), seg_n=14, rings=8)
+    s.add("Brass", c.torus(f"{s.id}_Brass", planet * 1.55, 0.03, (top[0], top[1], top[2] + planet * 0.9),
+                           (math.radians(70), math.radians(15), 0), 28, 6))
+
+
+def cosmic_crown(s: Skin, kind: str):
+    if kind == "Shelf":
+        orbit_arc(s, 5.25, 1.8, TOP + 0.05, 2.0, 16, 0.3)
+        for sx in (-1, 1):
+            orrery(s, sx * 5.25, 0.0, TOP, 1.15, 0.36)
+            cosmic_spire(s, sx * 5.3, -1.78, TOP, 1.25, 0.26)
+    elif kind == "Pedestal":
+        orbit_arc(s, 1.2, 1.25, TOP + 0.05, 1.55, 8, 0.2)
+        for sx in (-1, 1):
+            cosmic_spire(s, sx * 1.22, -1.22, TOP, 0.95, 0.2)
+            pball(s, "Brass", 0.1, (sx * 1.2, 1.25, TOP + 0.08))
+    else:
+        orrery(s, CW / 2 - 0.32, 0.62, CH, 1.0, 0.34)
+        for sy in (-1, 1):
+            cosmic_spire(s, -(CW / 2 - 0.22), sy * (CD / 2 - 0.25), CH, 1.05, 0.22)
+
+
+def blossom(s: Skin, center, r: float, k: int = 0):
+    """A five-petal sakura blossom (pink / blush petals round a glowing heart)."""
+    x, y, z = center
+    for i in range(5):
+        a = i * 2 * math.pi / 5 + k * 0.6
+        part = "Pink" if (i + k) % 3 else "Soft"
+        pball(s, part, r * 0.58, (x + math.cos(a) * r * 0.62, y + math.sin(a) * r * 0.62, z + 0.02 * math.sin(a * 3)),
+             seg_n=5, rings=3, scale=(1, 1, 0.55))
+    pball(s, "Glow", r * 0.32, (x, y, z + r * 0.12), seg_n=5, rings=3)
+
+
+def blossom_branch(s: Skin, x: float, y: float, z0: float, h: float, lean: float, k: int = 0):
+    """A curving plum branch rising from (x, y, z0), with side twigs and blossom clusters; lean = sideways drift in y."""
+    pts = [(x, y, z0), (x, y + lean * 0.25, z0 + h * 0.35), (x, y + lean * 0.7, z0 + h * 0.7), (x, y + lean, z0 + h)]
+    for a, b in zip(pts, pts[1:]):
+        pseg(s, "Plum", a, b, 0.11)
+    twigs = [(pts[1], (x, y - lean * 0.45, z0 + h * 0.6)), (pts[2], (x, y + lean * 1.25, z0 + h * 0.85))]
+    for a, b in twigs:
+        pseg(s, "Plum", a, b, 0.07)
+    for i, (cx, cy, cz) in enumerate([pts[3], twigs[0][1], twigs[1][1], pts[2]]):
+        r = 0.24 if i == 0 else 0.19
+        blossom(s, (cx, cy, cz + 0.08), r, k + i)
+        blossom(s, (cx + 0.12 * (1 if i % 2 else -1), cy + 0.14, cz - 0.1), r * 0.75, k + i + 2)
+    s.box("Brass", (0.24, 0.24, 0.06), (x, y, z0 + 0.03))
+
+
+def blossom_arch(s: Skin, x_half: float, y: float, z0: float, rise: float, n: int, r: float, k: int = 0):
+    """Sakura: a cherry branch arching over the back edge, thick at the feet, heavy with blossoms."""
+    pts = arc(-x_half, x_half, y, z0, rise, n)
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        edge = min(i, n - 1 - i)
+        pseg(s, "Plum", a, b, 0.15 if edge == 0 else (0.11 if edge < 3 else 0.08))
+    for i, p in enumerate(pts[1:-1]):
+        jitter = 0.18 * math.sin(i * 2.3 + k)
+        blossom(s, (p[0], p[1] - 0.1, p[2] + 0.08 + jitter * 0.4), r, k + i)
+        if i % 2 == 0:  # a spray of smaller ones hanging forward and up
+            blossom(s, (p[0] + 0.15, p[1] - 0.32, p[2] - 0.12), r * 0.72, k + i + 3)
+            blossom(s, (p[0] - 0.12, p[1] + 0.05, p[2] + 0.28), r * 0.65, k + i + 5)
+    for sx in (-1, 1):
+        s.box("Brass", (0.3, 0.3, 0.06), (sx * x_half, y, z0 + 0.03))
+
+
+def sakura_crown(s: Skin, kind: str):
+    if kind == "Shelf":
+        blossom_arch(s, 5.2, 1.7, TOP, 2.0, 14, 0.34, k=1)
+        for sx in (-1, 1):
+            blossom_branch(s, sx * 5.22, -0.55, TOP, 1.2, 0.5, k=2 if sx > 0 else 4)
+    elif kind == "Pedestal":
+        for i, (sx, sy) in enumerate(((-1, -1), (1, -1))):  # blossoms round the front spires' feet
+            blossom(s, (sx * 1.2, sy * 1.2, TOP + 0.12), 0.17, i)
+        blossom_arch(s, 1.15, 1.18, TOP, 1.5, 7, 0.26, k=2)
+    else:
+        blossom_branch(s, CW / 2 - 0.3, 0.75, CH, 1.5, -0.55, k=1)
+        blossom_branch(s, -(CW / 2 - 0.3), 0.75, CH, 1.25, -0.5, k=4)
 
 
 # ===== KITSUNE SHRINE (Mythic set, Sean's sheets "Kitsune-*-skin.png" + renders "*-kitsuneskin.png", 2026-11-25) =====
@@ -1385,14 +1613,15 @@ def fox_head(s: Skin, M, style: str = "coral", diamond: bool = False):
     import mathutils
     from mathutils.bvhtree import BVHTree
 
-    face_part = "Coral" if style == "coral" else "Cream"
-    ear_part = "Coral"
-    inner_part = "CoralDark" if style == "coral" else "Cream"
+    inari = style == "inari"  # Kitsune Secret v2: white porcelain mask, red markings (2026-12-05)
+    face_part = "Fox" if inari else ("Coral" if style == "coral" else "Cream")
+    ear_part = "Fox" if inari else "Coral"
+    inner_part = "Mark" if inari else ("CoralDark" if style == "coral" else "Cream")
     world = lambda pts: [M @ mathutils.Vector(p) for p in pts]  # noqa: E731
 
-    head_pts = FOX_HEAD_LONG if style == "coral" else FOX_HEAD
-    ear_pts = FOX_EAR_WIDE if style == "coral" else FOX_EAR
-    if style == "coral":  # the guardian mask is taller than it is wide (the designs): stretch it, ears ride up with it
+    head_pts = FOX_HEAD_LONG if style in ("coral", "inari") else FOX_HEAD
+    ear_pts = FOX_EAR_WIDE if style in ("coral", "inari") else FOX_EAR
+    if style in ("coral", "inari"):  # the guardian mask is taller than it is wide (the designs): stretch it, ears ride up with it
         head_pts = [(x, y, z * 1.22) for x, y, z in head_pts]
         ear_pts = [(x, y, z + 0.07) for x, y, z in ear_pts]
     hull(s, face_part, world(head_pts))
@@ -1415,7 +1644,15 @@ def fox_head(s: Skin, M, style: str = "coral", diamond: bool = False):
     bmesh.ops.convex_hull(bm, input=bm.verts[:])
     bvh = BVHTree.FromBMesh(bm)
     for sx in (1, -1):
-        if style == "coral":
+        if inari:  # a black eye slit inside a red sweep, a red cheek stroke
+            f = _decal_frame(bvh, sx * 0.17, 0.05)
+            if f:
+                hull(s, "Mark", world(_plate(f, 0.3, 0.09, 0.025, roll_deg=sx * 24)))
+                hull(s, "Ink", world(_plate(f, 0.17, 0.035, 0.045, roll_deg=sx * 24)))
+            f = _decal_frame(bvh, sx * 0.24, -0.12)
+            if f:
+                hull(s, "Mark", world(_plate(f, 0.16, 0.04, 0.025, roll_deg=sx * -30)))
+        elif style == "coral":
             f = _decal_frame(bvh, sx * 0.17, 0.05)  # almond eye slit, outer end up
             if f:
                 hull(s, "Ink", world(_plate(f, 0.21, 0.04, 0.03, roll_deg=sx * 22)))
@@ -1425,7 +1662,14 @@ def fox_head(s: Skin, M, style: str = "coral", diamond: bool = False):
                 f = _decal_frame(bvh, sx * 0.19 + k * 0.045, 0.07)
                 if f:
                     hull(s, "Ink", world(_plate(f, 0.1, 0.035, 0.03, roll_deg=-k * 32)))
-    f = _decal_frame(bvh, 0.0, -0.3 if style == "coral" else -0.205)  # nose tip
+    if inari:  # the red flame mark on the forehead, a gold dot under it
+        f = _decal_frame(bvh, 0.0, 0.2)
+        if f:
+            hull(s, "Mark", world(_plate(f, 0.07, 0.2, 0.03)))
+        f = _decal_frame(bvh, 0.0, 0.07)
+        if f:
+            hull(s, "Gold", world(_plate(f, 0.06, 0.06, 0.04, roll_deg=45)))
+    f = _decal_frame(bvh, 0.0, -0.3 if style in ("coral", "inari") else -0.205)  # nose tip
     if f:
         hull(s, "Ink", world(_plate(f, 0.09, 0.06, 0.04)))
     if diamond:
@@ -1538,6 +1782,14 @@ def pedestal_kitsune():
     s = Skin("PedestalKitsune")
     kitsune_mats(s)
     s.mat("GlowCore", "FFF2CC", emission=0.8)
+    _pedestal_kitsune_body(s)
+    return s.build()
+
+
+def _pedestal_kitsune_body(s: Skin):
+    """Everything of the Kitsune pedestal (sheet + render); used by the Secret version too."""
+    import mathutils
+
     W, P = 2.8, 1.15  # footprint; the column's faces are at +-P
     # base: a wide cream plinth with a small step, gold band
     s.box("Cream", (W, W, 0.3), (0, 0, 0.15))
@@ -1581,7 +1833,6 @@ def pedestal_kitsune():
             M = (mathutils.Matrix.Translation((sx * 1.1, sy * 1.1, TOP + 0.26)) @ mathutils.Matrix.Rotation(turn, 4, "Z")
                  @ mathutils.Matrix.Scale(0.62, 4))
             fox_head(s, M, "coral")
-    return s.build()
 
 
 def kitsune_head_test():
@@ -1593,6 +1844,336 @@ def kitsune_head_test():
     for x, style in ((-1.0, "coral"), (1.0, "cream")):
         M = mathutils.Matrix.Translation((x, 0, 2.0)) @ mathutils.Matrix.Scale(1.4, 4)
         fox_head(s, M, style, diamond=(style == "coral"))
+    return s.build()
+
+
+# ===== KITSUNE SHRINE: SECRET tier, v2 (Sean 2026-12-05: "remodel everything ... don't follow the reference ... a nine-tails aura") =====
+# A night shrine to the nine-tailed fox, not the sheets: white plaster walls in a vermilion post-and-beam frame, a black lacquer
+# cap, gold fittings, blue kitsune-bi (fox fire) glowing in the panels. The hero on every piece is a white porcelain KYUBI (seated
+# nine-tailed fox: red bib, gold bell, a fox-fire jewel at its paws, nine tails fanned out with blue flame tips) in front of a
+# vermilion torii. The tiny "Aura" cube marks the tails' root (its size = 0.1 x the statue scale): SecretFx grows the glowing
+# nine-tails aura from it. Glow / GlowCore -> Neon in Roblox, Aura -> invisible.
+
+KY_IVORY, KY_VERM, KY_ROOF, KY_GOLD = "F6F0E6", "D8402A", "23202A", "E2B04A"
+KY_FOX, KY_MARK, KY_GLOW, KY_CORE, KY_INK = "FBFBFD", "C8202A", "6FA8FF", "E4EEFF", "141018"
+
+
+def kyubi_mats(s: Skin):
+    s.mat("Ivory", KY_IVORY, roughness=0.5)
+    s.mat("Vermilion", KY_VERM, roughness=0.35)
+    s.mat("Roof", KY_ROOF, roughness=0.25)
+    s.mat("Gold", KY_GOLD, metallic=0.85, roughness=0.3)
+    s.mat("Fox", KY_FOX, roughness=0.2)
+    s.mat("Mark", KY_MARK, roughness=0.4)
+    s.mat("Glow", KY_GLOW, emission=1.5)
+    s.mat("GlowCore", KY_CORE, emission=1.5)
+    s.mat("Ink", KY_INK, roughness=0.5)
+    s.mat("Aura", "FFFFFF")
+
+
+def flat_ring(s: Skin, part: str, x: float, y: float, z: float, r: float, w: float, n: int = 20, h: float = 0.014):
+    """A thin flat ring lying on a top surface (item spots)."""
+    seg = 2 * math.pi * r / n * 1.06
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        s.box(part, (seg, w, h), (x + math.cos(a) * r, y + math.sin(a) * r, z + h / 2), rot_z=a + math.pi / 2)
+
+
+def flame_pts(u: float, z: float, h: float, w: float, lean: float = 0.0):
+    """A teardrop flame (2D, convex): round foot at z, pointed tip at z + h."""
+    r = w / 2
+    pts = [(u + r * math.cos(math.pi + math.pi * k / 8), z + r + r * math.sin(math.pi + math.pi * k / 8)) for k in range(9)]
+    return pts + [(u + r * 0.78 + lean * 0.3, z + r + h * 0.28), (u + lean, z + h), (u - r * 0.78 + lean * 0.3, z + r + h * 0.28)]
+
+
+def kitsune_bi(s: Skin, face: str, plane: float, u: float, z: float, h: float, w: float, lean: float = 0.0, out0: float = 0.01):
+    """One fox fire (hitodama) on a face, h tall: a round blue head at the foot, a flame tail curling up out of it (S curve
+    toward `lean`'s side), a white-hot core in the head. Built as a chain of quads (the tail is not convex)."""
+    r = w / 2
+    side = 1 if lean >= 0 else -1
+    tail = h - r
+    secs = []
+    n = 7
+    for j in range(n + 1):
+        t = j / n
+        cu = u + side * r * 0.55 * math.sin(t * math.pi * 1.4) + lean * t
+        cz = z + r + tail * t
+        half = r * 0.92 * (1 - t) ** 1.25 + 0.015
+        a = math.atan2(side * r * 0.55 * math.pi * 1.4 * math.cos(t * math.pi * 1.4) / max(tail, 0.01), 1)  # tilt with the curve
+        secs.append(((cu - half * math.cos(a), cz + half * math.sin(a)), (cu + half * math.cos(a), cz - half * math.sin(a))))
+    for (a0, a1), (b0, b1) in zip(secs, secs[1:]):
+        fplate(s, "Glow", face, plane, (a0, a1, b1, b0), 0.04, out0)
+    fdisc(s, "Glow", face, plane, u, z + r, r, 0.04, out0, n=14)
+    fdisc(s, "GlowCore", face, plane, u - side * r * 0.12, z + r * 0.85, r * 0.55, 0.02, out0 + 0.04, n=12)
+
+
+def fire_triad(s: Skin, face: str, plane: float, u: float, z: float, k: float):
+    """Three fox fires under a gold arch (the side panels)."""
+    kitsune_bi(s, face, plane, u - 0.62 * k, z, 0.85 * k, 0.46 * k, lean=-0.12 * k)
+    kitsune_bi(s, face, plane, u, z + 0.1 * k, 1.25 * k, 0.66 * k)
+    kitsune_bi(s, face, plane, u + 0.62 * k, z, 0.85 * k, 0.46 * k, lean=0.12 * k)
+    pts = [(u + 1.15 * k * math.cos(math.pi * i / 10), z + 0.25 * k + 1.35 * k * math.sin(math.pi * i / 10)) for i in range(11)]
+    for a, b in zip(pts, pts[1:]):
+        fbar(s, "Gold", face, plane, a, b, 0.07 * k, 0.03, 0.01)
+    fdisc(s, "Gold", face, plane, u, z + 1.65 * k, 0.09 * k, 0.04, 0.01, n=8)
+    for sx in (-1, 1):
+        fdisc(s, "Gold", face, plane, u + sx * 1.15 * k, z + 0.25 * k, 0.07 * k, 0.04, 0.01, n=8)
+
+
+def koshi(s: Skin, face: str, plane: float, u0: float, u1: float, z0: float, z1: float, step: float = 0.22):
+    """Vermilion shrine lattice (koshi): a frame and vertical slats."""
+    frect(s, "Vermilion", face, plane, u0, u1, z1 - 0.05, z1, 0.04)
+    frect(s, "Vermilion", face, plane, u0, u1, z0, z0 + 0.05, 0.04)
+    n = max(2, int((u1 - u0) / step))
+    for i in range(n + 1):
+        u = u0 + (u1 - u0) * i / n
+        frect(s, "Vermilion", face, plane, u - 0.025, u + 0.025, z0, z1, 0.03)
+
+
+def mon(s: Skin, face: str, plane: float, u: float, z: float, r: float, out0: float = 0.01):
+    """The crest disc: gold ring, vermilion disc, a white Inari fox mask on it."""
+    import mathutils
+
+    fdisc(s, "Gold", face, plane, u, z, r * 1.1, 0.04, out0, n=22)
+    fdisc(s, "Vermilion", face, plane, u, z, r, 0.03, out0 + 0.04, n=22)
+    for i in range(8):  # gold studs round the ring
+        a = 2 * math.pi * i / 8
+        fdisc(s, "Gold", face, plane, u + math.cos(a) * r * 1.1, z + math.sin(a) * r * 1.1, r * 0.08, 0.05, out0, n=6)
+    ang = {"front": 0.0, "right": math.pi / 2, "back": math.pi, "left": -math.pi / 2}[face]
+    M = (mathutils.Matrix.Translation(_fpt(face, plane, u, z - r * 0.05, out0 + 0.12)) @ mathutils.Matrix.Rotation(ang, 4, "Z")
+         @ mathutils.Matrix.Diagonal((r * 0.9, r * 0.15, r * 0.9, 1.0)))
+    fox_head(s, M, "inari")
+
+
+def torii(s: Skin, x: float, y: float, z0: float, half: float, h: float, r: float):
+    """A vermilion torii gate in the XZ plane at depth y: posts on black sleeves, nuki, shimaki, an upswept black kasagi."""
+    tz, ty = r * 1.5, r * 2.4
+    z_top = z0 + h
+    post_top = z_top - tz - r * 1.2
+    for sx in (-1, 1):
+        px = x + sx * half
+        cyl(s, "Vermilion", r, post_top - z0, (px, y, (z0 + post_top) / 2), verts=10)
+        cyl(s, "Roof", r * 1.35, 0.22, (px, y, z0 + 0.11), verts=10)
+        cyl(s, "Gold", r * 1.4, 0.04, (px, y, z0 + 0.24), verts=10)
+    s.box("Vermilion", (half * 2 + r * 3.4, r * 1.2, r * 1.5), (x, y, z0 + h * 0.7))  # nuki
+    s.box("Vermilion", (half * 2 + r * 2.6, r * 1.8, r * 1.2), (x, y, post_top + r * 0.6))  # shimaki
+    s.box("Roof", (r * 2.4, r * 1.1, (post_top - z0 - h * 0.7) - r * 0.9), (x, y - 0.01, (z0 + h * 0.7 + post_top) / 2))  # gakuzuka
+    s.box("Gold", (r * 2.8, r * 0.8, r * 1.6), (x, y - r * 0.3, (z0 + h * 0.7 + post_top) / 2))  # the plaque
+    span, n, lift = half * 2 + r * 7, 8, r * 1.6  # kasagi: an upswept beam in 8 straight pieces
+    def kz(t):
+        return z_top - tz / 2 + lift * (abs(t) ** 2.2)
+    for i in range(n):
+        t0, t1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+        pts = []
+        for t in (t0, t1):
+            for dy in (-ty / 2, ty / 2):
+                for dz in (-tz / 2, tz / 2):
+                    pts.append((x + t * span / 2, y + dy, kz(t) + dz))
+        hull(s, "Roof", pts)
+    for sx in (-1, 1):
+        s.box("Gold", (r * 1.2, ty + 0.02, tz + 0.04), (x + sx * span / 2 * 0.97, y, kz(0.97) + 0.0))  # gold end caps
+
+
+def toro(s: Skin, x: float, y: float, z0: float, k: float):
+    """A small stone lantern with a fox-fire light."""
+    cyl(s, "Roof", 0.28 * k, 0.12 * k, (x, y, z0 + 0.06 * k), verts=8)
+    cyl(s, "Roof", 0.09 * k, 0.48 * k, (x, y, z0 + 0.36 * k), verts=8)
+    s.box("Roof", (0.46 * k, 0.46 * k, 0.07 * k), (x, y, z0 + 0.635 * k))
+    s.box("Glow", (0.28 * k, 0.28 * k, 0.3 * k), (x, y, z0 + 0.82 * k))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Vermilion", (0.07 * k, 0.07 * k, 0.32 * k), (x + sx * 0.17 * k, y + sy * 0.17 * k, z0 + 0.82 * k))
+    s.box("Roof", (0.44 * k, 0.44 * k, 0.05 * k), (x, y, z0 + 1.0 * k))
+    hull(s, "Roof", [(x + sx * 0.36 * k, y + sy * 0.36 * k, z0 + 1.02 * k) for sx in (-1, 1) for sy in (-1, 1)]
+         + [(x, y, z0 + 1.32 * k)])
+    pball(s, "Gold", 0.07 * k, (x, y, z0 + 1.38 * k), seg_n=8, rings=4)
+
+
+def kyubi_tail(s: Skin, root, ang: float, length: float, width: float, y: float, curl: float, n: int = 7):
+    """One fat porcelain tail in the XZ plane (0 = up, + toward +X), bending by `curl`; the last two sections burn blue."""
+    rx, rz = root
+    secs = []
+    for i in range(n + 1):
+        t = i / n
+        a = ang + curl * t * t
+        d = length * t
+        cx = rx + math.sin(ang) * d * 0.55 + math.sin(a) * d * 0.45
+        cz = rz + math.cos(ang) * d * 0.55 + math.cos(a) * d * 0.45
+        w = width * (0.35 + 1.1 * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.8) * (1 - 0.85 * t ** 3)
+        nx, nz = math.cos(a), -math.sin(a)
+        th = 0.05 + w * 0.3
+        secs.append([(cx + nx * w / 2, y, cz + nz * w / 2), (cx - nx * w / 2, y, cz - nz * w / 2), (cx, y - th, cz), (cx, y + th * 0.6, cz)])
+    for i, (a, b) in enumerate(zip(secs, secs[1:])):
+        hull(s, "Glow" if i >= n - 2 else "Fox", a + b)
+
+
+def kyubi_statue(s: Skin, x: float, y: float, z0: float, k: float):
+    """The hero: a seated white nine-tailed fox facing -Y on a lacquer dais, ~2.6 k tall to the tail tips."""
+    import mathutils
+
+    def P(dx, dy, dz):
+        return (x + dx * k, y + dy * k, z0 + dz * k)
+
+    s.box("Roof", (1.5 * k, 1.1 * k, 0.16 * k), P(0, -0.02, 0.08))  # dais
+    s.box("Gold", (1.56 * k, 1.16 * k, 0.04 * k), P(0, -0.02, 0.17))
+    s.box("Vermilion", (1.3 * k, 0.92 * k, 0.1 * k), P(0, -0.02, 0.24))  # cushion
+    b = 0.29
+    body = []
+    for i in range(10):
+        th = 2 * math.pi * i / 10
+        body.append(P(0.42 * math.cos(th), 0.16 + 0.32 * math.sin(th), b))  # haunches
+        body.append(P(0.38 * math.cos(th), 0.2 + 0.26 * math.sin(th), b + 0.5))
+    body += [P(0, -0.3, b + 0.45), P(0.2, -0.26, b + 0.6), P(-0.2, -0.26, b + 0.6), P(0.18, -0.2, b + 1.05), P(-0.18, -0.2, b + 1.05),
+             P(0, -0.26, b + 1.0), P(0.14, -0.05, b + 1.35), P(-0.14, -0.05, b + 1.35), P(0, 0.12, b + 1.3), P(0, 0.3, b + 0.9)]
+    hull(s, "Fox", body)
+    for sx in (-1, 1):  # front legs and paws
+        hull(s, "Fox", [P(sx * 0.1, -0.25, b + 0.8), P(sx * 0.22, -0.21, b + 0.8), P(sx * 0.12, -0.12, b + 0.8),
+                        P(sx * 0.1, -0.36, b), P(sx * 0.22, -0.36, b), P(sx * 0.1, -0.2, b), P(sx * 0.22, -0.2, b)])
+        s.box("Fox", (0.14 * k, 0.2 * k, 0.08 * k), P(sx * 0.16, -0.42, b + 0.04))
+    # the red bib and the gold bell
+    hull(s, "Mark", [P(0.21, -0.25, b + 1.04), P(-0.21, -0.25, b + 1.04), P(0, -0.33, b + 0.62),
+                     P(0.21, -0.2, b + 1.04), P(-0.21, -0.2, b + 1.04), P(0, -0.27, b + 0.62)])
+    s.box("Gold", (0.46 * k, 0.32 * k, 0.05 * k), P(0, -0.12, b + 1.08))
+    pball(s, "Gold", 0.075 * k, P(0, -0.35, b + 0.98), seg_n=8, rings=5)
+    # the fox-fire jewel between the paws
+    cyl(s, "Gold", 0.13 * k, 0.05 * k, P(0, -0.56, b + 0.025), verts=10)
+    pball(s, "Glow", 0.13 * k, P(0, -0.56, b + 0.17), seg_n=10, rings=6)
+    hull(s, "Glow", [P(0, -0.56, b + 0.48)] + [P(0.07 * math.cos(a), -0.56 + 0.07 * math.sin(a), b + 0.24)
+                                              for a in (0, 2.1, 4.2)])  # the jewel's flame point
+    # the head
+    M = mathutils.Matrix.Translation(P(0, -0.12, b + 1.55)) @ mathutils.Matrix.Scale(0.62 * k, 4)
+    fox_head(s, M, "inari")
+    # nine tails fanned behind it like a halo; layered in depth so they never fight
+    for i in range(9):
+        t = (i - 4) / 4
+        ang = math.radians(80 * t)
+        kyubi_tail(s, (x + math.sin(ang) * 0.15 * k, z0 + (b + 0.35) * k), ang, (1.95 - 0.35 * abs(t)) * k, 0.34 * k,
+                   y + (0.42 + 0.05 * (i % 2) + 0.03 * abs(t)) * k, curl=0.5 * t)
+    s.box("Aura", (0.1 * k, 0.1 * k, 0.1 * k), P(0, 0.5, b + 0.4))  # the aura's root (SecretFx)
+
+
+def shelf_kitsune():
+    s = Skin("ShelfKitsune")
+    kyubi_mats(s)
+    L, D = 11.2, 4.2
+    P = D / 2 - 0.15  # wall faces (front / back)
+    E = L / 2 - 0.15  # wall faces (ends)
+    s.box("Roof", (L, D, 0.34), (0, 0, 0.17))  # plinth
+    s.box("Gold", (L + 0.04, D + 0.04, 0.05), (0, 0, 0.36))
+    s.box("Ivory", (L - 0.3, D - 0.3, 3.22), (0, 0, 0.38 + 1.61))  # plaster walls
+    for x in (-L / 2 + 0.17, -1.85, 1.85, L / 2 - 0.17):  # vermilion posts (front; corners also at the back)
+        s.box("Vermilion", (0.34, 0.34, 3.22), (x, -(D / 2 - 0.17), 1.99))
+        s.box("Gold", (0.38, 0.05, 0.26), (x, -(D / 2 + 0.005), 3.28))  # gold fittings
+        s.box("Gold", (0.38, 0.05, 0.16), (x, -(D / 2 + 0.005), 0.62))
+    for sx in (-1, 1):
+        s.box("Vermilion", (0.34, 0.34, 3.22), (sx * (L / 2 - 0.17), D / 2 - 0.17, 1.99))
+    s.box("Vermilion", (L - 0.2, 0.12, 0.26), (0, -(P + 0.06), 3.28))  # nuki
+    s.box("Vermilion", (L - 0.2, 0.1, 0.16), (0, -(P + 0.05), 0.62))  # lower rail
+    for sx in (-1, 1):
+        s.box("Vermilion", (0.12, D - 0.2, 0.26), (sx * (E + 0.06), 0, 3.28))
+        s.box("Vermilion", (0.1, D - 0.2, 0.16), (sx * (E + 0.05), 0, 0.62))
+    s.box("Roof", (L + 0.2, D + 0.2, 0.3), (0, 0, 3.75))  # black lacquer cap
+    s.box("Gold", (L + 0.24, D + 0.24, 0.05), (0, 0, 3.92))
+    s.box("Roof", (L, D, 0.25), (0, 0, 4.075))  # deck, flush at 4.2
+    for x in (-3.5, 0.0, 3.5):  # item spots: gold ring, fox-fire ring
+        flat_ring(s, "Gold", x, 0, TOP, 1.2, 0.08)
+        flat_ring(s, "Glow", x, 0, TOP, 1.07, 0.04)
+    # front: the crest in the middle bay, fox fires in the side bays, lattice under each
+    mon(s, "front", P, 0.0, 2.15, 0.88)
+    for x in (-3.64, 3.64):
+        fire_triad(s, "front", P, x, 1.35, 1.0)
+    for x in (-3.64, 0.0, 3.64):
+        koshi(s, "front", P, x - 1.45, x + 1.45, 0.78, 1.12)
+    # ends: a torii relief round a fox fire
+    for face in ("left", "right"):
+        for u in (-1.0, 1.0):
+            frect(s, "Vermilion", face, E, u - 0.1, u + 0.1, 0.8, 2.95, 0.05)
+        frect(s, "Vermilion", face, E, -1.3, 1.3, 2.5, 2.64, 0.05)
+        fplate(s, "Roof", face, E, ((-1.6, 3.12), (-1.45, 2.88), (1.45, 2.88), (1.6, 3.12), (0, 3.02)), 0.06)
+        frect(s, "Gold", face, E, -0.12, 0.12, 2.64, 2.88, 0.07)
+        kitsune_bi(s, face, E, 0.0, 1.05, 1.25, 0.66)
+    # the hero over the back edge: torii, kyubi, two lanterns
+    torii(s, 0.0, 2.04, TOP, 2.15, 3.3, 0.12)
+    kyubi_statue(s, 0.0, 1.45, TOP, 1.15)
+    for sx in (-1, 1):
+        toro(s, sx * 4.95, 1.55, TOP, 0.9)
+    return s.build()
+
+
+def pedestal_kitsune_secret():
+    s = Skin("PedestalKitsune")
+    kyubi_mats(s)
+    W, C = 2.8, 2.3
+    P = C / 2
+    s.box("Roof", (W + 0.1, W + 0.1, 0.3), (0, 0, 0.15))
+    s.box("Gold", (W + 0.14, W + 0.14, 0.05), (0, 0, 0.32))
+    s.box("Roof", (W - 0.1, W - 0.1, 0.18), (0, 0, 0.43))
+    s.box("Ivory", (C, C, 3.08), (0, 0, 0.52 + 1.54))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box("Vermilion", (0.32, 0.32, 3.08), (sx * P, sy * P, 2.06))
+    for z, hgt in ((0.75, 0.16), (3.28, 0.24)):
+        for sy in (-1, 1):
+            s.box("Vermilion", (C, 0.1, hgt), (0, sy * (P + 0.05), z))
+            s.box("Vermilion", (0.1, C, hgt), (sy * (P + 0.05), 0, z))
+    s.box("Roof", (W + 0.1, W + 0.1, 0.3), (0, 0, 3.75))
+    s.box("Gold", (W + 0.14, W + 0.14, 0.05), (0, 0, 3.92))
+    s.box("Roof", (W - 0.1, W - 0.1, 0.25), (0, 0, 4.075))
+    flat_ring(s, "Gold", 0, 0, TOP, 0.86, 0.07)
+    flat_ring(s, "Glow", 0, 0, TOP, 0.76, 0.035)
+    on_face(s, 0.0, lambda: (mon(s, "front", P, 0.0, 2.15, 0.7), koshi(s, "front", P, -0.9, 0.9, 0.95, 1.2)))
+    for ang in (math.pi / 2, -math.pi / 2):
+        on_face(s, ang, lambda: (fire_triad(s, "front", P, 0.0, 1.35, 0.72), koshi(s, "front", P, -0.9, 0.9, 0.95, 1.2)))
+    on_face(s, math.pi, lambda: kitsune_bi(s, "front", P, 0.0, 1.2, 1.4, 0.75))
+    torii(s, 0.0, 1.3, TOP, 1.2, 2.5, 0.085)
+    kyubi_statue(s, 0.0, 0.98, TOP, 0.6)
+    return s.build()
+
+
+def cashier_kitsune():
+    s = Skin("CashierKitsune")
+    kyubi_mats(s)
+    s.mat("Bill", "6BAF6B", roughness=0.8)
+    s.mat("Glass", "D9E6FF", roughness=0.05)
+    s.mat("Receipt", "F4F0E8", roughness=0.6)
+    y_f, yb = counter_shell(s, "Roof", "Ivory", "Vermilion", "Gold", plinth_part="Roof", shelf_part="Vermilion", back_part="Ivory")
+    Pf = -y_f
+    for x in (-3.92, -1.35, 1.35, 3.92):  # vermilion posts with gold fittings
+        frect(s, "Vermilion", "front", Pf, x - 0.14, x + 0.14, 0.32, 2.8, 0.08)
+        frect(s, "Gold", "front", Pf, x - 0.16, x + 0.16, 2.42, 2.62, 0.02, 0.08)
+    frect(s, "Vermilion", "front", Pf, -3.9, 3.9, 2.45, 2.62, 0.05)  # nuki
+    frect(s, "Vermilion", "front", Pf, -3.9, 3.9, 0.5, 0.62, 0.05)  # lower rail
+    mon(s, "front", Pf, 0.0, 1.6, 0.68)
+    for x in (-2.63, 2.63):
+        fire_triad(s, "front", Pf, x, 0.95, 0.82)
+    for x, hw in ((-2.63, 1.1), (0.0, 1.1), (2.63, 1.1)):  # shrine lattice bars under each bay (Sean 2026-12-05: "shrine bars")
+        koshi(s, "front", Pf, x - hw, x + hw, 0.66, 0.84, step=0.18)
+    for face in ("left", "right"):
+        Ec = CW / 2 - 0.1
+        for u in (-0.7, 0.7):
+            frect(s, "Vermilion", face, Ec, u - 0.08, u + 0.08, 0.6, 2.35, 0.05)
+        frect(s, "Vermilion", face, Ec, -0.95, 0.95, 1.95, 2.07, 0.05)
+        fplate(s, "Roof", face, Ec, ((-1.15, 2.5), (-1.05, 2.3), (1.05, 2.3), (1.15, 2.5), (0, 2.42)), 0.06)
+        kitsune_bi(s, face, Ec, 0.0, 0.8, 1.0, 0.55)
+    # owner bays: lacquer boxes, paper, the drawer's bills
+    for x in (-3.15, -2.15, -0.25):
+        s.box("Ivory", (0.8, 0.7, 0.55), (x, yb, 0.4 + 0.275))
+        s.box("Vermilion", (0.82, 0.72, 0.06), (x, yb, 0.62))
+    for k in range(5):
+        s.box("Receipt", (0.6, 0.5, 0.07), (-0.1 + (k % 2) * 0.04, yb, 1.64 + k * 0.08))
+    s.box("Roof", (1.7, 0.9, 0.28), (2.65, yb, 2.6))
+    for i in range(4):
+        s.box("Bill" if i < 3 else "Gold", (0.32, 0.6, 0.03), (2.1 + i * 0.37, yb, 2.75))
+    register_set(s, {"base": "Roof", "trim": "Gold", "body": "Ivory", "deck": "Vermilion", "keys": "Ivory", "pole": "Gold",
+                     "frame": "Vermilion", "screen": "Glow", "drawer": "Vermilion", "tray": "Roof", "inset": "Vermilion",
+                     "bellbase": "Roof", "bell": "Gold", "bill": "Glow", "collar": "Gold"})
+    # the hero on the counter, a lantern at each customer corner
+    kyubi_statue(s, 1.0, 0.72, CH, 0.7)
+    # one big shrine gate over the whole counter (Sean 2026-12-06: "the torii on the whole table, not the fox only"); its
+    # posts stand on the counter top clear of the register and the jar, the kasagi stays inside the counter's width
+    torii(s, 0.0, 0.55, CH, 3.5, 3.4, 0.14)
+    for sx in (-1, 1):
+        toro(s, sx * 3.72, -0.85, CH, 0.5)
     return s.build()
 
 
@@ -5227,7 +5808,9 @@ BUILDERS = {
     "CashierBeach": cashier_beach,
     "PedestalBeach": pedestal_beach,
     "KitsuneHead": kitsune_head_test,
-    "PedestalKitsune": pedestal_kitsune,
+    "PedestalKitsune": pedestal_kitsune_secret,
+    "ShelfKitsune": shelf_kitsune,
+    "CashierKitsune": cashier_kitsune,
     "ShelfSakura": shelf_sakura,
     "PedestalSakura": pedestal_sakura,
     "CashierSakura": cashier_sakura,
@@ -5285,7 +5868,7 @@ def render_preview(path: str, objs, kind: str):
     cam.location = (dist * 0.6, -dist, 2.1 + dist * 0.45)
     if kind == "Head":  # close, a little to the side and above, like the design renders
         cam.location = (0.8, -6.2, 2.9)
-    target = mathutils.Vector((0, 0, 2.0))
+    target = mathutils.Vector((0, 0, 2.6 if os.environ.get("DF_PREVIEW_TALL") else 2.0))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 46 if kind == "Pedestal" else 50
     scene.camera = cam
@@ -5397,6 +5980,11 @@ def main():
         lo = [min((o.matrix_world @ v.co)[k] for o in objs for v in o.data.vertices) for k in range(3)]
         hi = [max((o.matrix_world @ v.co)[k] for o in objs for v in o.data.vertices) for k in range(3)]
         print(f"SKIN {sid}: {len(objs)} objects, {tris} triangles, size x {hi[0]-lo[0]:.2f} y {hi[1]-lo[1]:.2f} z {lo[2]:.2f}..{hi[2]:.3f}")
+        if os.environ.get("DF_EXTENTS"):  # which part sticks out (footprint checks)
+            for o in objs:
+                ys = [(o.matrix_world @ v.co).y for v in o.data.vertices]
+                xs = [(o.matrix_world @ v.co).x for v in o.data.vertices]
+                print(f"    {o.name}: x {min(xs):.2f}..{max(xs):.2f} y {min(ys):.2f}..{max(ys):.2f}")
         worst = max(objs, key=lambda o: c.triangle_count([o]))
         if c.triangle_count([worst]) > 15000:  # Roblox refuses a mesh over 20k triangles; keep a margin
             print(f"  WARNING {worst.name}: {c.triangle_count([worst])} triangles in one object")

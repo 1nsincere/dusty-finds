@@ -17,6 +17,7 @@ local RunService = game:GetService("RunService")
 local Skins = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Skins"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local SecretFx = require(script.Parent.Parent:WaitForChild("SecretFx")) -- look.secret: the Secret skins' own effects (2026-12-04)
+local PremiumFx = require(script.Parent.Parent:WaitForChild("PremiumFx")) -- look.premium: Relic / Mythic effects (2026-12-05)
 
 local SkinModelController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -858,12 +859,19 @@ local function renderNow(part: BasePart)
 		end
 	end
 	-- fit the block's height (a scaled shop scales its pieces too); a template with a FitWidth attribute (the cash
-	-- counter: its register sticks up above the Body) is fitted to the block's width instead
+	-- counter: its register sticks up above the Body) is fitted to the block's width instead. A template with FitHeight
+	-- (a crown or spires above the top: Sakura, the 2026-12-05 Relic / Mythic crowns) fits that height, not its whole
+	-- height: before, the Sakura shelf was drawn at 71% size and its pedestal at 78% because its spires counted.
 	local _, size = model:GetBoundingBox()
 	local fitWidth = template:GetAttribute("FitWidth")
+	local fitHeight = template:GetAttribute("FitHeight")
 	if type(fitWidth) == "number" and fitWidth > 0 then
 		if math.abs(fitWidth - part.Size.X) > 0.02 then
 			model:ScaleTo(model:GetScale() * part.Size.X / fitWidth)
+		end
+	elseif type(fitHeight) == "number" and fitHeight > 0 then
+		if math.abs(fitHeight - part.Size.Y) > 0.02 then
+			model:ScaleTo(model:GetScale() * part.Size.Y / fitHeight)
 		end
 	elseif size.Y > 0.01 and math.abs(size.Y - part.Size.Y) > 0.02 then
 		model:ScaleTo(model:GetScale() * part.Size.Y / size.Y)
@@ -873,6 +881,12 @@ local function renderNow(part: BasePart)
 	addAura(model, skin.look, kindOf(part))
 	if skin.look.secret then
 		SecretFx.Build(model, skin.look.secret)
+	end
+	if skin.look.premium then
+		local kind = kindOf(part)
+		-- the block in the model's own frame: a shelf's length runs along the part's Z (see FRAME)
+		local block = if kind == "Shelf" then Vector3.new(part.Size.Z, part.Size.Y, part.Size.X) else part.Size
+		PremiumFx.Build(model, skin.look.premium, block, kind)
 	end
 	dimNeon(model)
 	fxOn[model] = true

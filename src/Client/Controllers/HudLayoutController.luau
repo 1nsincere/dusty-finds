@@ -85,6 +85,8 @@ local CELLS = {
 	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
 	-- My Skins (2026-12-04, Ace): use your owned shelf / pedestal / cashier skins without walking to the Skins Booth
 	MySkins = { slot = Vector2.new(3, 0), label = "My Skins", art = "Sparkles", color = Color3.fromRGB(236, 120, 60) },
+	-- HUD.LeftButtons.Achievements is made by AchievementsController (Sean, 2026-12-05): the last free slot
+	Achievements = { slot = Vector2.new(3, 1), label = "Achievements", art = "Museum", color = Color3.fromRGB(255, 112, 92) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }

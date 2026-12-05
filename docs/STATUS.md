@@ -65,6 +65,60 @@
   banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
   emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
   To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **Kitsune Shrine: third Secret set (2026-12-05, Sean). v2 REMODEL ("don't follow the reference ... a nine-tails aura instead of the jumping fox"). Built and Play-tested; perf / phone checks left.**
+  - Look: a night shrine. White plaster walls in a vermilion post-and-beam frame, black lacquer cap, gold, blue hitodama (fox fire) on the panels, a white Inari fox mask on a vermilion crest. On top: a white porcelain kyubi (seated nine-tailed fox, red bib, gold bell, a fox-fire jewel, nine tails with blue flame tips) before a vermilion torii; stone lanterns.
+  - Models: `tools/blender/skins.py` (kyubi_* / torii / toro / kitsune_bi), exported to `assets/models/Skins_Kitsune_v2.glb` (6.9k / 4.9k / 5.1k tris). A tiny `Aura` cube marks the statue's tail root (size = 0.1 x statue scale).
+  - Effects (`SecretFx` kind `kitsune`, Ace's file): nine glowing blue tails (curved beams) fan out from the statue and sway in a slow wave; every 8 s they flare with a burst of sparks; a blue halo with a turning sunburst behind the fox; five fox-fire wisps; blue embers; gold glints; a blue floor glow. The v1 leaping spirit fox and paw prints are gone.
+  - Items on Kitsune pieces: `pounce` style and `foxfire` wisps (now blue). Pay screen, Secret reveal and shop card recoloured (vermilion crest, white fox, blue glow).
+  - Prices set 2026-12-05 (Sean): 300k / 280k / 350k, above the other Secrets on purpose. Name "Kitsune Shrine" is still a placeholder.
+  - v2 templates built in `ReplicatedStorage.Assets.Skins` (v1 backed up in `ServerStorage.SkinTemplateBackups.2026-12-05_kitsune_v1`; raw import = Workspace `Scene` with attribute KitsuneImport "2026-12-05 v2", safe to delete).
+  - First Play test: all 19 pieces draw at scale 1.00 with the aura (18 beams + a halo each). The aura was too faint (ember texture shrank to stubs, pale colours washed out); retuned to the ray texture, deep blue, ~40% longer and wider, stronger halo. The retuned aura is NOT yet re-checked in Play.
+  - Retuned aura checked in Play: a big streaky blue fan behind each fox (cashier and shelves seen close up).
+  - Added (Sean: "blue flame floating at the edge ... make items look like it's a secret skin"): four floating blue fox fires at each piece's corners (a flickering flame billboard + sparks, burn brighter in the flare); items on Kitsune shelves / pedestals get the kyubi's blessing (DisplayController `foxfire`): a blue fox-fire seal turning on the pad, a ghostly nine-tails fan behind the item (always behind it as you look), rising sparks, a flash with a spark burst every 6 s.
+  - Reduce effects hides all of it (aura, halo, corner fires, item blessing) and brings it back; 0 errors.
+  - Round 4 (Sean, 2026-12-06), Play-tested (shelf item, pedestal item, cashier; Reduce effects hides the item aura; 0 errors). v3 cashier template backed up in ServerStorage.SkinTemplateBackups.2026-12-06_kitsune_cashier_v3; import Scene tagged "2026-12-06 v4":
+    - Cashier: ONE big torii over the whole counter (posts on the counter top at x ±3.5, 3.4 high, inside the counter's width so it doesn't shrink); the small gate behind the fox is gone. Lattice bars under the 3 front bays stay. `assets/models/Skins_Kitsune_Cashier_v4.glb` imported, template rebuilt.
+    - Item effect `kyubi` (DisplayController, replaces round 3's per-item torii, which Sean didn't like): nine CRIMSON fox-fire tails with gold-hot cores fan out behind the item (always behind it as you look), red flames rise from its footprint, a red glow ring turns on the pad; every 6 s the tails flare and embers burst. Red on purpose, to stand apart from the piece's blue aura.
+    - Kept from round 3: prices 300k / 280k / 350k; the corner fox fires travelling slowly round the edge (~40 s a lap).
+  - Name final (Sean 2026-12-06): "Kitsune Shrine".
+  - Sounds (Sean 2026-12-06, SecretFx + Config/Sounds `SECRET.kitsune`): a soft crackling fox-fire loop and glass wind chimes on each 8 s flare, played from the nearest lit Kitsune piece only (same floor preferred), through DF_sfx. Play-tested: loop plays, chime rings on the flare, Sound effects OFF mutes it, Reduce effects stops it, 0 errors.
+  - Still to check: frame rate in a full Kitsune shop (342 aura beams + 76 corner fires + up to 108 item tail beams), a phone, 2 players.
+- **Relic / Mythic skins now beat Legendary (same day, Sean: "legendary is way more better than those 2 rarity"):**
+  Why Legendary won: its effects (gold leaf, light shafts, star dust) show on an EMPTY piece, while Relic / Mythic had only
+  per-item effects; they were dark plain boxes; and a BUG drew the Sakura shelf at 71% and its pedestal at 78% size.
+  (1) **Bug fix** `SkinModelController.renderNow`: a template's `FitHeight` attribute is now used (the block's height, not the
+  whole model's, so spires / crowns above the top no longer shrink the piece). (2) **Models** (`tools/blender/skins.py`
+  "PREMIUM CROWNS", export `assets/models/Skins_Premium_v2.glb`): Runic = a shrine gate over the back edge (two carved
+  standing stones, rune crystals, a lintel hovering above with a rune band), gold edging round the panels, lighter slate, rune
+  posts on the pedestal's front corners; Cosmic = a gold orbit arc over the back with starlight beads and a planet, gold
+  orreries at the shelf ends, crystal spires; Sakura = a cherry-blossom arch over the back + blossom branches. Item spots stay
+  clear; top stays 4.2. Shelf templates up to 7.4 studs tall (Runic), triangles 1.7k-9.6k per piece. Imported; the 9
+  templates rebuilt in `ReplicatedStorage.Assets.Skins` (FitHeight 4.2 on shelves / pedestals), old ones in
+  `ServerStorage.SkinTemplateBackups.2026-12-05_premium`. The raw import is `Workspace.Scene` (attribute PremiumImport): safe to
+  delete, as are the older `Scene` leftovers. (3) **Effects** `src/Client/PremiumFx.luau` (new, `look.premium` in
+  Config/Skins on the 9 skins): Runic = a circle of runes on the floor lighting up in a wave, violet light rising from the
+  stones, rune sparks; Cosmic = a turning galaxy glow on the floor, a shooting star every 5-7 s, twinkling stars; Sakura =
+  falling petals, fallen petals in a soft pink floor glow, two floating lanterns. All have a floor glow pool + light (Legendary
+  has none); below the Secret tier (no serpent / god-rays). Inside the skin model, so the nearest-40 limit and Reduce effects
+  apply (moving parts are OrbitStar; runes stand still and only their glow animates, 10x a second, to keep a full Runic shop light).
+  Tested in Play: side-by-side line-up with Legendary, all 9 draw at full scale, Reduce effects turns them off with the real
+  controller, 0 errors. Sean's test save: Settings were re-saved as music / sfx / announcements ON, Reduce effects OFF.
+  NOT checked: a phone, a full shop of one set (frame rate), the second floor ceiling with the taller crowns, skin stall cards
+  (the taller templates draw a bit smaller in the card picture).
+- **Achievements, part 1 (same day; Ace's ServerStorage.Docs.AchievementTitlesProposal):** 23 achievements in 5 groups
+  (Restoration, Commerce, Collection, Categories, Crates) in `Shared/Config/Achievements`, each unlocking a title. NO save change and
+  NO new remote: every one counts a number that is already saved and never goes down (stats.restored / sold / earned / cratesBought,
+  collection found + golden), so `Shared/Achievements` works progress out on both sides. Titles: `Shared/Titles` lists them after
+  the special titles (id = achievement id, "🏆 " + title; Auto never picks them); `ProgressionService.unlockAttrs` adds
+  `achievements` from the SAVED data, so `RequestSetTitle` can't wear one not earned. Window: `AchievementsController` (Menu cell
+  slot (3,1), Museum art, coral): All + group tabs, progress bars "13 / 250", ??? for hidden (Secret Keeper), Wear title, a toast
+  when one unlocks while playing (none for ones already had on join). Titles window lists earned achievement titles too.
+  Note: "earned" counts SALES only (EconomyService reason "Sale"), so admin / DevTools cash never unlocks Commerce ones.
+  Tests: AchievementCheck 25/0 (in testAll), ProgressionCheck 42/0. Verified in Play: 3 / 23 on Sean's save (Restore10, Find10,
+  FirstGolden; matches the saved stats), wore "🏆 Dust Buster" (above the head + player list), toast via a harness with a fake
+  ClientState (restored 13 -> 250 = one toast "Busy Bench", none on join, none on a sale). NOT checked yet: phone size, 2 players.
+  Part 2 (needs saved counters, team OK for data v15): perfect restorations, big single sale, five-star shop (rating can drop),
+  critic / robber ones, hidden event ones.
 - **FIX customers giving up ("route blocked") + broken HUD on a slow join (same day):**
   - Customers: two causes, found with new debug lines in `CustomerNpcService.followPath` (why a walk failed). (1) After the stairs
     leg the customer stops on the top step's edge, and the pathfinder finds NoPath from there to ANY upstairs spot: they now step

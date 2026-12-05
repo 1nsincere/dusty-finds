@@ -240,4 +240,14 @@ Sounds.WORK = {
 	Polish = { id = 9118740884, volume = 0.4 },
 }
 
+-- Secret skin sounds (Client/SecretFx; Sean 2026-12-06). Played from the NEAREST lit piece only (one loop for a whole shop,
+-- not one per piece), through the sfx group, so the "Sound effects" switch mutes them. Checked to load 2026-12-06.
+Sounds.SECRET = {
+	kitsune = {
+		loop = { id = 84505057446001, volume = 0.35, speed = 1.1 }, -- DistroKid "Knisterndes Lagerfeuer": a soft crackling fox fire
+		flare = { id = 9120749869, volume = 0.45, stopAfter = 3 }, -- Pro Sound Effects "Wind Chimes 1": glass furin bells as the tails flare
+		range = 45, -- studs: heard inside the shop, silent from the street
+	},
+}
+
 return Sounds

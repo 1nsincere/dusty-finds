@@ -22,6 +22,7 @@ local WINDOWS = {
 	"DailyRewardController",
 	"GroupRewardController",
 	"TitlesController",
+	"AchievementsController",
 	"LayoutSlotsController",
 }
 
