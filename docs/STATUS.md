@@ -1,5 +1,28 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): VIP Collector's Corner booth (Ace OK'd the swap)
+- **New booth** in the Warehouse entrance hall, built from Sean's reference (`assets/models/collectors corner.png`):
+  - `tools/blender/vip_collectors_corner.py` writes `assets/models/VIPCollectorsCorner.glb` (26 one-colour meshes,
+    ~8,500 tris) and `VIPCollectorsCorner_points.json` (lantern, sign, collision and shopkeeper spots). Uploaded as asset
+    86809693835955.
+  - Look: mahogany frame, velvet gabled canopy, scalloped sign with a VIP crown, swag drapes with gold fringe, tied-back
+    curtains, gold-panel counter with a register, 3-bay bookcase, 2 velvet pedestals, rope posts, 4 lanterns.
+- **Studio** (`Workspace.CollectorsCorner`):
+  - `Booth` (the meshes). The meshes don't collide; a `Collision` folder of clear boxes does.
+  - Lantern PointLights sit on attachments in `VIPBooth_Lanterns_Glow`.
+  - `SignFace` / `CrownFace` hold the SurfaceGui text ("Collector's Corner" and "VIP", Merriweather).
+  - `KeeperSpot` is the shopkeeper's spot.
+  - **`Counter` is the same part with the same `CornerPrompt`** (tag MarketPrompt), now moved into the new counter as its
+    clear collision box, so `CollectorsCornerController` and the market hours work unchanged.
+  - Old parts: `ServerStorage.CollectorsCorner_OldParts_Backup_20261205`. The raw import: `ServerStorage.VIPCollectorsCorner_Import`.
+- **New** `src/Client/Controllers/CornerKeeperController.luau` (+ Main ORDER): a decoration-only shopkeeper on each client,
+  a `Assets.Townsfolk` look picked by the spot's `Look` attribute (now "Collector"). Idle animation only when the camera is
+  within 120 studs. No clicks, no collisions, no remotes.
+- **Not added on purpose:** the VIP game-pass gate from the brief. The Corner sells the passes, so a gate would lock out buyers
+  (docs/11). Sean chose no gate.
+- Tested in Play: booth placed and facing the hall, sign and crown text visible, shopkeeper on the floor and playing idle, 0 errors.
+  Not tested yet: opening the window in daytime from the new counter, 2 players, phone.
+
 ## 2026-12-05 (Sean + Claude): both Warehouse displays centred + snow caps third pass
 - **Centred:** the skin display now sits on the Skins Booth's centre line (x -89, its counter and sign) and the crate display on the
   Supply Crates stall's (x -11). Only `Config/Stock.Showroom.Center` and `Config/SupplyShowroom.Center` changed (data). The old "free
