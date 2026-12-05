@@ -65,6 +65,15 @@
   banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
   emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
   To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **FIX customers giving up ("route blocked") + broken HUD on a slow join (same day):**
+  - Customers: two causes, found with new debug lines in `CustomerNpcService.followPath` (why a walk failed). (1) After the stairs
+    leg the customer stops on the top step's edge, and the pathfinder finds NoPath from there to ANY upstairs spot: they now step
+    3 studs straight off the stairs (`STAIR_STEP_OFF`) before the last leg. (2) Unbought shelves (invisible, e.g. Shelf13-16 upstairs)
+    were browse targets: `shelfSpots` skips Transparency >= 0.99.
+  - HUD: StarterGui screens only reach PlayerGui when the character first spawns; on a slow join that was after the controllers'
+    10-15 s waits, so HUD / Inventory / Supply / Settings... gave up for good. `Client/Main.local.luau` now waits (up to 120 s)
+    for PlayerGui.HUD before any controller's Start. Verified: character spawned by hand 30 s late (CharacterAutoLoads briefly
+    off, back on after), Main waited 34.9 s, 57 controllers, 0 "not found" warnings, skinned HUD.
 - **Theme TRY shows the whole look + bigger Corner text (same day):** `PreviewController` now previews model skins as the REAL
   model: it sets the piece's Skin attribute on this screen only, SkinModelController draws it (light + effects), and Stop puts the
   old value back. Covers shelves, pedestals AND the cash counter (was colour-only shelves / pedestals, no counter), so a theme's

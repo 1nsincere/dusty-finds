@@ -91,6 +91,24 @@ for _, name in ORDER do
 	controllers[name].Init(controllers)
 end
 
+-- The StarterGui screens (HUD, Inventory, Supply...) are only copied into PlayerGui when the character first spawns. On a slow
+-- join that can be well after the save loads, and the controllers give each screen 10-15 s, so they gave up and the HUD stayed
+-- broken (Sean 2026-12-05). Wait for the screens here, once, before any controller starts.
+local SCREENS_WAIT_SECONDS = 120
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+if game:GetService("StarterGui"):FindFirstChild("HUD") and playerGui:FindFirstChild("HUD") == nil then
+	local waitStart = os.clock()
+	while playerGui:FindFirstChild("HUD") == nil and os.clock() - waitStart < SCREENS_WAIT_SECONDS do
+		task.wait(0.2)
+	end
+	if DEBUG then
+		print(("[Main] waited %.1f s for the screens (character spawn)"):format(os.clock() - waitStart))
+	end
+	if playerGui:FindFirstChild("HUD") == nil then
+		warn("[Main] PlayerGui.HUD still missing after " .. SCREENS_WAIT_SECONDS .. " s: starting anyway")
+	end
+end
+
 for _, name in ORDER do
 	controllers[name].Start()
 end

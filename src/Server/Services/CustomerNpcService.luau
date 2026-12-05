@@ -106,12 +106,14 @@ local function browsePoints(plot: Instance): { Vector3 }
 end
 
 -- Where customers stand to look at each shelf: the StandSpot attachment on every shelf (it moves with the shelf in edit mode).
+-- Shelves not bought yet are invisible (Transparency 1) and skipped: customers browsed them, and the unbought upstairs ones
+-- (Shelf13-16) made them give up with "route blocked" (Sean 2026-12-05).
 local function shelfSpots(plot: Instance): { Vector3 }
 	local out = {}
 	local shelves = plot:FindFirstChild("Shelves")
 	for _, shelf in if shelves then shelves:GetChildren() else {} do
 		local spot = shelf:FindFirstChild("StandSpot")
-		if shelf:IsA("BasePart") and spot and spot:IsA("Attachment") then
+		if shelf:IsA("BasePart") and shelf.Transparency < 0.99 and spot and spot:IsA("Attachment") then
 			table.insert(out, Vector3.new(spot.WorldPosition.X, shelf.Position.Y - shelf.Size.Y / 2, spot.WorldPosition.Z))
 		end
 	end
@@ -465,6 +467,7 @@ local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 		return "cancelled"
 	end
 	if not ok or path.Status ~= Enum.PathStatus.Success then
+		log.info(npc.id, "no path", if ok then path.Status.Name else "error", "from", root.Position, "to", target)
 		return "failed"
 	end
 	local waypoints = path:GetWaypoints()
@@ -480,6 +483,7 @@ local function followPath(npc: Npc, target: Vector3, isExit: boolean?): string
 			return "cancelled"
 		end
 		if not reached then
+			log.info(npc.id, "step not reached: at", root.Position, "wanted", waypoints[i].Position, "final", target)
 			return "failed"
 		end
 	end
@@ -490,6 +494,7 @@ end
 -- every piece works (door -> top step, top step -> upstairs). So when a direct path to the OTHER floor fails, walk it in legs:
 -- to the stair foot, up (or down) the stairs, then on to the target (Sean, 2026-11-28: the upstairs shelves need it).
 local FLOOR_CHANGE = 8 -- studs of height that mean "the other floor"
+local STAIR_STEP_OFF = 3 -- studs to walk straight off the stairs onto the floor before planning the last leg
 local function stairEnds(npc: Npc): (Vector3?, Vector3?)
 	local plot = PlotService.GetPlot(npc.player)
 	local room = plot and plot:FindFirstChild("Expansion_Showroom")
@@ -523,10 +528,21 @@ local function followPathViaStairs(npc: Npc, target: Vector3, isExit: boolean?):
 		return result
 	end
 	local goingUp = target.Y > root.Position.Y
-	for _, leg in { if goingUp then bottom else top, if goingUp then top else bottom, target } do
+	-- the stairs leg ends ON the last step's edge, where the pathfinder finds no path onwards (NoPath from the top step to every
+	-- upstairs shelf, Sean 2026-12-05), so step straight off the stairs onto the floor before the last leg
+	local along = Vector3.new(top.X - bottom.X, 0, top.Z - bottom.Z)
+	local off = if along.Magnitude > 0.1 then along.Unit * STAIR_STEP_OFF else Vector3.zero
+	local landing = if goingUp then top + off else bottom - off
+	for i, leg in { if goingUp then bottom else top, if goingUp then top else bottom, target } do
 		local legResult = followPath(npc, leg, isExit)
 		if legResult ~= "reached" then
 			return legResult
+		end
+		if i == 2 then
+			local _, cancelled = moveStep(npc, landing, isExit)
+			if cancelled then
+				return "cancelled"
+			end
 		end
 	end
 	return "reached"
