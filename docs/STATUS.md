@@ -19,6 +19,16 @@
   You step off when you sit, restore, die or respawn.
   Verified in Play: all 3 rides draw and set speed / lift, Q on / off, Shift while riding keeps the ride speed, an unowned ride and a
   non-ride id are refused, losing the pass mid-ride steps you off, 0 errors.
+- **Ride animations + sounds (same day, RideController):** procedural poses, no animation assets. Every client sets each rider's joint
+  `Transform` in RunService.Stepped (after Roblox's animations), from the rider's real speed and turning:
+  - Skateboard: sideways stance, knees bent, arms out; back-foot kick-push while speeding up; rider and board lean into turns.
+  - Hoverboard: taller stance, arms wide, rider + board bob together, deeper carve.
+  - Roller skates: forward lean, alternating side-push strides with opposite arm swing, timed to speed.
+  - This place's avatars use **AnimationConstraint** joints (physics-based rigs), not Motor6D; the code handles both. R6 keeps a still stance.
+  - 3D loops from `Config/Sounds.RIDES` (skateboard rolling, roller skating, hover hum) get louder / higher with speed; sfx switch mutes them.
+  - Board got painted stripes underneath, the hoverboard two glowing fins.
+  Verified in Play: the pose applies (root 75° side stance, arms out), skate strides alternate with opposite arms, hover bob ±0.12,
+  board tilts into turns, sounds load and follow speed, stepping off hands the joints back to the walk animation, 0 errors.
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 
