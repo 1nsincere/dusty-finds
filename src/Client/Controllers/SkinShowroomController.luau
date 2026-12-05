@@ -1,15 +1,17 @@
 -- SkinShowroomController.luau (StarterPlayerScripts.Client.Controllers.SkinShowroomController)
 -- Purpose: the live stock showroom in the Warehouse (Sean, 2026-12-05): the Rare-and-up skins that are in stock RIGHT NOW stand
--- on a low platform behind the Skins Booth counter as the real models, with their real effects, so players see exactly what
--- they would buy. A brass plaque in front of each piece gives its name, rarity and price. At a restock the old pieces sink into
--- the platform and the new ones rise with a burst of sparkles (Legendary and up also get a spotlight beam). Nothing rare in
--- stock: a "?" crate turns on the platform and its plaque counts down to the next restock.
--- The platform stands where the Warehouse's four tool-skin tables were (removed 2026-12-05); its size is Config.Stock.Showroom.
+-- behind the Skins Booth counter as the real models, with their real effects, so players see exactly what they would buy.
+-- They stand on a 2-step oak display ranked by rarity: the commonest at the front, the rarest on the high back step. Every piece
+-- spins on its own turntable, scaled so its whole turn fits its spot (a shelf would need a 12-stud circle at full size; the
+-- area is only ~22 x 16). A brass plaque in front of each piece gives its name, rarity and price. At a restock the old pieces
+-- sink into the steps and the new ones rise with a burst of sparkles (Legendary and up also get a spotlight beam). Nothing rare
+-- in stock: a "?" crate turns on the top step and its plaque counts down to the next restock.
+-- The display stands where the Warehouse's four tool-skin tables were (removed 2026-12-05); its size is Config.Stock.Showroom.
 -- CLIENT ONLY: the stock is the same roll on every screen (Shared.Stock from the server clock), so nothing is sent or saved;
 -- buying still happens at the counter (SkinService checks everything). Studio test: set the Workspace attribute
 -- ShowroomTest = "SkinId,SkinId" to show those skins instead of the real stock (ignored in the live game).
 -- Owner: Dev 3 (Sean). Depends on: Shared.Stock, Shared.Config (Stock.Showroom, Skins, Rarities, UiSkin), UiTheme, ClientState
--- (settings.reduceEffects), SkinModelController.Track (draws model skins with their light, aura and motifs).
+-- (settings.reduceEffects), SkinModelController.Track (draws model skins with their light, aura and motifs, fitted to the block).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,26 +32,29 @@ local DEBUG = RunService:IsStudio() -- logs only in Studio, silent in the live g
 local SHOW = StockConfig.Showroom
 local C = Skin.COLORS
 
--- The same block sizes as the shop pieces (Plot Shelves / ExhibitSlots parts, ShopProps.CashCounter.Body), so model skins fit
--- exactly as they do in a shop.
+-- The same block sizes as the shop pieces (Plot Shelves / ExhibitSlots parts, ShopProps.CashCounter.Body). SkinModelController
+-- fits a model skin to its block's height, so a smaller block draws the same skin smaller.
 local BLOCK = {
 	Shelf = Vector3.new(4.2, 4.2, 11.2),
 	Pedestal = Vector3.new(2.8, 4.2, 2.8),
 	Cashier = Vector3.new(8.04, 3.13, 2.51),
 }
-local WIDTH = { Shelf = 11.2, Pedestal = 2.8, Cashier = 8.04 } -- along the platform, facing the hall
-local DEPTH = { Shelf = 4.2, Pedestal = 2.8, Cashier = 2.51 }
-local GAP = 1.6
 -- The turn that makes each kind face the hall (-Z), matching SkinModelController's FRAME: a shelf's room side is the part's +X.
 local BASE_YAW = { Shelf = math.rad(90), Pedestal = 0, Cashier = 0 }
 local RISE_SECONDS = 1.3
 local SINK_SECONDS = 0.8
 local UPDATE_EVERY = 1 / 30
 local SPOTLIGHT_FROM = 5 -- Rarities index: Legendary and up get the spotlight beam
+local OAK = Color3.fromRGB(181, 138, 87) -- the market's stall oak
+local OAK_DARK = Color3.fromRGB(110, 74, 44)
+local GOLD = Color3.fromRGB(214, 170, 72)
+local RISER_H = 0.4
+local PLAQUE_ROOM = 1.2 -- depth kept free at the front of each step for the plaques
 
 local folder: Folder? = nil
-local stageTopY = 0
-local bandWidth, bandLeftX = 1, 0
+local plaques: Folder? = nil
+local rows: { { z: number, topY: number } } = {} -- front to back
+local spinRoom = 6 -- diameter of each turntable (and of the circle every piece's turn must fit in)
 local emptyLine: TextLabel? = nil -- the "next stock in" line while nothing rare is on show
 local pieces: { any } = {}
 local shownKey: string? = nil
@@ -88,68 +93,67 @@ local function solid(name: string, size: Vector3, cf: CFrame, color: Color3, mat
 	}, parent)
 end
 
--- ===== The platform =====
+-- How much a piece is shrunk so its whole turn (its footprint's diagonal) fits the turntable; never enlarged.
+local function scaleFor(kind: string): number
+	local b = BLOCK[kind]
+	return math.min(1, (spinRoom - 0.2) / math.sqrt(b.X * b.X + b.Z * b.Z))
+end
 
-local OAK = Color3.fromRGB(181, 138, 87) -- the market's stall oak
-local OAK_DARK = Color3.fromRGB(110, 74, 44)
-local GOLD = Color3.fromRGB(214, 170, 72)
-local RISER_H = 0.5
-local PLAQUE_Z_IN = 0.9 -- how far behind the platform's front edge the plaques stand
-
-local plaques: Folder? = nil
+-- ===== The display: oak steps rising to the back =====
 
 local function buildStage(parent: Instance)
-	local floor = SHOW.StageFloor
-	local size = SHOW.StageSize
-	local front = floor.Z - size.Z / 2
-	stageTopY = floor.Y + size.Y
-	local stage = make("Model", { Name = "Platform" }, parent)
-	-- a low oak platform you step around (it collides), planked top, a brass edge all round and a dark plinth line at the floor
-	solid("Body", Vector3.new(size.X, size.Y - 0.2, size.Z), CFrame.new(floor.X, floor.Y + (size.Y - 0.2) / 2, floor.Z), OAK_DARK, Enum.Material.Wood, stage, true)
-	solid("Top", Vector3.new(size.X + 0.2, 0.2, size.Z + 0.2), CFrame.new(floor.X, stageTopY - 0.1, floor.Z), OAK, Enum.Material.WoodPlanks, stage, true)
-	for _, dz in { -1, 1 } do
-		solid("Edge", Vector3.new(size.X + 0.4, 0.14, 0.14), CFrame.new(floor.X, stageTopY - 0.02, floor.Z + dz * (size.Z / 2 + 0.12)), GOLD, Enum.Material.Metal, stage)
+	local depth = SHOW.TierDepth
+	local tiers = #SHOW.TierHeights
+	local front = SHOW.Center.Z - tiers * depth / 2
+	local floorY = SHOW.Center.Y
+	spinRoom = math.min(SHOW.Width / SHOW.PerRow, depth - PLAQUE_ROOM)
+	local stage = make("Model", { Name = "Steps" }, parent)
+	for t, h in SHOW.TierHeights do
+		local z = front + (t - 0.5) * depth
+		local topY = floorY + h
+		solid("Step", Vector3.new(SHOW.Width, h - 0.2, depth), CFrame.new(SHOW.Center.X, floorY + (h - 0.2) / 2, z), OAK_DARK, Enum.Material.Wood, stage, true)
+		solid("Tread", Vector3.new(SHOW.Width + 0.2, 0.2, depth + 0.1), CFrame.new(SHOW.Center.X, topY - 0.1, z), OAK, Enum.Material.WoodPlanks, stage, true)
+		solid("Nosing", Vector3.new(SHOW.Width + 0.3, 0.14, 0.14), CFrame.new(SHOW.Center.X, topY - 0.02, z - depth / 2 - 0.05), GOLD, Enum.Material.Metal, stage)
+		for _, sx in { -1, 1 } do
+			solid("Side", Vector3.new(0.14, 0.14, depth + 0.1), CFrame.new(SHOW.Center.X + sx * (SHOW.Width / 2 + 0.1), topY - 0.02, z), GOLD, Enum.Material.Metal, stage)
+		end
+		-- one soft light per step (not one per piece)
+		local lamp = solid("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(SHOW.Center.X, topY + 5, z - 1), GOLD, Enum.Material.Metal, stage)
+		lamp.Transparency = 1
+		make("PointLight", { Range = 13, Brightness = 0.6, Color = Color3.fromRGB(255, 226, 170), Shadows = false }, lamp)
+		table.insert(rows, { z = z, topY = topY })
 	end
-	for _, dx in { -1, 1 } do
-		solid("Edge", Vector3.new(0.14, 0.14, size.Z + 0.4), CFrame.new(floor.X + dx * (size.X / 2 + 0.12), stageTopY - 0.02, floor.Z), GOLD, Enum.Material.Metal, stage)
-	end
-	solid("Plinth", Vector3.new(size.X + 0.3, 0.16, size.Z + 0.3), CFrame.new(floor.X, floor.Y + 0.08, floor.Z), Color3.fromRGB(44, 44, 46), Enum.Material.Metal, stage)
-	-- the pieces stand along the platform's width; plaques use the same span
-	bandWidth = size.X - 1
-	bandLeftX = floor.X - bandWidth / 2
+	solid("Plinth", Vector3.new(SHOW.Width + 0.3, 0.16, tiers * depth + 0.3), CFrame.new(SHOW.Center.X, floorY + 0.08, SHOW.Center.Z), Color3.fromRGB(44, 44, 46), Enum.Material.Metal, stage)
 	plaques = make("Folder", { Name = "Plaques" }, parent)
 end
 
--- A museum plaque on a short brass stand in front of a piece, tilted back toward the hall: name, then rarity and price.
+-- A museum plaque on a short brass post at the front of a step, tilted back toward the hall: name, then rarity and price.
 -- Returns the second line (the empty state counts down on it).
-local function bandLabel(x: number, width: number, title: string, subtitle: string, subColor: Color3): TextLabel
-	local w = math.clamp(width, 3, 6.2)
-	local z = SHOW.StageFloor.Z - SHOW.StageSize.Z / 2 + PLAQUE_Z_IN
+local function plaque(x: number, row: any, width: number, title: string, subtitle: string, subColor: Color3): TextLabel
+	local w = math.clamp(width, 3, 5.4)
+	local z = row.z - SHOW.TierDepth / 2 + 0.55
 	local holder = make("Model", { Name = "Plaque" }, plaques)
-	local postH = 1.1
-	solid("Post", Vector3.new(0.16, postH, 0.16), CFrame.new(x, stageTopY + postH / 2, z), GOLD, Enum.Material.Metal, holder)
-	solid("Foot", Vector3.new(0.7, 0.08, 0.5), CFrame.new(x, stageTopY + 0.04, z), GOLD, Enum.Material.Metal, holder)
-	-- tilted 25 degrees: the top leans away from the hall so the face looks up at players standing at the counter
-	local cf = CFrame.new(x, stageTopY + postH + 0.7, z) * CFrame.Angles(math.rad(25), 0, 0)
-	solid("Frame", Vector3.new(w + 0.2, 1.6, 0.08), cf * CFrame.new(0, 0, 0.05), GOLD, Enum.Material.Metal, holder)
-	local board = solid("Board", Vector3.new(w, 1.4, 0.08), cf, Color3.fromRGB(34, 20, 14), Enum.Material.SmoothPlastic, holder)
+	solid("Post", Vector3.new(0.14, 0.5, 0.14), CFrame.new(x, row.topY + 0.25, z + 0.1), GOLD, Enum.Material.Metal, holder)
+	local cf = CFrame.new(x, row.topY + 0.8, z) * CFrame.Angles(math.rad(30), 0, 0)
+	solid("Frame", Vector3.new(w + 0.18, 1.35, 0.08), cf * CFrame.new(0, 0, 0.05), GOLD, Enum.Material.Metal, holder)
+	local board = solid("Board", Vector3.new(w, 1.17, 0.08), cf, Color3.fromRGB(34, 20, 14), Enum.Material.SmoothPlastic, holder)
 	local gui = make("SurfaceGui", {
-		Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60, LightInfluence = 0, ResetOnSpawn = false,
-		MaxDistance = 120,
+		Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60, LightInfluence = 0,
+		ResetOnSpawn = false, MaxDistance = 120,
 	}, board)
-	local function line(text: string, y: number, h: number, color: Color3, font: Font, maxSize: number)
+	local function line(text: string, y: number, h: number, color: Color3, font: Font, maxSize: number): TextLabel
 		local l = make("TextLabel", {
-			BackgroundTransparency = 1, Position = UDim2.new(0.04, 0, y, 0), Size = UDim2.fromScale(0.92, h), Text = text, TextColor3 = color,
+			BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, h), Text = text, TextColor3 = color,
 			FontFace = font, TextScaled = true,
 		}, gui)
 		make("UITextSizeConstraint", { MaxTextSize = maxSize }, l)
 		return l
 	end
-	line(title, 0.06, 0.5, C.cream, Skin.FONT_TITLE, 40)
-	return line(subtitle, 0.58, 0.36, subColor, Skin.FONT_NUMBER, 32)
+	line(title, 0.07, 0.48, C.cream, Skin.FONT_TITLE, 34)
+	return line(subtitle, 0.58, 0.36, subColor, Skin.FONT_NUMBER, 28)
 end
 
--- ===== One piece on the platform =====
+-- ===== One piece =====
 
 -- The look the server gives a colour-only skin on a shop piece (SkinService.drawPiece): trim bands, light, sparkles.
 local function colourExtras(part: BasePart, look: any, extras: { any })
@@ -171,40 +175,48 @@ local function colourExtras(part: BasePart, look: any, extras: { any })
 	end
 end
 
--- The low riser a piece stands on (walnut with a glowing rarity-colour edge), its sparkle burst, and (Legendary and up) a
--- spotlight beam from above. The riser comes up out of the platform with its piece and goes back down with it.
-local function riser(holder: Instance, x: number, kind: string, rarity: string): (Part, ParticleEmitter, Part)
+local CYL = CFrame.Angles(0, 0, math.rad(90)) -- a Cylinder part's round faces are its X ends: stand it on one
+
+-- The round walnut turntable a piece spins on, with a glowing rarity-colour rim, its sparkle burst, and (Legendary and up) a
+-- spotlight beam from above. It comes up out of the step with its piece and goes back down with it.
+local function turntable(holder: Instance, x: number, z: number, topY: number, rarity: string): (Part, ParticleEmitter, Part)
 	local color = UiTheme.rarityColor(rarity)
-	local w, d = WIDTH[kind] + 0.8, math.min(DEPTH[kind] + 0.8, SHOW.StageSize.Z - 2)
-	local p = solid("Riser", Vector3.new(w, RISER_H, d), CFrame.new(x, stageTopY - RISER_H / 2, SHOW.StageFloor.Z), Color3.fromRGB(70, 44, 28), Enum.Material.Wood, holder)
-	local glow = solid("Glow", Vector3.new(w + 0.25, 0.14, d + 0.25), p.CFrame * CFrame.new(0, RISER_H / 2 - 0.12, 0), color, Enum.Material.Neon, holder)
+	local d = spinRoom
+	local p = make("Part", {
+		Name = "Turntable", Shape = Enum.PartType.Cylinder, Size = Vector3.new(RISER_H, d - 0.2, d - 0.2), CFrame = CFrame.new(x, topY - RISER_H / 2, z) * CYL,
+		Color = Color3.fromRGB(70, 44, 28), Material = Enum.Material.Wood, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+	}, holder) :: Part
+	local glow = make("Part", {
+		Name = "Glow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, d + 0.1, d + 0.1), CFrame = CFrame.new(x, topY + 0.06, z) * CYL,
+		Color = color, Material = Enum.Material.Neon, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+	}, holder) :: Part
 	make("PointLight", { Color = color, Range = 8, Brightness = 0.9, Shadows = false }, p)
 	local burst = make("ParticleEmitter", {
 		Name = "Burst", Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(color, Color3.new(1, 1, 1)),
 		LightEmission = 1, Rate = 0, Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(4, 9), SpreadAngle = Vector2.new(60, 60),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) }), EmissionDirection = Enum.NormalId.Top,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) }), EmissionDirection = Enum.NormalId.Right,
 	}, p)
 	local index = Rarities[rarity] and Rarities[rarity].index or 0
 	if index >= SPOTLIGHT_FROM and not reduceEffects() then
-		local beamTop = 7.5 -- the beam comes down from about the height of the booth's lamps
-		local top = make("Attachment", { Position = Vector3.new(0, beamTop, 0) }, p)
-		local bottom = make("Attachment", { Position = Vector3.new(0, RISER_H / 2, 0) }, p)
+		-- the turntable is stood on its side (CYL), so "up" in its own frame is +X
+		local top = make("Attachment", { Position = Vector3.new(7.5, 0, 0) }, p)
+		local bottom = make("Attachment", { Position = Vector3.new(RISER_H / 2, 0, 0) }, p)
 		make("Beam", {
 			Name = "Spotlight", Attachment0 = top, Attachment1 = bottom, Color = ColorSequence.new(color), LightEmission = 1, LightInfluence = 0,
-			Width0 = 0.6, Width1 = math.min(w, 6), FaceCamera = true, Segments = 1,
+			Width0 = 0.6, Width1 = d - 0.6, FaceCamera = true, Segments = 1,
 			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0.85) }),
 		}, p)
 	end
 	return p, burst, glow
 end
 
-local function newPiece(skinId: string, x: number): any?
+local function newPiece(skinId: string, x: number, row: any): any?
 	local skin = Skins.BY_ID[skinId]
 	if skin == nil or BLOCK[skin.kind] == nil then
 		return nil
 	end
 	local kind = skin.kind
-	local size = BLOCK[kind]
+	local size = BLOCK[kind] * scaleFor(kind)
 	count += 1
 	local holder = make("Model", { Name = "Piece_" .. skinId }, folder)
 	local part = make("Part", {
@@ -227,25 +239,25 @@ local function newPiece(skinId: string, x: number): any?
 		part:SetAttribute("PieceKind", kind)
 		part.Parent = holder
 	end
-	local restY = stageTopY + RISER_H + size.Y / 2
-	local sunkY = stageTopY - size.Y / 2 - 0.3
+	local z = row.z + PLAQUE_ROOM / 2
 	local piece = {
-		id = skinId, kind = kind, part = part, holder = holder, x = x, restY = restY, sunkY = sunkY, extras = {},
+		id = skinId, kind = kind, part = part, holder = holder, x = x, z = z, topY = row.topY,
+		restY = row.topY + RISER_H + size.Y / 2, sunkY = row.topY - size.Y / 2 - 0.3, extras = {},
 		born = os.clock(), dying = nil, phase = (count * 1.7) % (2 * math.pi),
 	}
-	part.CFrame = CFrame.new(x, sunkY, SHOW.StageFloor.Z) * CFrame.Angles(0, BASE_YAW[kind], 0)
+	part.CFrame = CFrame.new(x, piece.sunkY, z) * CFrame.Angles(0, BASE_YAW[kind], 0)
 	if not look.model then
 		colourExtras(part, look, piece.extras)
 	end
-	piece.riser, piece.burst, piece.glow = riser(holder, x, kind, skin.rarity)
+	piece.riser, piece.burst, piece.glow = turntable(holder, x, z, row.topY, skin.rarity)
 	if others.SkinModelController and others.SkinModelController.Track then
 		others.SkinModelController.Track(part)
 	end
 	return piece
 end
 
--- Nothing rare in stock: a "?" crate floats on the middle of the platform.
-local function newMystery(): any
+-- Nothing rare in stock: a "?" crate turns on the middle of the top step.
+local function newMystery(row: any): any
 	count += 1
 	local holder = make("Model", { Name = "Mystery" }, folder)
 	local cube = solid("Crate", Vector3.new(2.6, 2.6, 2.6), CFrame.new(), Color3.fromRGB(255, 200, 58), Enum.Material.SmoothPlastic, holder)
@@ -253,16 +265,16 @@ local function newMystery(): any
 		local s = make("SurfaceGui", { Face = face, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50, LightInfluence = 0 }, cube)
 		make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "?", TextScaled = true, FontFace = Skin.FONT_TITLE, TextColor3 = C.ink }, s)
 	end
-	local x = SHOW.StageFloor.X
+	local x, z = SHOW.Center.X, row.z + PLAQUE_ROOM / 2
 	local piece = {
-		id = "?", kind = "Mystery", part = cube, holder = holder, x = x, restY = stageTopY + RISER_H + 2.4, sunkY = stageTopY - 1.6, extras = {},
-		born = os.clock(), dying = nil, phase = 0,
+		id = "?", kind = "Mystery", part = cube, holder = holder, x = x, z = z, topY = row.topY,
+		restY = row.topY + RISER_H + 2.4, sunkY = row.topY - 1.6, extras = {}, born = os.clock(), dying = nil, phase = 0,
 	}
-	piece.riser, piece.burst, piece.glow = riser(holder, x, "Pedestal", "Common")
+	piece.riser, piece.burst, piece.glow = turntable(holder, x, z, row.topY, "Common")
 	return piece
 end
 
--- ===== Which skins go on the platform =====
+-- ===== Which skins go on the display, and where =====
 
 local function inStock(): { string }
 	if RunService:IsStudio() then
@@ -278,33 +290,53 @@ local function inStock(): { string }
 	return Stock.roll(Stock.restockIndex(now()))
 end
 
--- The rarest pieces that fit on the platform, laid out from left to right with the rarest in the middle.
+local function rarityIndex(id: string): number
+	return Rarities[Skins.BY_ID[id].rarity].index
+end
+
+-- The Rare-and-up skins, commonest first; if there are more than fit, the commonest are left out.
 local function choose(ids: { string }): { string }
 	local minIndex = Rarities[SHOW.MinRarity] and Rarities[SHOW.MinRarity].index or 1
 	local list = {}
 	for _, id in ids do
 		local s = Skins.BY_ID[id]
 		local r = s and Rarities[s.rarity]
-		if s and r and r.index >= minIndex and WIDTH[s.kind] then
+		if s and r and r.index >= minIndex and BLOCK[s.kind] and not table.find(list, id) then
 			table.insert(list, id)
 		end
 	end
 	table.sort(list, function(a, b)
-		local ra, rb = Rarities[Skins.BY_ID[a].rarity].index, Rarities[Skins.BY_ID[b].rarity].index
-		return if ra ~= rb then ra > rb else a < b
+		local ra, rb = rarityIndex(a), rarityIndex(b)
+		return if ra ~= rb then ra < rb else a < b
 	end)
-	local kept, width = {}, 0
-	for _, id in list do
-		local w = WIDTH[Skins.BY_ID[id].kind] + (if #kept > 0 then GAP else 0)
-		if #kept < SHOW.MaxPieces and width + w <= SHOW.StageSize.X - 1 then
-			table.insert(kept, id)
-			width += w
+	local max = math.min(SHOW.MaxPieces, SHOW.PerRow * #rows)
+	while #list > max do
+		table.remove(list, 1)
+	end
+	return list
+end
+
+-- Split the ranked list over the steps: the rarest half (rounded up) on the back step, the rest in front.
+local function placeRows(list: { string }): { { string } }
+	local out = {}
+	for _ = 1, #rows do
+		table.insert(out, {})
+	end
+	local n = #list
+	local back = math.min(SHOW.PerRow, math.ceil(n / #rows))
+	local i = n
+	for r = #rows, 1, -1 do
+		local take = if r == #rows then back else math.min(SHOW.PerRow, i)
+		local start = i - take + 1
+		for k = math.max(1, start), i do
+			table.insert(out[r], list[k])
+		end
+		i = start - 1
+		if i < 1 then
+			break
 		end
 	end
-	if #kept == 3 then
-		kept = { kept[2], kept[1], kept[3] }
-	end
-	return kept
+	return out
 end
 
 local function refresh()
@@ -320,41 +352,30 @@ local function refresh()
 	(plaques :: Folder):ClearAllChildren()
 	emptyLine = nil
 	if #chosen == 0 then
-		table.insert(pieces, newMystery())
-		emptyLine = bandLabel(SHOW.StageFloor.X, bandWidth - 2, "NOTHING RARE RIGHT NOW", "", C.textDim)
+		local top = rows[#rows]
+		table.insert(pieces, newMystery(top))
+		emptyLine = plaque(SHOW.Center.X, top, 6, "NOTHING RARE RIGHT NOW", "", C.textDim)
 	else
-		-- spread the pieces evenly along the platform (equal space between them and at both ends)
-		local used = 0
-		for _, id in chosen do
-			used += WIDTH[Skins.BY_ID[id].kind]
-		end
-		local free = SHOW.StageSize.X - 1 - used
-		local gap = math.max(GAP, free / (#chosen + 1))
-		local total = used + gap * (#chosen - 1)
-		local x = SHOW.StageFloor.X - total / 2
-		local centres = {}
-		for _, id in chosen do
-			local w = WIDTH[Skins.BY_ID[id].kind]
-			table.insert(centres, x + w / 2)
-			x += w + gap
-		end
-		for i, id in chosen do
-			local skin = Skins.BY_ID[id]
-			local p = newPiece(id, centres[i])
-			if p then
-				table.insert(pieces, p)
+		for r, ids in placeRows(chosen) do
+			local row = rows[r]
+			local slot = SHOW.Width / math.max(1, #ids)
+			for i, id in ids do
+				-- commonest on the left as seen from the hall (looking +Z, world +X is the viewer's left)
+				local x = SHOW.Center.X + SHOW.Width / 2 - (i - 0.5) * slot
+				local skin = Skins.BY_ID[id]
+				local p = newPiece(id, x, row)
+				if p then
+					table.insert(pieces, p)
+				end
+				plaque(x, row, math.min(slot, SHOW.Width / SHOW.PerRow) - 0.6, string.upper(skin.name or id),
+					`{string.upper(skin.rarity)} · {UiTheme.formatCash(skin.price or 0)}`, UiTheme.rarityColor(skin.rarity))
 			end
-			-- the label is centred under the piece and never reaches halfway to its neighbours
-			local left = if i > 1 then (centres[i] - centres[i - 1]) / 2 else centres[i] - bandLeftX
-			local right = if i < #chosen then (centres[i + 1] - centres[i]) / 2 else bandLeftX + bandWidth - centres[i]
-			local width = math.min(2 * math.min(left, right) - 0.4, 12)
-			bandLabel(centres[i], width, string.upper(skin.name or id), `{string.upper(skin.rarity)} · {UiTheme.formatCash(skin.price or 0)}`, UiTheme.rarityColor(skin.rarity))
 		end
 	end
 	log("on show:", if key == "" then "(nothing rare: mystery crate)" else key)
 end
 
--- ===== Moving: rise, sway, sink =====
+-- ===== Moving: rise, spin, sink =====
 
 local function backOut(t: number): number
 	local s = 1.4
@@ -364,10 +385,11 @@ end
 
 local function update()
 	local clock = os.clock()
+	local spin = 2 * math.pi / (SHOW.SpinSeconds or 14)
 	for i = #pieces, 1, -1 do
 		local p = pieces[i]
 		local y
-		local lift -- how far the riser is out of the stage floor (0 = flush, 1 = up)
+		local lift -- how far the turntable is out of the step (0 = flush, 1 = up)
 		if p.dying then
 			local k = math.clamp((clock - p.dying) / SINK_SECONDS, 0, 1)
 			y = p.restY + (p.sunkY - p.restY) * k * k
@@ -388,22 +410,17 @@ local function update()
 				end
 			end
 		end
-		local yaw
+		local yaw = (BASE_YAW[p.kind] or 0) + clock * spin + p.phase
 		if p.kind == "Mystery" then
-			yaw = clock * 0.9
 			y += math.sin(clock * 1.6) * 0.25
-		elseif p.kind == "Pedestal" then
-			yaw = BASE_YAW.Pedestal + (clock / (SHOW.SwaySeconds * 1.5)) * 2 * math.pi + p.phase
-		else
-			local amp = math.rad((SHOW.SwayDegrees and SHOW.SwayDegrees[p.kind]) or 8)
-			yaw = BASE_YAW[p.kind] + amp * math.sin(clock / SHOW.SwaySeconds * 2 * math.pi + p.phase)
 		end
-		local riserCf = CFrame.new(p.x, stageTopY - RISER_H / 2 + RISER_H * lift, SHOW.StageFloor.Z)
-		if p.riser.CFrame ~= riserCf then
-			p.riser.CFrame = riserCf
-			p.glow.CFrame = riserCf * CFrame.new(0, RISER_H / 2 - 0.12, 0)
+		local riserY = p.topY - RISER_H / 2 + RISER_H * lift
+		if p.lastLift ~= lift then
+			p.lastLift = lift
+			p.riser.CFrame = CFrame.new(p.x, riserY, p.z) * CYL
+			p.glow.CFrame = CFrame.new(p.x, riserY + RISER_H / 2 - 0.08, p.z) * CYL
 		end
-		local cf = CFrame.new(p.x, y, SHOW.StageFloor.Z) * CFrame.Angles(0, yaw, 0)
+		local cf = CFrame.new(p.x, y, p.z) * CFrame.Angles(0, yaw, 0)
 		p.part.CFrame = cf
 		for _, e in p.extras do
 			e.part.CFrame = cf * e.offset
@@ -412,7 +429,7 @@ local function update()
 end
 
 local function updateSign()
-	-- the booth's own sign already counts down; the stage shows it only while nothing rare is on show
+	-- the booth's own sign already counts down; the display shows it only while nothing rare is on show
 	if emptyLine == nil then
 		return
 	end
@@ -451,7 +468,7 @@ function SkinShowroomController.Start()
 			refresh() -- a no-op until the restock number (or the Studio test list) changes
 		end
 	end)
-	log("ready: stage behind the Skins Booth")
+	log(`ready: {#rows} steps behind the Skins Booth, turntables {string.format("%.1f", spinRoom)} studs`)
 end
 
 return SkinShowroomController

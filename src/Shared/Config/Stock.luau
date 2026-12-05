@@ -36,17 +36,19 @@ local Stock = {
 	ShelfStallOpen = false,
 
 	-- The live stock showroom (Sean, 2026-12-05; SkinShowroomController, client only): the Rare-and-up skins in stock right now, shown as
-	-- real models on a low platform behind the Skins Booth counter, where the four tool-skin tables stood (removed from the
-	-- Warehouse generator and its meshes the same day, with Ace's OK).
+	-- real models behind the Skins Booth counter, where the four tool-skin tables stood (removed from the Warehouse generator and
+	-- its meshes the same day, with Ace's OK). A 2-step display ranked by rarity (rarest on the high back step); every piece spins
+	-- on a turntable and is scaled so its whole turn fits (free floor here: x -94..-72, z 265..281; paint racks from z ~282).
 	Showroom = {
 		Enabled = true,
-		MinRarity = "Rare", -- lowest rarity put on the stage (Common / Uncommon stay in the booth window)
-		MaxPieces = 3, -- the platform is ~30 studs wide: up to 3 pieces (a shelf alone is 11.2); the rarest are kept
-		StageFloor = Vector3.new(-89, 5, 272), -- centre of the platform's footprint on the orange floor (floor top y = 5)
-		StageSize = Vector3.new(31.2, 1, 9), -- a low step, well under the 4.5-stud counter; deep enough for plaques in front
-		-- of a swaying shelf (the paint-pot racks start at z ~285.6)
-		SwayDegrees = { Shelf = 8, Cashier = 12 }, -- shelves and counters sway to face the hall; pedestals turn all the way round
-		SwaySeconds = 9, -- one sway (or one pedestal turn takes SwaySeconds * 1.5)
+		MinRarity = "Rare", -- lowest rarity put on show (Common / Uncommon stay in the booth window)
+		MaxPieces = 6, -- 3 per step; if more are in stock the commonest are left out
+		PerRow = 3,
+		Center = Vector3.new(-83, 5, 273), -- centre of the display's footprint (floor top y = 5)
+		Width = 22,
+		TierDepth = 8, -- turntables are min(Width / PerRow, TierDepth - 1.2) = 6.8 studs: shelves ~0.57x, cashiers ~0.81x
+		TierHeights = { 1, 5.5 }, -- front step, back step (high enough that the back pieces show over a full-size front pedestal)
+		SpinSeconds = 14, -- one full turn
 	},
 }
 

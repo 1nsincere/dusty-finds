@@ -1,5 +1,14 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): skin showroom is now a ranked 2-step display with turntables
+- `SkinShowroomController` layout redone like the crate display: a 2-step oak display behind the Skins Booth counter (x -94..-72, z 265..281; the old platform overlapped the left wall shelves), steps 1 and 5.5 studs high.
+  - Ranked by rarity: the Rare-and-up skins in stock, commonest at the front, rarest on the high back step (rarest half, rounded up, at the back); left to right by rarity as seen from the hall. Up to 6 (3 per step); if more are in stock the commonest are left out.
+  - Every piece spins a full turn (14 s) on a round turntable with a rarity-colour rim. Each is scaled so its whole turn fits a 6.8-stud circle, so nothing ever overlaps: shelves ~0.57x, cashiers ~0.81x, pedestals full size (the area can't fit a 12-stud full-size shelf spin).
+  - Plaques, restock rise/sink, Legendary+ spotlight and the "?" empty state (top step) kept.
+- `Config/Stock.Showroom` reworked (data only): `MaxPieces` 6, `PerRow` 3, `Center`, `Width`, `TierDepth`, `TierHeights`, `SpinSeconds` (replaces StageFloor / StageSize / Sway*).
+- Tested in Play (1 player): 6 pieces Rare..Secret (placed by rank), 2 pieces, empty state, swaps leave no models behind, 0 errors.
+- **Not yet:** 2 players, phone, Reduce effects on.
+
 ## 2026-12-05 (Sean + Claude): live crate display in the Warehouse Supply Crates stall
 - New `SupplyShowroomController` (client only) + `Config/SupplyShowroom.luau` (new, data only): every crate in `Config/Crates` stands behind the Supply Crates counter as its real box model (`Assets.Boxes`, 1.5x) on a 3-step oak display, cheapest at the front (rows of 4 / 4 / 3; on-sale crates first, Coming soon at the back). A new crate in `Config/Crates` gets a spot by itself.
   - Each crate turns gently on a riser that glows in its tier colour (1 green, 2 blue, 3 gold; Coming soon violet). Brass plaque in front: name + "$price · LV n+" / "FREE", "LOCKED · LV n" (red) when my level is too low, or "COMING SOON · LV n".
