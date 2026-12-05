@@ -170,10 +170,27 @@ Sounds.DOORBELLS = {
 }
 -- Ride passes (RideController, 2026-12-05): a 3D loop on each rider, louder and higher with speed, through the sfx group.
 -- start = seconds to skip at the top of the clip (the library takes begin with a push-off). Pro Sound Effects library.
+-- One-shots (jump = takeoff, land = touchdown, mount / dismount = stepping on / off) play on the rider for everyone nearby:
+-- { id, volume, pitch, start (seconds into the clip), length (cut after this many seconds, with a short fade) }. The start /
+-- length cuts were measured from each clip's loudness so only the "pop" / "clack" part plays.
+-- layer = a second loop under the first (the hoverboard's deep hum). idle = loudness while standing still (0..1 of volume).
+local whoosh = 9114340693 -- sci-fi tonal whoosh (energy pass-by)
 Sounds.RIDES = {
-	Board = { id = 9125955982, volume = 0.5, pitch = { 0.85, 1.15 }, start = 3 }, -- skateboard: constant rolling, wheels close up
-	Skates = { id = 9118704317, volume = 0.45, pitch = { 0.9, 1.15 }, start = 1 }, -- roller skating: strides and gliding
-	Hover = { id = 9125566994, volume = 0.3, pitch = { 1.3, 1.7 }, start = 0 }, -- sci-fi force field hum, pitched up
+	Board = { id = 9125955982, volume = 0.5, pitch = { 0.85, 1.15 }, start = 3, -- skateboard: constant rolling, wheels close up
+		jump = { id = 9125958103, volume = 0.7, pitch = 1, start = 0, length = 0.2 }, -- tail snap (ollie pop)
+		land = { id = 9125952522, volume = 0.6, pitch = 1, start = 0.3, length = 0.6 }, -- board slaps down on the wheels
+	},
+	Skates = { id = 9118704317, volume = 0.45, pitch = { 0.9, 1.15 }, start = 1, -- roller skating: strides and gliding
+		jump = { id = 9118702365, volume = 0.5, pitch = 1.1, start = 0, length = 0.14 }, -- skates leave the floor
+		land = { id = 9118700729, volume = 0.65, pitch = 1, start = 0, length = 0.7 }, -- wheels clatter back down
+	},
+	Hover = { id = 9125566994, volume = 0.45, pitch = { 1.3, 1.7 }, start = 0, idle = 0.5, -- sci-fi force field hum, pitched up
+		layer = { id = 9125674129, volume = 0.35, pitch = { 1, 1.25 }, idle = 0.6 }, -- deep bassy hum under it
+		jump = { id = whoosh, volume = 0.55, pitch = 1.15, start = 0.35, length = 1 }, -- boost whoosh
+		land = { id = whoosh, volume = 0.4, pitch = 0.6, start = 0.4, length = 0.45 }, -- soft low "whomp"
+		mount = { id = whoosh, volume = 0.5, pitch = 1.35, start = 0.35, length = 0.8 }, -- powers up
+		dismount = { id = whoosh, volume = 0.45, pitch = 0.7, start = 0.35, length = 0.7 }, -- powers down
+	},
 }
 -- each choice becomes a normal playlist ("box_<id>") and a normal 3D effect ("bell_<id>"), so SoundController plays them like any other
 for _, station in Sounds.MUSIC_BOX do

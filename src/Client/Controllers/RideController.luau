@@ -74,6 +74,39 @@ end
 
 -- ===== Drawing a ride (every player, from DF_Ride) =====
 
+local function sfxGroup(): SoundGroup?
+	return game:GetService("SoundService"):FindFirstChild("DF_sfx") :: SoundGroup?
+end
+
+-- A one-shot ride sound (Config/Sounds.RIDES jump / land / mount / dismount) on `at`, cut after cfg.length with a short fade.
+-- Parented to the HumanoidRootPart, so a dismount sound still plays after the board is removed.
+local function oneShot(at: BasePart?, cfg: any, loudness: number?)
+	if not (at and cfg) then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.Name = "RideOneShot"
+	s.SoundId = "rbxassetid://" .. cfg.id
+	s.Volume = cfg.volume * (loudness or 1)
+	s.PlaybackSpeed = cfg.pitch or 1
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMaxDistance = 70
+	s.SoundGroup = sfxGroup()
+	s.TimePosition = cfg.start or 0
+	s.Parent = at
+	s:Play()
+	local length = (cfg.length or 2) / (cfg.pitch or 1)
+	local fade = math.min(0.12, length * 0.4)
+	task.delay(length - fade, function()
+		if s.Parent then
+			game:GetService("TweenService"):Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
+		end
+	end)
+	task.delay(length + 0.05, function()
+		s:Destroy()
+	end)
+end
+
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -242,21 +275,24 @@ local function drawRide(who: Player)
 	else
 		buildBoard(model, root, feetDrop(humanoid, root, hip), ride.ride, ride.ride.style == "Hover")
 	end
-	-- the rolling / hum loop (3D, on the board or the first skate); the animation loop sets its volume from the speed
+	-- the rolling / hum loop (3D, on the board or the first skate), plus the hoverboard's deep hum layer; the animation loop
+	-- sets their volume from the speed
 	local cfg = Sounds.RIDES[ride.ride.style]
 	local holder = model:FindFirstChild("Deck") or model:FindFirstChild("Plate")
 	if cfg and holder then
-		local s = Instance.new("Sound")
-		s.Name = "RideSound"
-		s.SoundId = "rbxassetid://" .. cfg.id
-		s.Looped = true
-		s.Volume = 0
-		s.RollOffMode = Enum.RollOffMode.InverseTapered
-		s.RollOffMaxDistance = 70
-		s.SoundGroup = game:GetService("SoundService"):FindFirstChild("DF_sfx") :: SoundGroup?
-		s.TimePosition = cfg.start or 0
-		s.Parent = holder
-		s:Play()
+		for name, loop in { RideSound = cfg, RideLayer = cfg.layer } do
+			local s = Instance.new("Sound")
+			s.Name = name
+			s.SoundId = "rbxassetid://" .. loop.id
+			s.Looped = true
+			s.Volume = 0
+			s.RollOffMode = Enum.RollOffMode.InverseTapered
+			s.RollOffMaxDistance = 70
+			s.SoundGroup = sfxGroup()
+			s.TimePosition = loop.start or 0
+			s.Parent = holder
+			s:Play()
+		end
 	end
 	model.Parent = character
 end
@@ -270,7 +306,11 @@ end
 --   Board: sideways surf stance, knees bent, arms out for balance; kick-pushes with the back foot while speeding up;
 --          leans and tilts the board into turns.
 --   Hover: taller stance, arms wide, rider and board bob together, deeper carve tilt, a forward lean with speed.
---   Skates: forward lean, alternating side-push strides with opposite arm swing timed to speed; a low glide when slow.
+--   Skates: a real skating stride: the pushing leg sweeps out to the side and back and straightens (toe out), then lifts and
+--          swings back under the body while the other leg pushes; the body sits low on the bent support leg and shifts
+--          over it, arms swing across the chest opposite the push. Slow = a relaxed glide.
+--   Jumps (all rides): in the air the rider tucks the knees up and lifts the arms; the board / hoverboard rises with the
+--          feet and tips its nose up while rising. Takeoff and landing play a sound (Config/Sounds.RIDES jump / land).
 -- Angles are degrees in each joint's own frame (R15: X = pitch, + swings a limb forward; Y = yaw; Z = roll, + swings a
 -- right limb outward). After a ride ends, the joints are reset once so the Animator takes over cleanly.
 
@@ -291,6 +331,9 @@ type Rider = {
 	thigh: number, shin: number,
 	phase: number, push: number, lean: number, speed: number,
 	lastLook: Vector3?, clock: number,
+	air: number, -- 0 on the ground .. 1 in the air (smoothed)
+	airborne: boolean, airSince: number, rise: number, -- rise: vertical speed (+ = going up), for the board's nose
+	params: RaycastParams,
 }
 local riders: { [Player]: Rider } = {}
 
@@ -325,10 +368,15 @@ local function newRider(character: Model): Rider?
 	end
 	local upper = character:FindFirstChild("LeftUpperLeg") :: BasePart
 	local lower = character:FindFirstChild("LeftLowerLeg") :: BasePart
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.IgnoreWater = false
 	return {
 		character = character, motors = motors, current = {},
 		thigh = upper.Size.Y * 0.9, shin = lower.Size.Y * 0.9,
 		phase = 0, push = 0, lean = 0, speed = 0, lastLook = nil, clock = math.random() * 10,
+		air = 0, airborne = false, airSince = 0, rise = 0, params = params,
 	}
 end
 
@@ -347,51 +395,97 @@ local function targetPose(r: Rider, style: string, maxSpeed: number, dt: number)
 	local lean = r.lean -- + = turning right
 	local pose = {}
 	local board = CFrame.identity
+	local air = r.air
 	if style == "Skates" then
-		-- stride: one full left+right cycle per ~13 studs travelled, a slow glide when nearly stopped
-		r.phase = (r.phase + dt * r.speed / 13 * math.pi * 2) % (math.pi * 2)
-		local s = math.sin(r.phase) * math.clamp(moving * 1.6, 0, 1)
-		local pushL, pushR = math.max(s, 0), math.max(-s, 0)
-		local crouch = 22 + 8 * moving
-		local lHip, lHz, lKnee = 12 - 22 * pushL, -(6 + 22 * pushL), crouch * 2 - 34 * pushL
-		local rHip, rHz, rKnee = 12 - 22 * pushR, 6 + 22 * pushR, crouch * 2 - 34 * pushR
-		local drop = math.min(legDrop(r, 12, crouch * 2), legDrop(r, lHip, lKnee) + 0.05, legDrop(r, rHip, rKnee) + 0.05)
-		pose.root = CFrame.new(0, -drop, 0) * rot(-10 - 6 * moving, 0, -lean * 14 + 5 * s)
-		pose.waist = rot(-8 - 6 * moving, 8 * s, 0)
-		pose.neck = rot(14 + 8 * moving, -8 * s, 0)
-		pose.lHip, pose.lKnee, pose.lAnkle = leg(lHip + 10, lHz, lKnee)
-		pose.rHip, pose.rKnee, pose.rAnkle = leg(rHip + 10, rHz, rKnee)
-		pose.lShoulder = rot(-40 * s * moving, 0, -12 - 6 * moving)
-		pose.rShoulder = rot(40 * s * moving, 0, 12 + 6 * moving)
-		pose.lElbow = rot(25, 0, 0)
-		pose.rElbow = rot(25, 0, 0)
+		-- one full left + right stride cycle per ~20 studs travelled; amp = how much stride (0 = a relaxed glide)
+		r.phase = (r.phase + dt * r.speed / 20 * math.pi * 2) % (math.pi * 2)
+		local amp = math.clamp(moving * 1.5, 0, 1) * (1 - air)
+		local s = math.sin(r.phase) -- + while the left leg pushes (the right one carries the body)
+		local pitch = -(8 + 14 * moving) * (1 - air * 0.6) -- the body leans forward from the hips
+		-- one leg at cycle position u (0..1): first half = the push (sweeps out + back, straightens, toe out),
+		-- second half = recovery (lifts and swings back under the body, then carries the weight, deeply bent)
+		local function skateLeg(u: number): (number, number, number, number)
+			local ext, lift
+			if u < 0.5 then
+				local k = u / 0.5
+				ext, lift = k * k * (3 - 2 * k), 0 -- smoothstep: slow start, strong finish
+			else
+				local k = (u - 0.5) / 0.5
+				local back = math.clamp(k / 0.35, 0, 1)
+				ext, lift = 1 - back, math.sin(back * math.pi)
+			end
+			-- stride (support -> fully pushed) vs glide, mixed by amp; then the tuck in the air
+			local hipX = 34 + (-18 - 34) * ext + 16 * lift
+			local hipZ = 4 + 26 * ext
+			local knee = 72 + (12 - 72) * ext + 40 * lift
+			local toe = 14 * ext
+			hipX = (16 + (hipX - 16) * amp) * (1 - air) + 44 * air
+			hipZ = (5 + (hipZ - 5) * amp) * (1 - air) + 8 * air
+			knee = (34 + (knee - 34) * amp) * (1 - air) + 92 * air
+			return hipX, hipZ, knee, toe * amp
+		end
+		local uL = r.phase / (math.pi * 2)
+		local lX, lZ, lK, lToe = skateLeg(uL)
+		local rX, rZ, rK, rToe = skateLeg((uL + 0.5) % 1)
+		-- the body rests on whichever foot reaches lowest (a sideways leg reaches less far down)
+		local function reach(hipX: number, hipZ: number, knee: number): number
+			return (r.thigh * math.cos(rad(hipX)) + r.shin * math.cos(rad(hipX - knee))) * math.cos(rad(hipZ))
+		end
+		local ground = math.max(reach(lX, lZ, lK), reach(rX, rZ, rK))
+		-- in the air the body keeps a glide height and the tucked feet simply rise
+		local drop = (r.thigh + r.shin - ground) * (1 - air) + legDrop(r, 16, 34) * air
+		local shift = 0.22 * s * amp -- over the support leg (+X = right)
+		local yaw = -6 * s * amp
+		pose.root = CFrame.new(shift, -drop, 0) * rot(pitch, yaw, -lean * 14 - 6 * s * amp)
+		local waistX, waistY = -6 - 6 * moving, 12 * s * amp
+		pose.waist = rot(waistX, waistY, 0)
+		pose.neck = rot(-(pitch + waistX) * 0.85, -(yaw + waistY), 0)
+		-- legs stay at their world angle while the body leans (hip angle minus the lean); feet stay flat
+		local function skateLegPose(hipX: number, hipZ: number, knee: number, toe: number, side: number): (CFrame, CFrame, CFrame)
+			return rot(hipX - pitch, -toe * side, hipZ * side), rot(-knee, 0, 0), rot(knee - hipX, 0, -hipZ * side * 0.8)
+		end
+		pose.lHip, pose.lKnee, pose.lAnkle = skateLegPose(lX, lZ, lK, lToe, -1)
+		pose.rHip, pose.rKnee, pose.rAnkle = skateLegPose(rX, rZ, rK, rToe, 1)
+		-- arms: the arm opposite the pushing leg swings forward across the chest, the other one back; up and out in the air
+		local swing = 50 * amp
+		pose.lShoulder = rot(-swing * s + 30 * air, 0, -(10 + 50 * air) + 22 * math.max(-s, 0) * amp)
+		pose.rShoulder = rot(swing * s + 30 * air, 0, 10 + 50 * air - 22 * math.max(s, 0) * amp)
+		pose.lElbow = rot(28 + 14 * math.abs(s) * amp, 0, 0)
+		pose.rElbow = rot(28 + 14 * math.abs(s) * amp, 0, 0)
 	else
 		local hover = style == "Hover"
 		-- sideways stance: the body turns 75° on the board; the head looks where the board goes
 		local yaw = 75
 		local crouch = if hover then 14 else 22
 		local bob = if hover then 0.12 * math.sin(t * 2.4) else 0.025 * math.sin(t * 9) * moving
-		-- the back (left) foot kick-pushes while the board is still picking up speed (skateboard only)
-		local wantPush = not hover and r.speed > 1 and moving < 0.85
+		-- the back (left) foot kick-pushes while the board is still picking up speed (skateboard only, on the ground)
+		local wantPush = not hover and r.speed > 1 and moving < 0.85 and air < 0.05
 		r.push = if wantPush then (r.push + dt * 1.5) % 1 else math.max(r.push - dt * 2, 0)
 		local p = if wantPush then math.sin(r.push * math.pi * 2) else 0
 		local kickZ = -(10 + 26 * math.max(p, 0)) -- sweeps along the board (body X) and back
 		local kickLift = if wantPush then 20 * math.max(-p, 0) else 0 -- knee lifts on the way back
 		local frontKnee = crouch * 2 + (if wantPush then 18 else 0)
 		local drop = legDrop(r, crouch, frontKnee) - bob
+		-- in the air: knees tuck up (the body stays, so the feet and the board rise with them)
+		local tuck = crouch + (44 - crouch) * air
+		local backHip, backKnee = tuck + kickLift, tuck * 2 + kickLift * 1.5
+		local frontHip, frontKneeNow = tuck, frontKnee + (88 - frontKnee) * air
+		local feetUp = math.max(legDrop(r, frontHip, frontKneeNow) - legDrop(r, crouch, frontKnee), 0)
 		local carve = lean * (if hover then 22 else 16)
 		pose.root = CFrame.new(0, -drop, 0) * rot(0, 0, -carve) * rot(0, yaw, 0) * rot(if hover then -6 * moving else 0, 0, 0)
-		pose.waist = rot(-6, -10, 0)
-		pose.neck = rot(6, -(yaw - 15), 0)
-		pose.lHip, pose.lKnee, pose.lAnkle = leg(crouch + kickLift, kickZ, crouch * 2 + kickLift * 1.5)
-		pose.rHip, pose.rKnee, pose.rAnkle = leg(crouch, 12, frontKnee)
-		local arms = if hover then 58 else 40
+		pose.waist = rot(-6 - 8 * air, -10, 0)
+		pose.neck = rot(6 + 6 * air, -(yaw - 15), 0)
+		pose.lHip, pose.lKnee, pose.lAnkle = leg(backHip, kickZ, backKnee)
+		pose.rHip, pose.rKnee, pose.rAnkle = leg(frontHip, 12, frontKneeNow)
+		local arms = (if hover then 58 else 40) + 25 * air
 		local wave = 6 * math.sin(t * 1.7)
-		pose.lShoulder = rot(10, 0, -(arms + wave + carve * 0.6))
-		pose.rShoulder = rot(-5, 0, arms - wave + carve * 0.6)
+		pose.lShoulder = rot(10 + 20 * air, 0, -(arms + wave + carve * 0.6))
+		pose.rShoulder = rot(-5 + 20 * air, 0, arms - wave + carve * 0.6)
 		pose.lElbow = rot(18, 0, 0)
 		pose.rElbow = rot(18, 0, 0)
-		board = CFrame.new(0, if hover then bob else 0, 0) * rot(0, 0, -carve * 0.7)
+		-- the nose tips up while rising and levels out coming down
+		local nose = 14 * air * math.clamp(r.rise / 30, -0.3, 1)
+		board = CFrame.new(0, (if hover then bob else 0) + feetUp, 0) * rot(nose, 0, -carve * 0.7)
 	end
 	return pose, board
 end
@@ -422,7 +516,27 @@ local function animate(dt: number)
 			end
 			r.lastLook = look
 			local wantLean = math.clamp(turn * 0.5 * math.clamp(r.speed / 10, 0, 1), -1, 1) -- full lean at ~2 rad/s of turning
-			r.lean += (wantLean - r.lean) * math.min(dt * 5, 1)
+			r.lean += (wantLean - r.lean) * math.min(dt * 5, 1) * (1 - r.air) -- no new carving in the air
+			-- in the air? a short ray down from the root (Humanoid states are not reliable for other players' characters).
+			-- My own HipHeight already includes the ride lift; for others I add it (their HipHeight change stays on their client).
+			local cfg = Sounds.RIDES[ride.ride.style]
+			local hip = humanoid.HipHeight + (if who == player then 0 else ride.ride.lift)
+			local reachDown = root.Size.Y / 2 + hip + 1
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -(reachDown + 4), 0), r.params)
+			local grounded = hit ~= nil and hit.Distance <= reachDown
+			r.rise = v.Y
+			if not grounded and not r.airborne and v.Y > 6 then
+				r.airborne, r.airSince = true, r.clock -- takeoff
+				oneShot(root, cfg and cfg.jump)
+			elseif not grounded and not r.airborne and v.Y < -12 then
+				r.airborne, r.airSince = true, r.clock -- rolled off a ledge
+			elseif grounded and r.airborne then
+				r.airborne = false
+				if r.clock - r.airSince > 0.25 then -- skip tiny hops over a kerb
+					oneShot(root, cfg and cfg.land, math.clamp(-v.Y / 40 + 0.6, 0.6, 1.2))
+				end
+			end
+			r.air += ((if r.airborne then 1 else 0) - r.air) * math.min(dt * (if r.airborne then 10 else 14), 1)
 			local pose, board = targetPose(r, ride.ride.style, ride.ride.speed, dt)
 			for key, cf in pose do
 				local now = (r.current[key] or CFrame.identity):Lerp(cf, alpha)
@@ -436,13 +550,15 @@ local function animate(dt: number)
 			if deckWeld and typeof(base) == "CFrame" then
 				deckWeld.C0 = base * board
 			end
-			local sound = visual and visual:FindFirstChild("RideSound", true) :: Sound?
-			local cfg = Sounds.RIDES[ride.ride.style]
-			if sound and cfg then
-				local m = math.clamp(r.speed / ride.ride.speed, 0, 1)
-				local idle = if ride.ride.style == "Hover" then 0.35 else 0
-				sound.Volume = cfg.volume * math.max(m, idle)
-				sound.PlaybackSpeed = cfg.pitch[1] + (cfg.pitch[2] - cfg.pitch[1]) * m
+			-- loops: louder and higher with speed; wheels go quiet in the air (the hover hum keeps going)
+			local m = math.clamp(r.speed / ride.ride.speed, 0, 1)
+			for name, loop in { RideSound = cfg, RideLayer = cfg and cfg.layer } do
+				local sound = visual and visual:FindFirstChild(name, true) :: Sound?
+				if sound and loop then
+					local wheels = if loop.idle then 1 else 1 - r.air
+					sound.Volume = loop.volume * math.max(m, loop.idle or 0) * wheels
+					sound.PlaybackSpeed = loop.pitch[1] + (loop.pitch[2] - loop.pitch[1]) * m
+				end
 			end
 		end
 	end
@@ -458,7 +574,18 @@ local function animate(dt: number)
 end
 
 local function watchPlayer(who: Player)
+	local was = who:GetAttribute("DF_Ride")
 	who:GetAttributeChangedSignal("DF_Ride"):Connect(function()
+		local now = who:GetAttribute("DF_Ride")
+		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local old, new = RIDES[was or ""], RIDES[now or ""]
+		if old and old ~= new then
+			oneShot(root, Sounds.RIDES[old.ride.style].dismount)
+		end
+		if new and old ~= new then
+			oneShot(root, Sounds.RIDES[new.ride.style].mount)
+		end
+		was = now
 		task.defer(drawRide, who) -- after my own mount / dismount has run
 	end)
 	who.CharacterAdded:Connect(function(character)

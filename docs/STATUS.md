@@ -29,6 +29,16 @@
   - Board got painted stripes underneath, the hoverboard two glowing fins.
   Verified in Play: the pose applies (root 75° side stance, arms out), skate strides alternate with opposite arms, hover bob ±0.12,
   board tilts into turns, sounds load and follow speed, stepping off hands the joints back to the walk animation, 0 errors.
+- **Ride polish (same day, RideController + Config/Sounds.RIDES):**
+  - Roller skates: a real skating stride (push leg sweeps out + back and straightens toe-out, then lifts back under the body; body
+    low over the bent support leg and shifting over it; arms swing across the chest opposite the push). Slow = relaxed glide.
+  - Jumps on every ride: knees tuck, arms lift; the board / hoverboard rises with the feet and tips its nose up while rising.
+    Air is found by a short ray down from the root (Humanoid states don't replicate reliably for other players).
+  - Sounds: takeoff + landing one-shots per ride (ollie pop / board slap, skate hop / wheel clatter, hover boost whoosh / soft
+    whomp), landing skipped for hops under 0.25 s. Hoverboard: louder hum, a deep second hum layer, power-up on stepping on and
+    power-down on stepping off. Clip start / length cuts were measured from each clip's loudness (AudioAnalyzer).
+  Verified in Play: skate legs alternate (hip out to 25°, body shift ±0.18, steady height), jump tuck (knee 89°), board up
+  0.37 studs + 10° nose, hover up 0.40, all 6 jump / land sounds and both hover power sounds fire, 0 errors.
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 
