@@ -151,7 +151,7 @@ flowchart LR
 - **Purpose:** holds the player's items in every state.
 - **Item states:** `Unopened` → `Dirty` (needs restoration) → `InProgress` (on a bench, step N) → `Restored` → (`Displayed` | `Exhibited` | sold and removed).
 - **Capacity:** starts at 8 (counts everything except displayed and exhibited items). Storage upgrades raise it.
-- **UI:** grid of item cards with rarity border, state icon, stars, and value. Filters: All / Needs Restoring / Restored. Tapping an item shows actions valid for its state (Restore, Display, Exhibit, Quick Sell).
+- **UI:** grid of item cards with rarity border, state icon, stars, and value. Filters: All / To Restore / Restored, plus an Items tab for what you own from passes (rides, pet, VIP choices, shop sounds). Tapping an item shows actions valid for its state (Restore, Display, Exhibit, Quick Sell).
 - **Connects to:** almost everything; Data saves it.
 
 ### B5. Cleaning mechanics [Dev 2]: see §C (Wipe, Scrape)

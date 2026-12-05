@@ -1,14 +1,13 @@
 -- CollectorsCornerController.luau (StarterPlayerScripts.Client.Controllers.CollectorsCornerController)
 -- Purpose: the Collector's Corner window (docs/12 Stage 5): every Robux product in one calm place, price always in plain sight.
 -- Tabs (Sean, Ace OK 2026-12-05): Passes (the VIP banner + every non-theme pass: Glow Pack, Companion, Storage, Music Box,
--- Doorbell ...), Themes (the "best value" bundle banner + the theme packs, "Try" on each), My Perks (the VIP pet / colour / aura /
--- title, Music Box playlist and Doorbell chime pickers for what you own), Tip jar (the 3 tips only). Opened from the Corner's prompt
--- (Workspace.CollectorsCorner.Counter) or the HUD Passes button.
+-- Doorbell ...), Themes (the "best value" bundle banner + the theme packs, "Try" on each), Tip jar (the 3 tips only). Opened from
+-- the Corner's prompt (Workspace.CollectorsCorner.Counter) or the HUD Passes button. Using what you own (ride, pet, VIP choices,
+-- Music Box, Doorbell) moved to the Inventory's Items tab (PerksPanel, Sean 2026-12-05): this window is only the shop now.
 -- Look (Sean, 2026-12-05): the Figma window style shared with Titles / Daily / Group (WindowKit shell, cards, chunky buttons,
 -- badges) at the 560 x 325 design size, scaled by WindowKit.Fit.
 -- Owner: Dev 1 (Ace) logic, Dev 3 (Sean) look. Depends on: Shared.Config.Monetization, Shared.Config.UiSkin, Shared.Remotes
--- (RequestPurchasePass, RequestPurchaseProduct, RequestSetVip, RequestSetShopSound), Shared.Config.Sounds (MUSIC_BOX, DOORBELLS),
--- ClientState (entitlements, vip, shopSounds), PreviewController, SoundController (chime preview), WindowKit, HudKit.
+-- (RequestPurchasePass, RequestPurchaseProduct), ClientState (entitlements), PreviewController, WindowKit, HudKit.
 -- The server checks every request and only saves a pass after Roblox confirms it; this window only shows and asks.
 -- Rules (docs/11): never opened by itself (no pop-up, not on spawn, not while restoring or at the till); a price is never hidden.
 
@@ -20,7 +19,6 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
-local Sounds = require(Shared:WaitForChild("Config"):WaitForChild("Sounds")) -- Music Box playlists + Doorbell chimes
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
@@ -58,7 +56,6 @@ local TIP_EMOJI = { "☕", "🍰", "🎉" }
 local TABS = {
 	{ key = "Passes", label = "PASSES" },
 	{ key = "Themes", label = "🎨 THEMES" },
-	{ key = "Perks", label = "⭐ MY PERKS" },
 	{ key = "Tips", label = "TIP JAR" },
 }
 local MAX_STUDS = 22
@@ -86,16 +83,6 @@ end
 local function owns(passId: string): boolean
 	local entitlements = ClientState.Get("entitlements")
 	return type(entitlements) == "table" and entitlements[passId] == true
-end
-
-local function vipChoice(field: string): string
-	local vip = ClientState.Get("vip")
-	return if type(vip) == "table" and type(vip[field]) == "string" then vip[field] else ""
-end
-
-local function shopSoundChoice(kind: string): string
-	local picks = ClientState.Get("shopSounds")
-	return if type(picks) == "table" and type(picks[kind]) == "string" then picks[kind] else ""
 end
 
 -- ===== Building blocks =====
@@ -346,15 +333,7 @@ local function themesTab()
 	passGrid(cards, order + 1)
 end
 
--- ===== Tab: VIP =====
-
-local function names(options: { any }): string
-	local out = {}
-	for _, o in options do
-		table.insert(out, if type(o) == "table" then o.name else tostring(o))
-	end
-	return table.concat(out, ", ")
-end
+-- ===== VIP banner =====
 
 function vipBanner(pass: any, order: number)
 	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 124), GOLD)
@@ -374,150 +353,6 @@ function vipBanner(pass: any, order: number)
 	end
 	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 14), 18, Vector2.new(0.5, 0))
 	passAction(f, pass, UDim2.new(1, -134, 0, 52), UDim2.fromOffset(120, 34), 18)
-end
-
--- What VIP gives, read from the config, for players who don't own it yet.
-local function vipPerks(order: number)
-	local f = card(list :: ScrollingFrame, "VipPerks", order, UDim2.new(1, -8, 0, 147))
-	label(f, { Text = "WHAT YOU GET", FontFace = Skin.FONT_TITLE, MaxText = 14, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 18) })
-	local lines = {
-		`💸  {math.floor(Monetization.VipCashDiscount * 100 + 0.5)}% off everything you buy with cash (crates, upgrades, decor, skins, paints)`,
-		`🐾  A pet that follows you: {names(Monetization.VIP.Pets)}`,
-		`🎨  Pet colours: {names(Monetization.VIP.PetColors)}`,
-		`✨  Aura styles: {names(Monetization.VIP.AuraStyles)}`,
-		`🏷  Titles: {names(Monetization.VIP.Titles)}`,
-	}
-	for i, text in lines do
-		label(f, { Text = text, FontFace = Skin.FONT_BODY, MaxText = 13, TextColor3 = C.cream, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4 + i * 23), Size = UDim2.new(1, -28, 0, 20) })
-	end
-end
-
--- One row of VIP choices. Options with a colour (pet colours, aura styles) show that colour.
-local function choiceRow(title: string, field: string, options: { any }, order: number, current: string?, pick: ((string) -> ())?)
-	local f = card(list :: ScrollingFrame, "Row_" .. field, order, UDim2.new(1, -8, 0, 64))
-	label(f, { Text = title, FontFace = Skin.FONT_TITLE, MaxText = 13, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 18) })
-	local row = make("Frame", { Name = "Options", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -20, 0, 30), ZIndex = 4 }, f)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, row)
-	current = current or vipChoice(field)
-	local width = math.min(96, math.floor((508 - 6 * (#options - 1)) / #options))
-	for i, option in options do
-		local on = option.id == current
-		local style = WindowKit.BUTTON.Walnut
-		if option.color then
-			style = { face = option.color, lip = option.color:Lerp(Color3.new(0, 0, 0), 0.38) }
-		elseif on then
-			style = WindowKit.BUTTON.Gold
-		end
-		local b = button(row, "Opt_" .. option.id, if on then "✓ " .. option.name else option.name, style, UDim2.new(), UDim2.fromOffset(width, 26), function()
-			if pick then
-				pick(option.id)
-			else
-				Remotes.RequestSetVip:FireServer(field, if on then "" else option.id)
-			end
-		end, 12)
-		b.LayoutOrder = i
-		if on then
-			local face = b:FindFirstChild("DfFace")
-			local stroke = face and face:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Color = Color3.new(1, 1, 1)
-				stroke.Thickness = 3
-			end
-		end
-	end
-end
-
--- A pass you don't own yet, on My Perks: what it would let you pick here, and a button to its card on the Passes tab.
-local function lockedRow(passId: string, text: string, order: number)
-	local pass = Monetization.BY_PASS[passId]
-	local look = KIND[pass.kind] or KIND.Convenience
-	local f = card(list :: ScrollingFrame, "Locked_" .. passId, order, UDim2.new(1, -8, 0, 56))
-	medallion(f, look.emoji, look.color, 38, UDim2.fromOffset(10, 9), passId)
-	label(f, { Text = `🔒 {pass.name}`, FontFace = Skin.FONT_TITLE, MaxText = 14, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -190, 0, 20) })
-	label(f, { Text = text, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 26), Size = UDim2.new(1, -190, 0, 26) })
-	button(f, "See", "SEE PASS", WindowKit.BUTTON.Gold, UDim2.new(1, -124, 0, 13), UDim2.fromOffset(112, 30), function()
-		tab = "Passes"
-		render(true)
-	end, 13)
-end
-
--- Music Box / Doorbell pickers: the normal one first, then the Config/Sounds list. A chime also plays for you when you tap it.
-local function soundRow(title: string, kind: string, choices: { any }, normalName: string, order: number)
-	local options = { { id = "", name = normalName } }
-	for _, entry in choices do
-		table.insert(options, { id = entry.id, name = entry.name })
-	end
-	local current = shopSoundChoice(kind)
-	local f = card(list :: ScrollingFrame, "Row_" .. kind, order, UDim2.new(1, -8, 0, 26 + math.ceil(#options / 4) * 32 + 6))
-	label(f, { Text = title, FontFace = Skin.FONT_TITLE, MaxText = 13, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 18) })
-	local grid = make("Frame", { Name = "Options", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -20, 1, -30), ZIndex = 4 }, f)
-	make("UIGridLayout", { CellSize = UDim2.new(0.25, -5, 0, 26), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-	for i, option in options do
-		local on = option.id == current
-		local b = button(grid, "Opt_" .. (if option.id == "" then "Normal" else option.id), if on then "✓ " .. option.name else option.name,
-			if on then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Walnut, UDim2.new(), UDim2.new(), function()
-				if kind == "doorbell" and others.SoundController then
-					others.SoundController.Play(if option.id == "" then "doorbell" else "bell_" .. option.id)
-				end
-				if not on then
-					Remotes.RequestSetShopSound:FireServer(kind, option.id)
-				end
-			end, 12)
-		b.LayoutOrder = i
-	end
-end
-
-local function perksTab()
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-	if owns("VIP") then
-		choiceRow("PET  (tap it again to put it away)", "pet", Monetization.VIP.Pets, nextOrder())
-		choiceRow("PET COLOUR", "petColor", Monetization.VIP.PetColors, nextOrder())
-		choiceRow("AURA STYLE  (its strength is still earned)", "auraStyle", Monetization.VIP.AuraStyles, nextOrder())
-		local titles = {}
-		for _, t in Monetization.VIP.Titles do
-			table.insert(titles, { id = t, name = t })
-		end
-		choiceRow("TITLE ABOVE YOUR HEAD", "title", titles, nextOrder())
-	else
-		lockedRow("VIP", "Pick your pet, its colour, your aura style and a title here. Plus 10% off everything you buy with cash.", nextOrder())
-		vipPerks(nextOrder())
-	end
-	if owns("MusicBox") then
-		soundRow("SHOP MUSIC  (everyone inside your shop hears it)", "music", Sounds.MUSIC_BOX, "Normal", nextOrder())
-	else
-		lockedRow("MusicBox", "Pick your shop's music from extra playlists here.", nextOrder())
-	end
-	if owns("Doorbell") then
-		soundRow("DOORBELL  (tap one to hear it)", "doorbell", Sounds.DOORBELLS, "Classic", nextOrder())
-	else
-		lockedRow("Doorbell", "Pick the chime that rings when a customer walks in here.", nextOrder())
-	end
-	-- rides: tap one to hop on it now (the Ride tile / Q then uses it); tap it again to step off
-	local rides = others.RideController
-	if rides then
-		local mine = {}
-		for _, pass in rides.List() do
-			if owns(pass.id) then
-				table.insert(mine, { id = pass.id, name = `{pass.name} ({pass.ride.speed})` })
-			end
-		end
-		if #mine > 0 then
-			choiceRow("RIDE  (tap to hop on / off; Ride button or Q)", "ride", mine, nextOrder(), rides.Current() or "", function(id)
-				rides.Choose(id)
-				task.delay(0.4, function()
-					if CollectorsCornerController.IsOpen() and tab == "Perks" then
-						render()
-					end
-				end)
-			end)
-		else
-			lockedRow("Skateboard", "Roller Skates, a Skateboard or a Hoverboard: faster than Sprint, with a trail.", nextOrder())
-		end
-	end
 end
 
 -- ===== Tab: tip jar =====
@@ -572,8 +407,6 @@ function render(toTop: boolean?)
 		passesTab()
 	elseif tab == "Themes" then
 		themesTab()
-	elseif tab == "Perks" then
-		perksTab()
 	else
 		tipsTab()
 	end

@@ -65,6 +65,17 @@
   banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
   emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
   To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **Inventory Items tab + Corner is shop-only (same day):** new `Client/PerksPanel.luau` (the pickers, one copy). Inventory
+  gets a 4th tab **Items** (made in code from the Restored tab; "Needs Restoring" now reads "To Restore" so 4 tabs fit):
+  icon cards for owned rides / pet / VIP aura + title / Music Box / Doorbell / Glow Pack / Big Storage + a "Get more" card
+  (opens Passes); the right panel rides / puts away, picks pet + colour, aura, title, playlist, chime, or says "Always on".
+  The Collector's Corner lost My Perks (Passes / Themes / Tip jar). Same remotes, no server change; Companion-only keeps the
+  Cat (choices are VIP, as before). Verified in Play: ride + put away from the panel (card shows RIDING), pet Bunny then Pup
+  (DF_Pet follows), doorbell panel shows the saved chime, Get more opens Passes, back to All restores details, 0 errors.
+- **Christmas lights on HUD buttons (same day):** `ChristmasUi.ButtonLights` replaced `SnowCap`: a dark wire in two swags with
+  4-7 twinkling bulbs (red / gold / green / warm white / blue) and soft halos, one shared loop; Reduce effects
+  (`ChristmasUi.SetCalm`, from ChristmasController.sync, now also on settings changes) keeps them lit and still. Verified: 6-7
+  HUD buttons get lights, no snow caps left. Not checked: Reduce effects toggle in Play, phone size.
 - **Store tiles (same day):** pass cards are now icon-first tiles, 3 per row: 112 px icon (pops on hover), price on its corner,
   a fact tag (NEW on Skateboard / Roller Skates, FASTEST on Hoverboard, FREE WITH SET on set themes, OWNED when owned), name,
   blurb, TRY / BUY. VIP and bundle banners: ~100 px icons that gently breathe. Look only (CollectorsCornerController); buying
