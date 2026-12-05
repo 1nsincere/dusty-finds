@@ -1,6 +1,21 @@
 # STATUS: what's real right now
 
-## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2: decor still to do)
+## 2026-12-05 (Ace + Claude): skin-set theme shop-front decor (part 2 of 2, all 9 done)
+- `Facade.Decor_Set<Set>` is on all 6 plots for every set, with 10–16 merged parts per plot each. They were built from Parts with UnionAsync, like Decor_Arcade, by `tools/studio/BuildSetDecor.luau`. Re-running it is safe: old folders move to ServerStorage.DecorArchive.
+  - Gilded: gilt urns with topiaries, velvet valances and drapes, sconces, red carpet with rope stanchions
+  - Celestial: marble pillars with glowing orbs, hanging star garlands, crescent moons, clouds
+  - Machuca: encaustic tile rug, palm pots, scalloped teal valances, lanterns
+  - Runic: standing stones with glowing runes, violet braziers, rune banners
+  - Galleon: anchor, barrels and crate, ship's wheels, brass lanterns, rope swags
+  - Cosmic: ringed planet and moon, constellation arch around the door, comets
+  - Sakura: cherry trees, paper lanterns, blossom garland, petal path
+  - Perlas: giant clams with glowing pearls, capiz lanterns, pearl strands
+  - Bakunawa: serpent posts with ember eyes, eclipse moons, ember braziers, blood banners
+- Each Model has only `ShowWithWall = WallSet<Set>`, with no RequiresPass, because a free claim has no pass. `Config/Seasons` has `Set<Set>` entries with `always = true`.
+- Play-tested on Plot1 with DevTools useTheme, one set at a time: each shows its own decor and none of the others. SeasonCheck 17/0.
+- **Save the place**: the decor and texture holders are Studio-only. Ace's test profile was left with the Bakunawa theme on.
+
+## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2)
 - 9 new Blender wall finishes, neutral and tinted by each theme's wall paint (`tools/blender/textures.py` `set_finish()`, run with `finishes.py`, `DF_FINISH_KEYS=...`):
   - Gilded: raised gilt panels
   - Celestial: marble with 8-point stars
