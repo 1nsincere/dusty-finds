@@ -45,3 +45,8 @@ See the section "Prompt" in the chat history or ask Ace; the short version: read
 `tools/blender/rides.py` builds the skateboard, hoverboard and roller skate (`assets/models/Ride_*.glb`). After Import 3D, run
 `tools/studio/SetupRides.luau` in the Command Bar: it makes `ReplicatedStorage.Assets.Rides.Board / Hover / Skate`, which
 `RideController` uses (it falls back to block-built rides if a template is missing). Then File > Save.
+
+## 9. Pets (Companion pass / VIP)
+`tools/blender/pets.py` builds the cat, bunny and pup (`assets/models/Pet_*.glb`). After Import 3D, run
+`tools/studio/SetupPets.luau` in the Command Bar: it makes `ReplicatedStorage.Assets.Pets.Cat / Bunny / Pup`, which
+`FlairController` uses (ball pets if a template is missing). Keep the fur parts plain: the game tints them. Then File > Save.

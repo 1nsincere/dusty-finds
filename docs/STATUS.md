@@ -53,6 +53,13 @@
   the rider by their real height. Verified in Play: all three draw, wheels on the ground standing still (0.00 / 0.03 gap),
   hover floats 1.1, fins at the back, toe at the front, ride / jump / land, step off restores hip + speed, 0 errors.
   Known: wide layered trousers hide most of the skate boot. **The templates only exist in the place: File > Save.**
+- **Blender pets (same day):** `tools/blender/pets.py` builds Pet_Cat / Pet_Bunny / Pet_Pup (sitting chibi: big head, shiny eyes,
+  lighter belly + paws; cat ears + curled tail, bunny long ears + cotton tail + teeth, pup floppy ears + tongue): 2.8k-3.4k tris.
+  `tools/studio/SetupPets.luau` -> `ReplicatedStorage.Assets.Pets.Cat / Bunny / Pup`. FlairController (Ace's module, pet section
+  only) clones them, tints Fur / ears / tail with the pet colour and Light / TailPuff with a lighter shade, falls back to the ball
+  pets. New: hops while the owner moves, tail wag (pup fast, cat slow), ear flick every ~4 s, blink. Verified in Play: Cat
+  natural, Bunny Pink, Pup Sky all draw facing the player; tail 52 deg swing, ears flick, blink, hop, keeps up, 0 errors.
+  **The templates only exist in the place: File > Save.**
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 
