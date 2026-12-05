@@ -60,6 +60,11 @@
   pets. New: hops while the owner moves, tail wag (pup fast, cat slow), ear flick every ~4 s, blink. Verified in Play: Cat
   natural, Bunny Pink, Pup Sky all draw facing the player; tail 52 deg swing, ears flick, blink, hop, keeps up, 0 errors.
   **The templates only exist in the place: File > Save.**
+- **Pass icons (same day):** Sean's Gemini icons (`assets/gamepass-icons`, 23 of 26; Gilded / Celestial / Machuca not made yet)
+  uploaded as Roblox images; ids in `Monetization.PASS_ICONS` (display only). The Collector's Corner cards (VIP banner, bundle
+  banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
+  emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
+  To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 

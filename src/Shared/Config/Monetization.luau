@@ -239,4 +239,34 @@ for _, product in Monetization.PRODUCTS do
 	Monetization.BY_PRODUCT[product.id] = product
 end
 
+-- ===== Pass icons (Sean, 2026-12-05) =====
+-- Display only: the Gemini-made icon of each pass (assets/gamepass-icons, uploaded as Roblox images). The Collector's Corner
+-- cards show it in place of the kind emoji; a pass with no icon here keeps its emoji. Use the same art on the Creator Dashboard.
+Monetization.PASS_ICONS = {
+	VIP = 101158204915375,
+	Hoverboard = 115153128713538,
+	Skateboard = 98795278695048,
+	RollerSkates = 95238605483725,
+	Companion = 83224018485601,
+	GlowPack = 124795653081869,
+	BigStorage = 120981477727331,
+	MusicBox = 129589074919407,
+	Doorbell = 126255370448390,
+	ThemeBundle = 79025942846578, -- TODO: re-make, the art says "PARLER" (should be PARLOR)
+	ThemeArcade = 103651035558572,
+	ThemeCabin = 133292760154457,
+	ThemePasko = 118842302142771,
+	ThemeBeach = 129686885972041,
+	ThemeBanig = 90379021249516,
+	ThemeSpooky = 96158770356121,
+	ThemeWinter = 89162725860851,
+	ThemeSetRunic = 132568724982170,
+	ThemeSetGalleon = 113608169838688,
+	ThemeSetCosmic = 131757708406072,
+	ThemeSetSakura = 131950078736610,
+	ThemeSetPerlas = 128925183629626,
+	ThemeSetBakunawa = 86003477539184,
+	-- not made yet: ThemeSetGilded, ThemeSetCelestial, ThemeSetMachuca (they keep the emoji)
+}
+
 return Monetization

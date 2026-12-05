@@ -140,8 +140,21 @@ local function card(parent: Instance, name: string, order: number, size: UDim2, 
 	return f
 end
 
--- Round coloured badge with an emoji (the "icon" of a card).
-local function medallion(parent: Instance, emoji: string, color: Color3, size: number, position: UDim2)
+-- The icon of a card: the pass's own picture (Monetization.PASS_ICONS) as a rounded tile, or a round coloured badge with an emoji.
+-- The pictures are drawn as a rounded tile on a glow; the crop keeps only the tile (the outer ~10% is background).
+local ICON_CROP = 0.1
+local function medallion(parent: Instance, emoji: string, color: Color3, size: number, position: UDim2, passId: string?)
+	local icon = passId and Monetization.PASS_ICONS[passId]
+	if icon then
+		local res = 1024 -- the uploaded art's size; ImageRect is in its pixels
+		local img = make("ImageLabel", {
+			Name = "Medallion", Image = `rbxassetid://{icon}`, BackgroundTransparency = 1, Position = position, Size = UDim2.fromOffset(size, size),
+			ImageRectOffset = Vector2.one * res * ICON_CROP, ImageRectSize = Vector2.one * res * (1 - 2 * ICON_CROP), ScaleType = Enum.ScaleType.Crop, ZIndex = 4,
+		}, parent)
+		make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, img)
+		make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, img)
+		return
+	end
 	local m = make("Frame", { Name = "Medallion", BackgroundColor3 = color, BorderSizePixel = 0, Position = position, Size = UDim2.fromOffset(size, size), ZIndex = 4 }, parent)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, m)
 	make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, m)
@@ -212,7 +225,7 @@ local function bundleBanner(pass: any, order: number)
 	if not owns(pass.id) then
 		shine(f)
 	end
-	medallion(f, look.emoji, look.color, 60, UDim2.fromOffset(12, 14))
+	medallion(f, look.emoji, look.color, 60, UDim2.fromOffset(12, 14), pass.id)
 	chip(f, "BEST VALUE", CORAL, UDim2.fromOffset(84, 10))
 	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 20, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(84, 32), Size = UDim2.new(1, -228, 0, 24) })
 	label(f, {
@@ -235,7 +248,7 @@ local function passCard(parent: Instance, pass: any, order: number)
 	local look = KIND[pass.kind] or KIND.Convenience
 	local owned = owns(pass.id)
 	local f = card(parent, "Pass_" .. pass.id, order, UDim2.new(), if owned then C.good else look.color)
-	medallion(f, look.emoji, look.color, 44, UDim2.fromOffset(10, 10))
+	medallion(f, look.emoji, look.color, 44, UDim2.fromOffset(10, 10), pass.id)
 	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 16, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(62, 8), Size = UDim2.new(1, -70, 0, 22) })
 	priceBadge(f, pass.price, UDim2.fromOffset(62, 32))
 	label(f, {
@@ -313,7 +326,7 @@ function vipBanner(pass: any, order: number)
 	if not owns(pass.id) then
 		shine(f)
 	end
-	medallion(f, KIND.VIP.emoji, GOLD, 70, UDim2.fromOffset(12, 18))
+	medallion(f, KIND.VIP.emoji, GOLD, 70, UDim2.fromOffset(12, 18), pass.id)
 	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 28, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 6), Size = UDim2.fromOffset(120, 32) })
 	label(f, {
 		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
@@ -384,7 +397,7 @@ local function lockedRow(passId: string, text: string, order: number)
 	local pass = Monetization.BY_PASS[passId]
 	local look = KIND[pass.kind] or KIND.Convenience
 	local f = card(list :: ScrollingFrame, "Locked_" .. passId, order, UDim2.new(1, -8, 0, 56))
-	medallion(f, look.emoji, look.color, 38, UDim2.fromOffset(10, 9))
+	medallion(f, look.emoji, look.color, 38, UDim2.fromOffset(10, 9), passId)
 	label(f, { Text = `🔒 {pass.name}`, FontFace = Skin.FONT_TITLE, MaxText = 14, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -190, 0, 20) })
 	label(f, { Text = text, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 26), Size = UDim2.new(1, -190, 0, 26) })
 	button(f, "See", "SEE PASS", WindowKit.BUTTON.Gold, UDim2.new(1, -124, 0, 13), UDim2.fromOffset(112, 30), function()
