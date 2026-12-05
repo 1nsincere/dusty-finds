@@ -1,7 +1,7 @@
 # STATUS: what's real right now
 
 ## 2026-12-05 (Sean + Claude): Pasko snow caps on HUD buttons restyled
-- `ChristmasUi.SnowCap` (Dec 1 - Jan 6): cartoon snow in the HUD style: one ink-outlined silhouette (drift + 3 lumps + 2 drips over the edge), icy shade, a holly sprig (2 leaves, 2 berries) and a gold glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.
+- `ChristmasUi.SnowCap` (Dec 1 - Jan 6): a thin lumpy snow layer (about 11 px, half the first try): one silhouette (low drift + 4 small lumps) with a soft icy-blue edge (the dark ink outline made it look like a white blob), a blue shade underneath, 3 see-through icicles, a small holly sprig and a white glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.
 - The cap now sits on the tile's `DfFace`, so it moves with the face on hover / press. All glints share ONE throttled Heartbeat loop (was one `task.spawn` loop per button).
 - Tested in Play (1 player): 16 caps, the 7 visible tiles have them on the face, glint pulses about every 4 s, 0 errors / warnings. Buttons moved into the Menu are hidden, so their caps don't show (same as before).
 - **Not yet:** looked at by eye, phone.

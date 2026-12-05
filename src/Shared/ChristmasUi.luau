@@ -174,12 +174,15 @@ function ChristmasUi.Garland(parent: GuiObject, opts: { [string]: any }?): (() -
 end
 
 -- ===== Snow caps on HUD buttons (restyled by Sean + Claude, 2026-12-05) =====
--- Cartoon snow in the HUD's own style: an ink outline around one soft silhouette (a drift, three lumps, two drips), an icy
--- shade underneath, a holly sprig on the left and one gold glint that twinkles. It sits on the tile's face (DfFace) so it
--- moves with the face on hover / press. All glints share ONE throttled loop (was one loop per button).
+-- A thin, lumpy layer of snow: one silhouette (a low drift + four small lumps) with a soft icy-blue edge (not the dark ink:
+-- that made it read as a white blob), a blue shade underneath, three see-through icicles, a tiny holly sprig and a white
+-- glint that twinkles. It sits on the tile's face (DfFace) so it moves with the face on hover / press. All glints share ONE
+-- throttled loop (was one loop per button).
 
-local SNOW = Color3.fromRGB(252, 253, 255)
-local SNOW_SHADE = Color3.fromRGB(196, 222, 252)
+local SNOW = Color3.fromRGB(255, 255, 255)
+local SNOW_EDGE = Color3.fromRGB(150, 186, 228) -- icy blue outline
+local SNOW_SHADE = Color3.fromRGB(206, 228, 252)
+local ICE = Color3.fromRGB(214, 236, 255)
 local INK = Color3.fromRGB(43, 27, 20) -- same as UiSkin.COLORS.ink (Shared can't read the client's look modules)
 local HOLLY = Color3.fromRGB(62, 150, 80)
 local BERRY = Color3.fromRGB(226, 52, 52)
@@ -188,14 +191,14 @@ local function round(f: Frame, radius: UDim?)
 	Instance.new("UICorner", f).CornerRadius = radius or UDim.new(0.5, 0)
 end
 
--- One snow shape, bottom-anchored. Its ink copy (2 px bigger all round) goes one ZIndex below the fill, so where shapes
--- overlap the white fills hide each other's outlines and only the outer edge of the whole cap is drawn.
+-- One snow shape, bottom-anchored. Its icy edge copy (1 px bigger all round) goes one ZIndex below the fill, so where shapes
+-- overlap the white fills hide each other's edges and only the outer edge of the whole cap is drawn.
 local function snowBlob(parent: Instance, name: string, position: UDim2, size: UDim2, z: number)
-	local ink = frame(parent, {
-		Name = name .. "Ink", AnchorPoint = Vector2.new(0.5, 1), Position = position + UDim2.fromOffset(0, 2), Size = size + UDim2.fromOffset(4, 4),
-		BackgroundColor3 = INK, ZIndex = z, Active = false,
+	local edge = frame(parent, {
+		Name = name .. "Edge", AnchorPoint = Vector2.new(0.5, 1), Position = position + UDim2.fromOffset(0, 1), Size = size + UDim2.fromOffset(2, 2),
+		BackgroundColor3 = SNOW_EDGE, ZIndex = z, Active = false,
 	})
-	round(ink)
+	round(edge)
 	local fill = frame(parent, { Name = name, AnchorPoint = Vector2.new(0.5, 1), Position = position, Size = size, BackgroundColor3 = SNOW, ZIndex = z + 1, Active = false })
 	round(fill)
 end
@@ -221,7 +224,7 @@ local function startGlintLoop()
 				table.remove(glints, i)
 			else
 				local s = math.max(0, math.sin(t * 1.6 + g.phase)) -- off half the time, then a soft flash
-				g.f.Size = UDim2.fromOffset(3 + 6 * s, 3 + 6 * s)
+				g.f.Size = UDim2.fromOffset(2 + 4 * s, 2 + 4 * s)
 				g.f.Rotation = 45 * s
 				for _, bar in g.f:GetChildren() do
 					if bar:IsA("Frame") then
@@ -235,27 +238,27 @@ end
 
 -- A holly sprig: two outlined leaves and two berries. `at` = its centre inside the cap.
 local function holly(parent: Instance, at: UDim2, z: number)
-	local sprig = frame(parent, { Name = "Holly", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(18, 12), ZIndex = z, Active = false })
+	local sprig = frame(parent, { Name = "Holly", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(12, 8), ZIndex = z, Active = false })
 	for i, rot in { -28, 28 } do
 		local leaf = frame(sprig, {
-			Name = "Leaf" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - 1.5) * 9, 0.5, 0), Size = UDim2.fromOffset(10, 6),
+			Name = "Leaf" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - 1.5) * 6, 0.5, 0), Size = UDim2.fromOffset(7, 4),
 			Rotation = rot, BackgroundColor3 = HOLLY, ZIndex = z, Active = false,
 		})
 		round(leaf)
 		local s = Instance.new("UIStroke")
 		s.Color = INK
-		s.Thickness = 1.5
+		s.Thickness = 1
 		s.Parent = leaf
 	end
-	for i, offset in { Vector2.new(-2, 1), Vector2.new(2, -1) } do
+	for i, offset in { Vector2.new(-1, 1), Vector2.new(2, 0) } do
 		local berry = frame(sprig, {
-			Name = "Berry" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, offset.X, 0.5, offset.Y), Size = UDim2.fromOffset(5, 5),
+			Name = "Berry" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, offset.X, 0.5, offset.Y), Size = UDim2.fromOffset(4, 4),
 			BackgroundColor3 = BERRY, ZIndex = z + 1, Active = false,
 		})
 		round(berry)
 		local s = Instance.new("UIStroke")
 		s.Color = INK
-		s.Thickness = 1.2
+		s.Thickness = 1
 		s.Parent = berry
 	end
 end
@@ -271,33 +274,45 @@ function ChristmasUi.SnowCap(button: GuiObject)
 		return
 	end
 	local z = 8 -- above the tile's label (7) and sparkle (6); the HUD uses Sibling ZIndex
+	-- about 10 px tall, sitting on the face's top edge (half above it, half on it)
 	local cap = frame(host, {
-		Name = "PaskoCap", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -9),
-		Size = UDim2.new(1, -2, 0, 18), ZIndex = z, Active = false,
+		Name = "PaskoCap", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -5),
+		Size = UDim2.new(1, -6, 0, 11), ZIndex = z, Active = false,
 	})
-	-- one silhouette: the drift along the edge, three lumps of different sizes, two drips over the face
-	snowBlob(cap, "Drift", UDim2.new(0.5, 0, 0, 17), UDim2.new(1, -6, 0, 9), z)
-	snowBlob(cap, "LumpL", UDim2.new(0.27, 0, 0, 13), UDim2.fromOffset(16, 11), z)
-	snowBlob(cap, "LumpM", UDim2.new(0.54, 0, 0, 12), UDim2.fromOffset(20, 13), z)
-	snowBlob(cap, "LumpR", UDim2.new(0.8, 0, 0, 14), UDim2.fromOffset(13, 9), z)
-	snowBlob(cap, "DripA", UDim2.new(0.38, 0, 0, 22), UDim2.fromOffset(5, 10), z)
-	snowBlob(cap, "DripB", UDim2.new(0.7, 0, 0, 20), UDim2.fromOffset(4, 7), z)
-	-- an icy shade along the bottom of the drift gives it depth
+	-- icicles first (lowest ZIndex): their tops hide under the snow, their tips hang over the face and fade out
+	for i, ice in { { x = 0.33, h = 6 }, { x = 0.6, h = 4 }, { x = 0.78, h = 5 } } do
+		local icicle = frame(cap, {
+			Name = "Icicle" .. i, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(ice.x, 0, 0, 7), Size = UDim2.fromOffset(2, ice.h + 3),
+			BackgroundColor3 = ICE, BackgroundTransparency = 0.1, ZIndex = z - 1, Active = false,
+		})
+		round(icicle, UDim.new(0, 1))
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new(0, 0.75)
+		fade.Parent = icicle
+	end
+	-- one lumpy silhouette: a low drift along the edge and four small lumps of different sizes
+	snowBlob(cap, "Drift", UDim2.new(0.5, 0, 0, 10), UDim2.new(1, -2, 0, 5), z)
+	snowBlob(cap, "Lump1", UDim2.new(0.22, 0, 0, 8), UDim2.fromOffset(9, 6), z)
+	snowBlob(cap, "Lump2", UDim2.new(0.45, 0, 0, 7), UDim2.fromOffset(12, 7), z)
+	snowBlob(cap, "Lump3", UDim2.new(0.67, 0, 0, 8), UDim2.fromOffset(9, 6), z)
+	snowBlob(cap, "Lump4", UDim2.new(0.86, 0, 0, 9), UDim2.fromOffset(7, 5), z)
+	-- a soft blue shade along the bottom gives it the cold, rounded look of real snow
 	local shade = frame(cap, {
-		Name = "Shade", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.new(1, -14, 0, 3),
-		BackgroundColor3 = SNOW_SHADE, BackgroundTransparency = 0.25, ZIndex = z + 2, Active = false,
+		Name = "Shade", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(1, -8, 0, 2),
+		BackgroundColor3 = SNOW_SHADE, BackgroundTransparency = 0.1, ZIndex = z + 2, Active = false,
 	})
 	round(shade)
-	holly(cap, UDim2.new(0.16, 0, 0, 7), z + 3)
-	-- the glint: a small four-point star above the middle lump
+	holly(cap, UDim2.new(0.1, 0, 0, 5), z + 3)
+	-- the glint: a tiny frosty four-point star above the biggest lump
 	local glint = frame(cap, {
-		Name = "Glint", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(0.66, 0, 0, 0), Size = UDim2.fromOffset(3, 3),
+		Name = "Glint", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(0.52, 0, 0, -1), Size = UDim2.fromOffset(2, 2),
 		ZIndex = z + 3, Active = false,
 	})
 	for _, rot in { 0, 90 } do
 		local bar = frame(glint, {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 2), Rotation = rot,
-			BackgroundColor3 = Color3.fromRGB(255, 236, 160), BackgroundTransparency = 1, ZIndex = z + 3, Active = false,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 1), Rotation = rot,
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, ZIndex = z + 3, Active = false,
 		})
 		round(bar, UDim.new(0, 1))
 	end
