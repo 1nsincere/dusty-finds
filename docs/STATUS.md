@@ -1,5 +1,12 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): Pasko snow caps on HUD buttons restyled
+- `ChristmasUi.SnowCap` (Dec 1 - Jan 6): cartoon snow in the HUD style: one ink-outlined silhouette (drift + 3 lumps + 2 drips over the edge), icy shade, a holly sprig (2 leaves, 2 berries) and a gold glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.
+- The cap now sits on the tile's `DfFace`, so it moves with the face on hover / press. All glints share ONE throttled Heartbeat loop (was one `task.spawn` loop per button).
+- Tested in Play (1 player): 16 caps, the 7 visible tiles have them on the face, glint pulses about every 4 s, 0 errors / warnings. Buttons moved into the Menu are hidden, so their caps don't show (same as before).
+- **Not yet:** looked at by eye, phone.
+- Note: `src/Shared` is now Script-Synced on Sean's PC (linked 2026-12-05).
+
 ## 2026-12-05 (Sean + Claude): Collector's Corner restyle + 2 pet/aura crash fixes
 - `CollectorsCornerController` now uses the Figma window look (WindowKit shell with the violet Passes medallion, gold/walnut chunky tabs, cards, badges, `WindowKit.Fit` at 560 x 325, a small pop when it opens). Same remotes, same rules: price always shown, "Fixed prices · Nothing random · Looks only" in the header, never opens by itself.
   - Passes: the Bundle is a wide "BEST VALUE" banner (saving computed from the config prices of the passes inside) with a gold shine sweeping its border; other passes are a 2-column grid (kind icon, gold price badge, blurb, BUY / COMING SOON / ✓ OWNED, "👁 TRY" on themes). Owned passes sort to the end.

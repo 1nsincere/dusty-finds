@@ -173,32 +173,136 @@ function ChristmasUi.Garland(parent: GuiObject, opts: { [string]: any }?): (() -
 	end
 end
 
--- A little snow cap on top of a HUD button (soft white drift with two bumps) and a tiny twinkling gold bulb in the corner.
--- Safe to call twice on the same button. Subtle: it never blocks input and never changes the button's own look.
-function ChristmasUi.SnowCap(button: GuiObject)
-	if button:FindFirstChild("PaskoCap") or not ChristmasUi.IsActive() then
+-- ===== Snow caps on HUD buttons (restyled by Sean + Claude, 2026-12-05) =====
+-- Cartoon snow in the HUD's own style: an ink outline around one soft silhouette (a drift, three lumps, two drips), an icy
+-- shade underneath, a holly sprig on the left and one gold glint that twinkles. It sits on the tile's face (DfFace) so it
+-- moves with the face on hover / press. All glints share ONE throttled loop (was one loop per button).
+
+local SNOW = Color3.fromRGB(252, 253, 255)
+local SNOW_SHADE = Color3.fromRGB(196, 222, 252)
+local INK = Color3.fromRGB(43, 27, 20) -- same as UiSkin.COLORS.ink (Shared can't read the client's look modules)
+local HOLLY = Color3.fromRGB(62, 150, 80)
+local BERRY = Color3.fromRGB(226, 52, 52)
+
+local function round(f: Frame, radius: UDim?)
+	Instance.new("UICorner", f).CornerRadius = radius or UDim.new(0.5, 0)
+end
+
+-- One snow shape, bottom-anchored. Its ink copy (2 px bigger all round) goes one ZIndex below the fill, so where shapes
+-- overlap the white fills hide each other's outlines and only the outer edge of the whole cap is drawn.
+local function snowBlob(parent: Instance, name: string, position: UDim2, size: UDim2, z: number)
+	local ink = frame(parent, {
+		Name = name .. "Ink", AnchorPoint = Vector2.new(0.5, 1), Position = position + UDim2.fromOffset(0, 2), Size = size + UDim2.fromOffset(4, 4),
+		BackgroundColor3 = INK, ZIndex = z, Active = false,
+	})
+	round(ink)
+	local fill = frame(parent, { Name = name, AnchorPoint = Vector2.new(0.5, 1), Position = position, Size = size, BackgroundColor3 = SNOW, ZIndex = z + 1, Active = false })
+	round(fill)
+end
+
+local glints: { { f: Frame, phase: number } } = {}
+local glintLoop: RBXScriptConnection? = nil
+
+local function startGlintLoop()
+	if glintLoop then
 		return
 	end
-	local cap = frame(button, { Name = "PaskoCap", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 5),
-		Size = UDim2.new(0.86, 0, 0, 10), ZIndex = button.ZIndex + 5, Active = false })
-	local drift = frame(cap, { Name = "Drift", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 0.62),
-		BackgroundColor3 = Color3.fromRGB(250, 252, 255), ZIndex = cap.ZIndex })
-	Instance.new("UICorner", drift).CornerRadius = UDim.new(0.5, 0)
-	for i, xs in { 0.3, 0.64 } do
-		local bump = frame(cap, { Name = "Bump" .. i, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(xs, 0.8), Size = UDim2.fromOffset(12 - i * 2, 8),
-			BackgroundColor3 = Color3.fromRGB(250, 252, 255), ZIndex = cap.ZIndex })
-		Instance.new("UICorner", bump).CornerRadius = UDim.new(0.5, 0)
-	end
-	local bulb = frame(button, { Name = "PaskoBulb", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = Color3.fromRGB(255, 214, 120), ZIndex = button.ZIndex + 6, Active = false })
-	Instance.new("UICorner", bulb).CornerRadius = UDim.new(0.5, 0)
-	local phase = (#button.Name % 7) * 0.9
-	task.spawn(function()
-		while bulb.Parent do
-			bulb.BackgroundTransparency = 0.1 + 0.55 * (0.5 + 0.5 * math.sin(os.clock() * 2.4 + phase))
-			task.wait(0.15)
+	local acc = 0
+	glintLoop = RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.08 then
+			return
+		end
+		acc = 0
+		local t = os.clock()
+		for i = #glints, 1, -1 do
+			local g = glints[i]
+			if g.f.Parent == nil then
+				table.remove(glints, i)
+			else
+				local s = math.max(0, math.sin(t * 1.6 + g.phase)) -- off half the time, then a soft flash
+				g.f.Size = UDim2.fromOffset(3 + 6 * s, 3 + 6 * s)
+				g.f.Rotation = 45 * s
+				for _, bar in g.f:GetChildren() do
+					if bar:IsA("Frame") then
+						bar.BackgroundTransparency = 1 - s
+					end
+				end
+			end
 		end
 	end)
+end
+
+-- A holly sprig: two outlined leaves and two berries. `at` = its centre inside the cap.
+local function holly(parent: Instance, at: UDim2, z: number)
+	local sprig = frame(parent, { Name = "Holly", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(18, 12), ZIndex = z, Active = false })
+	for i, rot in { -28, 28 } do
+		local leaf = frame(sprig, {
+			Name = "Leaf" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - 1.5) * 9, 0.5, 0), Size = UDim2.fromOffset(10, 6),
+			Rotation = rot, BackgroundColor3 = HOLLY, ZIndex = z, Active = false,
+		})
+		round(leaf)
+		local s = Instance.new("UIStroke")
+		s.Color = INK
+		s.Thickness = 1.5
+		s.Parent = leaf
+	end
+	for i, offset in { Vector2.new(-2, 1), Vector2.new(2, -1) } do
+		local berry = frame(sprig, {
+			Name = "Berry" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, offset.X, 0.5, offset.Y), Size = UDim2.fromOffset(5, 5),
+			BackgroundColor3 = BERRY, ZIndex = z + 1, Active = false,
+		})
+		round(berry)
+		local s = Instance.new("UIStroke")
+		s.Color = INK
+		s.Thickness = 1.2
+		s.Parent = berry
+	end
+end
+
+-- Snow on top of a HUD button. Safe to call twice on the same button. It never blocks input and never changes the button's look.
+function ChristmasUi.SnowCap(button: GuiObject)
+	if not ChristmasUi.IsActive() then
+		return
+	end
+	local face = button:FindFirstChild("DfFace") -- HudKit tiles: ride on the face so the snow moves with it
+	local host: GuiObject = if face and face:IsA("GuiObject") then face else button
+	if host:FindFirstChild("PaskoCap") then
+		return
+	end
+	local z = 8 -- above the tile's label (7) and sparkle (6); the HUD uses Sibling ZIndex
+	local cap = frame(host, {
+		Name = "PaskoCap", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -9),
+		Size = UDim2.new(1, -2, 0, 18), ZIndex = z, Active = false,
+	})
+	-- one silhouette: the drift along the edge, three lumps of different sizes, two drips over the face
+	snowBlob(cap, "Drift", UDim2.new(0.5, 0, 0, 17), UDim2.new(1, -6, 0, 9), z)
+	snowBlob(cap, "LumpL", UDim2.new(0.27, 0, 0, 13), UDim2.fromOffset(16, 11), z)
+	snowBlob(cap, "LumpM", UDim2.new(0.54, 0, 0, 12), UDim2.fromOffset(20, 13), z)
+	snowBlob(cap, "LumpR", UDim2.new(0.8, 0, 0, 14), UDim2.fromOffset(13, 9), z)
+	snowBlob(cap, "DripA", UDim2.new(0.38, 0, 0, 22), UDim2.fromOffset(5, 10), z)
+	snowBlob(cap, "DripB", UDim2.new(0.7, 0, 0, 20), UDim2.fromOffset(4, 7), z)
+	-- an icy shade along the bottom of the drift gives it depth
+	local shade = frame(cap, {
+		Name = "Shade", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.new(1, -14, 0, 3),
+		BackgroundColor3 = SNOW_SHADE, BackgroundTransparency = 0.25, ZIndex = z + 2, Active = false,
+	})
+	round(shade)
+	holly(cap, UDim2.new(0.16, 0, 0, 7), z + 3)
+	-- the glint: a small four-point star above the middle lump
+	local glint = frame(cap, {
+		Name = "Glint", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(0.66, 0, 0, 0), Size = UDim2.fromOffset(3, 3),
+		ZIndex = z + 3, Active = false,
+	})
+	for _, rot in { 0, 90 } do
+		local bar = frame(glint, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 2), Rotation = rot,
+			BackgroundColor3 = Color3.fromRGB(255, 236, 160), BackgroundTransparency = 1, ZIndex = z + 3, Active = false,
+		})
+		round(bar, UDim.new(0, 1))
+	end
+	table.insert(glints, { f = glint, phase = (#glints * 1.37) % (2 * math.pi) })
+	startGlintLoop()
 end
 
 return ChristmasUi
