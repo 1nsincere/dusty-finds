@@ -96,14 +96,14 @@ local function label(parent: Instance, props: { [string]: any }): TextLabel
 	props.TextColor3 = props.TextColor3 or C.text
 	props.ZIndex = props.ZIndex or 5
 	local l = make("TextLabel", props, parent)
-	make("UITextSizeConstraint", { MaxTextSize = maxText, MinTextSize = 7 }, l)
+	make("UITextSizeConstraint", { MaxTextSize = maxText, MinTextSize = 10 }, l) -- bigger text (Sean 2026-12-05: "texts are all too small")
 	return l
 end
 
 -- A chunky button (style = a WindowKit.BUTTON entry). onClick nil = a disabled look that does nothing.
 local function button(parent: Instance, name: string, text: string, style, position: UDim2, size: UDim2, onClick: (() -> ())?, textSize: number?): TextButton
 	local b = make("TextButton", { Name = name, Text = text, Position = position, Size = size, ZIndex = 5, AutoButtonColor = false }, parent) :: TextButton
-	WindowKit.Chunky(b, style, textSize or 14, 9)
+	WindowKit.Chunky(b, style, textSize or 17, 9)
 	if onClick then
 		b.Activated:Connect(function()
 			if os.clock() - lastClick < 0.4 then
@@ -183,8 +183,8 @@ local function priceBadge(parent: Instance, price: number, position: UDim2, text
 end
 
 local function chip(parent: Instance, text: string, color: Color3, position: UDim2?, order: number?): TextLabel
-	local b = make("TextLabel", { Name = "Chip", Text = text, Position = position or UDim2.new(), LayoutOrder = order or 0, Size = UDim2.fromOffset(0, 18), ZIndex = 5 }, parent) :: TextLabel
-	WindowKit.Badge(b, color, 11)
+	local b = make("TextLabel", { Name = "Chip", Text = text, Position = position or UDim2.new(), LayoutOrder = order or 0, Size = UDim2.fromOffset(0, 22), ZIndex = 5 }, parent) :: TextLabel
+	WindowKit.Badge(b, color, 13)
 	return b
 end
 
@@ -218,9 +218,9 @@ end
 -- The bottom-right action: OWNED, COMING SOON or BUY.
 local function passAction(parent: Instance, pass: any, position: UDim2, size: UDim2, textSize: number?)
 	if owns(pass.id) then
-		label(parent, { Name = "State", Text = "✓ OWNED", FontFace = Skin.FONT_TITLE, MaxText = textSize or 16, TextColor3 = C.good, Position = position, Size = size })
+		label(parent, { Name = "State", Text = "✓ OWNED", FontFace = Skin.FONT_TITLE, MaxText = textSize or 19, TextColor3 = C.good, Position = position, Size = size })
 	elseif pass.passId <= 0 then
-		button(parent, "Buy", "COMING SOON", WindowKit.BUTTON.Disabled, position, size, nil, 12)
+		button(parent, "Buy", "COMING SOON", WindowKit.BUTTON.Disabled, position, size, nil, 14)
 	else
 		button(parent, "Buy", "BUY", WindowKit.BUTTON.Gold, position, size, function()
 			buyPass(pass)
@@ -233,27 +233,27 @@ end
 -- The bundle as a wide banner: what's inside, the saving (from the config prices), and the price.
 local function bundleBanner(pass: any, order: number)
 	local look = KIND.Bundle
-	local f = card(list :: ScrollingFrame, "Featured_" .. pass.id, order, UDim2.new(1, -8, 0, 116), GOLD)
+	local f = card(list :: ScrollingFrame, "Featured_" .. pass.id, order, UDim2.new(1, -8, 0, 128), GOLD)
 	if not owns(pass.id) then
 		shine(f)
 	end
 	breathe(medallion(f, look.emoji, look.color, 96, UDim2.fromOffset(10, 10), pass.id))
 	chip(f, "BEST VALUE", CORAL, UDim2.fromOffset(118, 10))
-	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 20, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(118, 32), Size = UDim2.new(1, -262, 0, 24) })
+	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 24, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(118, 34), Size = UDim2.new(1, -262, 0, 28) })
 	label(f, {
-		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(118, 58), Size = UDim2.new(1, -262, 0, 50),
+		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 16, TextColor3 = C.textDim, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(118, 64), Size = UDim2.new(1, -262, 0, 58),
 	})
 	local separate = 0
 	for _, id in (pass.grants and pass.grants.passes) or {} do
 		local inside = Monetization.BY_PASS[id]
 		separate += if inside then inside.price else 0
 	end
-	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 12), 16, Vector2.new(0.5, 0))
+	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 12), 19, Vector2.new(0.5, 0))
 	if separate > pass.price then
-		label(f, { Name = "Save", Text = `Save R$ {separate - pass.price}!`, FontFace = Skin.FONT_TITLE, MaxText = 14, TextColor3 = C.good, Position = UDim2.new(1, -134, 0, 42), Size = UDim2.fromOffset(120, 18) })
+		label(f, { Name = "Save", Text = `Save R$ {separate - pass.price}!`, FontFace = Skin.FONT_TITLE, MaxText = 17, TextColor3 = C.good, Position = UDim2.new(1, -134, 0, 44), Size = UDim2.fromOffset(120, 20) })
 	end
-	passAction(f, pass, UDim2.new(1, -134, 0, 64), UDim2.fromOffset(120, 30), 16)
+	passAction(f, pass, UDim2.new(1, -134, 0, 72), UDim2.fromOffset(120, 36), 19)
 end
 
 -- A store tile (Sean, 2026-12-05): the big icon on top (price on its corner, a fact tag, a check when owned), then the name,
@@ -271,15 +271,15 @@ local function passCard(parent: Instance, pass: any, order: number)
 	elseif tag then
 		chip(icon, tag.text, tag.color, UDim2.fromOffset(-6, -6)).ZIndex = 6
 	end
-	priceBadge(icon, pass.price, UDim2.new(1, 6, 1, 4), 14, Vector2.new(1, 1)).ZIndex = 6
-	label(f, { Name = "Name", Text = pass.name:gsub("^Theme: ", ""), FontFace = Skin.FONT_TITLE, MaxText = 15, Position = UDim2.fromOffset(8, TILE_ICON + 14), Size = UDim2.new(1, -16, 0, 20) })
+	priceBadge(icon, pass.price, UDim2.new(1, 6, 1, 4), 17, Vector2.new(1, 1)).ZIndex = 6
+	label(f, { Name = "Name", Text = pass.name:gsub("^Theme: ", ""), FontFace = Skin.FONT_TITLE, MaxText = 20, Position = UDim2.fromOffset(8, TILE_ICON + 14), Size = UDim2.new(1, -16, 0, 24) })
 	label(f, {
-		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 11, TextColor3 = C.textDim, TextWrapped = true,
-		Position = UDim2.fromOffset(8, TILE_ICON + 34), Size = UDim2.new(1, -16, 0, 40),
+		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 15, TextColor3 = C.textDim, TextWrapped = true,
+		Position = UDim2.fromOffset(8, TILE_ICON + 40), Size = UDim2.new(1, -16, 0, 66),
 	})
 	local canTry = not owned and pass.kind == "Theme" and pass.grants ~= nil and others.PreviewController ~= nil
 	if canTry then
-		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 8, 1, -36), UDim2.new(0.5, -12, 0, 28), function()
+		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 8, 1, -42), UDim2.new(0.5, -12, 0, 34), function()
 			local ok, reason = others.PreviewController.TryTheme(pass.name, pass.grants.paints or {}, pass.grants.skins or {})
 			if ok then
 				CollectorsCornerController.Close()
@@ -287,9 +287,9 @@ local function passCard(parent: Instance, pass: any, order: number)
 				log("preview refused:", reason)
 			end
 		end)
-		passAction(f, pass, UDim2.new(0.5, 4, 1, -36), UDim2.new(0.5, -12, 0, 28))
+		passAction(f, pass, UDim2.new(0.5, 4, 1, -42), UDim2.new(0.5, -12, 0, 34))
 	else
-		passAction(f, pass, UDim2.new(0, 8, 1, -36), UDim2.new(1, -16, 0, 28))
+		passAction(f, pass, UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 34))
 	end
 end
 
@@ -299,7 +299,7 @@ local render -- below (redraws the open tab)
 -- A grid of pass cards, the ones you can still buy first.
 local function passGrid(cards: { any }, order: number)
 	local grid = make("Frame", { Name = "Grid", LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, TILE_ICON + 120), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, TILE_ICON + 164), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	-- not owned first, so the cards you can still buy come to the top
 	for i, pass in cards do
 		passCard(grid, pass, (if owns(pass.id) then 1000 else 0) + i)
@@ -336,34 +336,34 @@ end
 -- ===== VIP banner =====
 
 function vipBanner(pass: any, order: number)
-	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 124), GOLD)
+	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 140), GOLD)
 	if not owns(pass.id) then
 		shine(f)
 	end
 	breathe(medallion(f, KIND.VIP.emoji, GOLD, 104, UDim2.fromOffset(10, 10), pass.id))
-	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 28, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 6), Size = UDim2.fromOffset(120, 32) })
+	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 32, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 6), Size = UDim2.fromOffset(120, 34) })
 	label(f, {
-		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(126, 40), Size = UDim2.new(1, -270, 0, 44),
+		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 16, TextColor3 = C.textDim, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(126, 42), Size = UDim2.new(1, -270, 0, 56),
 	})
-	local chips = make("Frame", { Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(126, 92), Size = UDim2.new(1, -270, 0, 18), ZIndex = 4 }, f)
+	local chips = make("Frame", { Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(126, 106), Size = UDim2.new(1, -270, 0, 22), ZIndex = 4 }, f)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, text in { "💸 10% off", "🐾 Pet", "🎨 Colour", "✨ Aura", "🏷 Title" } do
 		chip(chips, text, C.cream, nil, i)
 	end
-	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 14), 18, Vector2.new(0.5, 0))
-	passAction(f, pass, UDim2.new(1, -134, 0, 52), UDim2.fromOffset(120, 34), 18)
+	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 14), 21, Vector2.new(0.5, 0))
+	passAction(f, pass, UDim2.new(1, -134, 0, 58), UDim2.fromOffset(120, 38), 21)
 end
 
 -- ===== Tab: tip jar =====
 
 local function tipsTab()
-	local intro = card(list :: ScrollingFrame, "TipIntro", 1, UDim2.new(1, -8, 0, 52), C.good)
+	local intro = card(list :: ScrollingFrame, "TipIntro", 1, UDim2.new(1, -8, 0, 60), C.good)
 	label(intro, {
 		Text = "💛 Loving Dusty Finds? A tip helps us make more. It gives nothing in the game, just our thanks!", FontFace = Skin.FONT_TEXT,
-		MaxText = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12),
+		MaxText = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12),
 	})
-	local row = make("Frame", { Name = "Tips", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 150), ZIndex = 3 }, list)
+	local row = make("Frame", { Name = "Tips", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 164), ZIndex = 3 }, list)
 	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	local n = 0
 	for _, product in Monetization.PRODUCTS do
@@ -371,12 +371,12 @@ local function tipsTab()
 			n += 1
 			local f = card(row, "Tip_" .. product.id, n, UDim2.new(), GOLD)
 			label(f, { Text = TIP_EMOJI[(n - 1) % #TIP_EMOJI + 1], MaxText = 34, Position = UDim2.new(0, 0, 0, 8), Size = UDim2.new(1, 0, 0, 40) })
-			label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 16, Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 0, 22) })
-			priceBadge(f, product.price, UDim2.new(0.5, 0, 0, 78), 13, Vector2.new(0.5, 0))
+			label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 20, Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 0, 26) })
+			priceBadge(f, product.price, UDim2.new(0.5, 0, 0, 84), 17, Vector2.new(0.5, 0))
 			if product.productId <= 0 then
-				button(f, "Tip", "COMING SOON", WindowKit.BUTTON.Disabled, UDim2.new(0, 10, 1, -38), UDim2.new(1, -20, 0, 28), nil, 12)
+				button(f, "Tip", "COMING SOON", WindowKit.BUTTON.Disabled, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), nil, 15)
 			else
-				button(f, "Tip", "TIP", WindowKit.BUTTON.Gold, UDim2.new(0, 10, 1, -38), UDim2.new(1, -20, 0, 28), function()
+				button(f, "Tip", "TIP", WindowKit.BUTTON.Gold, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), function()
 					Remotes.RequestPurchaseProduct:FireServer(product.id)
 				end)
 			end
@@ -386,7 +386,7 @@ end
 
 local function paintTabs()
 	for key, b in tabButtons do
-		WindowKit.Chunky(b, if key == tab then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Walnut, 14, 9)
+		WindowKit.Chunky(b, if key == tab then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Walnut, 17, 9)
 	end
 end
 
@@ -448,12 +448,12 @@ local function build()
 	WindowKit.Fit(w, DESIGN.Y)
 	-- the promise, always in sight (docs/11)
 	label(w, {
-		Name = "Hint", Text = "Fixed prices · Nothing random · Looks only", FontFace = Skin.FONT_TEXT, MaxText = 12, TextColor3 = C.textDim,
-		TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -262, 0, 16), Size = UDim2.fromOffset(204, 18),
+		Name = "Hint", Text = "Fixed prices · Nothing random · Looks only", FontFace = Skin.FONT_TEXT, MaxText = 14, TextColor3 = C.textDim,
+		TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -312, 0, 14), Size = UDim2.fromOffset(254, 22),
 	})
 	for i, t in TABS do
 		local b = make("TextButton", { Name = "Tab" .. t.key, Text = t.label, Position = UDim2.fromOffset(16 + (i - 1) * 108, 50), Size = UDim2.fromOffset(100, 28), ZIndex = 5, AutoButtonColor = false }, w) :: TextButton
-		WindowKit.Chunky(b, WindowKit.BUTTON.Walnut, 14, 9)
+		WindowKit.Chunky(b, WindowKit.BUTTON.Walnut, 17, 9)
 		b.Activated:Connect(function()
 			if tab ~= t.key then
 				tab = t.key

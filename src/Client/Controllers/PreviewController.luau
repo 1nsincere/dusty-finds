@@ -6,8 +6,9 @@
 -- (Version 1 flew the camera over the shop; it failed on real shops, so it was replaced by this walk-in preview.)
 -- Owner: Dev 1 (Ace). Depends on: Shared.PlotTargets (same parts as the real paint / skin), Shared.Config (Paints, Skins),
 -- UiSkin. Called by: PaintShopController and SkinShopController (their "Try" buttons).
--- Skins preview as colour + material only (no trim, glow or models), so the real thing looks a little richer than the preview.
--- Cashier skins can't be previewed yet (they are models drawn on each screen).
+-- Model skins (every theme's shelf / pedestal / cashier, and most stall skins) preview as the REAL model (Sean 2026-12-05): the
+-- preview sets the piece's Skin attribute on THIS screen only and SkinModelController draws it, light and effects included; Stop
+-- puts the old value back. Skins without a model still preview as colour + material only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +30,7 @@ local player = Players.LocalPlayer
 
 local active: {
 	saved: { [BasePart]: { color: Color3, material: Enum.Material, transparency: number, applied: Color3 } },
+	skins: { [BasePart]: { before: any, applied: string } }, -- model skins: the Skin attribute we set locally, and what it was
 	endsAt: number,
 	label: string,
 	returnTo: CFrame?, -- where you stood before the preview took you into your shop (nil = you were already in it)
@@ -36,6 +38,9 @@ local active: {
 local gui: ScreenGui? = nil
 local timeLabel: TextLabel? = nil
 local others: { [string]: any } = {}
+
+local counterBodies: (Instance) -> { BasePart }
+local hasTemplate: (string) -> boolean
 
 local function log(...)
 	if DEBUG then
@@ -125,6 +130,12 @@ function PreviewController.Stop()
 		return
 	end
 	active = nil
+	for part, s in state.skins do
+		-- only put it back if the server didn't change it meanwhile (it replicates over our local value)
+		if part.Parent and part:GetAttribute("Skin") == s.applied then
+			part:SetAttribute("Skin", s.before)
+		end
+	end
 	for part, original in state.saved do
 		-- only put it back if nobody changed it meanwhile (the server redraws the shop when you really buy and use something)
 		if part.Parent and PlotTargets.shownColor(part) == original.applied then
@@ -169,6 +180,24 @@ local function goToShop(state: any, plot: Instance)
 	hrp.AssemblyLinearVelocity = Vector3.zero
 end
 
+-- The cash counter's Body (Plots.PlotN.ShopProps.CashCounter.Body): where SkinService puts a cashier skin.
+function counterBodies(plot: Instance): { BasePart }
+	local list = {}
+	local props = plot:FindFirstChild("ShopProps")
+	for _, d in if props then props:GetDescendants() else {} do
+		if d.Name == "Body" and d:IsA("BasePart") and d.Parent and d.Parent.Name == "CashCounter" then
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
+function hasTemplate(name: string): boolean
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Skins")
+	return folder ~= nil and folder:FindFirstChild(name) ~= nil
+end
+
 -- What one thing looks like on the shop: the parts it covers + its colour / material. nil, reason if it can't be previewed.
 local function describe(plot: Instance, kind: string, id: string): (any?, string?)
 	if Paints.FIELD[kind] ~= nil then -- Wall, Floor, Trim, Accent
@@ -178,14 +207,20 @@ local function describe(plot: Instance, kind: string, id: string): (any?, string
 		end
 		return { kind = kind, label = paint.name, targets = PlotTargets.paint(plot, kind), color = paint.color, material = paint.material,
 			finish = paint.finish }, nil
-	elseif kind == "Shelf" or kind == "Pedestal" then
+	elseif kind == "Shelf" or kind == "Pedestal" or kind == "Cashier" then
 		local skin = Skins.BY_ID[id]
 		if skin == nil or skin.kind ~= kind or skin.look == nil then
 			return nil, "Unknown skin."
 		end
-		return { label = skin.name, targets = PlotTargets.pieces(plot, kind), color = skin.look.color, material = skin.look.material }, nil
+		local targets = if kind == "Cashier" then counterBodies(plot) else PlotTargets.pieces(plot, kind)
+		if skin.look.model and hasTemplate(skin.look.model) then
+			return { label = skin.name, targets = targets, skinId = id }, nil -- the real model (SkinModelController draws it)
+		elseif kind == "Cashier" then
+			return nil, "This counter skin can't be previewed yet."
+		end
+		return { label = skin.name, targets = targets, color = skin.look.color, material = skin.look.material }, nil
 	end
-	return nil, "Cashier skins can't be previewed yet."
+	return nil, "Unknown kind."
 end
 
 -- Shows a list of { kind, id } on the shop together (one preview): a single paint or skin, or a whole theme.
@@ -237,12 +272,19 @@ local function start(label: string, items: { { string } }): (boolean, string?)
 		active.returnTo = nil
 	end
 	PreviewController.Stop()
-	local state = { saved = {}, endsAt = os.clock() + PREVIEW_SECONDS, label = label, returnTo = carry }
+	local state = { saved = {}, skins = {}, endsAt = os.clock() + PREVIEW_SECONDS, label = label, returnTo = carry }
 	active = state
 	for _, what in parts do
 		for _, part in what.targets do
-			remember(state, part, what.color)
-			PlotTargets.paintPart(part, what.color, what.material, what.finish) -- textured parts are tinted (SurfaceAppearance; a premium finish swaps its maps), plain parts recoloured
+			if what.skinId then
+				if state.skins[part] == nil then
+					state.skins[part] = { before = part:GetAttribute("Skin"), applied = what.skinId }
+				end
+				part:SetAttribute("Skin", what.skinId) -- local only: SkinModelController swaps in the model on this screen
+			else
+				remember(state, part, what.color)
+				PlotTargets.paintPart(part, what.color, what.material, what.finish) -- textured parts are tinted (SurfaceAppearance; a premium finish swaps its maps), plain parts recoloured
+			end
 		end
 	end
 	goToShop(state, plot)
@@ -272,8 +314,8 @@ function PreviewController.TryTheme(label: string, paintIds: { string }, skinIds
 	end
 	for _, id in skinIds do
 		local skin = Skins.BY_ID[id]
-		if skin and skin.kind ~= "Cashier" then
-			table.insert(items, { skin.kind, id })
+		if skin then
+			table.insert(items, { skin.kind, id }) -- shelf, pedestal AND cash counter: the whole look
 		end
 	end
 	return start(label, items)

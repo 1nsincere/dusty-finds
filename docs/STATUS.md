@@ -65,6 +65,12 @@
   banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
   emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
   To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **Theme TRY shows the whole look + bigger Corner text (same day):** `PreviewController` now previews model skins as the REAL
+  model: it sets the piece's Skin attribute on this screen only, SkinModelController draws it (light + effects), and Stop puts the
+  old value back. Covers shelves, pedestals AND the cash counter (was colour-only shelves / pedestals, no counter), so a theme's
+  TRY shows paint + all 3 skins. Skins without a model still preview as colour. Collector's Corner text: min 10 px (was 7),
+  tile name 20 / blurb 15, banners 16, buttons and tabs 17, chips 13, taller tiles. Verified in Play: Beach TRY put ShelfBeach
+  x16, PedestalBeach x14, CashierBeach on the counter, 19 models drawn; Stop restored Arcade / Insider; every Corner label fits.
 - **Inventory Items tab + Corner is shop-only (same day):** new `Client/PerksPanel.luau` (the pickers, one copy). Inventory
   gets a 4th tab **Items** (made in code from the Restored tab; "Needs Restoring" now reads "To Restore" so 4 tabs fit):
   icon cards for owned rides / pet / VIP aura + title / Music Box / Doorbell / Glow Pack / Big Storage + a "Get more" card
