@@ -100,7 +100,7 @@ local function syncVisibility(player: Player)
 		return
 	end
 	local mine = root(localPlayer)
-	local near = player == localPlayer or mine == nil or (part :: BasePart).Position:Distance(mine.Position) <= Settings.AuraDrawDistance
+	local near = player == localPlayer or mine == nil or ((part :: BasePart).Position - mine.Position).Magnitude <= Settings.AuraDrawDistance
 	local enabled = near and not reduceEffects()
 	local sparkles = holder:FindFirstChild("Sparkles")
 	if sparkles then

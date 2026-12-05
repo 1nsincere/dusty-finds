@@ -1,5 +1,14 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): Collector's Corner restyle + 2 pet/aura crash fixes
+- `CollectorsCornerController` now uses the Figma window look (WindowKit shell with the violet Passes medallion, gold/walnut chunky tabs, cards, badges, `WindowKit.Fit` at 560 x 325, a small pop when it opens). Same remotes, same rules: price always shown, "Fixed prices · Nothing random · Looks only" in the header, never opens by itself.
+  - Passes: the Bundle is a wide "BEST VALUE" banner (saving computed from the config prices of the passes inside) with a gold shine sweeping its border; other passes are a 2-column grid (kind icon, gold price badge, blurb, BUY / COMING SOON / ✓ OWNED, "👁 TRY" on themes). Owned passes sort to the end.
+  - VIP: banner (shine until owned) + "What you get" read from `Monetization.VIP`; once owned, 4 choice rows (pet colours and aura styles show their real colour, ✓ on the current pick). A pick keeps the scroll position.
+  - **Fix:** the Tip jar listed every developer product (paints, sets, vouchers) as tips; it now shows only `PRODUCTS` without a `kind` (the 3 tips).
+- **Fix (Ace's files, one line each):** `FlairController.placePet` and `AuraController` called `Vector3:Distance()`, which doesn't exist: a VIP/Companion pet errored every frame, and other players' auras would error in a 2-player server. Now `(a - b).Magnitude`.
+- Tested in Play (Studio MCP, 1 player, 992 x 392 viewport): opened from the HUD Passes button, all 3 tabs, VIP owned and not owned, picked and cleared a pet (server saved it, ✓ shown), owned theme card, no errors in Output. Test passes given with DevTools `givePass` were taken back.
+- **Not yet:** looked at by eye (the MCP screenshot doesn't show GUI), phone (Device Emulator), 2 players, a real Buy (all passIds are still 0).
+
 ## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2: decor still to do)
 - 9 new Blender wall finishes, neutral and tinted by each theme's wall paint (`tools/blender/textures.py` `set_finish()`, run with `finishes.py`, `DF_FINISH_KEYS=...`):
   - Gilded: raised gilt panels

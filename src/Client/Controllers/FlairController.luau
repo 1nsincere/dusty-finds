@@ -155,7 +155,7 @@ local function placePet(player: Player, entry: any, dt: number, now: number)
 		return
 	end
 	local mine = root(localPlayer)
-	if mine and hrp.Position:Distance(mine.Position) > Collector.AuraDrawDistance then
+	if mine and (hrp.Position - mine.Position).Magnitude > Collector.AuraDrawDistance then
 		entry.model.Parent = nil -- too far to matter (saves work on phones)
 		return
 	end
