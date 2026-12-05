@@ -68,6 +68,7 @@ local ORDER = {
 	"SkinShopController", -- Sean: skins stall window (stock, restock timer, buy) + your skins (apply); sparkles off with Reduce effects
 	"SkinModelController", -- Sean: draws model skins (Assets.Skins) over the shelf / pedestal blocks on this screen, with light + aura
 	"SkinShowroomController", -- Sean: live stock showroom behind the Skins Booth counter (Rare+ skins in stock as real models); after SkinModelController
+	"SupplyShowroomController", -- Sean: live crate display behind the Supply Crates counter (every Config/Crates box model, lock state per my level)
 	"EventBannerController", -- Sean: mini events (Rush Hour): top banner with countdown + the Top 3 results card (EventEnded)
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)

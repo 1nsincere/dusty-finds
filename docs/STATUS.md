@@ -1,15 +1,31 @@
 # STATUS: what's real right now
 
+## 2026-12-05 (Sean + Claude): live crate display in the Warehouse Supply Crates stall
+- New `SupplyShowroomController` (client only) + `Config/SupplyShowroom.luau` (new, data only): every crate in `Config/Crates` stands behind the Supply Crates counter as its real box model (`Assets.Boxes`, 1.5x) on a 3-step oak display, cheapest at the front (rows of 4 / 4 / 3; on-sale crates first, Coming soon at the back). A new crate in `Config/Crates` gets a spot by itself.
+  - Each crate turns gently on a riser that glows in its tier colour (1 green, 2 blue, 3 gold; Coming soon violet). Brass plaque in front: name + "$price · LV n+" / "FREE", "LOCKED · LV n" (red) when my level is too low, or "COMING SOON · LV n".
+  - Plaques follow my level (`ClientState` "level"); a crate that unlocks while on show sparkles once.
+- **Warehouse change (Ace OK'd):** the 6 crate pallets behind the Supply counter are gone (the 5 boxes on the counter top stay).
+  - `tools/blender/warehouse_market.py`: pallet loop removed. `Stalls_Oak`, `Stalls_Iron`, `Stalls_Timber` rebuilt (these include the Skins Booth table removal too), uploaded as group asset **76509132416727** and swapped in. Nothing else changed; the pallets had no WalkCollision.
+  - Old meshes: `ServerStorage.Warehouse_SupplyPallets_Backup_20261205`. Undo waypoint "Warehouse: Supply Crates pallets removed".
+  - **To do (Sean):** publish the Warehouse package (99200784514192) once; it covers this and the Skins Booth change below.
+- Tested in Play (Studio MCP, 1 player, level 13): 11 crates on 3 steps, plaques correct, order cheapest-first from the hall's left, 0 errors.
+- **Not yet:** the LOCKED look and the unlock sparkle (needs a low-level test save: DevTools `setLevel` also clears XP, so I didn't run it on Sean's save), 2 players, phone. From in front of the counter the 5 counter-top boxes hide much of the display.
+- **Found, not touched (Ace):** `Config/Crates.luau` defines `YardSale` twice (lines 42 and 58); the second wins.
+
 ## 2026-12-05 (Sean + Claude): live skin stock showroom in the Warehouse
-- New `SkinShowroomController` (client only): a display stage behind the Skins Booth counter shows the Rare-and-up skins in stock **right now** as the real models (full size, real light / aura / motifs). It covers the four baked tool-skin tables; the Warehouse art is untouched.
-  - It looks like a little theatre stage: red velvet side curtains with gold tie-backs, a scalloped valance with tassels and "★ RARE STOCK ON STAGE ★", a dark velvet backdrop, a pleated velvet skirt, footlights and a plank floor (8 studs deep).
-  - Up to 3 pieces (rarest kept, rarest in the middle), each on a low riser with a glowing rarity-colour edge that comes up out of the floor with it, a spotlight beam from the valance for Legendary+, gentle sway (pedestals turn). The front band shows each piece's name, rarity and price under it.
-  - Restock: old pieces sink, new ones rise with a sparkle burst. Nothing rare: a turning "?" crate + "NEXT STOCK IN m:ss".
+- New `SkinShowroomController` (client only): a low (1 stud) oak platform behind the Skins Booth counter shows the Rare-and-up skins in stock **right now** as the real models (full size, real light / aura / motifs).
+  - Up to 3 pieces (rarest kept, rarest in the middle), each on a riser with a glowing rarity-colour edge, a spotlight beam for Legendary+, gentle sway (pedestals turn). A tilted brass plaque in front of each piece: name, rarity, price.
+  - Restock: old pieces sink into the platform, new ones rise with a sparkle burst. Nothing rare: a turning "?" crate + plaque "NEXT STOCK IN m:ss".
   - Studio test switch: Workspace attribute `ShowroomTest = "ShelfPerlas,PedestalGilded"` (ignored outside Studio).
+- **Warehouse change (Ace OK'd):** the 4 tool-skin tables behind the Skins Booth are gone.
+  - `tools/blender/warehouse_market.py`: the tables loop is removed. The script still matched Studio exactly before the change (all 63 meshes same size and place).
+  - 5 merged meshes rebuilt (`Stalls_Oak`, `Stalls_Maroon`, `Stalls_Iron`, `Stalls_Brass`, `Stalls_Plum`), uploaded as group asset **70611286914721** and swapped into `CanalTownWow.BlenderBuildings.Warehouse` (same colours, materials, settings). Nothing else in the Warehouse changed. The tables had no WalkCollision.
+  - Old meshes: `ServerStorage.Warehouse_SkinTables_Backup_20261205`. Studio undo waypoint "Warehouse: Skins Booth tool-skin tables removed".
+  - **To do (Sean):** the Warehouse is package 99200784514192. Publish the package once (right-click Warehouse → Publish to Package / Save to Roblox) so the change is in the package and a package update can't bring the tables back.
 - `SkinModelController.Track(part)` added (public, one line) so the showroom's model skins use the normal drawer and effect limits.
-- **Ace:** `Config/Stock` has a new `Showroom` section (data only: on/off, min rarity, max pieces, stage position/size, sway). Your rarity chances are untouched.
-- Tested in Play (Studio MCP, 1 player): the real stock (Rare cashier + Rare pedestal), a test with a shelf + pedestal + cashier from Rare to Secret, the empty state, and a live swap (old models removed from `SkinModels`, none left over); labels line up with the pieces; 0 errors.
-- **Not yet:** 2 players, phone (Device Emulator), Reduce effects on, a colour-only skin (all Rare+ skins are models today, so that path is untested).
+- **Ace:** `Config/Stock` has a `Showroom` section (data only: on/off, min rarity, max pieces, platform position/size, sway). Your rarity chances are untouched.
+- Tested in Play (Studio MCP, 1 player): real stock, test pieces from Rare to Secret (shelf, pedestal, counter), the empty state, a live swap (no models left over); plaques line up and read from the counter; 0 errors.
+- **Not yet:** 2 players, phone (Device Emulator), Reduce effects on, a colour-only skin (all Rare+ skins are models today).
 
 ## 2026-12-05 (Sean + Claude): Pasko snow caps on HUD buttons restyled
 - `ChristmasUi.SnowCap` (Dec 1 - Jan 6): a thin lumpy snow layer (about 11 px, half the first try): one silhouette (low drift + 4 small lumps) with a soft icy-blue edge (the dark ink outline made it look like a white blob), a blue shade underneath, 3 see-through icicles, a small holly sprig and a white glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.

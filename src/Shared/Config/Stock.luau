@@ -36,16 +36,15 @@ local Stock = {
 	ShelfStallOpen = false,
 
 	-- The live stock showroom (Sean, 2026-12-05; SkinShowroomController, client only): the Rare-and-up skins in stock right now, shown as
-	-- real models on a display stage behind the Skins Booth counter. The stage covers the four tool-skin tables baked into the
-	-- Warehouse mesh (they can't be removed without rebuilding Ace's Warehouse), so to players the tables are replaced by the stage.
+	-- real models on a low platform behind the Skins Booth counter, where the four tool-skin tables stood (removed from the
+	-- Warehouse generator and its meshes the same day, with Ace's OK).
 	Showroom = {
 		Enabled = true,
 		MinRarity = "Rare", -- lowest rarity put on the stage (Common / Uncommon stay in the booth window)
-		MaxPieces = 3, -- the stage is ~30 studs wide: up to 3 pieces (a shelf alone is 11.2); the rarest are kept
-		StageFloor = Vector3.new(-89, 5, 270.8), -- centre of the stage's footprint on the orange floor (floor top y = 5)
-		StageSize = Vector3.new(31.2, 6.2, 8), -- covers the tables (x -104..-74, z 267.8..271.4, posts up to 5.9 tall); 8 deep so a
-		-- swaying shelf clears the backdrop
-		CurtainTopY = 18.6, -- top of the curtains, backdrop and valance (the hall's iron roof is at y 19.3)
+		MaxPieces = 3, -- the platform is ~30 studs wide: up to 3 pieces (a shelf alone is 11.2); the rarest are kept
+		StageFloor = Vector3.new(-89, 5, 272), -- centre of the platform's footprint on the orange floor (floor top y = 5)
+		StageSize = Vector3.new(31.2, 1, 9), -- a low step, well under the 4.5-stud counter; deep enough for plaques in front
+		-- of a swaying shelf (the paint-pot racks start at z ~285.6)
 		SwayDegrees = { Shelf = 8, Cashier = 12 }, -- shelves and counters sway to face the hall; pedestals turn all the way round
 		SwaySeconds = 9, -- one sway (or one pedestal turn takes SwaySeconds * 1.5)
 	},

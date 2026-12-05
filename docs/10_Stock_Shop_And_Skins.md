@@ -72,19 +72,19 @@ Suggested stock from day one:
 - **Rarely:** the fountain, gold / "Golden" skins, seasonal pieces later.
 
 ### Live stock showroom (built 2026-12-05, Sean)
-A display stage behind the Skins Booth counter in the Warehouse shows the **Rare-and-up skins in stock right now** as the real
-models, full size, with their real light / aura / motifs, so players see exactly what they would buy.
+A low (1 stud) oak platform behind the Skins Booth counter in the Warehouse shows the **Rare-and-up skins in stock right now**
+as the real models, full size, with their real light / aura / motifs, so players see exactly what they would buy.
 - `Client/Controllers/SkinShowroomController.luau`, client only: the stock is the same roll on every screen (`Shared.Stock` from
   the server clock), so there are no remotes and nothing is saved. Buying still happens at the counter.
-- The stage covers the four tool-skin tables baked into the Warehouse mesh (the Warehouse art is not changed).
-- It is built as a small theatre stage (side curtains, scalloped valance with the title, velvet backdrop and skirt, footlights).
-- Up to 3 pieces (the rarest, rarest in the middle), each on a low riser with a glowing rarity-colour edge; Legendary and up
-  get a spotlight beam from the valance.
-  Shelves and counters sway gently, pedestals turn. The stage's front band names each piece with its rarity and price.
-- Restock: the old pieces sink into the stage, the new ones rise with a sparkle burst. Nothing rare in stock: a turning "?" crate
-  and "NEXT STOCK IN m:ss".
-- Model skins are drawn by `SkinModelController.Track(part)` (new public function), so they count in the same effect limits.
-- Settings live in `Config/Stock.Showroom` (on/off, lowest rarity, max pieces, stage position and size, sway).
+- It stands where the Warehouse's four tool-skin tables were (removed from `tools/blender/warehouse_market.py` and the Warehouse
+  meshes on 2026-12-05, with Ace's OK).
+- Up to 3 pieces (the rarest, rarest in the middle), each on a riser with a glowing rarity-colour edge; Legendary and up get a
+  spotlight beam. Shelves and counters sway gently, pedestals turn. A tilted brass plaque in front of each piece gives its name,
+  rarity and price.
+- Restock: the old pieces sink into the platform, the new ones rise with a sparkle burst. Nothing rare in stock: a turning "?"
+  crate and a plaque with "NEXT STOCK IN m:ss".
+- Model skins are drawn by `SkinModelController.Track(part)` (public function), so they count in the same effect limits.
+- Settings live in `Config/Stock.Showroom` (on/off, lowest rarity, max pieces, platform position and size, sway).
 - Studio test: set the Workspace attribute `ShowroomTest = "SkinId,SkinId"` to show those skins (ignored outside Studio).
 
 ## Suggested build order
