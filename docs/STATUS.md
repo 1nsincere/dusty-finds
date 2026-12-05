@@ -65,6 +65,10 @@
   banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
   emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
   To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **Store tiles (same day):** pass cards are now icon-first tiles, 3 per row: 112 px icon (pops on hover), price on its corner,
+  a fact tag (NEW on Skateboard / Roller Skates, FASTEST on Hoverboard, FREE WITH SET on set themes, OWNED when owned), name,
+  blurb, TRY / BUY. VIP and bundle banners: ~100 px icons that gently breathe. Look only (CollectorsCornerController); buying
+  unchanged. Verified in Play as an owner and as a new player (entitlements blanked client-side for the test): 0 errors.
 - **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
   the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
 

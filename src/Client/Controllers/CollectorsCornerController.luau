@@ -143,7 +143,7 @@ end
 -- The icon of a card: the pass's own picture (Monetization.PASS_ICONS) as a rounded tile, or a round coloured badge with an emoji.
 -- The pictures are drawn as a rounded tile on a glow; the crop keeps only the tile (the outer ~10% is background).
 local ICON_CROP = 0.1
-local function medallion(parent: Instance, emoji: string, color: Color3, size: number, position: UDim2, passId: string?)
+local function medallion(parent: Instance, emoji: string, color: Color3, size: number, position: UDim2, passId: string?): GuiObject
 	local icon = passId and Monetization.PASS_ICONS[passId]
 	if icon then
 		local res = 1024 -- the uploaded art's size; ImageRect is in its pixels
@@ -153,14 +153,39 @@ local function medallion(parent: Instance, emoji: string, color: Color3, size: n
 		}, parent)
 		make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, img)
 		make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, img)
-		return
+		return img
 	end
 	local m = make("Frame", { Name = "Medallion", BackgroundColor3 = color, BorderSizePixel = 0, Position = position, Size = UDim2.fromOffset(size, size), ZIndex = 4 }, parent)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, m)
 	make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, m)
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)) }, m)
 	label(m, { Text = emoji, MaxText = math.floor(size * 0.6), Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 5 })
+	return m
 end
+
+-- Icon life (Sean, 2026-12-05): banner icons breathe, tile icons pop when the mouse is over the card. UIScale only (cheap).
+local function breathe(icon: GuiObject)
+	local s = make("UIScale", { Scale = 1 }, icon) :: UIScale
+	TweenService:Create(s, TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.05 }):Play()
+end
+
+local function popOnHover(card: GuiObject, icon: GuiObject)
+	local s = make("UIScale", { Scale = 1 }, icon) :: UIScale
+	local info = TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	card.MouseEnter:Connect(function()
+		TweenService:Create(s, info, { Scale = 1.08 }):Play()
+	end)
+	card.MouseLeave:Connect(function()
+		TweenService:Create(s, info, { Scale = 1 }):Play()
+	end)
+end
+
+-- Little tags on a tile's icon. Facts only (docs/11: no fake "popular" / "limited" pressure).
+local TAGS = {
+	Hoverboard = { text = "⚡ FASTEST", color = CORAL },
+	Skateboard = { text = "NEW", color = Color3.fromRGB(46, 196, 182) },
+	RollerSkates = { text = "NEW", color = Color3.fromRGB(46, 196, 182) },
+}
 
 -- Gold pill with the Robux price (sized to the text).
 local function priceBadge(parent: Instance, price: number, position: UDim2, textSize: number?, anchor: Vector2?): TextLabel
@@ -221,16 +246,16 @@ end
 -- The bundle as a wide banner: what's inside, the saving (from the config prices), and the price.
 local function bundleBanner(pass: any, order: number)
 	local look = KIND.Bundle
-	local f = card(list :: ScrollingFrame, "Featured_" .. pass.id, order, UDim2.new(1, -8, 0, 104), GOLD)
+	local f = card(list :: ScrollingFrame, "Featured_" .. pass.id, order, UDim2.new(1, -8, 0, 116), GOLD)
 	if not owns(pass.id) then
 		shine(f)
 	end
-	medallion(f, look.emoji, look.color, 60, UDim2.fromOffset(12, 14), pass.id)
-	chip(f, "BEST VALUE", CORAL, UDim2.fromOffset(84, 10))
-	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 20, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(84, 32), Size = UDim2.new(1, -228, 0, 24) })
+	breathe(medallion(f, look.emoji, look.color, 96, UDim2.fromOffset(10, 10), pass.id))
+	chip(f, "BEST VALUE", CORAL, UDim2.fromOffset(118, 10))
+	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 20, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(118, 32), Size = UDim2.new(1, -262, 0, 24) })
 	label(f, {
 		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(84, 58), Size = UDim2.new(1, -228, 0, 40),
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(118, 58), Size = UDim2.new(1, -262, 0, 50),
 	})
 	local separate = 0
 	for _, id in (pass.grants and pass.grants.passes) or {} do
@@ -244,20 +269,30 @@ local function bundleBanner(pass: any, order: number)
 	passAction(f, pass, UDim2.new(1, -134, 0, 64), UDim2.fromOffset(120, 30), 16)
 end
 
+-- A store tile (Sean, 2026-12-05): the big icon on top (price on its corner, a fact tag, a check when owned), then the name,
+-- what you get, and BUY (or TRY + BUY for a theme). Icon-first so the art sells the pass; the price and the blurb stay in sight.
+local TILE_ICON = 112
 local function passCard(parent: Instance, pass: any, order: number)
 	local look = KIND[pass.kind] or KIND.Convenience
 	local owned = owns(pass.id)
 	local f = card(parent, "Pass_" .. pass.id, order, UDim2.new(), if owned then C.good else look.color)
-	medallion(f, look.emoji, look.color, 44, UDim2.fromOffset(10, 10), pass.id)
-	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 16, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(62, 8), Size = UDim2.new(1, -70, 0, 22) })
-	priceBadge(f, pass.price, UDim2.fromOffset(62, 32))
+	local icon = medallion(f, look.emoji, look.color, TILE_ICON, UDim2.new(0.5, -TILE_ICON / 2, 0, 8), pass.id)
+	popOnHover(f, icon)
+	local tag = TAGS[pass.id] or (if pass.kind == "SetTheme" then { text = "FREE WITH SET", color = C.good } else nil)
+	if owned then
+		chip(icon, "✓ OWNED", C.good, UDim2.fromOffset(-6, -6)).ZIndex = 6
+	elseif tag then
+		chip(icon, tag.text, tag.color, UDim2.fromOffset(-6, -6)).ZIndex = 6
+	end
+	priceBadge(icon, pass.price, UDim2.new(1, 6, 1, 4), 14, Vector2.new(1, 1)).ZIndex = 6
+	label(f, { Name = "Name", Text = pass.name:gsub("^Theme: ", ""), FontFace = Skin.FONT_TITLE, MaxText = 15, Position = UDim2.fromOffset(8, TILE_ICON + 14), Size = UDim2.new(1, -16, 0, 20) })
 	label(f, {
-		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(10, 60), Size = UDim2.new(1, -20, 1, -100),
+		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 11, TextColor3 = C.textDim, TextWrapped = true,
+		Position = UDim2.fromOffset(8, TILE_ICON + 34), Size = UDim2.new(1, -16, 0, 40),
 	})
 	local canTry = not owned and pass.kind == "Theme" and pass.grants ~= nil and others.PreviewController ~= nil
 	if canTry then
-		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 10, 1, -36), UDim2.new(0.5, -14, 0, 28), function()
+		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 8, 1, -36), UDim2.new(0.5, -12, 0, 28), function()
 			local ok, reason = others.PreviewController.TryTheme(pass.name, pass.grants.paints or {}, pass.grants.skins or {})
 			if ok then
 				CollectorsCornerController.Close()
@@ -265,9 +300,9 @@ local function passCard(parent: Instance, pass: any, order: number)
 				log("preview refused:", reason)
 			end
 		end)
-		passAction(f, pass, UDim2.new(0.5, 4, 1, -36), UDim2.new(0.5, -14, 0, 28))
+		passAction(f, pass, UDim2.new(0.5, 4, 1, -36), UDim2.new(0.5, -12, 0, 28))
 	else
-		passAction(f, pass, UDim2.new(0, 10, 1, -36), UDim2.new(1, -20, 0, 28))
+		passAction(f, pass, UDim2.new(0, 8, 1, -36), UDim2.new(1, -16, 0, 28))
 	end
 end
 
@@ -277,7 +312,7 @@ local render -- below (redraws the open tab)
 -- A grid of pass cards, the ones you can still buy first.
 local function passGrid(cards: { any }, order: number)
 	local grid = make("Frame", { Name = "Grid", LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
-	make("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 150), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, TILE_ICON + 120), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	-- not owned first, so the cards you can still buy come to the top
 	for i, pass in cards do
 		passCard(grid, pass, (if owns(pass.id) then 1000 else 0) + i)
@@ -322,17 +357,17 @@ local function names(options: { any }): string
 end
 
 function vipBanner(pass: any, order: number)
-	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 112), GOLD)
+	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 124), GOLD)
 	if not owns(pass.id) then
 		shine(f)
 	end
-	medallion(f, KIND.VIP.emoji, GOLD, 70, UDim2.fromOffset(12, 18), pass.id)
-	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 28, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 6), Size = UDim2.fromOffset(120, 32) })
+	breathe(medallion(f, KIND.VIP.emoji, GOLD, 104, UDim2.fromOffset(10, 10), pass.id))
+	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 28, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 6), Size = UDim2.fromOffset(120, 32) })
 	label(f, {
 		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(94, 40), Size = UDim2.new(1, -238, 0, 40),
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(126, 40), Size = UDim2.new(1, -270, 0, 44),
 	})
-	local chips = make("Frame", { Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(94, 84), Size = UDim2.new(1, -238, 0, 18), ZIndex = 4 }, f)
+	local chips = make("Frame", { Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(126, 92), Size = UDim2.new(1, -270, 0, 18), ZIndex = 4 }, f)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, text in { "💸 10% off", "🐾 Pet", "🎨 Colour", "✨ Aura", "🏷 Title" } do
 		chip(chips, text, C.cream, nil, i)
