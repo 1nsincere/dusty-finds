@@ -15,7 +15,9 @@ local Crates = require(ReplicatedStorage.Shared.Config.Crates)
 local LostBoxes = {}
 
 local BOX_SIZE = Vector3.new(2.6, 2.2, 2.6)
-local BEAM_HEIGHT = 40 -- studs: a soft light column so the box can be spotted from across town
+local BEAM_HEIGHT = 180 -- studs: a glowing light column so the box can be spotted from across town (Sean 2026-12-06: was 40,
+-- too short to see over the roofs)
+local BEAM_WIDTH = 1.6
 local WOOD = Color3.fromRGB(176, 124, 74)
 local TAPE = Color3.fromRGB(240, 204, 92)
 -- the label colour follows how good the crate is (dearer = rarer colour), so players can spot the best box from afar
@@ -71,8 +73,10 @@ local function build(box, def, onGrab: (Player, number) -> ()): Model
 	model.Name = "LostBox" .. box.index
 	model:SetAttribute("CrateId", box.crateId)
 	-- the beam stays put and marks where the box will land (it shows up first, so players can already run there)
-	local beam = part(model, "Beam", Vector3.new(0.9, BEAM_HEIGHT, 0.9), CFrame.new(box.spot + Vector3.new(0, BEAM_HEIGHT / 2, 0)), color, Enum.Material.SmoothPlastic)
-	beam.Transparency = 0.65
+	local beam = part(model, "Beam", Vector3.new(BEAM_WIDTH, BEAM_HEIGHT, BEAM_WIDTH), CFrame.new(box.spot + Vector3.new(0, BEAM_HEIGHT / 2, 0)), color, Enum.Material.Neon)
+	beam.Transparency = 0.45
+	-- always sent to every player, even far away (the place streams in, so a far beam could otherwise be missing)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	beam.CanQuery = false
 	-- the box itself is built where it lands, then moved up for the fall (Drop)
 	local crateModel = Instance.new("Model")

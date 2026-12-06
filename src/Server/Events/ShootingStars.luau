@@ -16,6 +16,9 @@ local STAR_COLOR = Color3.fromRGB(255, 226, 120)
 local STAR_SIZE = 2.2
 local HOVER = 2.6 -- studs above the ground it floats at (chest height, easy to run through)
 local FROM_HEIGHT = 90 -- where it streaks in from
+-- A light column over every landed star (Sean 2026-12-06: players far away could not see where the stars were)
+local BEAM_HEIGHT = 150
+local BEAM_WIDTH = 1.2
 
 local stars: { [number]: Part } = {}
 
@@ -82,7 +85,12 @@ function ShootingStars.Spawn(id: number, pos: Vector3, def, onCatch: (Player, nu
 	trail.Lifetime = 0.6
 	trail.LightEmission = 1
 	trail.Parent = star
-	star.Parent = folder()
+	-- the star and its light column live in one small model, always sent to every player (the place streams in)
+	local holder = Instance.new("Model")
+	holder.Name = "Star" .. id
+	holder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	star.Parent = holder
+	holder.Parent = folder()
 	stars[id] = star
 
 	star.Touched:Connect(function(hit: BasePart)
@@ -100,6 +108,20 @@ function ShootingStars.Spawn(id: number, pos: Vector3, def, onCatch: (Player, nu
 			return
 		end
 		star.CanTouch = true
+		-- the light column shows once it has landed (it marks where to run)
+		local beam = Instance.new("Part")
+		beam.Name = "Beam"
+		beam.Size = Vector3.new(BEAM_WIDTH, BEAM_HEIGHT, BEAM_WIDTH)
+		beam.CFrame = CFrame.new(ground + Vector3.new(0, BEAM_HEIGHT / 2, 0))
+		beam.Color = STAR_COLOR
+		beam.Material = Enum.Material.Neon
+		beam.Transparency = 0.5
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.CanTouch = false
+		beam.CastShadow = false
+		beam.Parent = holder
 		-- bob up and down so it reads as "alive" (the server's CFrame tween replicates to everyone)
 		local bob = TweenService:Create(star, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 			{ CFrame = rest * CFrame.new(0, 0.8, 0) })
@@ -113,7 +135,11 @@ function ShootingStars.Remove(id: number)
 	local star = stars[id]
 	stars[id] = nil
 	if star then
+		local holder = star.Parent
 		star:Destroy()
+		if holder and holder:IsA("Model") then
+			holder:Destroy() -- its light column goes with it
+		end
 	end
 end
 

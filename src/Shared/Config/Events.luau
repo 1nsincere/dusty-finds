@@ -236,6 +236,79 @@ Events.List.CriticVisit = {
 	results = { score = "points", count = "★" },
 }
 
+-- Event info cards (Sean 2026-12-06, EventInfoCard / EventBannerController): what every player is told when an event is COMING
+-- (from the heads-up) and when it STARTS, and again when they tap the event chip. Keep lines short: phones show them too.
+--   tagline = one line under the name (what happens)
+--   prepare = how to get ready (shown while it is coming)
+--   todo    = what to do while it runs
+--   reward  = what you get, besides the event XP (the XP line is built from Config/Economy.EventXp, so it never goes stale)
+--   noXp    = true: no XP line (Robber Night is not a scored event)
+-- Keyed by event id; "RushHourVip" is used for a VIP Rush, "RobberNight" for the robber-night heads-up.
+Events.About = {
+	RushHour = {
+		tagline = "Customers flood into every shop!",
+		prepare = { "Fill every empty shelf slot", "Shops level 3 and up get the rush" },
+		todo = { "Stay at your till and serve fast", "🔥 Hot category items sell for +20%" },
+		reward = "Extra sales money",
+	},
+	RushHourVip = {
+		tagline = "Only Collectors come, and they pay +25%!",
+		prepare = { "Put your Rare and better items out", "Fill every empty shelf slot" },
+		todo = { "Serve the Collectors fast at your till", "Every sale pays +25% on top" },
+		reward = "Big sales money",
+	},
+	RestorationContest = {
+		tagline = "Restore as much as you can, as well as you can!",
+		prepare = { "Open your boxes: have dirty items ready", "Go to your workbench" },
+		todo = { "Finish restoring steps: each scores up to 100", "Careful, clean minigames score the most" },
+		reward = "Bragging rights on the Top 3 card",
+	},
+	LostBoxes = {
+		tagline = "5 free crates fall from the sky around town!",
+		prepare = { "Open the boxes at your delivery spot", "A full delivery spot can't grab a box" },
+		todo = { "Follow the light beams and the messages", "Reach a box first and press Grab", "One box is GOLDEN: extra rare items!" },
+		reward = "Free crates for your shop",
+	},
+	CashierChallenge = {
+		tagline = "Every checkout at your till scores points!",
+		prepare = { "Fill your shelves so customers buy", "Stand at your cash counter" },
+		todo = { "Give the right change, fast", "Fast and right first try = 3 points" },
+		reward = "Bragging rights on the Top 3 card",
+	},
+	LuckyDelivery = {
+		tagline = "Crates bought now find Rare+ twice as often!",
+		prepare = { "Save some cash for crates", "Clear your delivery spot" },
+		todo = { "Go to the Warehouse and buy crates", "Only crates bought during the event count" },
+		reward = "Better odds for rare finds",
+	},
+	GuessThePrice = {
+		tagline = "Guess what restored items sell for!",
+		prepare = { "Play from anywhere: no need to move", "Think: rarity, stars, Golden" },
+		todo = { "Type ONE price each round (5 rounds)", "The closer your guess, the more points", "Golden items are worth 3x!" },
+		reward = "Bragging rights on the Top 3 card",
+	},
+	ShootingStars = {
+		tagline = "Glowing stars fall around town tonight!",
+		prepare = { "Head out into town", "Sprint to catch more stars" },
+		todo = { "Follow the light beams to the stars", "Run through a star to catch it", "Each star = a Golden Charm (up to 5)" },
+		reward = "Charms: your next crates get 2x Golden chance",
+	},
+	CriticVisit = {
+		tagline = "Don Kritiko judges every shop's pedestals!",
+		prepare = { "Put your best items on your pedestals", "Fill your shelves, open waiting boxes", "Be in your shop when he comes" },
+		todo = { "Greet him when he walks into your shop", "His stars add mutations to your pedestals" },
+		reward = "Stars, mutations and Critic's Choice",
+	},
+	RobberNight = {
+		tagline = "Sneaky visitors may try to steal tonight!",
+		prepare = { "Stay near your shop after closing", "A broom is in your backpack tonight" },
+		todo = { "Spot one? Bonk it 3 times with the broom", "Lost an item? Claim it at the Tanod post" },
+		reward = "Keep your items safe",
+		noXp = true,
+	},
+}
+Events.InfoCardSeconds = 15 -- the info card closes by itself after this long (or with its button)
+
 -- Moods (Sean 2026-11-29): while an event is Active / LastOrders every player gets a soft glow round the screen edges in the mood's
 -- colour (EventBannerController) and the mood's music (SoundController, Config/Sounds.MUSIC["event_" .. mood]), plus a short jingle
 -- when it starts. The glow pulses at the start and again in the last orders. Reduce effects keeps it faint and still; the Music switch

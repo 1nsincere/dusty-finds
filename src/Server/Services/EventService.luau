@@ -247,6 +247,12 @@ local function publish()
 	workspace:SetAttribute("EventRoundEndsAt", g and g.endsAt)
 	workspace:SetAttribute("EventRoundAnswer", if g and g.stage == "reveal" then g.price else nil)
 	workspace:SetAttribute("EventRoundWinner", if g and g.stage == "reveal" then g.winner else nil)
+	-- The event that is COMING (Sean 2026-12-06, event info cards): set from the heads-up until its warning starts, so clients
+	-- can show what it is and how to prepare. EventNextAt = server time it becomes Active (warning start + its warning).
+	local nextDef = state.plannedEventId and Events.List[state.plannedEventId]
+	local coming = idle and state.headsUpSent and state.plannedAt ~= nil and nextDef ~= nil
+	workspace:SetAttribute("EventNextId", if coming then state.plannedEventId else nil)
+	workspace:SetAttribute("EventNextAt", if coming and nextDef then state.plannedAt + nextDef.warningSeconds else nil)
 end
 
 local function notify(player: any, kind: string, text: string)
@@ -718,6 +724,7 @@ function EventService.EventHeadsUp(now: number): string?
 		text = `{def.icon} {def.name} is coming in about {minutes} minute{if minutes == 1 then "" else "s"}!`
 	end
 	state.headsUpSent = true
+	publish() -- EventNextId / EventNextAt: clients show the "coming" info card
 	if not quiet then
 		for _, player in Players:GetPlayers() do
 			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (UiSkin.TOAST.Event, SoundController)

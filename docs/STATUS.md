@@ -1,6 +1,24 @@
 # STATUS: what's real right now
 
 
+## 2026-12-06 night (Sean + Claude): event info cards + taller event beams
+- **Event info cards:** when a mini event is coming (heads-up) or starts, every player gets a card in the event's colour: what
+  it is, How to prepare | What to do, the reward + XP prizes, a live countdown. Also on joining mid-event, on robber nights,
+  and when the event chip is tapped. Settings "Announcements" off = no pop-up. Details: docs/11 §8.
+- **Files:** new `Client/EventInfoCard.luau`; `EventBannerController` (when to show, chip shows the coming countdown, chip /
+  robber chip tap = card); `Config/Events.luau` (`Events.About` texts, `InfoCardSeconds`); `EventService.luau` (publishes
+  `EventNextId` / `EventNextAt`, a few lines next to Ace's uncommitted RemoteGuard changes: stage only ours);
+  `Client/Main.local.luau` (2 lazy triggers, inside Ace's uncommitted lazy-load work: commit with / after his);
+  `Server/Tests/EventCheck.luau` (card texts checked).
+- **Beams:** Lost Boxes 40 -> 180 studs, glowing; Shooting Stars get a 150-stud column (had none); both always streamed.
+  Files: `Server/Events/LostBoxes.luau`, `Server/Events/ShootingStars.luau`.
+- **Found:** the lazy-loaded banner only loaded on `EventPhase`, so the ROBBER NIGHT chip never showed on a night without an
+  event (fixed with the `RobberNightUntil` trigger).
+- **Tested in Play:** EventCheck 145/145 PASS; coming card (Rush Hour, Lost Boxes) with countdown + chip; chip tap reopens;
+  real VIP Rush: card switched to the VIP text at the warning, "It's on!" card at the start; Shooting Stars "It's on!" card +
+  beams visible from across town; card fits the short Studio window. 0 server errors. NOT yet: a phone (Device Emulator),
+  2 players, a Lost Boxes run (beam seen only in code), robber-night card in a real robber night, Announcements off.
+
 ## 2026-12-06 evening (Sean + Claude): 4 leaderboards at the museum, playground moved to the court
 - **What:** a row of 4 boards on the museum terrace (Studio: `Workspace.MuseumBoards`, no town art edited). Visitor's left ->
   right from the stairs: **Top Collectors** (teal, x -49, between the right-hand benches: Collection Book items found,
