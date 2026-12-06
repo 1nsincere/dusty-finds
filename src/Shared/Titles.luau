@@ -1,13 +1,23 @@
 -- Titles.luau (ReplicatedStorage.Shared.Titles)
 -- Purpose: pure helpers for Restorer titles and milestone boxes (Config/Titles), shared by the server (ProgressionService
 -- decides and checks) and the client (TitlesController only shows). No state, no yielding: tests call them directly.
--- Owner: Dev 3 (Sean). Depends on: Shared.Config.Titles.
+-- Achievement titles (2026-12-05): every achievement in Config/Achievements unlocks a title (id = the achievement id). They are
+-- owned when attrs.achievements[id] is true (the server fills it from Shared/Achievements.UnlockedSet); Auto never picks them.
+-- Owner: Dev 3 (Sean). Depends on: Shared.Config.Titles, Shared.Config.Achievements.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Titles"))
+local AchievementConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Achievements"))
 
 local Titles = {}
+
+-- One title per achievement, in Config/Achievements order.
+local ACHIEVEMENT_TITLES: { { [string]: any } } = {}
+for _, ach in AchievementConfig.List do
+	table.insert(ACHIEVEMENT_TITLES, { id = ach.id, text = ach.title, icon = "🏆", achievement = ach.id })
+end
+Titles.Achievement = ACHIEVEMENT_TITLES
 
 -- The title with this id (level or special), or nil.
 function Titles.Find(id: string?): { [string]: any }?
@@ -24,10 +34,16 @@ function Titles.Find(id: string?): { [string]: any }?
 			return def
 		end
 	end
+	for _, def in ACHIEVEMENT_TITLES do
+		if def.id == id then
+			return def
+		end
+	end
 	return nil
 end
 
 -- Does a player of `level` with these unlock attributes ({ DF_Insider = true, ... }) own title `def`?
+-- Achievement titles: attrs.achievements = { [achievementId] = true }.
 function Titles.Owns(def, level: number?, attrs: { [string]: any }?): boolean
 	if def == nil then
 		return false
@@ -35,10 +51,14 @@ function Titles.Owns(def, level: number?, attrs: { [string]: any }?): boolean
 	if def.level then
 		return type(level) == "number" and level >= def.level
 	end
+	if def.achievement then
+		local set = attrs and attrs.achievements
+		return type(set) == "table" and set[def.achievement] == true
+	end
 	return def.attribute ~= nil and attrs ~= nil and attrs[def.attribute] == true
 end
 
--- Every title this player owns: level titles first (lowest first), then special ones.
+-- Every title this player owns: level titles first (lowest first), then special ones, then achievement titles.
 function Titles.Unlocked(level: number?, attrs: { [string]: any }?): { { [string]: any } }
 	local list = {}
 	for _, def in Config.Level do
@@ -47,6 +67,11 @@ function Titles.Unlocked(level: number?, attrs: { [string]: any }?): { { [string
 		end
 	end
 	for _, def in Config.Special do
+		if Titles.Owns(def, level, attrs) then
+			table.insert(list, def)
+		end
+	end
+	for _, def in ACHIEVEMENT_TITLES do
 		if Titles.Owns(def, level, attrs) then
 			table.insert(list, def)
 		end

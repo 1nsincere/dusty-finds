@@ -68,22 +68,27 @@ function GroupRewardService.Claim(player: any): (boolean, string?)
 	if not isMember then
 		return false, "notMember"
 	end
-	local level = DataService.GetValue(player, "level")
-	local crateId = Daily.crateFor(GroupReward.Crate, if type(level) == "number" then level else 1, Crates)
-	if crateId == nil then
-		return false, "noCrate"
-	end
-	-- the crate first: the only part that can be refused (box limit); then nothing is given and it stays claimable
-	local ok, reason = ShipmentService.GrantCrate(player, crateId)
-	if not ok then
-		return false, reason
-	end
-	EconomyService.AddCash(player, GroupReward.Cash, "Group")
-	SkinService.Grant(player, GroupReward.SkinId)
-	DataService.Set(player, "groupRewardClaimed", true)
-	setInsider(player, true)
-	log.info(`{if typeof(player) == "Instance" then player.Name else tostring(player)} claimed the group reward`)
-	return true, nil
+	return DataService.CommitReward(player, function()
+		if DataService.GetValue(player, "groupRewardClaimed") ~= false then return false, "notLoaded" end
+		local level = DataService.GetValue(player, "level")
+		local crateId = Daily.crateFor(GroupReward.Crate, if type(level) == "number" then level else 1, Crates)
+		if crateId == nil then
+			return false, "noCrate"
+		end
+		-- the crate first: the only part that can be refused (box limit); then nothing is given and it stays claimable
+		local ok, reason = ShipmentService.GrantCrate(player, crateId)
+		if not ok then
+			return false, reason
+		end
+		if not EconomyService.AddCash(player, GroupReward.Cash, "Group") then return false, "saveFailed" end
+		if not SkinService.Grant(player, GroupReward.SkinId) then return false, "saveFailed" end
+		if not DataService.Set(player, "groupRewardClaimed", true) then return false, "saveFailed" end
+		DataService.AfterRewardCommit(player, function()
+			setInsider(player, true)
+			log.info(`{if typeof(player) == "Instance" then player.Name else tostring(player)} claimed the group reward`)
+		end)
+		return true, nil
+	end)
 end
 
 function GroupRewardService.Init(services)

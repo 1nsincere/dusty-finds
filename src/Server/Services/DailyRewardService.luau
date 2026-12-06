@@ -30,7 +30,7 @@ end
 -- Claims today's reward. Returns ok, reason, dayIndex.
 -- Reasons: notLoaded, alreadyClaimed, noCrate, and ShipmentService.GrantCrate's (tooManyBoxes, addFailed, unknown).
 -- `now` is only passed by tests (Tests/DailyCheck); the live game always uses os.time().
-function DailyRewardService.Claim(player: Player, now: number?): (boolean, string?, number?)
+local function prepareClaim(player: Player, now: number?): (boolean, string?, number?)
 	local daily = DataService.GetValue(player, "daily")
 	local level = DataService.GetValue(player, "level")
 	if type(daily) ~= "table" or type(level) ~= "number" then
@@ -55,10 +55,10 @@ function DailyRewardService.Claim(player: Player, now: number?): (boolean, strin
 		end
 	end
 	if reward.cash and reward.cash > 0 then
-		EconomyService.AddCash(player, reward.cash, "Daily")
+		if not EconomyService.AddCash(player, reward.cash, "Daily") then return false, "saveFailed", nil end
 	end
 	if reward.xp and reward.xp > 0 then
-		EconomyService.AddXp(player, reward.xp)
+		if not EconomyService.AddXp(player, reward.xp) then return false, "saveFailed", nil end
 	end
 	-- Simbang Gabi gift: Dec 16-24 (UTC), a little extra cash with every claim
 	local gabi = DailyRewards.SimbangGabi
@@ -66,15 +66,23 @@ function DailyRewardService.Claim(player: Player, now: number?): (boolean, strin
 		local d = os.date("!*t", now or os.time())
 		local day, from, to = d.month * 100 + d.day, gabi.fromMonth * 100 + gabi.fromDay, gabi.toMonth * 100 + gabi.toDay
 		if day >= from and day <= to then
-			EconomyService.AddCash(player, gabi.cash, "Daily")
-			if typeof(player) == "Instance" then
-				Remotes.Notify:FireClient(player, "Info", `🎄 Simbang Gabi gift: +${gabi.cash}! Maligayang Pasko!`)
-			end
+			if not EconomyService.AddCash(player, gabi.cash, "Daily") then return false, "saveFailed", nil end
+			DataService.AfterRewardCommit(player, function()
+	if typeof(player) == "Instance" then
+					Remotes.Notify:FireClient(player, "Info", `🎄 Simbang Gabi gift: +${gabi.cash}! Maligayang Pasko!`)
+				end
+			end)
 		end
 	end
-	DataService.Set(player, "daily", { lastDay = today, streak = dayIndex })
-	log.info(`{if typeof(player) == "Instance" then player.Name else tostring(player)} claimed Day {dayIndex}`)
+	if not DataService.Set(player, "daily", { lastDay = today, streak = dayIndex }) then return false, "saveFailed", nil end
+	DataService.AfterRewardCommit(player, function()
+		log.info(`{if typeof(player) == "Instance" then player.Name else tostring(player)} claimed Day {dayIndex}`)
+	end)
 	return true, nil, dayIndex
+end
+
+function DailyRewardService.Claim(player: Player, now: number?)
+	return DataService.CommitReward(player, function() return prepareClaim(player, now) end)
 end
 
 function DailyRewardService.Init(services)

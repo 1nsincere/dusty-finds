@@ -81,15 +81,20 @@ function RoofController.Start()
 		end
 		return
 	end
-	local plots = workspace:WaitForChild("Plots", 10)
-	if plots == nil then
-		warn("[RoofController] no Workspace.Plots: roofs stay visible")
-		return
-	end
-	for _, plot in plots:GetChildren() do
-		track(plot)
-	end
-	plots.ChildAdded:Connect(track)
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in, so keep
+	-- retrying instead of giving up after one timed wait (roofs would otherwise stay visible forever).
+	-- Spawned so a slow stream never blocks the other controllers' Start (Main runs them in order).
+	task.spawn(function()
+		local plots = workspace:WaitForChild("Plots", 10)
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 10)
+		end
+		for _, plot in plots:GetChildren() do
+			track(plot)
+		end
+		plots.ChildAdded:Connect(track)
+	end)
 
 	local sinceCheck = 0
 	RunService.Heartbeat:Connect(function(dt)

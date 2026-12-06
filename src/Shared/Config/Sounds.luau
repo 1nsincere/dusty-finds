@@ -132,6 +132,84 @@ Sounds.SFX = {
 	founderFanfare = { id = 1838583668, volume = 0.8 },
 }
 
+-- ===== Shop Music Box + Custom Doorbell passes (Sean, Ace OK 2026-12-05; docs/11 §4.5) =====
+-- The owner picks one (data shopSounds.music / .doorbell, RequestSetShopSound); everyone inside that shop hears it
+-- (Player attributes DF_ShopMusic / DF_ShopBell, SoundController). "" = the normal shop playlist / the classic bell.
+-- Picked from Roblox-licensed libraries (APM, DistroKid, Pro Sound Effects) by title. Listen once in Play and swap ids freely.
+Sounds.MUSIC_BOX = {
+	{ id = "Swing", name = "Swing Parlor", tracks = {
+		{ id = 1842120104, name = "The High Hat Swing Club" },
+		{ id = 1836570946, name = "Late Night With Ray" },
+	} },
+	{ id = "Cafe", name = "Cafe Strings", tracks = {
+		{ id = 75448176032681, name = "Cafe Serenade" },
+		{ id = 138376823086129, name = "Moonlit Cafe" },
+		{ id = 72541940905399, name = "Eternal Cafe Nights" },
+	} },
+	{ id = "Guitar", name = "Window Guitar", tracks = {
+		{ id = 121258493858244, name = "Quiet Guitar Near the Window" },
+		{ id = 83546335370083, name = "Soft Guitar in the Morning Light" },
+		{ id = 122624027580555, name = "Background Guitar for Reading Time" },
+	} },
+	{ id = "Lofi", name = "Lo-fi Corner", tracks = {
+		{ id = 89402602954424, name = "Pastel Corner Life" },
+		{ id = 136228570470406, name = "Apartment Windows with Modern Chill Jazz" },
+		{ id = 140722099430139, name = "Morning" },
+	} },
+	{ id = "Lullaby", name = "Music Box Lullaby", tracks = {
+		{ id = 9047785119, name = "Music Box Lullaby" },
+	} },
+}
+Sounds.DOORBELLS = {
+	{ id = "Counter", name = "Counter Bell", sound = 9125485591, volume = 0.5, stopAfter = 2.5 },
+	{ id = "Cuckoo", name = "Cuckoo Clock", sound = 9114016549, volume = 0.6 },
+	{ id = "Bicycle", name = "Bicycle Bell", sound = 9125390321, volume = 0.5, stopAfter = 2.5 },
+	{ id = "Wind", name = "Wind Chimes", sound = 9119447936, volume = 0.45, stopAfter = 3 },
+	{ id = "Sparkle", name = "Sparkle", sound = 9116394545, volume = 0.5 },
+	{ id = "Notes", name = "Music Box Notes", sound = 9117040377, volume = 0.5, stopAfter = 3 },
+}
+-- Ride passes (RideController, 2026-12-05): a 3D loop on each rider, louder and higher with speed, through the sfx group.
+-- start = seconds to skip at the top of the clip (the library takes begin with a push-off). Pro Sound Effects library.
+-- One-shots (jump = takeoff, land = touchdown, mount / dismount = stepping on / off) play on the rider for everyone nearby:
+-- { id, volume, pitch, start (seconds into the clip), length (cut after this many seconds, with a short fade) }. The start /
+-- length cuts were measured from each clip's loudness so only the "pop" / "clack" part plays.
+-- layer = a second loop under the first (the hoverboard's deep hum). idle = loudness while standing still (0..1 of volume).
+local whoosh = 9114340693 -- sci-fi tonal whoosh (energy pass-by)
+Sounds.RIDES = {
+	Board = { id = 9125955982, volume = 0.5, pitch = { 0.85, 1.15 }, start = 3, -- skateboard: constant rolling, wheels close up
+		jump = { id = 9125958103, volume = 0.7, pitch = 1, start = 0, length = 0.2 }, -- tail snap (ollie pop)
+		land = { id = 9125952522, volume = 0.6, pitch = 1, start = 0.3, length = 0.6 }, -- board slaps down on the wheels
+	},
+	Skates = { id = 9118704317, volume = 0.45, pitch = { 0.9, 1.15 }, start = 1, -- roller skating: strides and gliding
+		jump = { id = 9118702365, volume = 0.5, pitch = 1.1, start = 0, length = 0.14 }, -- skates leave the floor
+		land = { id = 9118700729, volume = 0.65, pitch = 1, start = 0, length = 0.7 }, -- wheels clatter back down
+	},
+	-- 2026-12-05: Sean couldn't hear the hoverboard: everything about 2.5x louder (the sfx group is at 0.6 on top of this),
+	-- the hum pitched less high so it has body, and it stays near full volume while standing still
+	Hover = { id = 9125566994, volume = 1.2, pitch = { 1.05, 1.4 }, start = 0, idle = 0.75, -- sci-fi force field hum
+		layer = { id = 9125674129, volume = 1, pitch = { 0.95, 1.2 }, idle = 0.85 }, -- deep bassy hum under it
+		jump = { id = whoosh, volume = 1.1, pitch = 1.15, start = 0.35, length = 1 }, -- boost whoosh
+		land = { id = whoosh, volume = 0.9, pitch = 0.6, start = 0.4, length = 0.45 }, -- soft low "whomp"
+		mount = { id = whoosh, volume = 1.1, pitch = 1.35, start = 0.35, length = 0.8 }, -- powers up
+		dismount = { id = whoosh, volume = 1, pitch = 0.7, start = 0.35, length = 0.7 }, -- powers down
+	},
+}
+-- each choice becomes a normal playlist ("box_<id>") and a normal 3D effect ("bell_<id>"), so SoundController plays them like any other
+for _, station in Sounds.MUSIC_BOX do
+	Sounds.MUSIC["box_" .. station.id] = station.tracks
+end
+for _, bell in Sounds.DOORBELLS do
+	Sounds.SFX["bell_" .. bell.id] = { id = bell.sound, volume = bell.volume, rolloff = 60, stopAfter = bell.stopAfter }
+end
+function Sounds.findChoice(list: { any }, id: any): any
+	for _, entry in list do
+		if entry.id == id then
+			return entry
+		end
+	end
+	return nil
+end
+
 -- The end-of-box reveal cutscene (Client/RevealCutscene, 2026-12-04): played by the cutscene itself (it needs to stop / fade the
 -- drone and the heartbeat), through the SFX SoundGroup so the Settings "sfx" switch still mutes them. looped = a bed that the
 -- cutscene fades out. APM library ids + Daily Sounds (free synthesized SFX); all checked to load in this place on 2026-12-04.
@@ -160,6 +238,16 @@ Sounds.WORK = {
 	Wipe = { id = 9113597285, volume = 0.5 },
 	Scrape = { id = 9116822056, volume = 0.45 },
 	Polish = { id = 9118740884, volume = 0.4 },
+}
+
+-- Secret skin sounds (Client/SecretFx; Sean 2026-12-06). Played from the NEAREST lit piece only (one loop for a whole shop,
+-- not one per piece), through the sfx group, so the "Sound effects" switch mutes them. Checked to load 2026-12-06.
+Sounds.SECRET = {
+	kitsune = {
+		loop = { id = 84505057446001, volume = 0.35, speed = 1.1 }, -- DistroKid "Knisterndes Lagerfeuer": a soft crackling fox fire
+		flare = { id = 9120749869, volume = 0.45, stopAfter = 3 }, -- Pro Sound Effects "Wind Chimes 1": glass furin bells as the tails flare
+		range = 45, -- studs: heard inside the shop, silent from the street
+	},
 }
 
 return Sounds

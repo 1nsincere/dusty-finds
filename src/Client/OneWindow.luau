@@ -22,6 +22,7 @@ local WINDOWS = {
 	"DailyRewardController",
 	"GroupRewardController",
 	"TitlesController",
+	"AchievementsController",
 	"LayoutSlotsController",
 }
 
@@ -36,7 +37,9 @@ function OneWindow.CloseOthers(controllers: { [string]: any }?, keep: any?)
 	end
 	for _, name in WINDOWS do
 		local c = controllers[name]
-		if type(c) == "table" and c ~= keep then
+		-- Phase 3.1 (perf plan): skip lazy stubs that have not loaded yet. `Lazy` is a real key on the stub, so reading it
+		-- does NOT trigger a load (any other key would). An unloaded controller has no window to close anyway.
+		if type(c) == "table" and c ~= keep and not c.Lazy then
 			local close = c.CloseAll or c.Close
 			if close then
 				local ok, err = pcall(close)

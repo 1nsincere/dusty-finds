@@ -5,7 +5,8 @@
 -- (ClientState entitlements.GlowPack). Looks only; nothing is sent to the server.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Config.Monetization (pet looks), Shared.Config.Collector (draw distance), Shared.Remotes
 -- (ItemRestored, BoxOpened events), ClientState.
--- Performance: pets and titles only for players within AuraDrawDistance; pets are 6 plain anchored parts each.
+-- Performance: pets and titles only for players within AuraDrawDistance; a pet is ~10 anchored parts (Blender meshes from
+-- ReplicatedStorage.Assets.Pets, tools/blender/pets.py + tools/studio/SetupPets.luau; plain ball pets if a template is missing).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +42,7 @@ local TITLE_FONT = pickFont("Michroma", ONE_OF_ONE_FONT) -- wide, geometric, fut
 local TITLE_SUB_FONT = pickFont("Fondamento", ONE_OF_ONE_FONT) -- calligraphic, for the small "The" above it (contrast with the wide main line)
 
 local localPlayer = Players.LocalPlayer
-local pets: { [Player]: { model: Model, kind: string, color: string, body: BasePart, seed: number } } = {}
+local pets: { [Player]: { model: Model, kind: string, color: string, body: BasePart, seed: number, [string]: any } } = {}
 local folder: Folder? = nil
 
 local function lookup(list: { any }, id: any): any
@@ -107,6 +108,79 @@ local function buildPet(kind: string, color: Color3): (Model, BasePart)
 	return model, body
 end
 
+-- ===== Blender pets (Sean, 2026-12-05) =====
+-- The template's parts keep their pose relative to the pet's bottom centre ("Rest"), ears and tails wobble around "Pivot".
+-- Rest is shifted down so the pose point stays the old body centre: placePet works the same for both kinds of pet.
+local TEMPLATE_DROP = 0.65 -- the old ball body's half height
+local TINT = { Fur = 0, EarL = 0, EarR = 0, Tail = 0, Light = 1, TailPuff = 1 } -- 0 = the pet colour, 1 = its light shade
+local WAG = { Cat = { speed = 2.6, amount = 0.3 }, Pup = { speed = 11, amount = 0.45 }, Bunny = { speed = 7, amount = 0.18 } }
+
+local function buildTemplatePet(kind: string, color: Color3): (Model?, BasePart?)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local templates = assets and assets:FindFirstChild("Pets")
+	local tpl = templates and templates:FindFirstChild(kind)
+	if not (tpl and tpl:IsA("Model") and tpl.PrimaryPart) then
+		return nil, nil
+	end
+	local model = tpl:Clone()
+	model.Name = "Pet"
+	local root = model.PrimaryPart :: BasePart
+	local drop = CFrame.new(0, -TEMPLATE_DROP, 0)
+	local light = color:Lerp(Color3.new(1, 1, 1), 0.6)
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			p:SetAttribute("Rest", drop * root.CFrame:ToObjectSpace(p.CFrame))
+			local pivot = p:GetAttribute("Pivot")
+			if typeof(pivot) == "Vector3" then
+				p:SetAttribute("Pivot", drop * root.CFrame:PointToObjectSpace(pivot)) -- template space -> Rest space
+			end
+			local tint = TINT[p.Name]
+			if tint == 1 then
+				p.Color = light
+			elseif tint == 0 then
+				p.Color = if kind == "Pup" and p.Name:match("^Ear") then color:Lerp(Color3.fromRGB(40, 36, 36), 0.35) else color
+			end
+		end
+	end
+	return model, root
+end
+
+-- Ear twitch / tail wag / blink, applied on top of each part's Rest pose. Cheap: a few CFrame multiplies per part.
+local function wobble(entry: any, p: BasePart, rest: CFrame, now: number): CFrame
+	local pivot = p:GetAttribute("Pivot")
+	if typeof(pivot) ~= "Vector3" then
+		return rest
+	end
+	local turn
+	if p.Name == "Tail" or p.Name == "TailPuff" then
+		local w = WAG[entry.kind] or WAG.Cat
+		turn = CFrame.Angles(0, math.sin(now * w.speed + entry.seed) * w.amount, 0)
+	else
+		-- every ~4 s one quick flick outward (both ears, the left one a hair later)
+		local t = (now + entry.seed) % 4.2 - (if p.Name:match("L$") then 0.06 else 0)
+		local flick = if t > 0 and t < 0.3 then math.sin(t / 0.3 * math.pi) * 0.35 else 0
+		turn = CFrame.Angles(0, 0, if pivot.X < 0 then flick else -flick) -- outward, whichever side the importer put the ear
+	end
+	return CFrame.new(pivot) * turn * CFrame.new(-pivot) * rest
+end
+
+local function blink(entry: any, now: number)
+	local eyes = entry.model:FindFirstChild("Eyes")
+	if not (eyes and eyes:IsA("BasePart")) then
+		return
+	end
+	entry.eyeSize = entry.eyeSize or eyes.Size
+	local closed = (now + entry.seed * 3) % 3.7 < 0.13
+	if closed ~= entry.blinking then
+		entry.blinking = closed
+		eyes.Size = if closed then entry.eyeSize * Vector3.new(1, 0.15, 1) else entry.eyeSize
+		local shine = entry.model:FindFirstChild("Shine")
+		if shine and shine:IsA("BasePart") then
+			shine.Transparency = if closed then 1 else 0
+		end
+	end
+end
+
 local function removePet(player: Player)
 	local entry = pets[player]
 	if entry then
@@ -143,7 +217,11 @@ local function syncPet(player: Player)
 		folder.Name = "FlairPets"
 		folder.Parent = workspace
 	end
-	local model, body = buildPet(kind, petColor(kind, colorId))
+	local color = petColor(kind, colorId)
+	local model, body = buildTemplatePet(kind, color)
+	if not (model and body) then
+		model, body = buildPet(kind, color) -- no Blender template in this place: the ball pet
+	end
 	model.Parent = folder
 	pets[player] = { model = model, kind = kind, color = colorKey, body = body, seed = math.random() * 6 }
 end
@@ -155,15 +233,16 @@ local function placePet(player: Player, entry: any, dt: number, now: number)
 		return
 	end
 	local mine = root(localPlayer)
-	if mine and hrp.Position:Distance(mine.Position) > Collector.AuraDrawDistance then
+	if mine and (hrp.Position - mine.Position).Magnitude > Collector.AuraDrawDistance then
 		entry.model.Parent = nil -- too far to matter (saves work on phones)
 		return
 	end
 	if entry.model.Parent == nil then
 		entry.model.Parent = folder
 	end
-	-- follow behind and to the right of the player, bobbing a little
-	local bob = math.sin(now * 3 + entry.seed) * 0.15
+	-- follow behind and to the right of the player: little hops while the player moves, a gentle bob when they stand still
+	local moving = (hrp.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > 2
+	local bob = if moving then math.abs(math.sin(now * 9 + entry.seed)) * 0.4 else math.sin(now * 3 + entry.seed) * 0.08
 	local target = hrp.CFrame * CFrame.new(2.6, -1.6 + 0.9 + bob, 3.2)
 	local body: BasePart = entry.body
 	local current: CFrame = body:GetAttribute("Pose") or target
@@ -174,9 +253,15 @@ local function placePet(player: Player, entry: any, dt: number, now: number)
 	body:SetAttribute("Pose", pose)
 	for _, p in entry.model:GetChildren() do
 		if p:IsA("BasePart") then
-			p.CFrame = pose * CFrame.new(p:GetAttribute("Offset") :: Vector3)
+			local rest = p:GetAttribute("Rest")
+			if typeof(rest) == "CFrame" then
+				p.CFrame = pose * wobble(entry, p, rest, now)
+			else
+				p.CFrame = pose * CFrame.new(p:GetAttribute("Offset") :: Vector3)
+			end
 		end
 	end
+	blink(entry, now)
 end
 
 -- ===== Title above the head =====

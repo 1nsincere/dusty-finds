@@ -186,7 +186,17 @@ local function addBox(player: Player, crateId: string, luck: number?): ({ string
 	local boxId = HttpService:GenerateGUID(false)
 	local uids: { string } = {}
 	-- a golden charm (Shooting Stars mini event) doubles the Golden chance of every item in this one crate, then is used up
-	local goldenMult = if EventService then EventService.UseCharm(player) else 1
+	local goldenMult = 1
+	if EventService then
+		if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+			goldenMult = EventService.CharmMultiplier(player)
+			if EventService.Charms(player) > 0 then
+				DataService.AfterRewardCommit(player, function() EventService.UseCharm(player) end)
+			end
+		else
+			goldenMult = EventService.UseCharm(player)
+		end
+	end
 	for _ = 1, crate.itemCount do
 		local itemId, golden, condition = ShipmentService.RollItem(crateId, nil, luck, goldenMult)
 		local uid = itemId and InventoryService.Add(player, itemId, {
@@ -368,15 +378,22 @@ function ShipmentService.GrantCrate(player: Player, crateId: string): (boolean, 
 	if uids == nil then
 		return false, reason, nil
 	end
-	deliveriesLocked(player)
-	log.info(`granted {crateId}: {#uids} items`)
-	notify(player, "Delivery", `{Crates[crateId].name or crateId} delivered!`)
+	local function publish()
+		deliveriesLocked(player)
+		log.info(`granted {crateId}: {#uids} items`)
+		notify(player, "Delivery", `{Crates[crateId].name or crateId} delivered!`)
+	end
+	if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+		DataService.AfterRewardCommit(player, publish)
+	else
+		publish()
+	end
 	return true, nil, uids
 end
 
 -- Claims the free delivery if the timer has elapsed and no free box is waiting.
 -- Reasons: noData, tooSoon, alreadyWaiting, tooManyBoxes, addFailed. Returns ok, reason, uids.
-function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boolean, string?, { string }?)
+local function prepareFreeDelivery(player: Player, now: number?): (boolean, string?, { string }?)
 	local last = DataService.GetValue(player, "timers.lastFreeDelivery")
 	if type(last) ~= "number" then
 		return false, "noData", nil
@@ -396,13 +413,19 @@ function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boole
 	if uids == nil then
 		return false, reason, nil
 	end
-	DataService.Set(player, "timers.lastFreeDelivery", time)
-	deliveriesLocked(player)
-	notify(player, "Delivery", "Free delivery arrived!")
+	if not DataService.Set(player, "timers.lastFreeDelivery", time) then return false, "saveFailed", nil end
+	DataService.AfterRewardCommit(player, function()
+		deliveriesLocked(player)
+		notify(player, "Delivery", "Free delivery arrived!")
+	end)
 	return true, nil, uids
 end
 
 -- A brand-new player (never had a free delivery) gets the guaranteed first box: Economy.FirstBoxItemId, not golden.
+function ShipmentService.ClaimFreeDelivery(player: Player, now: number?)
+	return DataService.CommitReward(player, function() return prepareFreeDelivery(player, now) end)
+end
+
 function ShipmentService.GrantFirstBox(player: Player): boolean
 	local last = DataService.GetValue(player, "timers.lastFreeDelivery")
 	if last ~= 0 then

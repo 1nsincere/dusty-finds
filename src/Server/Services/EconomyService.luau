@@ -56,7 +56,11 @@ function EconomyService.AddCash(player: Player, amount: number, reason: string?)
 		local earned = DataService.GetValue(player, "stats.earned") or 0
 		DataService.Set(player, "stats.earned", earned + amount)
 	end
-	Analytics.CashIn(player, amount, cash + amount, reason)
+	if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+		DataService.AfterRewardCommit(player, function() Analytics.CashIn(player, amount, cash + amount, reason) end)
+	else
+		Analytics.CashIn(player, amount, cash + amount, reason)
+	end
 	return true
 end
 
@@ -120,8 +124,22 @@ function EconomyService.AddXp(player: Player, amount: number): (boolean, number)
 		end
 	end
 
-	DataService.Set(player, "xp", xp)
+	local preparing = DataService.IsPreparingReward and DataService.IsPreparingReward(player)
+	if preparing and not DataService.Set(player, "xp", xp) then return false, 0 end
+	if not preparing then DataService.Set(player, "xp", xp) end
 	if gained > 0 then
+		if preparing then
+			if not DataService.Set(player, "level", level) then return false, 0 end
+			for newLevel = level - gained + 1, level do
+				if not EconomyService.AddCash(player, Economy.LevelUpRewardPerLevel * newLevel, "LevelUp") then return false, 0 end
+			end
+			DataService.AfterRewardCommit(player, function()
+				if typeof(player) == "Instance" then player:SetAttribute("DF_Level", level) end
+				notify(player, "LevelUp", "Level " .. level .. "!")
+				log.info("level up -> " .. level)
+			end)
+			return true, gained
+		end
 		DataService.Set(player, "level", level)
 		if typeof(player) == "Instance" then
 			player:SetAttribute("DF_Level", level) -- the player list shows everyone's shop level

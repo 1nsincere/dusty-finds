@@ -195,29 +195,43 @@ end
 
 -- ===== sound preload =====
 -- A Sound made on the spot waits for its audio to download before it makes a noise (about 0.7 s for this set), which made
--- every cue land late. Load them all once when the client starts and clone the loaded copies at play time.
+-- every cue land late. Load them all once on FIRST PLAY and clone the loaded copies at play time. Lazy on purpose
+-- (performance: the set is 11.4 MB): a player who never sees a cutscene never downloads it. Warm() starts the preload early
+-- for a caller that knows a reveal is coming (a delivery arriving, a box about to open).
 local soundTemplates: { [string]: Sound } = {}
 local soundsReady = false
-task.spawn(function()
-	local folder = Instance.new("Folder")
-	folder.Name = "DF_RevealSounds"
-	local list = {}
-	for name, cfg in SoundsConfig.CUTSCENE or {} do
-		local s = Instance.new("Sound")
-		s.Name = name
-		s.SoundId = "rbxassetid://" .. tostring(cfg.id)
-		s.Volume = 0
-		s.Parent = folder
-		soundTemplates[name] = s
-		table.insert(list, s)
+local preloadStarted = false
+local function startPreload()
+	if preloadStarted then
+		return
 	end
-	folder.Parent = SoundService
-	pcall(function()
-		ContentProvider:PreloadAsync(list)
+	preloadStarted = true
+	task.spawn(function()
+		local folder = Instance.new("Folder")
+		folder.Name = "DF_RevealSounds"
+		local list = {}
+		for name, cfg in SoundsConfig.CUTSCENE or {} do
+			local s = Instance.new("Sound")
+			s.Name = name
+			s.SoundId = "rbxassetid://" .. tostring(cfg.id)
+			s.Volume = 0
+			s.Parent = folder
+			soundTemplates[name] = s
+			table.insert(list, s)
+		end
+		folder.Parent = SoundService
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
+		soundsReady = true
+		log("sounds preloaded:", #list)
 	end)
-	soundsReady = true
-	log("sounds preloaded:", #list)
-end)
+end
+
+-- Starts the sound preload now (no-op after the first call). Call when a reveal is imminent so the first cues are not late.
+function RevealCutscene.Warm()
+	startPreload()
+end
 
 -- ===== the cutscene =====
 
@@ -234,6 +248,8 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		return "done"
 	end
 	playing = true
+	-- the sounds load lazily on first play (Warm() callers start it earlier); the wait below covers the ~0.7 s download
+	startPreload()
 	-- a pull right after joining: give the preload a moment so the first cues are not late (never longer than 1.5 s)
 	local waitT = os.clock()
 	while not soundsReady and os.clock() - waitT < 1.5 do

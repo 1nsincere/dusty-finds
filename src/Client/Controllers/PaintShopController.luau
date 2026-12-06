@@ -179,10 +179,11 @@ local function card(paint: any, kind: string, order: number)
 					end
 				end
 			end)
-			button(c, "Buy", UiTheme.formatCash(paint.price), UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+			local pay, payText = UiTheme.myPrice(paint.price) -- VIP sees (and pays) 10% less
+			button(c, "Buy", payText, UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
 				Remotes.RequestBuyPaint:FireServer(paint.id)
 				log("asked to buy", paint.id)
-			end, if cash >= paint.price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
+			end, if cash >= pay then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
 		end
 	else
 		if inUse(kind) == id then
@@ -352,10 +353,10 @@ local function themeCard(theme: any, order: number)
 		end, UiSkin.COLORS.good)
 		button(c, "Try", "Try", UDim2.new(0.38, -8, 0, 30), UDim2.new(0, 8, 1, -36), try)
 	elseif theme.tier == "cash" then
-		local price = Themes.price(theme, ownedMap) or 0
+		local price, priceText = UiTheme.myPrice(Themes.price(theme, ownedMap) or 0) -- VIP sees (and pays) 10% less
 		local cash = ClientState.Get("cash") or 0
 		button(c, "Try", "Try", UDim2.new(0.38, -8, 0, 30), UDim2.new(0, 8, 1, -36), try)
-		button(c, "Buy", UiTheme.formatCash(price), UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
+		button(c, "Buy", priceText, UDim2.new(0.62, -10, 0, 30), UDim2.new(0.38, 4, 1, -36), function()
 			Remotes.RequestBuyTheme:FireServer(theme.id)
 			log("asked to buy theme", theme.id)
 		end, if cash >= price then UiSkin.COLORS.money else UiSkin.COLORS.textDim)
@@ -634,14 +635,20 @@ end
 function PaintShopController.Start()
 	-- the Paint Bar prompt opens the window; walking away closes it
 	task.spawn(function()
-		local c = workspace:WaitForChild("PaintCounter", 60)
-		local prompt = c and c:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if not prompt then
-			warn("[PaintShopController] Workspace.PaintCounter has no ProximityPrompt: the Paint Bar can't be opened")
-			return
+		-- Streaming-safe (Phase 2.1): the Paint Counter only exists on the client once it streams in, and it
+		-- streams back out when the player leaves. Keep waiting for each (re)appearance instead of giving up.
+		while true do
+			local c = workspace:WaitForChild("PaintCounter", 10)
+			local prompt = c and c:FindFirstChildWhichIsA("ProximityPrompt", true)
+			if not prompt then
+				task.wait(5)
+				continue
+			end
+			prompt.Triggered:Connect(PaintShopController.Open)
+			log("ready: Paint Bar prompt hooked")
+			-- the prompt streams out with the counter: wait for it to go away, then look for the next one
+			prompt.Destroying:Wait()
 		end
-		prompt.Triggered:Connect(PaintShopController.Open)
-		log("ready: Paint Bar prompt hooked")
 	end)
 	ClientState.OnChanged("paints", function()
 		if PaintShopController.IsOpen() then

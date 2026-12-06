@@ -17,6 +17,7 @@ local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local ItemVfx = require(script.Parent.Parent:WaitForChild("ItemVfx")) -- ambient glow by rarity (Config.ItemVfx)
+local SecretFx = require(script.Parent.Parent:WaitForChild("SecretFx")) -- texture ids for the Kitsune item blessing (2026-12-05)
 local RunService = game:GetService("RunService")
 local Mutations = require(Shared:WaitForChild("Config"):WaitForChild("Mutations")) -- the name prefix of a mutated item
 local Formulas = require(Shared:WaitForChild("Formulas")) -- the item's value in the details card
@@ -163,6 +164,13 @@ local STYLES: { [string]: (now: number, seed: number) -> CFrame } = {
 	eclipse = function(now, seed)
 		local t = now + seed
 		return CFrame.new(0.06 * math.sin(t * 0.8), 0.9 + 0.05 * math.sin(t * 1.3), 0) * CFrame.Angles(0, t * 0.18, 0.06 * math.sin(t * 0.8))
+	end,
+	-- Kitsune Shrine (2026-12-05): sits low and still like a fox watching, then a quick playful pounce (a hop and a half turn)
+	pounce = function(now, seed)
+		local t = ((now + seed) % 7) / 7
+		local hop = if t > 0.8 then math.sin((t - 0.8) / 0.2 * math.pi) else 0
+		local turn = if t > 0.8 then (t - 0.8) / 0.2 * math.pi else 0
+		return CFrame.new(0, 0.25 + 0.55 * hop + 0.03 * math.sin((now + seed) * 2), 0) * CFrame.Angles(0, (math.floor((now + seed) / 7) % 2) * math.pi + turn, 0.08 * hop)
 	end,
 	-- Sakura: lifts off and hovers, a slow bob and a gentle sway
 	float = function(now, seed)
@@ -324,7 +332,10 @@ local PETAL = "rbxassetid://92667698474654" -- the sakura petal (same as SkinMod
 
 type ShowFx = { kind: string, parts: { Instance }, anchor: BasePart, offset: Vector3, pad: CFrame, seed: number,
 	disc: BasePart?, ring: BasePart?, bead: BasePart?, radius: number, petals: { Frame }?,
-	beads: { BasePart }?, moon: BasePart?, shadow: Frame?, corona: Frame? }
+	beads: { BasePart }?, moon: BasePart?, shadow: Frame?, corona: Frame?,
+	burst: ParticleEmitter?, flashCycle: number?, -- Kitsune "kyubi" below
+	tailRoot: BasePart?, tailK: number?, tails: { { a0: Attachment, a1: Attachment, beams: { Beam }, w: { number } } }?,
+	fire: ParticleEmitter?, ringImage: ImageLabel? }
 
 local function flatDisc(name: string, size: number): (Part, SurfaceGui)
 	local d = Instance.new("Part")
@@ -566,6 +577,115 @@ local function buildItemFx(slot: BasePart, fx: any): ShowFx?
 		e.Size = NumberSequence.new(0.22, 0.08)
 		e.Transparency = NumberSequence.new(0.1, 1)
 		e.Parent = core
+	elseif fx.kind == "kyubi" then
+		-- Kitsune Shrine (Sean 2026-12-06: "a nine-tails aura of the items ... make it red then add tails"; it replaced a torii per
+		-- item, which Sean didn't like): the item burns with its own CRIMSON fox fire, so it stands apart from the piece's blue
+		-- aura: nine red fox-fire tails fanning out behind it (always behind it as you look, gold-hot cores), red flames licking
+		-- up round its base, a crimson glow ring on the pad; every 6 s the tails flare and a burst of embers flies off.
+		local CRIMSON, RED, EMBER, GOLD = Color3.fromRGB(230, 20, 30), Color3.fromRGB(255, 52, 36), Color3.fromRGB(255, 140, 50), Color3.fromRGB(255, 220, 130)
+		local itemH = math.clamp(spot.size.Y, 0.6, 3.5)
+		local k = math.clamp((width * 0.75 + itemH * 0.5 + 0.9) / 4, 0.45, 0.95) -- tail scale: 1 = a 4-stud tail (2026-12-06: bigger, they read as a small smudge)
+		show.radius = width / 2
+		show.tailK = k
+		local root = Instance.new("Part")
+		root.Name = "KyubiTails"
+		root.Size = Vector3.new(0.1, 0.1, 0.1)
+		root.Transparency = 1
+		root.Anchored = true
+		root.CanCollide = false
+		root.CanQuery = false
+		root.CanTouch = false
+		root.CastShadow = false
+		root.Parent = visualsFolder
+		table.insert(made, root)
+		local tails = {}
+		for i = 1, 9 do
+			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Parent, a1.Parent = root, root
+			local beams, widths = {}, {}
+			for layer = 1, 2 do
+				local hot = layer == 2
+				local bm = Instance.new("Beam")
+				bm.Attachment0, bm.Attachment1 = a0, a1
+				bm.Texture = SecretFx.TEX.ray
+				bm.TextureMode = Enum.TextureMode.Stretch
+				bm.FaceCamera = true
+				bm.Segments = 10
+				bm.LightEmission = 1
+				bm.LightInfluence = 0
+				bm.Width0 = (if hot then 0.14 else 0.4) * k
+				bm.Width1 = (if hot then 0.55 else 1.45) * k
+				bm.Color = if hot then ColorSequence.new(GOLD, EMBER) else ColorSequence.new({ ColorSequenceKeypoint.new(0, CRIMSON), ColorSequenceKeypoint.new(0.55, RED), ColorSequenceKeypoint.new(1, EMBER) })
+				bm.Transparency = if hot
+					then NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 0.75) })
+					else NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.45) })
+				bm.ZOffset = if hot then 0.05 else 0
+				bm.Parent = root
+				table.insert(beams, bm)
+				table.insert(widths, bm.Width0)
+				table.insert(widths, bm.Width1)
+			end
+			table.insert(tails, { a0 = a0, a1 = a1, beams = beams, w = widths })
+		end
+		show.tailRoot, show.tails = root, tails
+		-- the fire aura: a flat bed the size of the item's footprint, red flames rising off it round the item
+		local bed = Instance.new("Part")
+		bed.Name = "KyubiFire"
+		bed.Size = Vector3.new(width * 0.9, 0.1, width * 0.9)
+		bed.Transparency = 1
+		bed.Anchored = true
+		bed.CanCollide = false
+		bed.CanQuery = false
+		bed.CanTouch = false
+		bed.CastShadow = false
+		bed.CFrame = CFrame.new(pad.Position + Vector3.new(0, 0.1, 0))
+		bed.Parent = visualsFolder
+		table.insert(made, bed)
+		local fire = Instance.new("ParticleEmitter")
+		fire.Texture = SecretFx.TEX.ember
+		fire.Shape = Enum.ParticleEmitterShape.Box
+		fire.EmissionDirection = Enum.NormalId.Top
+		fire.Rate = 16
+		fire.Lifetime = NumberRange.new(0.6, 1.1)
+		fire.Speed = NumberRange.new(1.2, 2.4)
+		fire.SpreadAngle = Vector2.new(8, 8)
+		fire.Drag = 1
+		fire.LightEmission = 1
+		fire.LightInfluence = 0
+		fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.32 * k + 0.12), NumberSequenceKeypoint.new(0.4, 0.42 * k + 0.15), NumberSequenceKeypoint.new(1, 0) })
+		fire.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, GOLD), ColorSequenceKeypoint.new(0.3, EMBER), ColorSequenceKeypoint.new(0.7, RED), ColorSequenceKeypoint.new(1, CRIMSON) })
+		fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(1, 1) })
+		fire.Parent = bed
+		show.fire = fire
+		local burst = Instance.new("ParticleEmitter") -- the flare's embers
+		burst.Texture = SecretFx.TEX.ember
+		burst.Rate = 0
+		burst.Lifetime = NumberRange.new(0.8, 1.4)
+		burst.Speed = NumberRange.new(2, 4)
+		burst.SpreadAngle = Vector2.new(70, 70)
+		burst.EmissionDirection = Enum.NormalId.Top
+		burst.Acceleration = Vector3.new(0, 1.5, 0)
+		burst.Drag = 2
+		burst.LightEmission = 1
+		burst.LightInfluence = 0
+		burst.Size = NumberSequence.new(0.18, 0)
+		burst.Color = ColorSequence.new(GOLD, RED)
+		burst.Transparency = NumberSequence.new(0, 1)
+		burst.Parent = bed
+		show.burst = burst
+		-- a crimson glow ring on the pad
+		local ringSize = math.min(padSize * 1.05, width + 0.9)
+		local disc, gui = flatDisc("KyubiRing", ringSize)
+		gui.Brightness = 1.8
+		table.insert(made, disc)
+		local ring = Instance.new("ImageLabel")
+		ring.Size = UDim2.fromScale(1, 1)
+		ring.BackgroundTransparency = 1
+		ring.Image = SecretFx.TEX.corona
+		ring.ImageColor3 = RED
+		ring.ImageTransparency = 0.2
+		ring.Parent = gui
+		show.disc, show.ringImage = disc, ring
 	elseif fx.kind == "eclipse" then
 		-- Bakunawa: the blood moon hangs behind the item (always facing you); the serpent's shadow slides over it and back
 		local board = Instance.new("BillboardGui")
@@ -678,6 +798,54 @@ local function animateItemFx(now: number)
 				local a = t * 0.5 + (i - 1) * (math.pi * 2 / n)
 				local y = 0.15 * math.sin(a * 2 + t)
 				b.CFrame = CFrame.new(centre + Vector3.new(math.cos(a) * show.radius, y, math.sin(a) * show.radius))
+			end
+		elseif show.kind == "kyubi" and show.tailRoot and show.tails then
+			local PERIOD, FLASH = 6, 1.2
+			local phase = t % PERIOD
+			local flash = if phase < FLASH then math.sin(phase / FLASH * math.pi) else 0
+			local cycle = math.floor(t / PERIOD)
+			if cycle ~= show.flashCycle then
+				if show.flashCycle ~= nil and show.burst then
+					show.burst:Emit(14)
+				end
+				show.flashCycle = cycle
+			end
+			-- the fan sits just behind the item as seen from the camera, its root low on the item, facing the camera
+			local cam = workspace.CurrentCamera
+			local away = if cam then centre - cam.CFrame.Position else Vector3.new(0, 0, 1)
+			away = Vector3.new(away.X, 0, away.Z)
+			away = if away.Magnitude > 0.01 then away.Unit else Vector3.new(0, 0, 1)
+			local rootAt = centre + away * (show.radius * 0.6 + 0.15) - Vector3.new(0, (centre.Y - padAt.Y) * 0.45, 0)
+			show.tailRoot.CFrame = CFrame.lookAt(rootAt, rootAt - away)
+			local k = show.tailK or 0.5
+			for i, tail in show.tails do
+				local f = (i - 1) / 8 * 2 - 1
+				local ang = math.rad(74 * f) + 0.1 * math.sin(t * 1.3 + i * 0.8)
+				local curl = 0.55 * f + 0.25 * math.sin(t * 0.9 + i * 1.3)
+				local len = (4.0 - 0.9 * math.abs(f)) * k * (1 + 0.07 * math.sin(t * 2 + i) + 0.22 * flash)
+				local dir0 = Vector3.new(math.sin(ang), math.cos(ang), 0)
+				local dir1 = Vector3.new(math.sin(ang + curl), math.cos(ang + curl), 0)
+				local back = Vector3.new(0, 0, 0.03 * (i % 3))
+				tail.a0.CFrame = CFrame.fromMatrix(back, dir0, Vector3.zAxis:Cross(dir0))
+				local tip = back + dir0 * len * 0.6 + dir1 * len * 0.4
+				tail.a1.CFrame = CFrame.fromMatrix(tip, dir1, Vector3.zAxis:Cross(dir1))
+				local grow = 1 + 0.3 * flash
+				for j, bm in tail.beams do
+					bm.CurveSize0 = len * 0.38
+					bm.CurveSize1 = len * 0.3
+					bm.Width0 = tail.w[j * 2 - 1] * grow
+					bm.Width1 = tail.w[j * 2] * grow
+					bm.Brightness = (if j == 2 then 2.4 else 2) + 1.5 * flash
+				end
+			end
+			if show.fire then
+				show.fire.Rate = 16 + 24 * flash
+			end
+			if show.disc then
+				show.disc.CFrame = CFrame.new(padAt) * CFrame.Angles(0, t * 0.4, 0)
+			end
+			if show.ringImage then
+				show.ringImage.ImageTransparency = 0.25 - 0.2 * flash
 			end
 		elseif show.kind == "eclipse" and show.moon then
 			-- behind the item as you see it: pushed away from the camera a little
@@ -1506,10 +1674,11 @@ function DisplayController.Start()
 	log("Start")
 	setupDetails()
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 10)
-		if plots == nil then
-			warn("[DisplayController] Workspace.Plots not found")
-			return
+		while plots == nil do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 10)
 		end
 		visualsFolder = Instance.new("Folder")
 		visualsFolder.Name = "ShelfItems" -- client-side drawings; the truth is the server's slot attributes

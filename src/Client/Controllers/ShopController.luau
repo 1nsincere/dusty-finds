@@ -161,7 +161,7 @@ local function refreshButtons()
 			button.Text = `Reach Lv {crate.requiredLevel}`
 		else
 			WindowKit.Chunky(button, WindowKit.BUTTON.Primary, 16, 13)
-			button.Text = `Buy  {UiTheme.formatCash(crate.price)}`
+			button.Text = `Buy  {select(2, UiTheme.myPrice(crate.price))}` -- VIP sees (and pays) 10% less
 		end
 	end
 end
@@ -614,9 +614,9 @@ local function upgradeButtonState(def, owned: number): (string, boolean, boolean
 	if COMING_SOON_TABS[def.tab] then
 		return "Coming soon", false, false
 	end
-	local cost = def.costs[nextLevel]
+	local cost, costText = UiTheme.myPrice(def.costs[nextLevel]) -- VIP sees (and pays) 10% less
 	local affordable = (ClientState.Get("cash") or 0) >= cost
-	return UiTheme.formatCash(cost), true, affordable
+	return costText, true, affordable
 end
 
 local function upgradesInTab(tab: string)
@@ -1049,16 +1049,8 @@ function ShopController.Start()
 			warn("[ShopController] PlayerGui.Supply not found: is StarterGui.Supply missing?")
 			return
 		end
-		-- load the crate meshes now, so the 3D crates are ready by the time the player walks to the Warehouse
-		task.spawn(function()
-			local assets = ReplicatedStorage:FindFirstChild("Assets")
-			local boxes = assets and assets:FindFirstChild("Boxes")
-			if boxes then
-				pcall(function()
-					ContentProvider:PreloadAsync({ boxes })
-				end)
-			end
-		end)
+		-- Phase 3.2 (perf plan): the crate meshes (Assets.Boxes) now preload in WarehouseController when the player
+		-- approaches the Warehouse, not here at join - a player who never buys crates never downloads them.
 		applyFigmaSupply(supply.Window)
 		-- the cards are built on the first open (OpenSupply): HudSkinController restyles every window once at startup (all
 		-- corners 10 px, plain font), which would undo the Figma cards if they already existed
@@ -1124,11 +1116,14 @@ function ShopController.Start()
 		updateCash()
 		ClientState.OnChanged("cash", updateCash)
 
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 10)
-		if plots then
-			for _, plot in plots:GetChildren() do
-				hookPlot(plot)
-			end
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 10)
+		end
+		for _, plot in plots:GetChildren() do
+			hookPlot(plot)
 		end
 		log(`Supply ready: {#buyableCrates()} crates`)
 	end)

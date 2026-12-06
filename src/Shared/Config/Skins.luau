@@ -40,7 +40,7 @@ Skins.LIST = {
 	-- drawn on each screen by SkinModelController over the classic block; `color` / `material` are the fallback if the
 	-- model can't be drawn. `aura` = dark glowing mist round the base (off with Reduce effects).
 	{ id = "ShelfRunic", name = "Runic Antique", kind = "Shelf", rarity = "Relic", price = 60000,
-		look = { model = "ShelfRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+		look = { premium = "runic", model = "ShelfRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
 			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
 	-- pulse = the glow breathes slowly (light brightness + neon), an "alive" feel without moving parts
 	{ id = "ShelfCelestial", name = "Celestial Ascension", kind = "Shelf", rarity = "Legendary", price = 8500,
@@ -53,17 +53,19 @@ Skins.LIST = {
 	-- swirl = the model's Nebula / NebulaCore parts slowly shift through these colours
 	-- itemStyle = how the items ON this shelf / pedestal move (DisplayController STYLES: zerog, ascend, turntable, rune, swivel, pixel, rock,
 	-- ornament, buoy, weave, haunt, skate; Sakura keeps floatItems = "float"). Drawn only on each screen, off with Reduce effects.
+	-- premium (Relic / Mythic only, 2026-12-05): the set's always-on PremiumFx effects (runic / cosmic / sakura): floor rune
+	-- circle / galaxy / petal glow, rising light, shooting stars, falling petals, lanterns. Off with Reduce effects.
 	-- itemFx (Relic / Mythic only, 2026-12-04: the "premium" tier above the Robux theme packs): every item ON the piece gets one
 	-- calm signature showcase (runes = Rune Seal, stars = Event Horizon ring + comet, petals = Hanami Bloom) and a soft light.
 	-- DisplayController draws it on the nearest items only. These sets dropped their motif companions and starDust (too busy).
 	{ id = "ShelfCosmic", name = "Cosmic Harmony", kind = "Shelf", rarity = "Mythic", price = 105000,
-		look = { model = "ShelfCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
+		look = { premium = "cosmic", model = "ShelfCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
 			sparkle = rgb(255, 242, 204), pulse = true,
 			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
 	-- Sakura Starlight (Sean, 2026-11-24): gems = glowing pink cut diamonds floating round the piece with pink trails;
 	-- aura = a rose-pink mist round the base (all off with Reduce effects)
 	{ id = "ShelfSakura", name = "Sakura Starlight", kind = "Shelf", rarity = "Mythic", price = 105000,
-		look = { model = "ShelfSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
+		look = { premium = "sakura", model = "ShelfSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
 			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
 
@@ -85,18 +87,18 @@ Skins.LIST = {
 			sparkle = rgb(255, 230, 160), starDust = rgb(255, 214, 120), pulse = true, itemStyle = "turntable",
 			motif = { kind = "goldleaf", colors = { rgb(236, 190, 80), rgb(255, 214, 120), rgb(214, 160, 60) } } } },
 	{ id = "PedestalRunic", name = "Runic Antique", kind = "Pedestal", rarity = "Relic", price = 63000,
-		look = { model = "PedestalRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+		look = { premium = "runic", model = "PedestalRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
 			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
 	{ id = "PedestalCelestial", name = "Celestial Ascension", kind = "Pedestal", rarity = "Legendary", price = 9100,
 		look = { model = "PedestalCelestial", color = rgb(242, 236, 225), material = M.Marble, light = rgb(255, 222, 160),
 			aura = rgb(255, 196, 92), pulse = true, sparkle = rgb(255, 240, 200), starDust = rgb(255, 222, 160), itemStyle = "ascend",
 			motif = { kind = "ascension", colors = { rgb(255, 228, 170), rgb(255, 250, 230), rgb(255, 205, 120) } } } },
 	{ id = "PedestalCosmic", name = "Cosmic Harmony", kind = "Pedestal", rarity = "Mythic", price = 110000,
-		look = { model = "PedestalCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
+		look = { premium = "cosmic", model = "PedestalCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
 			sparkle = rgb(255, 242, 204), pulse = true,
 			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
 	{ id = "PedestalSakura", name = "Sakura Starlight", kind = "Pedestal", rarity = "Mythic", price = 100000,
-		look = { model = "PedestalSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
+		look = { premium = "sakura", model = "PedestalSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
 			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
 
@@ -130,14 +132,14 @@ Skins.LIST = {
 			aura = rgb(255, 196, 92), pulse = true, sparkle = rgb(255, 240, 200), starDust = rgb(255, 222, 160), itemStyle = "ascend",
 			motif = { kind = "ascension", colors = { rgb(255, 228, 170), rgb(255, 250, 230), rgb(255, 205, 120) } } } },
 	{ id = "CashierRunic", name = "Runic Antique", kind = "Cashier", rarity = "Relic", price = 66000,
-		look = { model = "CashierRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
+		look = { premium = "runic", model = "CashierRunic", color = rgb(74, 69, 82), material = M.Slate, light = rgb(142, 108, 239), aura = rgb(46, 16, 88),
 			sparkle = rgb(190, 160, 255), pulse = true, itemStyle = "rune", itemFx = { kind = "runes", color = rgb(170, 130, 255), light = rgb(142, 108, 239) }, } },
 	{ id = "CashierCosmic", name = "Cosmic Harmony", kind = "Cashier", rarity = "Mythic", price = 115000,
-		look = { model = "CashierCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
+		look = { premium = "cosmic", model = "CashierCosmic", color = rgb(20, 24, 56), material = M.SmoothPlastic, light = rgb(190, 150, 255),
 			sparkle = rgb(255, 242, 204), pulse = true,
 			swirl = { rgb(176, 71, 159), rgb(110, 70, 200), rgb(50, 160, 210) }, itemStyle = "zerog", itemFx = { kind = "stars", color = rgb(255, 242, 204), light = rgb(190, 150, 255) } } },
 	{ id = "CashierSakura", name = "Sakura Starlight", kind = "Cashier", rarity = "Mythic", price = 150000,
-		look = { model = "CashierSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
+		look = { premium = "sakura", model = "CashierSakura", color = rgb(248, 232, 238), material = M.Marble, light = rgb(255, 150, 200),
 			sparkle = rgb(255, 209, 230), pulse = true, floatItems = true, itemFx = { kind = "petals", color = rgb(255, 150, 200), light = rgb(255, 150, 200) },
 			aura = rgb(215, 70, 150) } },
 
@@ -175,6 +177,18 @@ Skins.LIST = {
 	{ id = "CashierBakunawa", name = "Bakunawa Eclipse", kind = "Cashier", rarity = "Secret", price = 300000,
 		look = { model = "CashierBakunawa", secret = "bakunawa", color = rgb(20, 18, 24), material = M.SmoothPlastic, light = rgb(255, 70, 50), aura = rgb(110, 10, 20),
 			sparkle = rgb(255, 200, 120), pulse = true, itemStyle = "eclipse", itemFx = { kind = "eclipse", color = rgb(255, 60, 40), light = rgb(255, 70, 50) } } },
+	-- Kitsune Shrine (Secret, Sean 2026-12-05, v2): a night shrine: white plaster, vermilion posts, black lacquer, gold, blue fox fire.
+	-- Every piece has a white kyubi statue (nine tails, blue flame tips) before a torii; SecretFx "kitsune" grows the nine-tails aura.
+	-- Priced above the other Secrets on purpose (Sean 2026-12-05: "the best of the best"): 300k / 280k / 350k.
+	{ id = "ShelfKitsune", name = "Kitsune Shrine", kind = "Shelf", rarity = "Secret", price = 300000,
+		look = { model = "ShelfKitsune", secret = "kitsune", color = rgb(246, 240, 230), material = M.Marble, light = rgb(150, 190, 255), aura = rgb(80, 120, 220),
+			sparkle = rgb(200, 220, 255), pulse = true, itemStyle = "pounce", itemFx = { kind = "kyubi", color = rgb(255, 60, 40), light = rgb(255, 110, 70) } } },
+	{ id = "PedestalKitsune", name = "Kitsune Shrine", kind = "Pedestal", rarity = "Secret", price = 280000,
+		look = { model = "PedestalKitsune", secret = "kitsune", color = rgb(246, 240, 230), material = M.Marble, light = rgb(150, 190, 255), aura = rgb(80, 120, 220),
+			sparkle = rgb(200, 220, 255), pulse = true, itemStyle = "pounce", itemFx = { kind = "kyubi", color = rgb(255, 60, 40), light = rgb(255, 110, 70) } } },
+	{ id = "CashierKitsune", name = "Kitsune Shrine", kind = "Cashier", rarity = "Secret", price = 350000,
+		look = { model = "CashierKitsune", secret = "kitsune", color = rgb(246, 240, 230), material = M.Marble, light = rgb(150, 190, 255), aura = rgb(80, 120, 220),
+			sparkle = rgb(200, 220, 255), pulse = true, itemStyle = "pounce", itemFx = { kind = "kyubi", color = rgb(255, 60, 40), light = rgb(255, 110, 70) } } },
 }
 
 -- ===== Filipino-inspired families (Ace + Claude, 2026-11-25; docs/12 Stage 2) =====

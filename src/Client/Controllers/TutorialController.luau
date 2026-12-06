@@ -617,9 +617,11 @@ function TutorialController.Replay()
 end
 
 local function waitForMyPlot(): Instance?
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 30)
-	if plots == nil then
-		return nil
+	while plots == nil do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 30)
 	end
 	for _ = 1, 60 do
 		for _, plot in plots:GetChildren() do

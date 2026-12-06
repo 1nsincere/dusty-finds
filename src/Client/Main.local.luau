@@ -1,5 +1,6 @@
 -- Main.client.luau (StarterPlayerScripts.Client.Main, a Script with RunContext = Client)
--- Purpose: loads every controller in a fixed order, then calls Init on all, then Start on all.
+-- Purpose: loads the EAGER controllers in a fixed order (Init on all, then Start on all); the rest load lazily on first
+-- use / on approach (Phase 3.1 of the perf plan: a player who never visits the museum never pays for the museum).
 -- Owner: Dev 3 (Sean) for UI controllers; Dev 1 (Ace) set up this skeleton. Depends on: Shared.Remotes, Controllers/.
 -- Same two-pass pattern as the server so controllers can find each other in Init.
 
@@ -22,6 +23,7 @@ LocalPlayer:SetAttribute("DF_SaveLoaded", true)
 
 local ORDER = {
 	"SoundController", -- Dev 1: music, ambience, UI + game sounds (Config.Sounds); first so other controllers can call it
+	"GraphicsController", -- Dev 1: adaptive quality tiers + FPS monitor (perf plan Phase 4); reversible, High = today's look
 	"HudController",
 	"InventoryController",
 	"DisplayController",
@@ -41,8 +43,6 @@ local ORDER = {
 	"AdminController", -- Dev 1: Studio-only dev commands (/fly, /tp, /noclip ...); does nothing on the live game
 	"AdminPanelController", -- Dev 1: the /admin card (AdminPanel remote shows every command + what it does)
 	"RestorationMoreMinigamesController", -- Dev 1: Test, Scrape, Reassemble, Replace minigames (Dwayne registers Wipe/Polish in his own controller)
-	"MuseumController", -- Dev 1: the museum Collection pedestal opens the Collection Book
-	"WarehouseController", -- Dev 1: the Warehouse supply counter opens the Supply screen (crates are sold only there)
 	"MyShopController", -- Dev 1 (Sean approved): 🏠 My Shop HUD button, teleports you back to your own shop (RequestVisit)
 	"LightingController", -- Dev 1: day/night cycle, night lamps and window glow (Config.DayNight)
 	"CashierController", -- Dev 1: the till screen (count out the change; CashierUpdate / RequestGiveChange)
@@ -51,23 +51,17 @@ local ORDER = {
 	"PlayerListController", -- Dev 1: our own player list (Roblox's is switched off); Players HUD tile / Tab key. Needs HudSkinController first, HudLayoutController after
 	"SprintController", -- Dev 1: hold Shift / lightning button to sprint
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
+	"RideController", -- Sean: ride passes (Ride tile / Q): skates, skateboard, hoverboard + trails for everyone (DF_Ride); Sprint asks it
 	"DailyRewardController", -- Sean: Daily reward Menu cell + red dot + 7-day window (RequestClaimDaily); before HudLayoutController, which places the cell
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
 	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
+	"AchievementsController", -- Sean 2026-12-05: Achievements Menu cell + window (progress, wear the title); before HudLayoutController too
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
-	"StorageShelfController", -- Sean: draws unrestored items on every shop's storage room shelves (StorageShelfService)
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController
-	"LayoutSlotsController", -- Dev 1: "Shop layouts" window (Saved Layouts pass / VIP slots); opened from Edit Mode's Layouts button
 	"DecorStallController", -- Dev 1: decor counters in the market rooms (parts tagged DecorStall): open the Decor tab for that room; after ShopController
-	"CollectorsCornerController", -- Dev 1: Collector's Corner window (Robux passes, VIP choices, tip jar); Workspace.CollectorsCorner.Counter prompt
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)
 	"AuraController", -- Dev 1: collector auras (sparkles + glow by collector tier, DF_CollectorTier); Reduce effects turns them off
-	"PreviewController", -- Dev 1: "Try it for 60 seconds" on your own shop (paints and shelf / pedestal skins), client only
-	"PaintShopController", -- Dev 1: Paint Bar window (wall / floor paints, always in stock; Workspace.PaintCounter prompt)
-	"SkinShopController", -- Sean: skins stall window (stock, restock timer, buy) + your skins (apply); sparkles off with Reduce effects
-	"SkinModelController", -- Sean: draws model skins (Assets.Skins) over the shelf / pedestal blocks on this screen, with light + aura
-	"EventBannerController", -- Sean: mini events (Rush Hour): top banner with countdown + the Top 3 results card (EventEnded)
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
 	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
@@ -83,14 +77,196 @@ for _, name in ORDER do
 	controllers[name] = require(controllersFolder:WaitForChild(name))
 end
 
+-- ===== Phase 3.1: lazy controllers (perf plan) =====
+-- The controllers below no longer load at join. Each gets a stub in the shared `controllers` table: the first time anything
+-- calls into the stub (a HUD button, another controller, a prompt handler), the real module loads (require + Init + Start)
+-- and the call goes through. On top of that, a trigger list loads them when the player gets near the part of the world
+-- that needs them, so the counters/prompts are always ready before the player can reach them.
+-- Removed from ORDER: Museum, Warehouse, SupplyShowroom, PaintShop, SkinShop, SkinShowroom, SkinModel, StorageShelf,
+-- CollectorsCorner, CornerKeeper, EventBanner (triggers) + Preview, LayoutSlots (pure stub access).
+-- Kept eager on purpose: input hooks (Sprint/Ride/AutoRun), HUD + layout (HudSkin/HudLayout/PlayerList), core gameplay
+-- (Hud/Inventory/Display/Shop/Cashier/Restoration...), remotes that must be connected before they fire (Doorbell, Critic,
+-- Founder/Secret/Architect), and ambience visible from spawn (Townsfolk, Christmas, MainMenu flyover).
+
+local lazyLoaded: { [string]: any } = {}
+local lazyLoading: { [string]: boolean } = {}
+
+local function loadLazy(name: string)
+	if lazyLoaded[name] or lazyLoading[name] then
+		return
+	end
+	lazyLoading[name] = true
+	local moduleScript = controllersFolder:FindFirstChild(name)
+	if not moduleScript then
+		lazyLoading[name] = nil
+		warn("[Main] lazy controller missing from Controllers folder: " .. name)
+		return
+	end
+	local module = require(moduleScript)
+	module.Init(controllers)
+	module.Start()
+	lazyLoaded[name] = module
+	controllers[name] = module -- swap the stub for the real module (OneWindow and friends can then tell them apart)
+	lazyLoading[name] = nil
+	if DEBUG then
+		print("[Main] lazy-loaded " .. name)
+	end
+end
+
+local function makeStub(name: string)
+	-- Lazy is a REAL key on the stub (found before __index runs), so `stub.Lazy` never triggers a load; every other
+	-- key loads the module first and then forwards, so references captured before the load keep working forever.
+	local stub = { Lazy = true }
+	setmetatable(stub, {
+		__index = function(_, key)
+			loadLazy(name)
+			local module = lazyLoaded[name]
+			return if module then module[key] else nil
+		end,
+	})
+	return stub
+end
+
+-- what loads each lazy controller besides calls through its stub: `near` = walk close to this workspace path
+-- (a table means any of them; `each` = check every child of the resolved folder, e.g. each plot), `attribute` = a
+-- workspace attribute turning on (mini events). Anchors resolve streaming-safely every poll, so a district that
+-- has not streamed in yet simply is not checked until it is.
+local LAZY = {
+	{ near = "Environment.Districts.Museum", radius = 150, load = { "MuseumController" } },
+	{ near = "Environment.Districts.Warehouse", radius = 150, load = { "WarehouseController", "SupplyShowroomController" } },
+	{ near = "PaintCounter", radius = 100, load = { "PaintShopController" } },
+	{ near = { "SkinStall", "ShelfStall" }, radius = 150, load = { "SkinShopController", "SkinShowroomController" } },
+	{ near = "CollectorsCorner", radius = 150, load = { "CollectorsCornerController", "CornerKeeperController" } },
+	-- the shop plots: shelf skins + storage items draw when the player is near any plot (their own shop included)
+	{ near = "Plots", each = true, radius = 250, load = { "SkinModelController", "StorageShelfController" } },
+	-- mini events: the banner only matters while an event phase is running
+	{ attribute = "EventPhase", load = { "EventBannerController" } },
+}
+local LAZY_ACCESS = { -- no trigger at all: these load purely on first use through their stub
+	"PreviewController", -- Try / TryTheme, called by the paint / skins / corner windows when a Try button is pressed
+	"LayoutSlotsController", -- opened from Edit Mode's Layouts button
+}
+
+for _, name in LAZY_ACCESS do
+	controllers[name] = makeStub(name)
+end
+for _, trigger in LAZY do
+	for _, name in trigger.load do
+		if controllers[name] == nil then
+			controllers[name] = makeStub(name)
+		end
+	end
+end
+
 for _, name in ORDER do
 	controllers[name].Init(controllers)
+end
+
+-- The StarterGui screens (HUD, Inventory, Supply...) are only copied into PlayerGui when the character first spawns. On a slow
+-- join that can be well after the save loads, and the controllers give each screen 10-15 s, so they gave up and the HUD stayed
+-- broken (Sean 2026-12-05). Wait for the screens here, once, before any controller starts.
+local SCREENS_WAIT_SECONDS = 120
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+if game:GetService("StarterGui"):FindFirstChild("HUD") and playerGui:FindFirstChild("HUD") == nil then
+	local waitStart = os.clock()
+	while playerGui:FindFirstChild("HUD") == nil and os.clock() - waitStart < SCREENS_WAIT_SECONDS do
+		task.wait(0.2)
+	end
+	if DEBUG then
+		print(("[Main] waited %.1f s for the screens (character spawn)"):format(os.clock() - waitStart))
+	end
+	if playerGui:FindFirstChild("HUD") == nil then
+		warn("[Main] PlayerGui.HUD still missing after " .. SCREENS_WAIT_SECONDS .. " s: starting anyway")
+	end
 end
 
 for _, name in ORDER do
 	controllers[name].Start()
 end
 LocalPlayer:SetAttribute("DF_ClientReady", true)
+
+-- Watch the lazy triggers: proximity to their part of the world, or the event attribute flipping on. A slow poll is
+-- plenty (the player walks; nothing here teleports mid-frame), and it stops once every proximity trigger has fired.
+task.spawn(function()
+	local function fire(trigger)
+		for _, name in trigger.load do
+			task.spawn(loadLazy, name)
+		end
+	end
+	for _, trigger in LAZY do
+		if trigger.attribute then
+			local attr = trigger.attribute
+			if workspace:GetAttribute(attr) ~= nil then
+				fire(trigger) -- joined mid-event
+			else
+				local conn
+				conn = workspace:GetAttributeChangedSignal(attr):Connect(function()
+					if workspace:GetAttribute(attr) ~= nil then
+						conn:Disconnect()
+						fire(trigger)
+					end
+				end)
+			end
+		end
+	end
+	local function anchorPosition(instance: Instance): Vector3?
+		if instance:IsA("BasePart") then
+			return instance.Position
+		elseif instance:IsA("Model") then
+			return instance:GetPivot().Position
+		end
+		return nil
+	end
+	local function resolve(path): Instance?
+		local current: Instance = workspace
+		local segments = if type(path) == "string" then string.split(path, ".") else path
+		for _, segment in segments do
+			current = current:FindFirstChild(segment)
+			if not current then
+					return nil
+				end
+		end
+		return current
+	end
+	local remaining = 0
+	for _, trigger in LAZY do
+		if trigger.near then
+			remaining += 1
+		end
+	end
+	while remaining > 0 do
+		local character = LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			for _, trigger in LAZY do
+				if trigger.near and not trigger.fired then
+					local paths = if type(trigger.near) == "table" then trigger.near else { trigger.near }
+					for _, path in paths do
+						local anchor = resolve(path)
+						if anchor then
+							local targets = if trigger.each then anchor:GetChildren() else { anchor }
+							for _, target in targets do
+								local pos = anchorPosition(target)
+								if pos and (pos - root.Position).Magnitude <= trigger.radius then
+									trigger.fired = true
+									remaining -= 1
+									fire(trigger)
+									break
+								end
+							end
+						end
+						if trigger.fired then
+							break
+						end
+					end
+				end
+			end
+		end
+		if remaining > 0 then
+			task.wait(0.5)
+		end
+	end
+end)
 
 if DEBUG then
 	print(`[Main] client ready, {#ORDER} controllers started`)

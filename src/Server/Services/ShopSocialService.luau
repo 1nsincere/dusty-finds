@@ -5,7 +5,7 @@
 -- Owner: Dev 3 (Sean). Depends on: Shared.Remotes (RequestVisit, Notify), Shared.Config.Economy (LikeReward,
 -- LikeRewardMaxPerDay), DataService (likes = {received, givenToday, rewardedToday, day}), EconomyService.AddCash,
 -- PlotService.GetPlot, RestorationService.GetSession, Lib.Validate, plot "Spawn" + "Counter.LikePrompt" (docs/03 §2).
--- Likes come from the prompt's Triggered on the server (Roblox checks the distance); RequestLikeShop stays unused.
+-- Likes come from the prompt's Triggered on the server (Roblox checks the distance).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

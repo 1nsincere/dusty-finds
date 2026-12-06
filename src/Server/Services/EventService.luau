@@ -481,6 +481,10 @@ end
 
 -- Used by ShipmentService when a crate arrives at this player's delivery spot: uses one golden charm (if any) and returns the
 -- Golden chance multiplier for that crate (1 = no charm).
+function EventService.CharmMultiplier(player: any): number
+	return if (charms[player] or 0) > 0 then Events.List.ShootingStars.goldenMult or 2 else 1
+end
+
 function EventService.UseCharm(player: any): number
 	local n = charms[player] or 0
 	if n <= 0 then

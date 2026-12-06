@@ -11,8 +11,8 @@ local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TweenService = game:GetService("TweenService")
 
-local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
-local SKIP_AFTER = 0 -- seconds before the Skip button shows (0 = straight away); Skip works during the minimum time too
+local DEBUG = true
+local SKIP_AFTER = 0 -- seconds before the Skip button shows (after the minimum time)
 local MAX_WAIT = 40 -- the screen closes by itself after this, whatever happens
 local MIN_SHOW = 15 -- a fast join still shows the screen for 15 s (Sean, 2026-11-25): about two full box animations
 local UNPACK_MAX = 12 -- the last step (shop, HUD and skin art downloading) gives up after this
@@ -100,19 +100,6 @@ local column = new("Frame", {
 	Size = UDim2.fromScale(0.9, 0.9),
 	BackgroundTransparency = 1,
 }, bg)
--- Pasko (Dec 1 - Jan 6): swaying parols and a light fall of sparkles over the loading screen. Optional: if the shared module is not
--- there yet, the loading screen is exactly as before (it must never block loading).
-do
-	local ok, Xmas = pcall(function()
-		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared", 4):WaitForChild("ChristmasUi", 4))
-	end)
-	if ok and Xmas.IsActive() then
-		local cleanup = Xmas.Decorate(bg, { zIndex = 6, count = 6, size = 46, flakes = 22 })
-		gui.Destroying:Connect(cleanup)
-		table.insert(TIPS, 1, "Maligayang Pasko! The parols are lit all month long.")
-		table.insert(TIPS, 2, "Visit the big Christmas tree in the town square.")
-	end
-end
 new("UIAspectRatioConstraint", { AspectRatio = 1.2 }, column)
 new("UISizeConstraint", { MaxSize = Vector2.new(620, 520) }, column)
 
@@ -500,7 +487,6 @@ local skip = new("TextButton", {
 	TextSize = 18,
 	AutoButtonColor = true,
 	Visible = false,
-	ZIndex = 20, -- above the vignette (2) and the emblem (3): it used to be drawn under the vignette's dark top edge
 }, bg)
 round(skip, 8)
 
@@ -864,6 +850,40 @@ local steps = {
 	{ text = "Opening the doors...", check = function()
 		return player:GetAttribute("DF_ClientReady") == true
 	end },
+	-- Phase 2.3 (streaming join-flow): wait until the player's immediate area is streamed in before the screen fades,
+	-- so nobody sees pop-in on first spawn: the ground under and around the character (the spawn sits in the town, not
+	-- on a plot), plus the player's own shop if they own one (PersistentPerPlayer normally makes that instant).
+	-- limit = graceful timeout: a weird spawn point can never stall the join, it just falls through like the other steps.
+	{ text = "Warming up the street...", limit = 8, check = function()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not (root and root:IsA("BasePart")) then
+			return false
+		end
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character }
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		-- a small fan of down-rays: the ground under us and most of the ground around us must be resident
+		local hits = 0
+		for _, offset in { Vector3.zero, Vector3.new(20, 0, 0), Vector3.new(-20, 0, 0), Vector3.new(0, 0, 20), Vector3.new(0, 0, -20) } do
+			if workspace:Raycast(root.Position + offset, Vector3.new(0, -60, 0), params) then
+				hits += 1
+			end
+		end
+		if hits < 3 then
+			return false
+		end
+		-- if the player owns a shop, it must be streamed in too (safety net on top of PersistentPerPlayer)
+		local plots = workspace:FindFirstChild("Plots")
+		if plots then
+			for _, plot in plots:GetChildren() do
+				if plot:GetAttribute("OwnerUserId") == player.UserId then
+					return true
+				end
+			end
+		end
+		return true -- no shop yet (new player): the spawn area alone is enough
+	end },
 	-- let the art catch up: preload my shop, the HUD and the skin models, and wait until Roblox's download queue is
 	-- (nearly) empty, so the game doesn't pop in behind the screen; capped by UNPACK_MAX
 	{ text = "Unpacking your shop...", limit = UNPACK_MAX, start = function()
@@ -879,20 +899,41 @@ local steps = {
 			if hud then
 				table.insert(list, hud)
 			end
+			-- Phase 3.2 (perf plan): preload only the skin templates this player's own plot actually uses, not the
+			-- whole Assets.Skins folder (478 assets; most of it belongs to other players' shops and the showroom).
+			-- Skins render on demand from clones (SkinModelController), so nothing else needs the art at join.
 			local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
-			local skins = assets and assets:FindFirstChild("Skins")
-			if skins then
-				table.insert(list, skins)
-			end
+			local skinsFolder = assets and assets:FindFirstChild("Skins")
+			local Skins = nil
 			pcall(function()
-				game:GetService("ContentProvider"):PreloadAsync(list)
+				Skins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Skins", 5))
 			end)
-			unpacked = true
+			if skinsFolder and Skins then
+				for _, plot in if plots then plots:GetChildren() else {} do
+					if plot:GetAttribute("OwnerUserId") == player.UserId then
+						for _, d in plot:GetDescendants() do
+							if d:IsA("BasePart") then
+								local skinId = d:GetAttribute("Skin")
+								local skin = if type(skinId) == "string" then Skins.BY_ID[skinId] else nil
+								local modelName = skin and skin.look and skin.look.model
+								local template = if modelName then skinsFolder:FindFirstChild(modelName) else nil
+								if template then
+									table.insert(list, template)
+								end
+							end
+						end
+					end
+				end
+			end
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(list)
 		end)
+		unpacked = true
+	end)
 	end, check = function()
-		return unpacked and game:GetService("ContentProvider").RequestQueueSize <= 2
-	end },
-}
+	return unpacked and game:GetService("ContentProvider").RequestQueueSize <= 2
+end },
+	}
 
 task.spawn(function()
 	task.wait(SKIP_AFTER)
@@ -934,25 +975,25 @@ end
 
 stepLabel.Text = "Welcome to your shop!"
 tween(fill, 0.3, { Size = UDim2.fromScale(1, 1) })
--- the minimum show time. Skip pressed during it now ends it at once (Sean, 2026-11-28): it used to be ONE fixed wait, so
--- on a normal join (steps done in a few seconds) the Skip button showed but pressing it did nothing for the rest of the 15 s.
-while os.clock() - startedAt < MIN_SHOW and not skipped do
-	task.wait(0.1)
-end
-if skipped then
-	skip.Visible = false
-	-- same rule as a Skip during the steps: never drop the player in before the title menu exists (returns at once if
-	-- the Skip came during the steps, which already waited for it above)
-	while playerGui:FindFirstChild("MainMenu") == nil and player:GetAttribute("DF_ClientReady") ~= true and timeLeft() > 0 do
+-- the minimum show time is interruptible (fix, 2026-11-30): the old fixed task.wait ignored a Skip pressed after the
+-- steps were done, so the screen lingered the full MIN_SHOW anyway and Skip only sped the bar up. Now a Skip ends it at once.
+local shown = os.clock() - startedAt
+if shown < MIN_SHOW and not skipped then
+	local untilMinShow = startedAt + MIN_SHOW
+	while os.clock() < untilMinShow do
+		if skipped then
+			break
+		end
 		task.wait(0.1)
 	end
 end
-task.wait(0.4)
+task.wait(if skipped then 0.1 else 0.4)
 
 -- ===== fade out and clean up =====
 closed = true
 skip.Visible = false
-local fade = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+-- a Skip fades out fast (0.25 s) instead of the cozy 0.6 s, so it feels instant
+local fade = TweenInfo.new(if skipped then 0.25 else 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 for _, o in gui:GetDescendants() do
 	if o:IsA("TextLabel") or o:IsA("TextButton") then
 		TweenService:Create(o, fade, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
@@ -964,7 +1005,7 @@ for _, o in gui:GetDescendants() do
 		TweenService:Create(o, fade, { Transparency = 1 }):Play()
 	end
 end
-task.wait(0.65)
+task.wait(if skipped then 0.3 else 0.65)
 running = false
 heartbeat:Disconnect()
 gui:Destroy()

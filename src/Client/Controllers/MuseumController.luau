@@ -15,24 +15,40 @@ end
 
 function MuseumController.Start()
 	task.spawn(function()
-		local env = workspace:WaitForChild("Environment", 20)
-		local districts = env and env:WaitForChild("Districts", 20)
-		local museum = districts and districts:WaitForChild("Museum", 20)
-		local pedestal = museum and museum:WaitForChild("CollectionPedestal", 20)
-		local anchor = pedestal and pedestal:WaitForChild("PromptAnchor", 20)
-		local prompt = anchor and anchor:WaitForChild("CollectionPrompt", 20)
-		if prompt == nil then
-			warn("[MuseumController] Museum.CollectionPedestal prompt not found: the museum does nothing")
-			return
+		-- Streaming-safe (Phase 2.1): the Museum only exists on the client once it streams in, and it streams
+		-- back out when the player leaves. So instead of one timed wait that gives up (and never connected the
+		-- prompt if the district was slow to stream in), keep waiting for each (re)appearance and connect it.
+		local function findPrompt(): ProximityPrompt?
+			local env = workspace:WaitForChild("Environment", 10)
+			local districts = env and env:WaitForChild("Districts", 10)
+			local museum = districts and districts:WaitForChild("Museum", 10)
+			local pedestal = museum and museum:WaitForChild("CollectionPedestal", 10)
+			local anchor = pedestal and pedestal:WaitForChild("PromptAnchor", 10)
+			local prompt = anchor and anchor:WaitForChild("CollectionPrompt", 10)
+			return prompt and prompt:IsA("ProximityPrompt") and prompt or nil
 		end
-		prompt.Triggered:Connect(function()
-			local collection = others.CollectionController
-			if collection and type(collection.Open) == "function" then
-				collection.Open()
+		local warned = false
+		while true do
+			local prompt = findPrompt()
+			if prompt == nil then
+				if not warned then
+					warned = true
+					warn("[MuseumController] Museum.CollectionPedestal not streamed in yet; retrying until it is")
+				end
+				task.wait(5)
+				continue
 			end
-		end)
-		if DEBUG then
-			print("[MuseumController] ready: Collection pedestal at the museum")
+			prompt.Triggered:Connect(function()
+				local collection = others.CollectionController
+				if collection and type(collection.Open) == "function" then
+					collection.Open()
+				end
+			end)
+			if DEBUG then
+				print("[MuseumController] ready: Collection pedestal at the museum")
+			end
+			-- the prompt streams out with its district: wait for it to go away, then look for the next one
+			prompt.Destroying:Wait()
 		end
 	end)
 end

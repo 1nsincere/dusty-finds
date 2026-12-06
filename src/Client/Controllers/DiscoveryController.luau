@@ -676,9 +676,11 @@ end
 
 -- Waits until PlotService marks a plot as mine (OwnerUserId attribute replicates from the server).
 local function waitForMyPlot(): Model?
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 10)
-	if plots == nil then
-		return nil
+	while plots == nil do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 10)
 	end
 	local started = os.clock()
 	while os.clock() - started < 30 do

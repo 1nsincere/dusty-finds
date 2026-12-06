@@ -53,6 +53,12 @@ local TILES = {
 	Travel = { art = "Travel", label = "Travel", tile = "Travel", pos = UDim2.new(1, -74, 0, 76) },
 	Visit = { art = "Visit", label = "Visit Shops", tile = "Visit", pos = UDim2.new(1, -74, 0, 146) },
 	Sprint = { art = "Sprint", label = "Sprint", tile = "Sprint", pos = UDim2.new(1, -172, 1, -76) },
+	-- the ride passes' button (RideController, 2026-12-05): just above Sprint; RideController shows it only if you own a ride
+	-- and draws its 🛹 (there is no ride icon in UiSkin.ART yet)
+	Ride = {
+		art = "Ride", label = "Ride", pos = UDim2.new(1, -172, 1, -146),
+		colors = { face = Color3.fromRGB(46, 196, 182), lip = Color3.fromRGB(16, 128, 118) },
+	},
 }
 -- Right-hand tiles under the player list, in a "reverse L" (Sean, 2026-11-25): Passes + Travel side by side, Visit under
 -- Travel. col 0 = against the right edge, col 1 = one tile to its left; row 0 = the top row.
@@ -79,6 +85,8 @@ local CELLS = {
 	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
 	-- My Skins (2026-12-04, Ace): use your owned shelf / pedestal / cashier skins without walking to the Skins Booth
 	MySkins = { slot = Vector2.new(3, 0), label = "My Skins", art = "Sparkles", color = Color3.fromRGB(236, 120, 60) },
+	-- HUD.LeftButtons.Achievements is made by AchievementsController (Sean, 2026-12-05): the last free slot
+	Achievements = { slot = Vector2.new(3, 1), label = "Achievements", art = "Museum", color = Color3.fromRGB(255, 112, 92) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }

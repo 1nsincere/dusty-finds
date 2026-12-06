@@ -4,7 +4,7 @@
 -- ones and the level they need, and claim milestone boxes (RequestClaimMilestone; the delivery spot must have room).
 -- Look: the Figma window style (WindowKit shell, cards, chunky buttons) at a 560 x 325 design size, like the Group window.
 -- Owner: Dev 3 (Sean). Depends on: Shared.Titles, Shared.Config (Titles, Crates, UiSkin), Shared.Remotes, ClientState
--- (level, titleChoice, milestonesClaimed), WindowKit, HudKit, HUD.LeftButtons (HudLayoutController draws the Menu cell),
+-- (level, titleChoice, milestonesClaimed, stats + collection for achievement titles), Shared.Achievements, WindowKit, HudKit, HUD.LeftButtons (HudLayoutController draws the Menu cell),
 -- Player attributes DF_Insider / DeliveriesLocked. The server checks everything; this only shows and asks.
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Titles = require(Shared:WaitForChild("Titles"))
+local Achievements = require(Shared:WaitForChild("Achievements")) -- achievement titles (2026-12-05)
 local TitleConfig = require(Config:WaitForChild("Titles"))
 local Crates = require(Config:WaitForChild("Crates"))
 local Skin = require(Config:WaitForChild("UiSkin"))
@@ -49,6 +50,8 @@ local function attrs(): { [string]: any }
 	for _, def in TitleConfig.Special do
 		a[def.attribute] = player:GetAttribute(def.attribute)
 	end
+	-- achievement titles: worked out from my stats + collection (the server checks the same way before I can wear one)
+	a.achievements = Achievements.UnlockedSet({ stats = ClientState.Get("stats"), collection = ClientState.Get("collection") })
 	return a
 end
 
@@ -128,6 +131,11 @@ local function render()
 	end
 	local rows = { { id = "", text = "Auto (best you own)", auto = true } }
 	for _, def in TitleConfig.Special do
+		if Titles.Owns(def, lv, a) then
+			table.insert(rows, def)
+		end
+	end
+	for _, def in Titles.Achievement do -- only the ones earned (the rest are in the Achievements window)
 		if Titles.Owns(def, lv, a) then
 			table.insert(rows, def)
 		end
@@ -293,7 +301,7 @@ function TitlesController.Init(controllers)
 end
 
 function TitlesController.Start()
-	for _, key in { "level", "titleChoice", "milestonesClaimed" } do
+	for _, key in { "level", "titleChoice", "milestonesClaimed", "stats", "collection" } do
 		ClientState.OnChanged(key, function()
 			updateDots()
 			render()

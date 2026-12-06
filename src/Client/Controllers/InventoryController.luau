@@ -10,7 +10,9 @@
 -- Look (Sean, 2026-11-25): the Figma "Window · Inventory" (applyFigmaLayout + buildCard): capacity pill, gold tabs with counts,
 -- cards with the item's cartoon icon (Config/ItemIcons) and a DIRTY tag / stars / progress bar, a details panel with a
 -- rarity-glow art plaque showing the real 3D model.
--- Owner: Dev 3 (Sean). Depends on: ClientState, UiTheme, WindowKit, UnboxingKit (ItemViewport), Shared.Remotes, Shared.Formulas,
+-- Items tab (Sean, 2026-12-05): what you own from passes (rides, pet, VIP aura / title, Music Box, Doorbell, Glow Pack, Big
+-- Storage) as icon cards; the right panel (PerksPanel) lets you ride, pick, or shows it's on. Replaced the Corner's My Perks.
+-- Owner: Dev 3 (Sean). Depends on: ClientState, PerksPanel, UiTheme, WindowKit, UnboxingKit (ItemViewport), Shared.Remotes, Shared.Formulas,
 -- Shared.Config (Items, Rarities, Economy, UiSkin), StarterGui.Inventory,
 -- Workspace.Plots (OwnerUserId attribute, Counter).
 
@@ -34,6 +36,7 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local UiSkin = require(Config:WaitForChild("UiSkin"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons")) -- flat cartoon icons for the cards
+local PerksPanel = require(script.Parent.Parent:WaitForChild("PerksPanel")) -- the Items tab: owned rides / pet / perks
 
 local InventoryController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -53,7 +56,9 @@ local GLOW_IMAGE = "rbxassetid://93831669035461" -- the soft glow the Discovery 
 local FONT_TITLE = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 local FONT_BOLD = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Bold)
 local FONT_BODY = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Regular)
-local TAB_LABELS = { All = "All", NeedsRestoring = "Needs Restoring", Restored = "Restored" }
+local TAB_LABELS = { All = "All", NeedsRestoring = "To Restore", Restored = "Restored", Items = "Items" }
+local ITEMS = "Items" -- the tab that lists what you own from passes (not inventory items)
+local ICON_CROP = 0.1 -- pass icons are a rounded tile on a glow: show only the tile (same crop as the Collector's Corner)
 
 local ESTIMATE_STARS = 2 -- value shown for items not restored yet ("~$X" at 2★, same as the Discovery card)
 local NEAR_CHECK_SECONDS = 0.5 -- how often the details panel refreshes while the window is open
@@ -78,6 +83,8 @@ local FILTERS = {
 
 local player = Players.LocalPlayer
 local others = nil
+local selectedThing: string? = nil -- Items tab: the card whose options show on the right
+local itemsPanel: Frame? = nil -- Items tab: replaces the details panel
 local inventoryGui: ScreenGui? = nil
 local myPlot: Model? = nil
 local currentFilter = "All"
@@ -330,6 +337,22 @@ local function applyFigmaLayout(window: Frame)
 	quickSell.Position = UDim2.fromOffset(8, 176)
 	quickSell.Size = UDim2.new(1, -16, 0, 36)
 	WindowKit.Chunky(quickSell, WindowKit.BUTTON.Disabled, 13, 13)
+
+	-- Items tab: a panel in the details' place, filled by PerksPanel (ride / pick / "always on")
+	local panel = new("Frame", {
+		Name = "ItemsPanel", Position = details.Position, Size = details.Size, BackgroundColor3 = INK, BackgroundTransparency = 0.1,
+		BorderSizePixel = 0, Visible = false, ZIndex = details.ZIndex,
+	}, window)
+	round(panel, 16)
+	outline(panel, WALNUT_LIGHT, 2.5)
+	local scroll = new("ScrollingFrame", {
+		Name = "Options", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -12, 1, -12),
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4, ScrollBarImageColor3 = GOLD,
+		ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = details.ZIndex + 1,
+	}, panel)
+	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+	new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 6) }, scroll)
+	itemsPanel = panel
 end
 
 -- ===== Details panel =====
@@ -398,7 +421,7 @@ local function updateDetails()
 		return -- keep showing "Sold for $X!" for a moment
 	end
 	if disposeUi then
-		disposeUi.mode.Visible = pickTarget == nil -- not while choosing an item for a shelf
+		disposeUi.mode.Visible = pickTarget == nil and currentFilter ~= ITEMS -- not while choosing for a shelf / on Items
 	end
 	if disposeMode then
 		updateDisposePanel(details)
@@ -705,23 +728,161 @@ local function refreshTabs()
 	end
 	local counts = {}
 	for name in TAB_LABELS do
-		counts[name] = #sortedItems(name)
+		counts[name] = if name == ITEMS then #PerksPanel.Owned() else #sortedItems(name)
 	end
 	for _, tab in inventoryGui.Window.Tabs:GetChildren() do
 		if tab:IsA("TextButton") and TAB_LABELS[tab.Name] then
 			tab.Text = `{TAB_LABELS[tab.Name]}  {counts[tab.Name]}`
 			-- hug the text like the design (14 px Oswald + 14 px padding each side)
 			local width = TextService:GetTextSize(tab.Text, 14, Enum.Font.Oswald, Vector2.new(400, 30)).X
-			tab.Size = UDim2.fromOffset(math.ceil(width) + 28, 30)
+			tab.Size = UDim2.fromOffset(math.ceil(width) + 22, 30) -- 4 tabs must fit left of "Sell unrestored…"
 			WindowKit.Chunky(tab, if tab.Name == currentFilter then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Walnut, 14, 12)
 		end
 	end
+end
+
+-- One Items-tab card: the pass icon (or an emoji), the name, a small line (RIDING / the tag). Same size as an item card.
+local function buildThingCard(thing: PerksPanel.Thing, order: number): ImageButton
+	local card = new("ImageButton", {
+		Name = "Card", LayoutOrder = order, BackgroundTransparency = 1, Image = "", AutoButtonColor = false,
+		Size = UDim2.fromOffset(CARD.X, CARD.Y + 4), ZIndex = 2,
+	})
+	local lip = new("Frame", { Name = "Lip", BackgroundColor3 = INK, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 3), Size = UDim2.fromOffset(CARD.X, CARD.Y), ZIndex = 2 }, card)
+	round(lip, 12)
+	local surface = new("Frame", { Name = "Surface", BackgroundColor3 = WALNUT_LIGHT, BorderSizePixel = 0, Size = UDim2.fromOffset(CARD.X, CARD.Y), ZIndex = 3 }, card)
+	round(surface, 12)
+	outline(surface, GOLD, 3)
+	if thing.icon then
+		local img = new("ImageLabel", {
+			Name = "Icon", BackgroundTransparency = 1, Image = `rbxassetid://{thing.icon}`, Position = UDim2.fromOffset(11, 5), Size = UDim2.fromOffset(52, 52),
+			ImageRectOffset = Vector2.one * 1024 * ICON_CROP, ImageRectSize = Vector2.one * 1024 * (1 - 2 * ICON_CROP), ScaleType = Enum.ScaleType.Crop, ZIndex = 4,
+		}, card)
+		round(img, 10)
+		outline(img, INK, 1.5)
+	else
+		text(card, { Name = "Icon", Text = thing.emoji, Position = UDim2.fromOffset(11, 5), Size = UDim2.fromOffset(52, 52), TextSize = 32, ZIndex = 4 })
+	end
+	text(card, {
+		Name = "ItemName", Text = thing.name, Position = UDim2.fromOffset(2, 58), Size = UDim2.fromOffset(CARD.X - 4, 13),
+		TextSize = 10, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5,
+	})
+	local rides = others and others.RideController
+	local riding = rides ~= nil and rides.Current() == thing.id
+	local line = if riding then "RIDING" else thing.tag
+	if line then
+		text(card, { Name = "Tag", Text = line, Position = UDim2.fromOffset(2, 70), Size = UDim2.fromOffset(CARD.X - 4, 11), FontFace = FONT_TITLE, TextSize = 9.5,
+			TextColor3 = if riding then PROGRESS else GOLD, ZIndex = 5 })
+	end
+	local ring = new("Frame", { Name = "Selected", BackgroundTransparency = 1, Position = UDim2.fromOffset(-3, -3), Size = UDim2.fromOffset(CARD.X + 6, CARD.Y + 6), Visible = false, ZIndex = 9 }, card)
+	round(ring, 15)
+	outline(ring, Color3.new(1, 1, 1), 3)
+	return card
+end
+
+-- The last card on the Items tab: opens the Collector's Corner (the shop for rides, pets and more).
+local function buildMoreCard(order: number): ImageButton
+	local card = buildThingCard({ id = "_More", name = "Get more", emoji = "🎟", tag = "PASSES" }, order)
+	local surface = card:FindFirstChild("Surface")
+	local stroke = surface and surface:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = WALNUT_LIGHT:Lerp(CREAM, 0.35)
+	end
+	return card
+end
+
+local renderItems -- below
+
+local function showItemsMode(on: boolean)
+	if inventoryGui == nil then
+		return
+	end
+	inventoryGui.Window.Details.Visible = not on
+	if itemsPanel then
+		itemsPanel.Visible = on
+	end
+	if disposeUi then
+		disposeUi.mode.Visible = not on and pickTarget == nil
+	end
+end
+
+renderItems = function()
+	if inventoryGui == nil then
+		return
+	end
+	local window = inventoryGui.Window
+	for _, child in window.Grid:GetChildren() do
+		if child.Name == "Card" then
+			child:Destroy()
+		end
+	end
+	table.clear(cards)
+	local owned = PerksPanel.Owned()
+	local found = false
+	for _, t in owned do
+		found = found or t.id == selectedThing
+	end
+	if not found then
+		selectedThing = if owned[1] then owned[1].id else nil
+	end
+	for order, thing in owned do
+		local card = buildThingCard(thing, order)
+		cards[thing.id] = card
+		card.Activated:Connect(function()
+			selectedThing = thing.id
+			renderItems()
+		end)
+		card.Parent = window.Grid
+	end
+	local more = buildMoreCard(#owned + 1)
+	more.Activated:Connect(function()
+		local corner = others and others.CollectorsCornerController
+		if corner then
+			InventoryController.Close()
+			corner.Open(true)
+		end
+	end)
+	more.Parent = window.Grid
+	for id, card in cards do
+		local ring = card:FindFirstChild("Selected")
+		if ring then
+			(ring :: GuiObject).Visible = id == selectedThing
+		end
+	end
+	window.Empty.Visible = false
+	showItemsMode(true)
+	local scroll = itemsPanel and itemsPanel:FindFirstChild("Options")
+	if scroll then
+		if selectedThing then
+			PerksPanel.Fill(scroll, selectedThing, others, function()
+				if InventoryController.IsOpen() and currentFilter == ITEMS then
+					renderItems()
+				end
+			end)
+		else
+			for _, child in scroll:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+			new("TextLabel", {
+				Name = "Hint", BackgroundTransparency = 1, Size = UDim2.new(1, -6, 0, 90), TextWrapped = true, FontFace = FONT_BODY, TextSize = 14, TextColor3 = CREAM,
+				Text = "Rides, pets and shop sounds you get from Passes show up here. Tap \"Get more\" to see them.", ZIndex = 6,
+			}, scroll)
+		end
+	end
+	refreshTabs()
+	updateCapacity()
 end
 
 local function renderGrid()
 	if inventoryGui == nil then
 		return
 	end
+	if currentFilter == ITEMS and not disposeMode and pickTarget == nil then
+		renderItems()
+		return
+	end
+	showItemsMode(false)
 	local grid = inventoryGui.Window.Grid
 	-- Rebuild all cards (at most 40 items); selection changes only move the ring (refreshMarks).
 	for _, child in grid:GetChildren() do
@@ -764,7 +925,7 @@ local function renderGrid()
 end
 
 local function selectTab(name: string)
-	if FILTERS[name] == nil or inventoryGui == nil then
+	if (FILTERS[name] == nil and name ~= ITEMS) or inventoryGui == nil then
 		return
 	end
 	currentFilter = name
@@ -875,7 +1036,7 @@ local function buildDisposeUi()
 	-- "Sell unrestored…" sits in the tab row, right above the details panel
 	local mode = button("DisposeModeButton", window, { Position = UDim2.fromOffset(345, 48), Size = UDim2.fromOffset(198, 30), Text = "Sell unrestored…" })
 	WindowKit.Chunky(mode, WindowKit.BUTTON.Walnut, 14, 12)
-	mode.Visible = pickTarget == nil
+	mode.Visible = pickTarget == nil and currentFilter ~= ITEMS
 	local single = button("DisposeButton", details, { Position = UDim2.fromOffset(118, 179), Size = UDim2.fromOffset(72, 30) })
 	WindowKit.Chunky(single, WindowKit.BUTTON.Danger, 13, 12)
 	local selCommon = button("SelectCommonButton", details, { Position = UDim2.fromOffset(8, 136), Size = UDim2.new(1, -16, 0, 30) })
@@ -1048,9 +1209,11 @@ end
 -- ===== My plot (Counter prompt) =====
 
 local function waitForMyPlot(): Model?
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 10)
-	if plots == nil then
-		return nil
+	while plots == nil do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 10)
 	end
 	local started = os.clock()
 	while os.clock() - started < 30 do
@@ -1107,6 +1270,14 @@ function InventoryController.Start()
 			return
 		end
 		local window = inventoryGui.Window
+		local restoredTab = window.Tabs:FindFirstChild("Restored")
+		if restoredTab and not window.Tabs:FindFirstChild(ITEMS) then
+			local itemsTab = restoredTab:Clone()
+			itemsTab.Name = ITEMS
+			itemsTab.Text = TAB_LABELS[ITEMS]
+			itemsTab.LayoutOrder = restoredTab.LayoutOrder + 1
+			itemsTab.Parent = window.Tabs
+		end
 		applyFigmaLayout(window)
 		-- load the card icons in the background now, so the first open doesn't show empty cards
 		task.spawn(function()
@@ -1153,6 +1324,16 @@ function InventoryController.Start()
 			renderGrid()
 		end)
 		ClientState.OnChanged("upgrades", updateCapacity)
+		-- the Items tab follows what I own and what I picked
+		for _, key in { "entitlements", "vip", "shopSounds" } do
+			ClientState.OnChanged(key, function()
+				if InventoryController.IsOpen() and currentFilter == ITEMS then
+					renderItems()
+				elseif inventoryGui then
+					refreshTabs()
+				end
+			end)
+		end
 		window:GetPropertyChangedSignal("Visible"):Connect(updateBanner)
 		selectTab("All")
 		-- HudTop is made by HudLayoutController, which starts after this controller: wait a little for it

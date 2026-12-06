@@ -329,8 +329,7 @@ function AdminController.Start()
 	if not RunService:IsStudio() then
 		return -- live game: no commands, no input, nothing
 	end
-	-- load the cutscene now so its sounds preload before the first /reveal (phase 2b: DiscoveryController does this in the live game)
-	task.spawn(require, script.Parent.Parent:WaitForChild("RevealCutscene"))
+	-- the cutscene (and its sounds) load lazily on the first /reveal (RevealCutscene.Warm / Play start the sound preload)
 	local folder = TextChatService:WaitForChild("TextChatCommands", 10)
 	if folder == nil then
 		warn("[AdminController] TextChatService.TextChatCommands not found: admin commands are off")

@@ -252,8 +252,9 @@ local function buildHud()
 	ChristmasUi.Garland(gui, { zIndex = 2 })
 	local function sync()
 		gui.Enabled = player:GetAttribute("DF_Restoring") ~= true and not reduceEffects()
+		ChristmasUi.SetCalm(reduceEffects()) -- the button lights stay lit but stop twinkling
 	end
-	-- snow caps on the HUD buttons (left column + top right); new ones get one as they appear
+	-- Christmas lights on the HUD buttons (left column + top right; Sean 2026-12-05, were snow caps); new ones get them as they appear
 	task.spawn(function()
 		local hud = gui.Parent:WaitForChild("HUD", 20)
 		if not hud then
@@ -264,18 +265,19 @@ local function buildHud()
 			if holder then
 				for _, b in holder:GetChildren() do
 					if b:IsA("GuiButton") then
-						ChristmasUi.SnowCap(b)
+						ChristmasUi.ButtonLights(b)
 					end
 				end
 				holder.ChildAdded:Connect(function(b)
 					if b:IsA("GuiButton") then
-						task.defer(ChristmasUi.SnowCap, b)
+						task.defer(ChristmasUi.ButtonLights, b)
 					end
 				end)
 			end
 		end
 	end)
 	player:GetAttributeChangedSignal("DF_Restoring"):Connect(sync)
+	ClientState.OnChanged("settings", sync) -- Reduce effects switched on / off
 	sync()
 end
 

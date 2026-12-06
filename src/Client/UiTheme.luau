@@ -40,4 +40,16 @@ function UiTheme.formatCash(amount: number): string
 	return "$" .. formatted
 end
 
+-- What I pay for a cash price, and the text for its button: VIP pays 10% less (Config/Monetization.cashPrice, the same rule the
+-- server charges by), shown as "$10,800 VIP" so the discount is never hidden. Returns (price I pay, text).
+function UiTheme.myPrice(price: number): (number, string)
+	local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Monetization"))
+	local ClientState = require(script.Parent:WaitForChild("ClientState"))
+	local pay = Monetization.cashPrice(price, ClientState.Get("entitlements"))
+	if type(pay) == "number" and type(price) == "number" and pay < price then
+		return pay, UiTheme.formatCash(pay) .. " VIP"
+	end
+	return price, UiTheme.formatCash(price or 0)
+end
+
 return UiTheme

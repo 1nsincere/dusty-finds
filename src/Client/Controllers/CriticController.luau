@@ -278,8 +278,13 @@ end
 function CriticController.Start()
 	Remotes.CriticVerdict.OnClientEvent:Connect(showVerdict)
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 30)
-		for _, plot in (if plots then plots:GetChildren() else {}) do
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 30)
+		end
+		for _, plot in plots:GetChildren() do
 			for _, folderName in { "DisplaySlots", "ExhibitSlots" } do
 				local folder = plot:WaitForChild(folderName, 10)
 				if folder then

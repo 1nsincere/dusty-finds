@@ -261,16 +261,12 @@ function PaintService.BuyTheme(player: Player, themeId: any): (boolean, string?,
 		return false, "far", nil
 	end
 	local price = if theme.tier == "skinset" then 0 else Monetization.cashPrice(Themes.price(theme, owned) or 0, data.entitlements) -- VIP pays 10% less
-	if price > 0 and not EconomyService.Spend(player, price, "Shop", theme.id) then
-		return false, "cash", nil
+	local balance, reason = DataService.CommitThemePurchase(player, Themes.paintIds(theme), price)
+	if balance == nil then
+		return false, reason, nil
 	end
-	for _, id in Themes.paintIds(theme) do
-		if not owned[id] and not DataService.Set(player, "paints.owned." .. id, true) then
-			if price > 0 then
-				EconomyService.AddCash(player, price, "Refund")
-			end
-			return false, "saveFailed", nil
-		end
+	if price > 0 then
+		Analytics.CashOut(player, price, balance, "Shop", theme.id)
 	end
 	Analytics.Event(player, "ThemeBought", price, theme.tier, theme.id)
 	log.info(`{player.Name} got theme {theme.id} for ${price}`)

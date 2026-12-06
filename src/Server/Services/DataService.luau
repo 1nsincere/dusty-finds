@@ -277,6 +277,22 @@ local function onPlayerRemoving(player: Player)
 	loading[player] = nil
 end
 
+local rewardDrafts = {}
+
+local function rewardDraft(player: Player)
+	local draft = rewardDrafts[coroutine.running()]
+	return if draft and draft.player == player then draft else nil
+end
+
+function DataService.IsPreparingReward(player: Player): boolean
+	return rewardDraft(player) ~= nil
+end
+
+function DataService.AfterRewardCommit(player: Player, effect: () -> ())
+	local draft = rewardDraft(player)
+	if draft then table.insert(draft.effects, effect) else effect() end
+end
+
 -- ===== Public API for other services (server only) =====
 
 -- True once this player's profile is loaded and active.
@@ -291,7 +307,8 @@ function DataService.Get(player: Player)
 	if profile == nil then
 		return nil
 	end
-	return deepCopy(profile.Data)
+	local draft = rewardDraft(player)
+	return deepCopy(if draft then draft.data else profile.Data)
 end
 
 -- A copy of one value by path, e.g. GetValue(player, "cash") or GetValue(player, "upgrades.CleaningBrush").
@@ -301,7 +318,8 @@ function DataService.GetValue(player: Player, path: string): any
 	if profile == nil or type(path) ~= "string" or path == "" then
 		return nil
 	end
-	local node: any = profile.Data
+	local draft = rewardDraft(player)
+	local node: any = if draft then draft.data else profile.Data
 	for _, part in string.split(path, ".") do
 		if type(node) ~= "table" then
 			return nil
@@ -418,7 +436,8 @@ function DataService.Set(player: Player, path: string, value: any): boolean
 		return false
 	end
 
-	local node = profile.Data
+	local draft = rewardDraft(player)
+	local node = if draft then draft.data else profile.Data
 	for i = 1, #parts - 1 do
 		local nextNode = node[parts[i]]
 		if type(nextNode) ~= "table" then
@@ -436,8 +455,79 @@ function DataService.Set(player: Player, path: string, value: any): boolean
 	end
 
 	node[lastKey] = deepCopy(value) -- store our own copy so the caller can't keep editing it
-	sendClientDelta(player, path, value)
+	if draft then
+		draft.roots[root] = true
+		table.insert(draft.deltas, { path, deepCopy(value) })
+	else
+		sendClientDelta(player, path, value)
+	end
 	return true
+end
+
+-- Prepare and validate together. ProfileStore later persists the same in-memory state.
+function DataService.CommitReward(player: Player, prepare)
+	local profile = activeProfile(player)
+	if profile == nil or rewardDrafts[coroutine.running()] then return false, "saveFailed", nil end
+	local draft = {player = player, data = deepCopy(profile.Data), roots = {}, deltas = {}, effects = {}}
+	local worker = coroutine.create(prepare)
+	rewardDrafts[worker] = draft
+	local ok, accepted, reason, result = coroutine.resume(worker)
+	rewardDrafts[worker] = nil
+	if coroutine.status(worker) ~= "dead" then
+		coroutine.close(worker)
+		return false, "saveFailed", nil
+	end
+	if not ok or activeProfile(player) ~= profile then return false, "saveFailed", nil end
+	if accepted ~= true then return false, reason, result end
+	for root in draft.roots do profile.Data[root] = draft.data[root] end
+	for _, delta in draft.deltas do sendClientDelta(player, delta[1], delta[2]) end
+	for _, effect in draft.effects do
+		if not pcall(effect) then warn("[DataService] Reward notification failed") end
+	end
+	return true, reason, result
+end
+
+-- Validate every field before changing cash or ownership on the active profile.
+function DataService.CommitThemePurchase(player: Player, ids: { string }, price: number): (number?, string?)
+	local profile = activeProfile(player)
+	if not profile or not Validate.isInteger(price, 0, 9007199254740991) then
+		return nil, "saveFailed"
+	end
+	local data = profile.Data
+	local owned = type(data.paints) == "table" and data.paints.owned
+	if type(owned) ~= "table" or not Validate.isInteger(data.cash, 0, 9007199254740991) then
+		return nil, "saveFailed"
+	end
+	local grants = {}
+	for _, id in ids do
+		if type(id) ~= "string" or id == "" or string.find(id, ".", 1, true)
+			or (owned[id] ~= nil and type(owned[id]) ~= "boolean") then
+			return nil, "saveFailed"
+		end
+		if owned[id] ~= true then
+			grants[id] = true
+		end
+	end
+	if next(grants) == nil then
+		return nil, "owned"
+	end
+	if data.cash < price then
+		return nil, "cash"
+	end
+	local balance = data.cash - price
+	data.cash = balance
+	for id in grants do
+		owned[id] = true
+	end
+	if price > 0 then
+		sendClientDelta(player, "cash", balance)
+	end
+	for _, id in ids do
+		if grants[id] then
+			sendClientDelta(player, "paints.owned." .. id, true)
+		end
+	end
+	return balance, nil
 end
 
 -- Commit the validated item removals and payout to the same active profile without yielding.

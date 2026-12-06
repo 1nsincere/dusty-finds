@@ -33,6 +33,7 @@ local GOLD_DEEP = Color3.fromRGB(150, 98, 24)
 local PALETTE = {
 	bakunawa = { main = Color3.fromRGB(255, 52, 36), soft = Color3.fromRGB(255, 150, 90), dark = Color3.fromRGB(28, 4, 8), particle = "ember" },
 	perlas = { main = Color3.fromRGB(120, 230, 240), soft = Color3.fromRGB(255, 214, 232), dark = Color3.fromRGB(4, 22, 30), particle = "bubble" },
+	kitsune = { main = Color3.fromRGB(110, 165, 255), soft = Color3.fromRGB(226, 238, 255), dark = Color3.fromRGB(8, 10, 24), particle = "ember" },
 }
 
 local queue: { { kind: string, mode: string, skinName: string, who: string? } } = {}
@@ -116,6 +117,17 @@ local function show(entry: { kind: string, mode: string, skinName: string, who: 
 				tween(shadow, 2.4, { Position = UDim2.fromScale(0.62, 0.47) }, Enum.EasingStyle.Sine) -- the serpent swallows the moon
 			end
 		end)
+	elseif entry.kind == "kitsune" then
+		-- the white fox on a vermilion disc in a gold ring, nine blue fox fires round it
+		ringImg = image(crest, SecretFx.TEX.sunburst, UDim2.fromScale(1.9, 1.9), UDim2.fromScale(0.5, 0.5), GOLD, 0.15, 4)
+		local disc = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.74, 0.74), BackgroundColor3 = Color3.fromRGB(216, 64, 42), BorderSizePixel = 0, ZIndex = 5 }, crest)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, disc)
+		make("UIStroke", { Color = GOLD, Thickness = 4 }, disc)
+		make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.8, 0.8), BackgroundTransparency = 1, Text = "🦊", TextScaled = true, ZIndex = 6 }, disc)
+		for i = 0, 8 do
+			local a = i * math.pi * 2 / 9
+			image(crest, SecretFx.TEX.ember, UDim2.fromScale(0.13, 0.2), UDim2.fromScale(0.5 + math.cos(a) * 0.56, 0.5 + math.sin(a) * 0.56), pal.main:Lerp(GOLD, (i % 3) / 2), 0.1, 5)
+		end
 	else
 		ringImg = image(crest, SecretFx.TEX.glint, UDim2.fromScale(2.0, 2.0), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(230, 252, 255), 0.1, 4)
 		local pearl = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), BackgroundColor3 = Color3.fromRGB(252, 248, 250), BorderSizePixel = 0, ZIndex = 5 }, crest)
@@ -220,8 +232,8 @@ local function show(entry: { kind: string, mode: string, skinName: string, who: 
 				local x = rng:NextNumber(0.05, 0.95)
 				local s = rng:NextNumber(0.012, 0.03)
 				local p = image(gui, SecretFx.TEX[pal.particle], UDim2.fromScale(s, s * 1.6), UDim2.fromScale(x, 1.05),
-					if entry.kind == "bakunawa" then pal.main:Lerp(GOLD, rng:NextNumber()) else Color3.fromRGB(240, 252, 255), 0.1, 3)
-				make("UIAspectRatioConstraint", { AspectRatio = if entry.kind == "bakunawa" then 0.6 else 1 }, p)
+					if entry.kind ~= "perlas" then pal.main:Lerp(GOLD, rng:NextNumber()) else Color3.fromRGB(240, 252, 255), 0.1, 3)
+				make("UIAspectRatioConstraint", { AspectRatio = if entry.kind ~= "perlas" then 0.6 else 1 }, p)
 				local life = rng:NextNumber(2.2, 3.6)
 				tween(p, life, { Position = UDim2.fromScale(x + rng:NextNumber(-0.05, 0.05), rng:NextNumber(0.1, 0.5)), ImageTransparency = 1 }, Enum.EasingStyle.Linear)
 				task.delay(life, function()
@@ -250,7 +262,7 @@ local function show(entry: { kind: string, mode: string, skinName: string, who: 
 		burst.Rotation += dt * 8
 		burst2.Rotation -= dt * 5
 		if ringImg then
-			ringImg.Rotation += dt * (if entry.kind == "bakunawa" then 14 else 22)
+			ringImg.Rotation += dt * (if entry.kind == "bakunawa" then 14 elseif entry.kind == "kitsune" then 10 else 22)
 		end
 	end)
 

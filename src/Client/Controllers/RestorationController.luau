@@ -410,9 +410,11 @@ end
 -- Bench "Restore" prompts: shown only on benches in MY shop, only while nobody is restoring there (server attribute
 -- InUse) and I'm not mid-session. E opens my inventory on the "Needs restoring" tab; picking an item starts restoring.
 local function benchPromptLoop()
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 30)
-	if not plots then
-		return
+	while not plots do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 30)
 	end
 	local myId = Players.LocalPlayer.UserId
 	local hooked: { [ProximityPrompt]: boolean } = {}

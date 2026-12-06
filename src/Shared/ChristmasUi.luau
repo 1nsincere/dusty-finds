@@ -1,6 +1,6 @@
 -- ChristmasUi.luau (ReplicatedStorage.Shared.ChristmasUi)
 -- Purpose: the Pasko (Filipino Christmas) look for SCREENS: swaying parols hanging from the top edge, a light fall of snow-sparkles
--- and a warm vignette. One helper so the loading screen, the title menu and the HUD all decorate the same way, subtle on purpose
+-- and a warm vignette, a garland of bulbs, and little light strings on the HUD buttons (ButtonLights). One helper so the loading screen, the title menu and the HUD all decorate the same way, subtle on purpose
 -- (free for everyone, never the "premium" pass look). Dec 1 - Jan 6 via Config.Seasons; Studio override Workspace.SeasonOverride.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Config.Seasons. Pure client visuals, no saved data, no remotes.
 
@@ -173,32 +173,148 @@ function ChristmasUi.Garland(parent: GuiObject, opts: { [string]: any }?): (() -
 	end
 end
 
--- A little snow cap on top of a HUD button (soft white drift with two bumps) and a tiny twinkling gold bulb in the corner.
--- Safe to call twice on the same button. Subtle: it never blocks input and never changes the button's own look.
-function ChristmasUi.SnowCap(button: GuiObject)
-	if button:FindFirstChild("PaskoCap") or not ChristmasUi.IsActive() then
+-- ===== Christmas lights on HUD buttons (Sean + Claude, 2026-12-05; replaced the snow caps) =====
+-- A little string of bulbs along the top edge of a HUD button: a dark wire hanging in two soft swags, 4-7 round bulbs in the
+-- Pasko colours under it, each with a soft halo. They twinkle out of step (one shared, throttled loop for every button), or
+-- stay lit and still with ChristmasUi.SetCalm(true) (Reduce effects). Rides on the tile's face (DfFace), so it moves with the
+-- face on hover / press. Never blocks a tap (Active = false everywhere) and never changes the button itself.
+
+local WIRE = Color3.fromRGB(34, 52, 38) -- dark green-black, like real light-string wire
+local CAP = Color3.fromRGB(70, 74, 70)
+local BULB_COLORS = {
+	Color3.fromRGB(255, 82, 74), -- red
+	Color3.fromRGB(255, 206, 84), -- gold
+	Color3.fromRGB(96, 214, 120), -- green
+	Color3.fromRGB(255, 244, 214), -- warm white
+	Color3.fromRGB(96, 168, 255), -- blue
+}
+
+local bulbs: { { bulb: Frame, halo: Frame, phase: number } } = {}
+local lightLoop: RBXScriptConnection? = nil
+local calm = false
+
+local function round(f: Frame, radius: UDim?)
+	Instance.new("UICorner", f).CornerRadius = radius or UDim.new(0.5, 0)
+end
+
+local function paint(entry, s: number)
+	entry.bulb.BackgroundTransparency = 0.35 * (1 - s)
+	entry.halo.BackgroundTransparency = 0.92 - 0.42 * s
+end
+
+-- Reduce effects: bulbs stay fully lit and stop twinkling.
+function ChristmasUi.SetCalm(on: boolean)
+	calm = on
+	for _, entry in bulbs do
+		paint(entry, 1)
+	end
+end
+
+local function startLightLoop()
+	if lightLoop then
 		return
 	end
-	local cap = frame(button, { Name = "PaskoCap", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 5),
-		Size = UDim2.new(0.86, 0, 0, 10), ZIndex = button.ZIndex + 5, Active = false })
-	local drift = frame(cap, { Name = "Drift", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 0.62),
-		BackgroundColor3 = Color3.fromRGB(250, 252, 255), ZIndex = cap.ZIndex })
-	Instance.new("UICorner", drift).CornerRadius = UDim.new(0.5, 0)
-	for i, xs in { 0.3, 0.64 } do
-		local bump = frame(cap, { Name = "Bump" .. i, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(xs, 0.8), Size = UDim2.fromOffset(12 - i * 2, 8),
-			BackgroundColor3 = Color3.fromRGB(250, 252, 255), ZIndex = cap.ZIndex })
-		Instance.new("UICorner", bump).CornerRadius = UDim.new(0.5, 0)
-	end
-	local bulb = frame(button, { Name = "PaskoBulb", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = Color3.fromRGB(255, 214, 120), ZIndex = button.ZIndex + 6, Active = false })
-	Instance.new("UICorner", bulb).CornerRadius = UDim.new(0.5, 0)
-	local phase = (#button.Name % 7) * 0.9
-	task.spawn(function()
-		while bulb.Parent do
-			bulb.BackgroundTransparency = 0.1 + 0.55 * (0.5 + 0.5 * math.sin(os.clock() * 2.4 + phase))
-			task.wait(0.15)
+	local acc = 0
+	lightLoop = RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.1 or calm then
+			return
+		end
+		acc = 0
+		local t = os.clock()
+		for i = #bulbs, 1, -1 do
+			local entry = bulbs[i]
+			if entry.bulb.Parent == nil then
+				table.remove(bulbs, i)
+			else
+				-- slow breathing, now and then a brighter flash
+				paint(entry, 0.55 + 0.45 * math.sin(t * 2.2 + entry.phase))
+			end
 		end
 	end)
+end
+
+-- The wire's height (px from the top of the string) at x (0..1): two swags hanging between three hooks.
+local function wireY(x: number): number
+	return 2 + 4 * math.sin(math.pi * ((x * 2) % 1))
+end
+
+-- Lights along the top of a HUD button. Safe to call twice on the same button.
+function ChristmasUi.ButtonLights(button: GuiObject)
+	if not ChristmasUi.IsActive() then
+		return
+	end
+	local face = button:FindFirstChild("DfFace") -- HudKit tiles: ride on the face so the lights move with it
+	local host: GuiObject = if face and face:IsA("GuiObject") then face else button
+	if host:FindFirstChild("PaskoLights") then
+		return
+	end
+	local z = 8 -- above the tile's label (7) and sparkle (6); the HUD uses Sibling ZIndex
+	local strand = frame(host, {
+		Name = "PaskoLights", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -5),
+		Size = UDim2.new(1, -6, 0, 16), ZIndex = z, Active = false,
+	})
+	local built = 0
+	local function build()
+		local width = math.floor(strand.AbsoluteSize.X)
+		if width < 20 or width == built then
+			return
+		end
+		built = width
+		for _, child in strand:GetChildren() do
+			child:Destroy()
+		end
+		-- the wire: short straight pieces along the swags
+		local pieces = 12
+		for k = 0, pieces - 1 do
+			local x1, x2 = k / pieces, (k + 1) / pieces
+			local p1 = Vector2.new(x1 * width, wireY(x1))
+			local p2 = Vector2.new(x2 * width, wireY(x2 - 1e-4))
+			local d = p2 - p1
+			frame(strand, {
+				Name = "Wire", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((p1.X + p2.X) / 2, (p1.Y + p2.Y) / 2),
+				Size = UDim2.fromOffset(d.Magnitude + 1, 1.5), Rotation = math.deg(math.atan2(d.Y, d.X)), BackgroundColor3 = WIRE,
+				ZIndex = z, Active = false,
+			})
+		end
+		-- the bulbs, hanging from the wire, never right on a hook
+		local count = math.clamp(math.floor(width / 15), 4, 7)
+		for i = 1, count do
+			local x = (i - 0.5) / count
+			local y = wireY(x)
+			local color = BULB_COLORS[(i + math.floor(width)) % #BULB_COLORS + 1]
+			frame(strand, {
+				Name = "Cap", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x * width, y), Size = UDim2.fromOffset(4, 3),
+				BackgroundColor3 = CAP, ZIndex = z + 1, Active = false,
+			})
+			local halo = frame(strand, {
+				Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * width, y + 7), Size = UDim2.fromOffset(13, 13),
+				BackgroundColor3 = color, BackgroundTransparency = 0.6, ZIndex = z, Active = false,
+			})
+			round(halo)
+			local bulb = frame(strand, {
+				Name = "Bulb", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x * width, y + 2), Size = UDim2.fromOffset(6, 8),
+				BackgroundColor3 = color, ZIndex = z + 2, Active = false,
+			})
+			round(bulb)
+			local rim = Instance.new("UIStroke")
+			rim.Color = color:Lerp(Color3.new(0, 0, 0), 0.45)
+			rim.Thickness = 1
+			rim.Parent = bulb
+			-- a tiny white shine on each bulb
+			local shine = frame(bulb, {
+				Name = "Shine", Position = UDim2.fromOffset(1, 1), Size = UDim2.fromOffset(2, 3), BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.25, ZIndex = z + 3, Active = false,
+			})
+			round(shine)
+			local entry = { bulb = bulb, halo = halo, phase = (#bulbs * 1.93 + i * 2.4) % (2 * math.pi) }
+			table.insert(bulbs, entry)
+			paint(entry, 1)
+		end
+	end
+	strand:GetPropertyChangedSignal("AbsoluteSize"):Connect(build)
+	build()
+	startLightLoop()
 end
 
 return ChristmasUi
