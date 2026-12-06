@@ -1,5 +1,25 @@
 # STATUS: what's real right now
 
+## 2026-12-06 (Sean + Claude): Storage Racks you can see + storage room takes the paint
+- **Why:** Storage Racks (5 levels, up to 80 slots) and the Big Storage Room pass changed nothing you could see: visible progress.
+- **Props** (Studio, `ServerStorage.StorageRackLevels`, plain parts, plot-local around `Plot.Floor`, no collision on small pieces):
+  Level0 = messy loose boxes + paper (only while Storage Racks is 0); Level1 = labelled bins on both shelf tops; Level2 = crates
+  stacked above the shelves; Level3 = tall metal rack in the back-right corner + ladder; Level4 = wrapped pallet of boxes + hand truck;
+  Level5 = hanging lamp (PointLight), crates up high, "★ STOCKROOM ★" sign on the back wall above the rack; **BigStorage** (pass) =
+  navy + gold collector's cabinet with velvet cases on the left wall beside the door. Levels stack (level 3 shows 1 + 2 + 3).
+- **Code:** `StorageShelfService` (Sean) clones them into `Plot.StorageRacks` from the owner's `upgrades.StorageRacks` +
+  `entitlements.BigStorage` (pure rule `RackModels`, rebuilt only when it changes, removed when the owner leaves). Items on the
+  shelves are unchanged (16 slots). No remotes, no data change.
+- **Paint:** `PlotTargets.paint` (Ace's file: **Ace still needs to OK this before it is merged**) now includes `StorageRoom.WallFront / WallSide / WallBack / Lintel` (Wall) and
+  `TrimFront / TrimSide` (Trim), so the Paint Bar, themes and Preview cover the storage room. Plain parts: colour only, no premium
+  finish texture (same as the Back Room). Shelves and signs stay wood.
+- **Tested in Play (Plot1):** StorageShelfCheck 23/23 PASS (new: RackModels + all templates present); setUpgrade 0 / 1 / 3 / 5 switched
+  the props within ~1 s; test save's wall paint showed on the room walls; seen in screenshots, 0 errors. Overlap check: nothing clips
+  (the first sign spot, the room's outside front wall, is inside the Showroom staircase: moved inside). NOT yet: 2 players, a phone, night.
+- **Known (not fixed):** the hidden `DecorSlots.KitchenPotRack` / `KitchenAparador` stand inside the storage room on the side shelf;
+  invisible while decor is closed, but they would clip if the Kitchen set is ever reopened.
+- **Studio change:** SAVE / publish the place, or `ServerStorage.StorageRackLevels` is lost (the code then just warns once).
+
 ## 2026-12-05 (Sean + Claude, Ace OK): VIP cash discount, Music Box + Doorbell + ride passes, Corner tabs
 - **VIP: 10% off everything bought with cash** (crates, upgrades / decor, skins, paints, cash themes; never Robux items).
   `Config/Monetization.cashPrice` is the one rule; ShipmentService, UpgradeService, SkinService and PaintService (paints + themes)
