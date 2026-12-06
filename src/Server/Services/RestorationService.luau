@@ -285,9 +285,9 @@ end
 -- Leaves the bench; progress so far is already saved in the item.
 -- Events from one client arrive in order, and saving is not yielding, so a step reported before this exit is already
 -- decided (accepted or refused) by the time the exit runs: nothing to wait for.
-function RestorationService.ExitRestore(player: Player, uid: string): boolean
+function RestorationService.ExitRestore(player: Player, uid: string, sessionId: number?): boolean
 	local session = sessions[player]
-	if session == nil or session.uid ~= uid then
+	if session == nil or session.uid ~= uid or (sessionId ~= nil and sessionId ~= session.id) then
 		return false
 	end
 	endSession(player)
@@ -340,12 +340,12 @@ function RestorationService.Start()
 		reply(player, ok, reason)
 	end)
 
-	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid, ...)
-		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid, sessionId, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and Validate.isInteger(sessionId, 1, 9007199254740991)
 		if not RemoteGuard.allow(player, "RequestExitRestore", 3, valid) then
 			return
 		end
-		RestorationService.ExitRestore(player, uid)
+		RestorationService.ExitRestore(player, uid, sessionId)
 	end)
 
 	Players.PlayerRemoving:Connect(endSession)

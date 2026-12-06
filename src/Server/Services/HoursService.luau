@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -245,7 +246,9 @@ local function emptyClosedShops()
 			local guest = DoorbellService ~= nil and DoorbellService.IsGuest(player, plot)
 			if root and player.UserId ~= ownerId and not guest and HoursService.IsInsideShop(plot, root.Position) then
 				if exit then
-					(player.Character :: Model):PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
+					local character = player.Character :: Model
+					MovementTelemetry.MarkDestination(character, exit.Position + Vector3.new(0, 3, 0))
+					character:PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
 				end
 				Remotes.Notify:FireClient(player, "Info", "This shop is closed. Come back at " .. Hours.format(Hours.SHOP_OPEN) .. ".")
 			end
@@ -258,7 +261,9 @@ local function emptyClosedMarket()
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and HoursService.IsInsideMarket(root.Position) then
-			(player.Character :: Model):PivotTo(CFrame.new(MARKET_DOOR.exit + Vector3.new(0, 3, 0)))
+			local character = player.Character :: Model
+			MovementTelemetry.MarkDestination(character, MARKET_DOOR.exit + Vector3.new(0, 3, 0))
+			character:PivotTo(CFrame.new(MARKET_DOOR.exit + Vector3.new(0, 3, 0)))
 			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 		end
 	end

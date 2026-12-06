@@ -514,8 +514,31 @@ end
 -- Run: game.ServerStorage.DevTools:Invoke("robber") from the command bar while playing (uses the first player).
 function commands.robber(player: Player)
 	local RobberService = require(script.Parent.RobberService)
+	-- like the /robber admin command: a shop with fewer than 2 items out has nothing to steal, so put 4 on display first
+	local out = 0
+	for _, item in S.DataService.GetValue(player, "inventory") or {} do
+		if item.state == "Displayed" or item.state == "Exhibited" then
+			out += 1
+		end
+	end
+	if out < 2 then
+		for i, itemId in { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" } do
+			local uid = S.InventoryService.Add(player, itemId, { state = "Restored" })
+			if uid then
+				S.InventoryService.Update(player, uid, { stars = 3 })
+				if i <= 3 then S.DisplayService.PlaceDisplay(player, uid, i) else S.DisplayService.PlaceExhibit(player, uid, 1) end
+			end
+		end
+	end
 	local visit, reason = RobberService.DebugSpawn(player)
 	return visit ~= nil, reason or "a robber is on the way"
+end
+
+-- Testing: one broom bonk on the player's robber (stand within the broom's reach first): game.ServerStorage.DevTools:Invoke("bonk")
+function commands.bonk(player: Player)
+	local RobberService = require(script.Parent.RobberService)
+	local result = RobberService.DebugBonk(player)
+	return result == "hit", result or "no robber here"
 end
 
 -- Doorbell: lets the player into shop N (another player's shop) as if its owner pressed "Let them in", to test a guest alone.

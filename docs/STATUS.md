@@ -869,3 +869,6 @@ Changed from the earlier proposal: `Wheels` -> `Wheel`, `Limbs` -> `Leg`, `ArmL`
 
 ## Performance pass (2026-12-06)
 See docs/18_Performance_Handoff.md. Phases 1-3.1 done; two live bugs fixed (loading screen syntax, lazy triggers). Studio and Git are out of sync for Main/LoadingScreen.
+
+## Robber upgrade (2026-12-06)
+See docs/14 section 8: freeze-after-bonk fixed (network ownership), re-breach on flee, escape precomputed, stuck-escape puff, bandit look, sneaking, lock-pick, speech, sounds, splash dive. RobberCheck 46 + testAll GREEN.

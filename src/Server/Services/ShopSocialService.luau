@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
@@ -53,6 +54,7 @@ function ShopSocialService.Visit(visitor: Player, ownerUserId: number): (boolean
 	if humanoid.Sit then
 		humanoid.Sit = false -- PivotTo while seated would drag the seat along
 	end
+	MovementTelemetry.MarkDestination(character, spawnPart.Position + SPAWN_LIFT)
 	character:PivotTo(spawnPart.CFrame + SPAWN_LIFT)
 	if owner == visitor then
 		notify(visitor, "Welcome back to your shop! 🏠")

@@ -41,3 +41,17 @@ no streaming step). Do not let Script Sync push disk over Studio. Pull the Studi
 - NOT done on purpose (changes the look or touches many systems; needs a human): 5.2 materials, 5.3 mesh reuse,
   5.4 distant LODs, 5.5 Value -> Attribute migration, 6.2 real-device beta.
 - Test to do by hand: touch device emulator + Start Server with 2 players; confirm tiers via `player:SetAttribute("DF_GfxTier","Low")`.
+
+## Bug sweep 2026-12-06 (after Phases 1-4)
+Method: compiled all 292 scripts, ran every server suite + `DevTools testAll` (GREEN, ~1,160 checks), walked all 16 districts/plots in Play capturing warnings and errors (none), grep for rule violations (none).
+
+| # | Bug | Cause | Fix |
+|---|---|---|---|
+| 1 | Loading screen never ran (syntax error) | extra `end` in the Phase 3.2 skin preload | removed; Studio + disk match |
+| 2 | Lazy proximity triggers never fired | `resolve()` iterated a dotted string | split on "." |
+| 3 | Warehouse crates + supply counter prompt never loaded | trigger measured from the Warehouse model centre (~520 studs from the counter) | trigger anchored on `SupplyCounter` (Museum on `CollectionPedestal`) |
+| 4 | Set-theme preview (Paint Bar) showed only wall/floor | `TryTheme(..., {})` passed no skins | passes one shelf, pedestal and cashier skin of the set |
+| 5 | 6 test suites crashed (Daily, GroupReward, Paint, Systems, Customer, Display) | fake DataService lacked `CommitReward`, `AfterRewardCommit`, `CommitThemePurchase`, `CommitItemPayout` | shims added to the fakes (real game code was fine) |
+| 6 | SkinCheck stock failed | Secret skins show ~1 per 1,300 restocks; test rolled only 4,000 | rolls 20,000 |
+Not bugs: RobberCheck breach lines fail if a real robber breach is running; PlotCheck / DevToolsCheck read script Source (run from the command bar).
+Known gaps: Settings button + saving for the quality tier; real-device and touch testing; Phase 5.2-5.5.

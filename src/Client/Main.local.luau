@@ -132,8 +132,9 @@ end
 -- workspace attribute turning on (mini events). Anchors resolve streaming-safely every poll, so a district that
 -- has not streamed in yet simply is not checked until it is.
 local LAZY = {
-	{ near = "Environment.Districts.Museum", radius = 150, load = { "MuseumController" } },
-	{ near = "Environment.Districts.Warehouse", radius = 150, load = { "WarehouseController", "SupplyShowroomController" } },
+	{ near = "Environment.Districts.Museum.CollectionPedestal", radius = 150, load = { "MuseumController" } },
+	-- anchor on what you walk up to, not the district model: the Warehouse model centre is ~520 studs from its counter, so the old trigger never fired
+	{ near = "Environment.Districts.Warehouse.SupplyCounter", radius = 150, load = { "WarehouseController", "SupplyShowroomController" } },
 	{ near = "PaintCounter", radius = 100, load = { "PaintShopController" } },
 	{ near = { "SkinStall", "ShelfStall" }, radius = 150, load = { "SkinShopController", "SkinShowroomController" } },
 	{ near = "CollectorsCorner", radius = 150, load = { "CollectorsCornerController", "CornerKeeperController" } },

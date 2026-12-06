@@ -27,9 +27,10 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
 
-type Session = { uid: string, recipe: { { [string]: any } }, stepIndex: number, sessionId: number?, seed: number?, provisional: boolean? }
+type Session = { uid: string, recipe: { { [string]: any } }, stepIndex: number, sessionId: number?, seed: number?, provisional: boolean?, cancelPending: boolean? }
 local requestedAt = 0 -- when the player pressed Restore (for the "how long did it take" log)
 local session: Session? = nil
+local suppressedSessionId: number? = nil
 local activeBench: string? = nil -- the bench the player asked to restore at (Bench1 / Bench2)
 local cleanup: (() -> ())? = nil
 local minigames: { [string]: (any) -> (() -> ())? } = {}
@@ -197,7 +198,7 @@ local function startStep()
 			lastFraction = math.max(lastFraction, fraction)
 		end,
 		complete = function(score: number)
-			if reported or session ~= current or session == nil or session.stepIndex ~= ctx.stepIndex then
+			if reported or session ~= current or session == nil or current.cancelPending or session.stepIndex ~= ctx.stepIndex then
 				return -- one report per step, and only for the step that is still current
 			end
 			reported = true
@@ -217,7 +218,7 @@ local function startStep()
 			local wait = (Economy.MinStepSeconds[step.type] or 0) + 0.45 - (nowT - math.max(ctx.startedAt, lastReportAt))
 			lastReportAt = nowT + math.max(wait, 0)
 			local function send()
-				if session ~= current or session == nil then
+				if session ~= current or session == nil or current.cancelPending then
 					return -- exited while we waited (moving on to the next step does NOT cancel this report)
 				end
 				Remotes.ReportStepComplete:FireServer(ctx.uid, ctx.stepIndex, score, (session :: Session).sessionId or ctx.sessionId) -- the live id: a step started before the server confirmed has none yet
@@ -235,7 +236,7 @@ local function startStep()
 			local doneIndex = ctx.stepIndex
 			if doneIndex < #current.recipe then
 				task.delay(ADVANCE_DELAY, function()
-					if session ~= current or current.stepIndex ~= doneIndex then
+					if session ~= current or current.cancelPending or current.stepIndex ~= doneIndex then
 						return
 					end
 					current.stepIndex = doneIndex + 1
@@ -284,8 +285,19 @@ local function startStep()
 	end
 end
 
+function RestorationController.ShouldSuppressSession(uid: string, id: number): boolean
+	return id == suppressedSessionId or (session ~= nil and session.uid == uid and session.cancelPending == true)
+end
+
 local function onSession(uid: any, recipe: any, stepIndex: any, seed: any, sessionId: any)
-	if type(uid) ~= "string" or type(recipe) ~= "table" or type(stepIndex) ~= "number" then
+	if type(uid) ~= "string" or type(recipe) ~= "table" or type(stepIndex) ~= "number" or type(sessionId) ~= "number" then
+		return
+	end
+	if sessionId == suppressedSessionId then return end
+	if session and session.uid == uid and session.cancelPending then
+		suppressedSessionId = sessionId
+		Remotes.RequestExitRestore:FireServer(uid, sessionId)
+		endSession()
 		return
 	end
 	-- The view already started when Restore was pressed (see RequestStartRestore): the server's answer just confirms it. Same item and
@@ -306,7 +318,7 @@ end
 -- An accepted step has no message of its own: the server saves item.stepIndex, which arrives through ClientState.
 local function onInventoryChanged()
 	local current = session
-	if current == nil then
+	if current == nil or current.cancelPending then
 		return
 	end
 	local item = ClientState.Get("inventory." .. current.uid)
@@ -359,6 +371,7 @@ end
 
 -- The Restore / Continue button in the Inventory calls this. The server checks the item, the bench and the distance.
 function RestorationController.RequestStartRestore(uid: string)
+	if session then return end
 	local bench = nearestBench()
 	if bench == nil then
 		warn("[RestorationController] no bench found in my shop")
@@ -397,7 +410,14 @@ end
 function RestorationController.Exit()
 	local current = session
 	if current then
-		Remotes.RequestExitRestore:FireServer(current.uid)
+		if current.sessionId == nil then
+			current.cancelPending = true
+			stopStep()
+			dropView()
+			return
+		end
+		suppressedSessionId = current.sessionId
+		Remotes.RequestExitRestore:FireServer(current.uid, current.sessionId)
 	end
 	endSession()
 end

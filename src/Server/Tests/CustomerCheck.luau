@@ -33,6 +33,40 @@ end
 local function makeFakeDataService()
 	local store: { [any]: any } = {}
 	local fake = { _store = store }
+	-- the real DataService's reward-commit API (reward durability); a fake has no draft to roll back, so run the step straight through
+	function fake.AfterRewardCommit(_p, effect)
+		effect()
+	end
+	function fake.CommitReward(_p, prepare)
+		local accepted, reason, result = prepare()
+		if accepted ~= true then
+			return false, reason, result
+		end
+		return true, reason, result
+	end
+	-- the real DataService.CommitItemPayout (a sale / disposal: check the items are unchanged, remove them, pay, count the sale)
+	function fake.CommitItemPayout(p, expected, amount, sale)
+		local data = store[p]
+		if data == nil or next(expected) == nil then
+			return nil
+		end
+		for uid, previous in expected do
+			local item = data.inventory[uid]
+			if item == nil or item.state ~= previous.state or item.itemId ~= previous.itemId or item.stars ~= previous.stars
+				or item.golden ~= previous.golden or item.mutation ~= previous.mutation or item.slot ~= previous.slot then
+				return nil
+			end
+		end
+		for uid in expected do
+			data.inventory[uid] = nil
+		end
+		data.cash += amount
+		if sale then
+			data.stats.sold = (data.stats.sold or 0) + 1
+			data.stats.earned = (data.stats.earned or 0) + amount
+		end
+		return data.cash
+	end
 	function fake.Get(p)
 		return store[p] and deepCopy(store[p])
 	end

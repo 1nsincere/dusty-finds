@@ -227,10 +227,13 @@ COMMANDS.box = { usage = "/box <who> <crateId>", run = function(admin, a)
 end }
 
 COMMANDS.sbox = { usage = "/sbox <who> [relic|mythic|secret]  (Sovereign box with a GUARANTEED special pull inside; rest roll normally)", run = function(admin, a)
+	if not game:GetService("RunService"):IsStudio() then
+		return tell(admin, "This command is only available in Studio.")
+	end
 	local crateId = "SovereignChest"
 	local specials = { "Relic", "Mythic", "Secret" }
 	local word = a[2] and (string.upper(string.sub(a[2], 1, 1)) .. string.lower(string.sub(a[2], 2))) or ""
-	if word ~= "" and table.find(specials, word) == nil then
+	if #a > 2 or (word ~= "" and table.find(specials, word) == nil) then
 		return tell(admin, COMMANDS.sbox.usage)
 	end
 	-- item ids of one rarity inside this crate's pool (specials are never Golden, like real special pulls)
@@ -250,15 +253,19 @@ COMMANDS.sbox = { usage = "/sbox <who> [relic|mythic|secret]  (Sovereign box wit
 		if #pool == 0 then
 			return false
 		end
-		local boxId = HttpService:GenerateGUID(false)
-		S.InventoryService.Add(p, pool[math.random(1, #pool)], { state = "Unopened", crateId = crateId, boxId = boxId })
-		for _ = 2, Crates[crateId].itemCount do
-			local itemId, golden = S.ShipmentService.RollItem(crateId)
-			if itemId then
-				S.InventoryService.Add(p, itemId, { state = "Unopened", golden = golden, crateId = crateId, boxId = boxId })
+		return S.DataService.CommitReward(p, function()
+			local boxId = HttpService:GenerateGUID(false)
+			if not S.InventoryService.Add(p, pool[math.random(1, #pool)], { state = "Unopened", crateId = crateId, boxId = boxId }) then
+				return false, "saveFailed"
 			end
-		end
-		return true
+			for _ = 2, Crates[crateId].itemCount do
+				local itemId, golden = S.ShipmentService.RollItem(crateId)
+				if not itemId or not S.InventoryService.Add(p, itemId, { state = "Unopened", golden = golden, crateId = crateId, boxId = boxId }) then
+					return false, "saveFailed"
+				end
+			end
+			return true
+		end)
 	end)
 	tell(admin, string.format("Sovereign box with a guaranteed special to %d player(s)", n))
 end }

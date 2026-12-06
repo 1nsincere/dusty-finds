@@ -334,7 +334,18 @@ local function themeCard(theme: any, order: number)
 	local function try()
 		local pv = others.PreviewController
 		if pv and #paintIds > 0 then
-			local ok = pv.TryTheme(theme.name, paintIds, {})
+			-- a skin-set theme previews its whole shop front: one shelf, pedestal and cashier skin of the set (not only the paints)
+			local skinIds = {}
+			if theme.tier == "skinset" then
+				local pieces = Themes.setPieces(theme)
+				for _, kind in Themes.SET_KINDS do
+					local first = pieces[kind] and pieces[kind][1]
+					if first then
+						table.insert(skinIds, first)
+					end
+				end
+			end
+			local ok = pv.TryTheme(theme.name, paintIds, skinIds)
 			if ok then
 				PaintShopController.Close()
 			end

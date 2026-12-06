@@ -147,6 +147,48 @@ function RobberCheck.run()
 		tool:Destroy()
 	end
 
+	-- the thief that feels real (2026-12-06): sneaking numbers, its lines and sounds, the bandit look
+	check("sneak: slower than the sprint and than the flee, but not a crawl", Robber.SneakSpeed < Robber.WalkSpeed and Robber.SneakSpeed < Robber.FleeSpeed and Robber.SneakSpeed >= 6)
+	check("sneak: it bolts when the owner is within a sensible range (20-80 studs)", Robber.SpotRange >= 20 and Robber.SpotRange <= 80)
+	check("sneak: look-around timing is a valid range and a look is short", Robber.LookAroundEvery[1] > 0 and Robber.LookAroundEvery[2] >= Robber.LookAroundEvery[1] and Robber.LookAroundSeconds > 0 and Robber.LookAroundSeconds < 3)
+	check("heist: lock-picking and peeking are short (the shutter is only lifted BreachSeconds)", Robber.LockpickSeconds + Robber.PeekSeconds < Robber.BreachSeconds)
+	check("flee: a stuck escape ends (give-up time is set, longer than the stun)", Robber.FleeGiveUpSeconds > Robber.Broom.StunSeconds * 2)
+	local linesOk = true
+	for _, key in { "lockpick", "spotted", "eye", "grab", "bonk", "shoo", "flee" } do
+		local list = Robber.Lines[key]
+		if type(list) ~= "table" or #list == 0 then
+			linesOk = false
+		else
+			for _, text in list do
+				if type(text) ~= "string" or text == "" or #text > 24 then -- short: it must fit the speech bubble
+					linesOk = false
+				end
+			end
+		end
+	end
+	check("speech: every kind of line has short, non-empty texts", linesOk)
+	local soundsOk = true
+	for _, key in { "lockpick", "creak", "grab", "bonk", "splash", "whistle" } do
+		local s = Robber.Sounds[key]
+		if type(s) ~= "table" or type(s.id) ~= "number" or s.id <= 0 or not (s.volume and s.volume > 0 and s.volume <= 1) then
+			soundsOk = false
+		end
+	end
+	check("sounds: every robber sound has an asset id and a volume 0-1", soundsOk)
+	local rig = Instance.new("Model")
+	local rigHead = Instance.new("Part")
+	rigHead.Name = "Head"
+	rigHead.Parent = rig
+	local rigTorso = Instance.new("Part")
+	rigTorso.Name = "UpperTorso"
+	rigTorso.Parent = rig
+	local sack = RobberService._dress(rig, nil)
+	check("look: a bandit gets a beanie, a mask and a loot sack, all welded on", sack ~= nil and sack.Name == "LootSack"
+		and rig:FindFirstChild("BanditBeanie") ~= nil and rig:FindFirstChild("BanditMask") ~= nil
+		and rig.BanditMask:FindFirstChildOfClass("WeldConstraint") ~= nil and rig.LootSack:FindFirstChildOfClass("WeldConstraint") ~= nil)
+	check("look: the dress-up parts don't collide or block clicks", rig.BanditBeanie.CanCollide == false and rig.LootSack.CanQuery == false and rig.BanditMask.Massless == true)
+	rig:Destroy()
+
 	for _, line in lines do
 		print("[RobberCheck] " .. line)
 	end

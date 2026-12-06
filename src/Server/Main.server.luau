@@ -96,6 +96,8 @@ for _, name in ORDER do
 	end
 end
 
+require(script.Parent.Lib.MovementTelemetry).Start()
+
 if DEBUG then
 	local started = 0
 	for _, name in ORDER do

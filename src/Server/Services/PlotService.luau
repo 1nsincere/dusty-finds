@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
@@ -727,6 +728,7 @@ local function teleportToPlot(player: Player, plot: Model)
 	if plotOf[player] ~= plot then
 		return -- player left or was reassigned while we waited
 	end
+	MovementTelemetry.MarkDestination(character, spawnPart.Position + SPAWN_LIFT)
 	character:PivotTo(spawnPart.CFrame + SPAWN_LIFT)
 end
 

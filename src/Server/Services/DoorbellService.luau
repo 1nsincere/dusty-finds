@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
@@ -107,6 +108,7 @@ local function revoke(grant: Grant, teleportOut: boolean)
 			if humanoid and humanoid.Sit then
 				humanoid.Sit = false
 			end
+			MovementTelemetry.MarkDestination(character, grant.doorOutside + LIFT)
 			character:PivotTo(CFrame.lookAt(grant.doorOutside + LIFT, grant.doorCenter))
 		end
 	end
@@ -137,7 +139,8 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 	if humanoid and humanoid.Sit then
 		humanoid.Sit = false
 	end
-	character:PivotTo(CFrame.lookAt(info.outside + LIFT, info.center))
+	MovementTelemetry.MarkDestination(character, info.outside + LIFT)
+		character:PivotTo(CFrame.lookAt(info.outside + LIFT, info.center))
 	setGroup(character, grant.group)
 	grant.partConn = character.DescendantAdded:Connect(function(part)
 		if grants[visitor] == grant and part:IsA("BasePart") then
