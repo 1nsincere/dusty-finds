@@ -399,12 +399,8 @@ for k in range(5):
     B("Stalls_Iron", (2.5, 2.5, 0.3), (SC - 6.0 + k * 3.0, -4.6, 5.7))
 B("Stalls_Brass", (1.2, 1.0, 0.6), (SC + 8.5, -4.6, 5.0))
 C("Stalls_Brass", 0.55, 0.5, (SC + 8.5, -4.6, 5.5), seg=10)
-for (x, y) in ((SC - 11.0, 8.0), (SC, 8.0), (SC + 11.0, 8.0), (SC - 11.0, 22.0), (SC, 22.0), (SC + 11.0, 22.0)):
-    B("Stalls_Timber", (7.0, 6.4, 0.5), (x, y, 0.25))
-    for i in range(6):
-        B("Stalls_Oak", (3.0, 3.0, 2.8), (x - 1.7 + (i % 2) * 3.4, y - 1.6 + (i // 2) * 3.2, 1.9))
-        B("Stalls_Iron", (3.1, 3.1, 0.3), (x - 1.7 + (i % 2) * 3.4, y - 1.6 + (i // 2) * 3.2, 1.9))
-    B("Stalls_Oak", (3.0, 3.0, 2.8), (x - 0.2, y, 4.7))
+# (the six crate pallets at y = 8 / 22 were removed 2026-12-05, Sean with Ace's OK: the live crate display
+#  (SupplyShowroomController, client side) stands in their place behind the counter)
 for y in (12.0, 24.0, 36.0):
     shelf(-XI + 1.6, y, 10.0, 11.0, 4, items=["Oak", "Terracotta", "Mustard"], facing="x")
 shelf(SC, 51.5, 28.0, 11.0, 4, items=["Mustard", "Terracotta", "Oak", "Teal"])
@@ -450,13 +446,8 @@ B("Stalls_Iron", (30.0, 1.0, 11.0), (SK, 52.4, 5.5))                            
 for r in range(4):
     for k in range(10):
         B("Stalls_" + swatch[(k + r * 3) % 8], (2.4, 0.3, 2.2), (SK - 13.5 + k * 3.0, 51.7, 2.0 + r * 2.6))
-for x in (SK - 12.0, SK - 4.0, SK + 4.0, SK + 12.0):                                           # tool-skin tables
-    B("Stalls_Oak", (6.0, 3.6, 3.2), (x, 10.0, 1.6))
-    B("Stalls_Maroon", (6.2, 3.8, 0.2), (x, 10.0, 3.3))
-    B("Stalls_Iron", (0.3, 0.3, 2.0), (x - 1.4, 10.0, 4.3))
-    B("Stalls_Brass", (1.8, 0.7, 0.8), (x - 1.4, 10.0, 5.4))
-    B("Stalls_Iron", (0.3, 0.3, 2.0), (x + 1.4, 10.0, 4.3))
-    B("Stalls_" + swatch[int(x) % 8], (1.4, 0.7, 0.7), (x + 1.4, 10.0, 5.4))
+# (the four tool-skin tables at y = 10 were removed 2026-12-05, Sean with Ace's OK: the live stock showroom platform
+#  (SkinShowroomController, client side) stands in their place behind the counter)
 for y in (24.0, 36.0):
     shelf(XI - 1.6, y, 10.0, 11.0, 4, items=swatch, facing="x")
 for x in (SK - 12.0, SK, SK + 12.0):                                                            # paint-pot rack

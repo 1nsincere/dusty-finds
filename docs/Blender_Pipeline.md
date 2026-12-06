@@ -40,3 +40,13 @@ See the section "Prompt" in the chat history or ask Ace; the short version: read
 **Orientation (learned on the kettle):** the bench camera sits on the -Z side of the item looking toward +Z; its right is -X. The glTF importer flips Blender X. So model the front toward Blender +Y... in practice: a handle or spout you build on Blender +X appears on the RIGHT of the screen with `ROTATE_Y_DEGREES = 0`, and spots belong on the -Z side. Check with a Play test before trusting.
 
 **Do not rotate the Base plate.** The bench view uses the Base (PrimaryPart) orientation as the item's frame; only rotate the other parts (the wrapper does this with `ROTATE_Y_DEGREES`).
+
+## 8. Rides (ride passes)
+`tools/blender/rides.py` builds the skateboard, hoverboard and roller skate (`assets/models/Ride_*.glb`). After Import 3D, run
+`tools/studio/SetupRides.luau` in the Command Bar: it makes `ReplicatedStorage.Assets.Rides.Board / Hover / Skate`, which
+`RideController` uses (it falls back to block-built rides if a template is missing). Then File > Save.
+
+## 9. Pets (Companion pass / VIP)
+`tools/blender/pets.py` builds the cat, bunny and pup (`assets/models/Pet_*.glb`). After Import 3D, run
+`tools/studio/SetupPets.luau` in the Command Bar: it makes `ReplicatedStorage.Assets.Pets.Cat / Bunny / Pup`, which
+`FlairController` uses (ball pets if a template is missing). Keep the fur parts plain: the game tints them. Then File > Save.

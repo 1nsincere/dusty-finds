@@ -2,6 +2,10 @@
 -- Purpose: what players SEE of a mini event (docs/11_Mini_Events_Plan.md): a chip in the HUD's top row (the countdown and
 -- what to do: Rush Hour = hot category + MY empty shelf slots; Restoration Contest = my items to restore + my points; Lost
 -- Boxes = boxes left) and the Top 3 results card when the event ends (EventEnded). Shows only; the server runs the event.
+-- Event info cards (2026-12-06, EventInfoCard): when an event is COMING (Workspace EventNextId / EventNextAt, from the
+-- heads-up) and when it STARTS, a card says what it is, how to prepare, what to do and the reward (Config Events.About).
+-- Once per event; it waits while the main menu is up; Settings "Announcements" off = no pop-up (tapping the chip still
+-- shows it). Robber nights get one too.
 -- Owner: Dev 3 (Sean). Depends on: Workspace attributes EventId / EventPhase / EventPhaseEndsAt / EventHotCategory /
 -- EventBoxesLeft and the Player attributes EventScore / DeliveriesLocked (EventService, ShipmentService), Remotes.EventEnded,
 -- Shared.Config (Events, UiSkin), ClientState (inventory), HudKit, UiTheme, SoundController (optional).
@@ -20,6 +24,8 @@ local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local Items = require(Config:WaitForChild("Items"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons"))
+local Economy = require(Config:WaitForChild("Economy"))
+local EventInfoCard = require(script.Parent.Parent:WaitForChild("EventInfoCard"))
 
 local EventBannerController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -38,6 +44,8 @@ local chip: { [string]: any }? = nil -- HudKit.Chip in the top row: { Frame, Set
 local robberChip: { [string]: any }? = nil -- the "ROBBER NIGHT" chip (same row)
 local card: Frame? = nil
 local shownPhase: string? = nil
+local showInfo: (mode: string, eventId: string, pop: boolean) -> () -- defined with the info card below (the chips use them)
+local openInfoFromChip: () -> ()
 
 local function log(...)
 	if DEBUG then
@@ -127,7 +135,12 @@ local function buildChip()
 	-- robber night heads-up (EventService.RobberHeadsUp sets Workspace RobberNightUntil): a dark chip, no events share that night
 	robberChip = HudKit.Chip(row, {
 		name = "RobberChip", art = "Bell", sub = "⚠️ ROBBER NIGHT", title = "Stay near your shop!", color = Color3.fromRGB(58, 40, 92),
+		clickable = true,
 	})
+	robberChip.Frame.Activated:Connect(function()
+		playSound("click")
+		showInfo("robber", "RobberNight", true)
+	end)
 	robberChip.Frame.LayoutOrder = 0
 	robberChip.Frame.Visible = false
 	chip = HudKit.Chip(row, {
@@ -148,14 +161,16 @@ local function buildChip()
 		sub.TextColor3 = C.ink
 	end
 	frame.Activated:Connect(function()
-		-- getting ready = the Inventory (fill shelves for Rush Hour, pick dirty items for the contest); Lost Boxes has nothing to open
+		-- 2026-12-06: tapping the chip shows the event info card (its "📦 Open Inventory" button keeps the old shortcut for
+		-- Rush Hour, the contest and the Cashier Challenge). Guess the Price while it runs: the chip brings its window back
+		-- instead (handled in Start).
 		local eventId = workspace:GetAttribute("EventId")
 		local def = type(eventId) == "string" and Events.List[eventId] or nil
-		local opensInventory = def ~= nil and (def.kind == "Rush" or def.kind == "Contest" or def.kind == "Cashier")
-		if opensInventory and workspace:GetAttribute("EventPhase") == "Warning" and others.InventoryController and others.InventoryController.Open then
-			playSound("click")
-			others.InventoryController.Open()
+		if def and def.kind == "Guess" and workspace:GetAttribute("EventPhase") == "Active" then
+			return
 		end
+		playSound("click")
+		openInfoFromChip()
 	end)
 end
 
@@ -278,6 +293,21 @@ local function updateBanner()
 	local phase = workspace:GetAttribute("EventPhase")
 	local eventId = workspace:GetAttribute("EventId")
 	local def = type(eventId) == "string" and Events.List[eventId] or nil
+	if phase == nil then
+		-- an event is COMING (from the heads-up): the chip counts down to it and offers the info card
+		local nextId = workspace:GetAttribute("EventNextId")
+		local nextAt = workspace:GetAttribute("EventNextAt")
+		local nextDef = type(nextId) == "string" and Events.List[nextId] or nil
+		local leftNext = if type(nextAt) == "number" then nextAt - workspace:GetServerTimeNow() else 0
+		if nextDef and leftNext > 0 then
+			chip.SetTexts(`{nextDef.icon} {string.upper(nextDef.name)} IN {formatTime(leftNext)}`, "Tap to see how to prepare")
+			if shownPhase ~= "Coming" then
+				shownPhase = "Coming"
+				frame.Visible = true
+			end
+			return
+		end
+	end
 	if phase == nil or def == nil then
 		frame.Visible = false
 		shownPhase = nil
@@ -303,6 +333,212 @@ local function updateBanner()
 			playSound("reveal")
 		end
 		log("phase", phase, eventId, hot)
+	end
+end
+
+-- ===== Event info card (what it is, how to prepare, what to do, the reward) =====
+
+local infoMode: string? = nil -- the card on show: "coming" | "on" | "robber"
+local infoEventId: string? = nil
+local infoSignature = "" -- VIP / hot category it was drawn with (redrawn quietly when they arrive)
+local lastComingKey: string? = nil
+local lastOnKey: string? = nil
+local lastRobberKey: number? = nil
+local comingShownFor: string? = nil
+local comingShownAt = 0
+
+local function xpLine(): string?
+	local xp = Economy.EventXp
+	if type(xp) ~= "table" or #xp == 0 then
+		return nil
+	end
+	return `Top 3: {table.concat(xp, " / ")} XP · taking part: {Economy.EventXpTakingPart or 0} XP`
+end
+
+-- When `eventId` becomes Active (server time), while it is coming.
+local function comingTarget(eventId: string): number?
+	if workspace:GetAttribute("EventPhase") == "Warning" and workspace:GetAttribute("EventId") == eventId then
+		return workspace:GetAttribute("EventPhaseEndsAt")
+	end
+	if workspace:GetAttribute("EventNextId") == eventId then
+		return workspace:GetAttribute("EventNextAt")
+	end
+	return nil
+end
+
+-- The countdown pill: its text, and whether it is the last seconds (coral + pulsing).
+local URGENT_SECONDS = 10
+local function infoStatus(mode: string, eventId: string): (string, boolean)
+	local now = workspace:GetServerTimeNow()
+	if mode == "robber" then
+		return "TONIGHT, AFTER CLOSING", false
+	elseif mode == "coming" then
+		local at = comingTarget(eventId)
+		if type(at) == "number" and at > now then
+			return `STARTS IN {formatTime(at - now)}`, at - now <= URGENT_SECONDS
+		end
+		return "STARTING NOW!", true
+	end
+	local endsAt = workspace:GetAttribute("EventPhaseEndsAt")
+	local left = if type(endsAt) == "number" then endsAt - now else 0
+	local phase = workspace:GetAttribute("EventPhase")
+	if phase == "LastOrders" then
+		return `LAST ORDERS · {formatTime(left)}`, true
+	elseif phase == "Active" then
+		return `IT'S ON! · {formatTime(left)} LEFT`, left <= URGENT_SECONDS
+	end
+	return "IT'S ON!", false
+end
+
+local ROBBER_ACCENT = Color3.fromRGB(112, 82, 190)
+
+local function signatureFor(eventId: string?): string
+	if eventId == nil or workspace:GetAttribute("EventId") ~= eventId then
+		return ""
+	end
+	return `{tostring(workspace:GetAttribute("EventVip"))}|{tostring(workspace:GetAttribute("EventHotCategory"))}`
+end
+
+-- Shows the card. mode "coming" = prepare + what to do; "on" = what to do now; "robber" = the robber-night card.
+function showInfo(mode: string, eventId: string, pop: boolean)
+	if gui == nil then
+		return
+	end
+	local def = Events.List[eventId]
+	local isEvent = workspace:GetAttribute("EventId") == eventId
+	local vip = def ~= nil and def.kind == "Rush" and isEvent and workspace:GetAttribute("EventVip") == true and def.vipName ~= nil
+	local aboutKey = if mode == "robber" then "RobberNight" elseif vip then "RushHourVip" else eventId
+	local about = Events.About and Events.About[aboutKey]
+	if about == nil or (def == nil and mode ~= "robber") then
+		return
+	end
+	local extra = nil
+	local hot = workspace:GetAttribute("EventHotCategory")
+	if def and def.kind == "Rush" and not vip and isEvent and type(hot) == "string" then
+		extra = `{HOT_ICON[hot] or "🔥"} {hot} is the hot category: +{math.floor((def.hotBonus or 0) * 100 + 0.5)}%!`
+	end
+	local sections = if mode == "on"
+		then { { title = "WHAT TO DO NOW", lines = about.todo or {} } }
+		else { { title = "HOW TO PREPARE", lines = about.prepare or {} }, { title = "WHAT TO DO", lines = about.todo or {} } }
+	local reward = about.reward
+	local xp = if about.noXp then nil else xpLine()
+	if xp then
+		reward = if reward then `{reward}\n⭐ {xp}` else xp
+	end
+	local opensInventory = def ~= nil and (def.kind == "Rush" or def.kind == "Contest" or def.kind == "Cashier")
+	local inventory = others.InventoryController
+	infoMode, infoEventId, infoSignature = mode, eventId, signatureFor(eventId)
+	local statusText, urgent = infoStatus(mode, eventId)
+	local mood = def and Events.Moods[def.mood]
+	EventInfoCard.Show(gui, {
+		icon = if mode == "robber" then "🌙" elseif vip then "⭐" else def.icon,
+		name = if mode == "robber" then "ROBBER NIGHT" elseif vip then string.upper(def.vipName) else string.upper(def.name),
+		status = statusText,
+		urgent = urgent,
+		accent = if mode == "robber" then ROBBER_ACCENT elseif mood then mood.color else nil,
+		tagline = about.tagline,
+		extra = extra,
+		sections = sections,
+		reward = reward,
+		actionText = if opensInventory and inventory and inventory.Open then "📦 Open Inventory" else nil,
+		onAction = if opensInventory and inventory and inventory.Open then function()
+			playSound("click")
+			inventory.Open()
+		end else nil,
+		onClose = function()
+			playSound("click")
+		end,
+		closeSeconds = Events.InfoCardSeconds,
+		pop = pop,
+	})
+	log("info card", mode, eventId, if pop then "(pop)" else "(update)")
+end
+
+-- The chip was tapped: the card for what is on show now.
+function openInfoFromChip()
+	local phase = workspace:GetAttribute("EventPhase")
+	local eventId = workspace:GetAttribute("EventId")
+	if phase == nil then
+		local nextId = workspace:GetAttribute("EventNextId")
+		if type(nextId) == "string" then
+			showInfo("coming", nextId, true)
+		end
+	elseif type(eventId) == "string" then
+		showInfo(if phase == "Warning" then "coming" else "on", eventId, true)
+	end
+end
+
+-- Not over the main menu (it would close before anyone saw it): wait until PLAY.
+local function canAutoPop(): boolean
+	local menu = others.MainMenuController
+	return not (menu and menu.IsOpen and menu.IsOpen())
+end
+
+local function announcementsOn(): boolean
+	return ClientState.Get("settings.announcements") ~= false
+end
+
+-- Decides when the card pops up by itself: once when an event is coming, once when it starts, once per robber night.
+local function updateInfo()
+	local now = workspace:GetServerTimeNow()
+	local phase = workspace:GetAttribute("EventPhase")
+	local eventId = workspace:GetAttribute("EventId")
+	if EventInfoCard.IsOpen() and infoMode and infoEventId then
+		if infoMode ~= "robber" and signatureFor(infoEventId) ~= infoSignature then
+			showInfo(infoMode, infoEventId, false) -- the VIP / hot category arrived: redraw quietly
+		else
+			EventInfoCard.SetStatus(infoStatus(infoMode, infoEventId))
+		end
+	end
+	if not canAutoPop() then
+		return
+	end
+	local robberUntil = workspace:GetAttribute("RobberNightUntil")
+	if type(robberUntil) == "number" and now < robberUntil and lastRobberKey ~= robberUntil then
+		lastRobberKey = robberUntil
+		if announcementsOn() then
+			showInfo("robber", "RobberNight", true)
+		end
+	end
+	if phase == nil then
+		local nextId = workspace:GetAttribute("EventNextId")
+		local nextAt = workspace:GetAttribute("EventNextAt")
+		if type(nextId) == "string" and type(nextAt) == "number" and nextAt > now and Events.List[nextId] then
+			local key = `coming:{nextId}:{math.floor(nextAt)}`
+			if key ~= lastComingKey then
+				lastComingKey = key
+				comingShownFor, comingShownAt = nextId, now
+				if announcementsOn() then
+					showInfo("coming", nextId, true)
+				end
+			end
+		elseif EventInfoCard.IsOpen() and infoMode ~= "robber" then
+			EventInfoCard.Close() -- the event is over
+		end
+	elseif phase == "Warning" and type(eventId) == "string" then
+		local key = `warn:{eventId}:{math.floor(tonumber(workspace:GetAttribute("EventPhaseEndsAt")) or 0)}`
+		if key ~= lastComingKey then
+			lastComingKey = key
+			local sawComing = comingShownFor == eventId and now - comingShownAt < 600
+			comingShownFor, comingShownAt = eventId, now
+			if EventInfoCard.IsOpen() and infoMode == "coming" and infoEventId == eventId then
+				showInfo("coming", eventId, false) -- same card, now with the hot category / VIP
+			elseif not sawComing and announcementsOn() then
+				showInfo("coming", eventId, true) -- no heads-up seen (joined late, or a short day): show it now
+			end
+		end
+	elseif phase == "Active" and type(eventId) == "string" then
+		local key = `on:{eventId}:{math.floor(tonumber(workspace:GetAttribute("EventPhaseEndsAt")) or 0)}`
+		if key ~= lastOnKey then
+			lastOnKey = key
+			local def = Events.List[eventId]
+			-- Guess the Price has its own window under the top row: no card over it (the coming card explained it)
+			if def and def.kind ~= "Guess" and announcementsOn() then
+				showInfo("on", eventId, true)
+			elseif EventInfoCard.IsOpen() and infoMode == "coming" then
+				EventInfoCard.Close()
+			end
+		end
 	end
 end
 
@@ -715,10 +951,12 @@ function EventBannerController.Start()
 		updateGlow()
 		local eventId = workspace:GetAttribute("EventId")
 		updateGuess(if type(eventId) == "string" then Events.List[eventId] else nil)
+		-- deferred: the server sets several attributes in one go; let them all land before deciding on a card
+		task.defer(updateInfo)
 	end
 	for _, name in {
 		"EventPhase", "EventId", "EventPhaseEndsAt", "EventHotCategory", "RobberNightUntil", "EventVip",
-		"EventRound", "EventRoundItem", "EventRoundAnswer",
+		"EventRound", "EventRoundItem", "EventRoundAnswer", "EventNextId", "EventNextAt",
 	} do
 		workspace:GetAttributeChangedSignal(name):Connect(refresh)
 	end
@@ -740,10 +978,11 @@ function EventBannerController.Start()
 	-- the countdown: twice a second is enough (and nothing runs when there is no event)
 	task.spawn(function()
 		while true do
-			if workspace:GetAttribute("EventPhase") ~= nil then
-				refresh()
+			if workspace:GetAttribute("EventPhase") ~= nil or workspace:GetAttribute("EventNextId") ~= nil then
+				refresh() -- an event is on, or coming (its countdown chip / card)
 			else
 				updateRobberChip() -- it hides itself when its time is up
+				updateInfo() -- robber-night card, a card waiting for the main menu to close
 			end
 			task.wait(0.5)
 		end

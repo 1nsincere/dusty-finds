@@ -1,11 +1,15 @@
 -- LeaderboardService.luau
--- Purpose: keeps the two physical Park boards updated: TopEarnersBoard (most cash) and MostValuableBoard
--- (most valuable SHOP = the total value of every item the player owns, RAP-style). Values are ALL-TIME records
--- kept in a DataStore, so a player stays on the board after leaving (Rolimon-style); online players' live
--- values merge into their records. The top 3 of each board also get a physical avatar of themselves dancing
--- on the podiums beside the board.
--- Boards are found by the LeaderboardType attribute, so they can be moved or re-decorated freely.
--- Owner: Dev 1 (Ace). Depends on: DataService (cash + inventory), Shared.Formulas (item value), Config.Items (names).
+-- Purpose: keeps the physical leaderboards updated. LeaderboardType "Cash" (most cash) and "BestItem" (most valuable
+-- SHOP = the total value of every item the player owns, RAP-style), and since 2026-12-06 the two museum boards:
+-- "Collectors" (different items found in the Collection Book, counted like the book: items with a crate tier) and
+-- "Restorers" (all-time items restored, stats.restored). Values are ALL-TIME records kept in a DataStore, so a player
+-- stays on the board after leaving (Rolimon-style); online players' live values merge into their records. The top 3
+-- of each board also get a physical avatar of themselves dancing on the podiums beside the board.
+-- Boards are found by the LeaderboardType attribute, so they can be moved or re-decorated freely. A board type with
+-- no model in the place is simply skipped. Since 2026-12-06 all four stand in a row on the museum terrace
+-- (Workspace.MuseumBoards; the old Park Cash / BestItem boards had gone missing from the place and were rebuilt there).
+-- Owner: Dev 1 (Ace); museum boards added by Sean (Ace to OK). Depends on: DataService (cash, inventory, collection,
+-- stats), Shared.Formulas (item value), Config.Items (names, tiers).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,11 +33,21 @@ local DANCE_ANIM_IDS = { 507771019, 507776043, 507777268 }
 local LeaderboardService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 
-local boards = {} -- ["Cash"/"BestItem"] = Model (re-found if it goes missing)
+local boards = {} -- [LeaderboardType] = Model (re-found every refresh, so a moved board is picked up)
+
+-- Every board type: which record field it ranks and what the small line under the name shows.
+local BOARD_TYPES = {
+	Cash = { metric = "cash", sub = "none" },
+	BestItem = { metric = "totalValue", sub = "bestItem" },
+	Collectors = { metric = "found", sub = "bookPercent" },
+	Restorers = { metric = "restored", sub = "none" },
+}
+local BOARD_ORDER = { "Cash", "BestItem", "Collectors", "Restorers" } -- fixed refresh order
+local lastFoundText = "" -- which boards the last refresh found, logged only when it changes
 local avatarCache = {} -- [userId] = thumbnail content string
 local descCache = {} -- [userId] = HumanoidDescription (avatar look for podium NPCs)
 local store = nil -- DataStore, created lazily so a DataStore outage never blocks startup
-local records = {} -- [tostring(userId)] = { name, cash, totalValue, itemName } all-time bests
+local records = {} -- [tostring(userId)] = { name, cash, totalValue, itemName, found, restored } all-time bests
 local recordsDirty = false -- true when a live player beat a stored record and we should save
 local podiumState = {} -- [boardType] = { userIds = {n,n,n}, token = n } current podium occupants + rebuild token
 
@@ -55,6 +69,64 @@ local function comma(n: number): string
 		end
 	end
 	return formatted
+end
+
+-- A number field of an old record, 0 when missing (records saved before 2026-12-06 have no found / restored).
+local function num(v: any): number
+	return if type(v) == "number" then v else 0
+end
+
+-- The Collection Book's size: every item with a crate tier (same rule as CollectionController.buildPages).
+local function bookTotal(): number
+	local n = 0
+	for _, def in Items do
+		if type(def) == "table" and type(def.tier) == "number" then
+			n += 1
+		end
+	end
+	return n
+end
+local BOOK_TOTAL = bookTotal()
+LeaderboardService.BOOK_TOTAL = BOOK_TOTAL
+
+-- How many different book items a collection has found ({ [itemId] = { found = true, ... } }). Pure, for tests.
+function LeaderboardService.CountFound(collection: any): number
+	if type(collection) ~= "table" then
+		return 0
+	end
+	local n = 0
+	for itemId, entry in collection do
+		local def = Items[itemId]
+		if type(entry) == "table" and entry.found and type(def) == "table" and type(def.tier) == "number" then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The big number on the right of a row. Pure, for tests.
+function LeaderboardService.FormatValue(metric: string, n: number): string
+	if metric == "found" then
+		return `{comma(n)} / {BOOK_TOTAL}`
+	elseif metric == "restored" then
+		return comma(n) .. " restored"
+	end
+	return "$" .. comma(n)
+end
+
+-- A stored record read safely: every field typed, missing ones 0 / "". Pure, for tests.
+function LeaderboardService.ReadRecord(r: any): { [string]: any }?
+	if type(r) ~= "table" then
+		return nil
+	end
+	return {
+		name = if type(r.name) == "string" then r.name else "?",
+		cash = num(r.cash),
+		totalValue = num(r.totalValue),
+		itemName = if type(r.itemName) == "string" then r.itemName else "",
+		found = num(r.found),
+		restored = num(r.restored),
+	}
 end
 
 -- The DataStore, or nil if it can't be opened (boards still work, records just aren't saved this session).
@@ -83,13 +155,9 @@ local function loadRecords()
 	end)
 	if ok and type(data) == "table" then
 		for key, r in data do
-			if type(r) == "table" then
-				records[key] = {
-					name = if type(r.name) == "string" then r.name else "?",
-					cash = if type(r.cash) == "number" then r.cash else 0,
-					totalValue = if type(r.totalValue) == "number" then r.totalValue else 0,
-					itemName = if type(r.itemName) == "string" then r.itemName else "",
-				}
+			local read = LeaderboardService.ReadRecord(r)
+			if read then
+				records[key] = read
 			end
 		end
 	elseif not ok then
@@ -110,19 +178,28 @@ local function saveRecords()
 	end
 	local snapshot = {}
 	for key, r in records do
-		snapshot[key] = { name = r.name, cash = r.cash, totalValue = r.totalValue, itemName = r.itemName }
+		snapshot[key] = {
+			name = r.name,
+			cash = r.cash,
+			totalValue = r.totalValue,
+			itemName = r.itemName,
+			found = r.found,
+			restored = r.restored,
+		}
 	end
 	local ok, err = pcall(function()
 		s:UpdateAsync(RECORDS_KEY, function(old)
 			old = if type(old) == "table" then old else {}
 			for key, r in snapshot do
 				local o = if type(old[key]) == "table" then old[key] else { name = r.name, cash = 0, totalValue = 0, itemName = "" }
-				local oldTotal = if type(o.totalValue) == "number" then o.totalValue else 0
+				local oldTotal = num(o.totalValue)
 				local merged = {
 					name = r.name, -- newest display name wins
-					cash = math.max(r.cash, if type(o.cash) == "number" then o.cash else 0),
+					cash = math.max(r.cash, num(o.cash)),
 					totalValue = math.max(r.totalValue, oldTotal),
 					itemName = if r.totalValue > oldTotal then r.itemName elseif type(o.itemName) == "string" then o.itemName else "",
+					found = math.max(r.found, num(o.found)),
+					restored = math.max(r.restored, num(o.restored)),
 				}
 				old[key] = merged
 			end
@@ -143,12 +220,18 @@ local function mergeLiveIntoRecords(entries)
 	for _, e in entries do
 		local key = tostring(e.userId)
 		local r = records[key]
-		if r == nil and (e.cash > 0 or e.totalValue > 0) then
-			r = { name = e.name, cash = 0, totalValue = 0, itemName = "" }
+		if r == nil and (e.cash > 0 or e.totalValue > 0 or e.found > 0 or e.restored > 0) then
+			r = { name = e.name, cash = 0, totalValue = 0, itemName = "", found = 0, restored = 0 }
 			records[key] = r
 		end
 		if r then
 			r.name = e.name
+			for _, field in { "found", "restored" } do
+				if e[field] > r[field] then
+					r[field] = e[field]
+					recordsDirty = true
+				end
+			end
 			if e.cash > r.cash then
 				r.cash = e.cash
 				recordsDirty = true
@@ -163,7 +246,7 @@ local function mergeLiveIntoRecords(entries)
 end
 
 -- All-time standings built from the records (online and offline players alike).
-local function combinedEntries(): { { name: string, userId: number, cash: number, totalValue: number, bestItem: string } }
+local function combinedEntries(): { { [string]: any } }
 	local list = {}
 	for key, r in records do
 		local userId = tonumber(key)
@@ -174,6 +257,8 @@ local function combinedEntries(): { { name: string, userId: number, cash: number
 				cash = r.cash,
 				totalValue = r.totalValue,
 				bestItem = r.itemName,
+				found = r.found,
+				restored = r.restored,
 			})
 		end
 	end
@@ -186,7 +271,7 @@ local function findBoards()
 	for _, d in workspace:GetDescendants() do
 		if d:IsA("Model") then
 			local t = d:GetAttribute("LeaderboardType")
-			if t == "Cash" or t == "BestItem" then
+			if type(t) == "string" and BOARD_TYPES[t] then
 				found[t] = d
 			end
 		end
@@ -223,7 +308,7 @@ end
 
 -- One entry per online player with loaded data: cash, their TOTAL shop value (every item summed),
 -- and the name of their single most valuable item (shown as the row's sub-line).
-local function collectEntries(): { { name: string, userId: number, cash: number, totalValue: number, bestItem: string } }
+local function collectEntries(): { { [string]: any } }
 	local entries = {}
 	for _, player in Players:GetPlayers() do
 		local data = DataService and DataService.Get(player)
@@ -246,20 +331,23 @@ local function collectEntries(): { { name: string, userId: number, cash: number,
 				cash = data.cash or 0,
 				totalValue = totalValue,
 				bestItem = bestItem,
+				found = LeaderboardService.CountFound(data.collection),
+				restored = if type(data.stats) == "table" then num(data.stats.restored) else 0,
 			})
 		end
 	end
 	return entries
 end
 
--- Write the top N of a metric into one board's rows. metric: "cash" or "totalValue".
-local function updateBoard(board: Model, entries, metric: string, showItem: boolean)
+-- Write the top N of a board type's metric into one board's rows (BOARD_TYPES says which field and sub line).
+local function updateBoard(board: Model?, entries, boardDef): { any }?
 	if board == nil then
-		return
+		return nil
 	end
+	local metric: string = boardDef.metric
 	local display = board:FindFirstChild("Board") and board.Board:FindFirstChild("Display")
 	if display == nil then
-		return
+		return nil
 	end
 
 	local sorted = {}
@@ -294,13 +382,27 @@ local function updateBoard(board: Model, entries, metric: string, showItem: bool
 			name.Text = entry.name
 		end
 		if sub then
-			sub.Text = if showItem then (entry.bestItem ~= "" and ("Best: " .. entry.bestItem) or "-") else ""
+			if boardDef.sub == "bestItem" then
+				sub.Text = if entry.bestItem ~= "" then "Best: " .. entry.bestItem else "-"
+			elseif boardDef.sub == "bookPercent" then
+				sub.Text = `{math.floor(100 * entry.found / math.max(BOOK_TOTAL, 1))}% of the book`
+			else
+				sub.Text = ""
+			end
 		end
 		if value then
-			value.Text = "$" .. comma(entry[metric])
+			value.Text = LeaderboardService.FormatValue(metric, entry[metric])
 		end
 	end
 	return sorted
+end
+
+-- A podium avatar could not be built (web fetch failed): forget this lineup so the next refresh rebuilds it,
+-- instead of leaving the podium empty until the top 3 change. Only if no newer lineup replaced it meanwhile.
+local function retryPodiums(state, token: number)
+	if state and state.token == token then
+		state.userIds = {}
+	end
 end
 
 -- Build one podium NPC: a physical copy of the player's avatar, anchored, dancing, with a name tag.
@@ -317,9 +419,11 @@ local function buildPodiumNPC(board: Model, podium: BasePart, entry, rank: numbe
 		end)
 		if not ok or d == nil then
 			log("avatar fetch failed for", entry.userId, "-", tostring(d))
-			return -- retried on the next refresh
+			retryPodiums(state, token)
+			return
 		end
 		descCache[entry.userId] = d
+		desc = d -- 2026-12-06 fix: without this the FIRST build for every player failed ("Argument 1 missing or nil")
 	end
 
 	local ok, model = pcall(function()
@@ -327,6 +431,7 @@ local function buildPodiumNPC(board: Model, podium: BasePart, entry, rank: numbe
 	end)
 	if not ok or model == nil then
 		log("avatar build failed for", entry.userId, "-", tostring(model))
+		retryPodiums(state, token)
 		return
 	end
 	if state and state.token ~= token then
@@ -341,6 +446,9 @@ local function buildPodiumNPC(board: Model, podium: BasePart, entry, rank: numbe
 		model:Destroy()
 		return
 	end
+	-- hide Roblox's own name / health label above the head too
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	local hrp = model:FindFirstChild("HumanoidRootPart")
 	if hrp then
 		hrp.Anchored = true
@@ -351,6 +459,12 @@ local function buildPodiumNPC(board: Model, podium: BasePart, entry, rank: numbe
 	local podiumTop = podium.CFrame.Position + Vector3.new(0, podium.Size.Y / 2, 0)
 	local facePos = if boardPart then boardPart.Position else podium.CFrame.Position
 	local flatTarget = Vector3.new(facePos.X, podiumTop.Y, facePos.Z)
+	-- PodiumsFaceOut (museum boards): the podiums stand IN FRONT of the board, so the avatars face the same way as
+	-- the board (toward the visitors) instead of turning their backs to them.
+	if board:GetAttribute("PodiumsFaceOut") == true and boardPart then
+		local look = boardPart.CFrame.LookVector
+		flatTarget = podiumTop + Vector3.new(look.X, 0, look.Z) * 10
+	end
 	model:PivotTo(CFrame.lookAt(podiumTop + Vector3.new(0, 2.9, 0), flatTarget))
 
 	-- dance forever (Roblox's default emote dances, already used by our Townsfolk NPCs)
@@ -363,25 +477,8 @@ local function buildPodiumNPC(board: Model, podium: BasePart, entry, rank: numbe
 	track.Priority = Enum.AnimationPriority.Action
 	track:Play()
 
-	-- floating name tag so visitors know who they're looking at
-	local head = model:FindFirstChild("Head")
-	local tag = Instance.new("BillboardGui")
-	tag.Name = "NameTag"
-	tag.Size = UDim2.new(0, 180, 0, 44)
-	tag.StudsOffset = Vector3.new(0, 2.4, 0)
-	tag.AlwaysOnTop = true
-	tag.Adornee = head
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 1, 0)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.2
-	label.Text = "#" .. rank .. " " .. entry.name
-	label.Parent = tag
-	tag.Parent = model
-
+	-- No name above the avatar (2026-12-06, Sean: the always-on-top "#1 name" tag showed through walls from across the
+	-- town and annoyed players). The board rows already show the names; the podium shows the rank number.
 	model.Parent = board
 end
 
@@ -440,17 +537,28 @@ function LeaderboardService.Start()
 	task.spawn(function()
 		loadRecords()
 		while true do
-			local cashSorted, shopSorted
 			local ok, err = pcall(function()
 				mergeLiveIntoRecords(collectEntries())
 				local entries = combinedEntries()
 				local found = findBoards()
-				boards.Cash = found.Cash
-				boards.BestItem = found.BestItem
-				cashSorted = updateBoard(boards.Cash, entries, "cash", false)
-				shopSorted = updateBoard(boards.BestItem, entries, "totalValue", true)
-				updatePodiums("Cash", boards.Cash, cashSorted)
-				updatePodiums("BestItem", boards.BestItem, shopSorted)
+				local foundNames = {}
+				for _, boardType in BOARD_ORDER do
+					table.insert(foundNames, boardType .. (if found[boardType] then "" else " (missing)"))
+				end
+				local foundText = table.concat(foundNames, ", ")
+				if foundText ~= lastFoundText then
+					lastFoundText = foundText
+					log("boards:", foundText)
+				end
+				for _, boardType in BOARD_ORDER do
+					boards[boardType] = found[boardType]
+					if boards[boardType] then
+						local sorted = updateBoard(boards[boardType], entries, BOARD_TYPES[boardType])
+						if sorted then
+							updatePodiums(boardType, boards[boardType], sorted)
+						end
+					end
+				end
 			end)
 			if not ok then
 				warn("[LeaderboardService] refresh failed:", err)

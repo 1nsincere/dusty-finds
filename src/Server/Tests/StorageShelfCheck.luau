@@ -83,6 +83,33 @@ function StorageShelfCheck.run()
 	check("unknown item id is ignored", #(Pick({ x = { itemId = "NotAnItem", state = "Dirty" } }, nil, 16)) == 0)
 	check("rarity index exists for every rarity used", Rarities.Common.index < Rarities.Rare.index and Rarities.Rare.index < Rarities.Legendary.index)
 
+	-- Storage Racks props in the room (StorageShelfService.RackModels)
+	local RackModels = require(script.Parent.Parent.Services.StorageShelfService).RackModels
+	local function same(list: { string }, want: string): boolean
+		return table.concat(list, ",") == want
+	end
+	check("racks level 0: only the messy boxes", same(RackModels(0, false), "Level0"), table.concat(RackModels(0, false), ","))
+	check("racks level 1: tidy bins, no mess", same(RackModels(1, false), "Level1"))
+	check("racks level 3: levels 1-3 stack up", same(RackModels(3, false), "Level1,Level2,Level3"))
+	check("racks level 5: all five", same(RackModels(5, false), "Level1,Level2,Level3,Level4,Level5"))
+	check("racks: nil / bad level counts as 0", same(RackModels(nil, nil), "Level0") and same(RackModels("x" :: any, nil), "Level0"))
+	check("racks: level above 5 is capped", same(RackModels(9, false), "Level1,Level2,Level3,Level4,Level5"))
+	check("Big Storage pass adds the cabinet", same(RackModels(2, true), "Level1,Level2,BigStorage") and same(RackModels(0, true), "Level0,BigStorage"))
+	local templates = game:GetService("ServerStorage"):FindFirstChild("StorageRackLevels")
+	local missing = {}
+	for _, name in RackModels(5, true) do
+		if not (templates and templates:FindFirstChild(name)) then
+			table.insert(missing, name)
+		end
+	end
+	if not (templates and templates:FindFirstChild("Level0")) then
+		table.insert(missing, "Level0")
+	end
+	check("ServerStorage.StorageRackLevels has every model", #missing == 0, table.concat(missing, ","))
+	-- the Upgrades config and the props must agree on the top level
+	local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
+	check("Storage Racks max level matches the props (5)", Upgrades.StorageRacks.maxLevel == 5, Upgrades.StorageRacks.maxLevel)
+
 	for _, line in lines do
 		if string.sub(line, 1, 4) == "FAIL" then
 			warn("[StorageShelfCheck]", line)

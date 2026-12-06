@@ -4,13 +4,18 @@
 -- attributes (same idea as DisplayService.SyncSlots): ItemId + Golden on each slot part, and More (how many did not fit)
 -- on the StorageShelves folder. StorageShelfController draws the item models for every player.
 -- Read-only on data: it never changes the inventory. No remotes.
+-- Also shows the Storage Racks upgrade IN the room (2026-12-06): it clones ServerStorage.StorageRackLevels.LevelN (props
+-- only, plot-local, origin = Plot.Floor centre) into Plot.StorageRacks: Level0 (messy boxes) only at level 0, Level1..N
+-- once bought, and BigStorage (gold cabinet) with the Big Storage Room pass. Everyone on the server sees them.
 -- Owner: Dev 3 (Sean). Depends on: DataService.GetValue, PlotService.GetPlot, RestorationService.GetSession (the item
--- on the bench right now is not shown twice), Shared.Config (Items, Rarities), Workspace.Plots.PlotN.StorageShelves.
+-- on the bench right now is not shown twice), Shared.Config (Items, Rarities), Workspace.Plots.PlotN.StorageShelves,
+-- ServerStorage.StorageRackLevels (Studio-built models).
 -- Why a 0.5 s check instead of an event: the server has no "inventory changed" signal and this needs none; it only
 -- writes when something actually changed, and 6 players x ~40 items is tiny.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
@@ -26,6 +31,26 @@ local SHOWN_STATES = { Dirty = true, InProgress = true }
 local DataService, PlotService, RestorationService = nil, nil, nil
 local lastPlot: { [Player]: Instance } = {} -- remembered so the shelves can be cleared after the player has left
 local lastKey: { [Player]: string } = {} -- what we wrote last time, to skip identical writes
+local lastRacks: { [Player]: string } = {} -- which rack models are in the room now, to skip identical rebuilds
+
+local RACKS_FOLDER = "StorageRacks" -- Plot.<this>: the cloned rack models live here (never inside StorageRoom)
+
+-- Pure rule (tested by Tests/StorageShelfCheck): which rack models a shop shows.
+-- level = the Storage Racks upgrade level (0 = not bought), bigStorage = owns the Big Storage Room pass.
+function StorageShelfService.RackModels(level: number?, bigStorage: boolean?): { string }
+	local n = if type(level) == "number" then math.clamp(math.floor(level), 0, 5) else 0
+	local names = {}
+	if n == 0 then
+		table.insert(names, "Level0")
+	end
+	for i = 1, n do
+		table.insert(names, "Level" .. i)
+	end
+	if bigStorage == true then
+		table.insert(names, "BigStorage")
+	end
+	return names
+end
 
 -- Pure rule (tested by Tests/StorageShelfCheck): which unrestored items go on the shelves, in slot order.
 -- inventory = { [uid] = item }, skipUid = the item on the bench (or nil), slotCount = how many slots there are.
@@ -79,6 +104,52 @@ local function clearPlot(plot: Instance)
 	if folder then
 		folder:SetAttribute("More", nil)
 	end
+	local racks = plot:FindFirstChild(RACKS_FOLDER)
+	if racks then
+		racks:Destroy()
+	end
+end
+
+-- Puts the right rack models in the owner's storage room (only rebuilds when the level or the pass changed).
+local function syncRacks(player: Player, plot: Instance)
+	local upgrades = DataService.GetValue(player, "upgrades")
+	local entitlements = DataService.GetValue(player, "entitlements")
+	if type(upgrades) ~= "table" then
+		return -- data not loaded yet
+	end
+	local names = StorageShelfService.RackModels(upgrades.StorageRacks, type(entitlements) == "table" and entitlements.BigStorage == true)
+	local key = table.concat(names, ",")
+	if key == lastRacks[player] then
+		return
+	end
+	local templates = ServerStorage:FindFirstChild("StorageRackLevels")
+	local floor = plot:FindFirstChild("Floor")
+	if templates == nil or floor == nil or not floor:IsA("BasePart") then
+		if lastRacks[player] == nil then
+			log.warn("no ServerStorage.StorageRackLevels or Plot.Floor: the Storage Racks props are not shown")
+		end
+		lastRacks[player] = key
+		return
+	end
+	lastRacks[player] = key
+	local old = plot:FindFirstChild(RACKS_FOLDER)
+	if old then
+		old:Destroy()
+	end
+	local holder = Instance.new("Model")
+	holder.Name = RACKS_FOLDER
+	for _, name in names do
+		local template = templates:FindFirstChild(name)
+		if template and template:IsA("Model") then
+			local copy = template:Clone()
+			copy:PivotTo(floor.CFrame) -- templates are plot-local with their pivot at the origin
+			copy.Parent = holder
+		else
+			log.warn("missing ServerStorage.StorageRackLevels." .. name)
+		end
+	end
+	holder.Parent = plot
+	log.info(`{player.Name}: storage room shows {key}`)
 end
 
 local function sync(player: Player)
@@ -89,8 +160,10 @@ local function sync(player: Player)
 	if lastPlot[player] and lastPlot[player] ~= plot then
 		clearPlot(lastPlot[player]) -- moved to another plot (should not happen, but never leave stale items behind)
 		lastKey[player] = nil
+		lastRacks[player] = nil
 	end
 	lastPlot[player] = plot
+	syncRacks(player, plot)
 	local slots = slotsOf(plot)
 	local session = RestorationService and RestorationService.GetSession(player)
 	local shown, more = StorageShelfService.Pick(DataService.GetValue(player, "inventory"), session and session.uid, #slots)
@@ -119,6 +192,7 @@ local function forget(player: Player)
 	end
 	lastPlot[player] = nil
 	lastKey[player] = nil
+	lastRacks[player] = nil
 end
 
 function StorageShelfService.Init(services)

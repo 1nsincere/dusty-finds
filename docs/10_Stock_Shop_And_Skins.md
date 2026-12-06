@@ -71,6 +71,25 @@ Suggested stock from day one:
 - **Sometimes:** nicer skins (Brass trim, Marble), neon sign, fish tank.
 - **Rarely:** the fountain, gold / "Golden" skins, seasonal pieces later.
 
+### Live stock showroom (built 2026-12-05, Sean)
+A 2-step oak display behind the Skins Booth counter in the Warehouse shows the **Rare-and-up skins in stock right now** as the
+real models with their real light / aura / motifs, so players see exactly what they would buy.
+- `Client/Controllers/SkinShowroomController.luau`, client only: the stock is the same roll on every screen (`Shared.Stock` from
+  the server clock), so there are no remotes and nothing is saved. Buying still happens at the counter.
+- It stands where the Warehouse's four tool-skin tables were (removed from `tools/blender/warehouse_market.py` and the Warehouse
+  meshes on 2026-12-05, with Ace's OK).
+- Ranked by rarity: commonest on the low front step, rarest on the high back step, left to right by rarity. Up to 6 pieces
+  (3 per step); with more in stock the commonest are left out.
+- Every piece spins on a round turntable with a rarity-colour rim; pieces are scaled so the whole turn fits the turntable
+  (shelves ~0.57x, cashiers ~0.81x, pedestals full size), so they never overlap. Legendary and up get a spotlight beam. A tilted
+  brass plaque in front of each piece gives its name, rarity and price.
+- Restock: the old pieces sink into the steps, the new ones rise with a sparkle burst. Nothing rare in stock: a turning "?"
+  crate on the top step and a plaque with "NEXT STOCK IN m:ss".
+- Model skins are drawn by `SkinModelController.Track(part)` (public function), so they count in the same effect limits.
+- Settings live in `Config/Stock.Showroom` (on/off, lowest rarity, max pieces, per row, position, width, step depth/heights,
+  spin speed).
+- Studio test: set the Workspace attribute `ShowroomTest = "SkinId,SkinId"` to show those skins (ignored outside Studio).
+
 ## Suggested build order
 1. **Finish edit mode** (move existing shelves and pedestals): Sean's part done, Ace's saving + customers next.
 2. **Skins & paints** with the edit-mode Style button: no new placement problems, quick to show off.

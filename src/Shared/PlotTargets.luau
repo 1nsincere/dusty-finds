@@ -2,7 +2,7 @@
 -- Purpose: which parts of a shop a paint or a skin covers. One answer for the server (PaintService draws them for real) and
 -- the client (PreviewController tries them on for 60 seconds), so a preview always matches what you would really get.
 -- Owner: Dev 1 (Ace). Depends on: nothing.
--- Walls = Plot.Walls children + everything in Facade.Shell.Shop_Walls; Floor = Facade.Shell.Shop_Floor.
+-- Walls = Plot.Walls children + everything in Facade.Shell.Shop_Walls (+ the storage room's walls); Floor = Facade.Shell.Shop_Floor.
 -- Pieces = shelves (Plot.Shelves) / pedestals (Plot.ExhibitSlots) that carry a PieceId (SkinService uses the same rule).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -149,6 +149,19 @@ local function addNamed(list: { BasePart }, plot: Instance, expansion: string, g
 	end
 end
 
+-- The storage room (Plot.StorageRoom, plain parts in every shop): the named parts that sit directly in it.
+local function addStorageRoom(list: { BasePart }, plot: Instance, names: { string })
+	local room = plot:FindFirstChild("StorageRoom")
+	if room == nil then
+		return
+	end
+	for _, part in room:GetChildren() do
+		if part:IsA("BasePart") and table.find(names, part.Name) then
+			table.insert(list, part)
+		end
+	end
+end
+
 -- kind = "Wall" | "Floor" | "Trim" | "Accent". Covers the ground-floor shop AND the bought Back Room and Showroom (second floor), so a paint or a
 -- theme matches the whole shop.
 function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
@@ -177,6 +190,8 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 			addAll(list, room:FindFirstChild("BackRoom_Walls", true))
 			addAll(list, room:FindFirstChild("BackRoom_UpWalls", true))
 		end
+		-- the storage room's own walls (every shop has it; Sean 2026-12-06, so a paint or theme covers it too)
+		addStorageRoom(list, plot, { "WallFront", "WallSide", "WallBack", "Lintel" })
 	elseif kind == "Floor" then
 		addNamed(list, plot, "Expansion_BackRoom", "Shell", { "Floor" })
 		addNamed(list, plot, "Expansion_Showroom", "UpperFloor", { "FloorMain", "FloorBack", "FloorFront" }) -- the strips beside the stairwell too
@@ -193,6 +208,7 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 		local decor = facade and facade:FindFirstChild("Decor")
 		local room = plot:FindFirstChild("Expansion_BackRoom")
 		if kind == "Trim" then
+			addStorageRoom(list, plot, { "TrimFront", "TrimSide" }) -- the storage room's top trim (its shelves and signs stay wood)
 			addAll(list, shell and shell:FindFirstChild("Shop_Trim"))
 			addAll(list, upper and upper:FindFirstChild("Shop_UpTrim"))
 			addAll(list, upper and upper:FindFirstChild("Shop_BackCapTrim"))

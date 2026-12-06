@@ -15,6 +15,347 @@
 - Play-tested on Plot1 with DevTools useTheme, one set at a time: each shows its own decor and none of the others. SeasonCheck 17/0.
 - **Save the place**: the decor and texture holders are Studio-only. Ace's test profile was left with the Bakunawa theme on.
 
+## 2026-12-06 late (Sean + Claude): Admin Panel 2.0 + dev announcements to every server
+- **/admin** opens a new premium panel (walnut + gold, fits any screen) with tabs: 📢 Announce, 🎉 Events, 📦 Items,
+  👤 Players, 💰 Progress, 📜 Commands (the old list, searchable, + a Run box). Buttons, not copy-paste. Only the ids in
+  `Config/Admins` (Ace, Sean, Dwayne) can use it: the server checks every button (`RequestAdminAction`) and reuses the
+  same chat commands (no second money / item system).
+- **Announcements:** type a message, pick a style (Announcement / New update / Event / Celebration), Preview, then
+  send to every server (MessagingService) or only this one. Every player gets a big banner: avatar face in a gold ring,
+  display name + @username, title badge (`Config/Announce.Titles`: Sean = OWNER, Ace + Dwayne = DEVELOPER), message,
+  chime, shine, timer bar. Roblox text filter on every message; 200 characters; one per admin every 30 s.
+- **Events tab:** what is running now (live countdown) + End event (asks "Sure?"), start any mini event with a 10 s /
+  1 min / normal warning, robber at my shop, clock day / night / auto. New `EventService.EndNow` (warning = called off;
+  started = ends normally with the Top 3 card; Don Kritiko's tour can't be cut short).
+- **Files:** new `Config/Announce.luau`, `Server/Services/AnnounceService.luau`, `Client/Controllers/DevAnnouncementController.luau`;
+  rebuilt `Client/Controllers/AdminPanelController.luau` (Ace's); `AdminService.luau` (Ace's: `RequestAdminAction`
+  handler + `#userId` targets; his uncommitted `/sbox` is in the same file); `EventService.luau` (`EndNow`); `Remotes.luau`
+  (+`RequestAdminAction`, +`DevAnnouncement`); `Main.server.luau` (+AnnounceService before AdminService) and
+  `Main.local.luau` (+DevAnnouncementController, eager) both hold Ace's uncommitted work; docs/03 §6.
+- **Tested in Play:** both sides load, 0 errors; MessagingService subscribed; a real announcement (filter + publish)
+  showed once, with face / name / title; cooldown refused the next one; Preview; End event on a live Rush Hour;
+  Start Lost Boxes (10 s warning); give dirty Epic x3 by `#userId`, give a 3★ item; unknown command + too-long input
+  refused; Announce / Events / Items / Players tabs screenshotted; OWNER badge.
+- **NOT yet:** a real second server (MessagingService only crosses servers in the published game: send one from a
+  live server and check another), a non-admin firing the remote (Start Server, 2 players), Kick, Progress tab buttons,
+  phone (Device Emulator). **Ace should OK** the changes in his AdminService / AdminPanelController / Main files.
+
+## 2026-12-06 night (Sean + Claude): event info cards + taller event beams
+- **Event info cards:** when a mini event is coming (heads-up) or starts, every player gets a card in the event's colour: what
+  it is, How to prepare | What to do, the reward + XP prizes, a live countdown. Also on joining mid-event, on robber nights,
+  and when the event chip is tapped. Settings "Announcements" off = no pop-up. Details: docs/11 §8.
+- **Files:** new `Client/EventInfoCard.luau`; `EventBannerController` (when to show, chip shows the coming countdown, chip /
+  robber chip tap = card); `Config/Events.luau` (`Events.About` texts, `InfoCardSeconds`); `EventService.luau` (publishes
+  `EventNextId` / `EventNextAt`, a few lines next to Ace's uncommitted RemoteGuard changes: stage only ours);
+  `Client/Main.local.luau` (2 lazy triggers, inside Ace's uncommitted lazy-load work: commit with / after his);
+  `Server/Tests/EventCheck.luau` (card texts checked).
+- **Beams:** Lost Boxes 40 -> 180 studs, glowing; Shooting Stars get a 150-stud column (had none); both always streamed.
+  Files: `Server/Events/LostBoxes.luau`, `Server/Events/ShootingStars.luau`.
+- **Found:** the lazy-loaded banner only loaded on `EventPhase`, so the ROBBER NIGHT chip never showed on a night without an
+  event (fixed with the `RobberNightUntil` trigger).
+- **Tested in Play:** EventCheck 145/145 PASS; coming card (Rush Hour, Lost Boxes) with countdown + chip; chip tap reopens;
+  real VIP Rush: card switched to the VIP text at the warning, "It's on!" card at the start; Shooting Stars "It's on!" card +
+  beams visible from across town; card fits the short Studio window. 0 server errors. NOT yet: a phone (Device Emulator),
+  2 players, a Lost Boxes run (beam seen only in code), robber-night card in a real robber night, Announcements off.
+
+## 2026-12-06 evening (Sean + Claude): 4 leaderboards at the museum, playground moved to the court
+- **What:** a row of 4 boards on the museum terrace (Studio: `Workspace.MuseumBoards`, no town art edited). Visitor's left ->
+  right from the stairs: **Top Collectors** (teal, x -49, between the right-hand benches: Collection Book items found,
+  "22 / 60" + "36% of the book", counted like the book) | **Top Earners** (green, x -66, `Cash`: most cash ever held) | stairs |
+  **Most Valuable Shop** (navy, x -94, `BestItem`: total item value + "Best: item") | **Master Restorers** (plum, x -111, between
+  the left-hand benches: all-time `stats.restored`). Top 5 rows with headshots; the top 3 dance on gold / silver / bronze
+  podiums in front of each board, facing the stairs (new opt-in board attribute `PodiumsFaceOut`).
+- **No names above podium avatars** (Sean: annoying): the always-on-top "#1 name" tag is gone and Roblox's own humanoid name
+  is hidden (`DisplayDistanceType = None`). The board rows show the names.
+- **The old Park boards** (Top Earners, Most Valuable Shop) were missing from the place (the service ran with nothing to fill):
+  rebuilt here as part of the row.
+- **Code:** `LeaderboardService.luau` (**Ace's: Ace to OK**): board types `Collectors` and `Restorers` (a BOARD_TYPES table,
+  any type without a model is skipped, a debug line lists found / missing boards); all-time records gain `found` and
+  `restored` (old records read them as 0, saves merge "highest wins" like cash); rows can show "X / 60" or "N restored".
+  Pure helpers `CountFound`, `FormatValue`, `ReadRecord`. New `Server/Tests/LeaderboardCheck.luau` (12 checks). No save-data
+  template, remote or DataStore name change.
+- **Bug fixed in passing (Ace's code):** `buildPodiumNPC` cached the fetched avatar but never used it, so the FIRST podium
+  avatar for every player failed ("Argument 1 missing or nil") and was never retried. Now it uses it, and a failed build is
+  retried on the next refresh.
+- **Found, NOT fixed (for Ace):** `Main.server.luau` lists `"LeaderboardService"` twice (lines 53-54), so it Inits / Starts
+  twice: two refresh loops, double record saves. One line to delete; left alone (Main may hold Ace's uncommitted work).
+- **Playground "PALARUAN" moved** (`Workspace.PlazaRefresh.KidsPark`, kept its name / folder): from the plaza corner to the
+  empty grass lot beside the Barangay covered court (DistrictI, centre 132, 0.4, -313.5, yaw 90, gate facing the court),
+  next to the jeepney palm roundabout and the TODA stand. No townsfolk route crosses the lot (237 legs checked), 0 overlaps.
+  The museum terrace **statue** moved into the plaza corner the playground left (-128.5, 18.15, 48.5).
+- **Backup:** `ServerStorage.TownMoveBackup_20261206` (playground, statue, the first 2-board version, with `OriginalPath`).
+- **Tested in Play:** LeaderboardCheck 12/12 PASS; all 4 boards filled (DEV records: teammates' test accounts + Studio's
+  Player1 / Player2 test players appear on the DEV boards only; the live game uses LeaderboardRecords_v1); 9 podium avatars,
+  0 name labels; 0 game errors / warnings. NOT yet: 2 players, phone, a restore ticking the Restorers number up live.
+- **Scope:** roadmap had "global leaderboards (collection %)" in Update 2: brought forward, team to agree.
+- **SAVE the place** (boards, playground and statue are Studio changes).
+
+## 2026-12-06 (Sean + Claude): Storage Racks you can see + storage room takes the paint
+- **Why:** Storage Racks (5 levels, up to 80 slots) and the Big Storage Room pass changed nothing you could see: visible progress.
+- **Props** (Studio, `ServerStorage.StorageRackLevels`, plain parts, plot-local around `Plot.Floor`, no collision on small pieces):
+  Level0 = messy loose boxes + paper (only while Storage Racks is 0); Level1 = labelled bins on both shelf tops; Level2 = crates
+  stacked above the shelves; Level3 = tall metal rack in the back-right corner + ladder; Level4 = wrapped pallet of boxes + hand truck;
+  Level5 = hanging lamp (PointLight), crates up high, "★ STOCKROOM ★" sign on the back wall above the rack; **BigStorage** (pass) =
+  navy + gold collector's cabinet with velvet cases on the left wall beside the door. Levels stack (level 3 shows 1 + 2 + 3).
+- **Code:** `StorageShelfService` (Sean) clones them into `Plot.StorageRacks` from the owner's `upgrades.StorageRacks` +
+  `entitlements.BigStorage` (pure rule `RackModels`, rebuilt only when it changes, removed when the owner leaves). Items on the
+  shelves are unchanged (16 slots). No remotes, no data change.
+- **Paint:** `PlotTargets.paint` (Ace's file: **Ace still needs to OK this before it is merged**) now includes `StorageRoom.WallFront / WallSide / WallBack / Lintel` (Wall) and
+  `TrimFront / TrimSide` (Trim), so the Paint Bar, themes and Preview cover the storage room. Plain parts: colour only, no premium
+  finish texture (same as the Back Room). Shelves and signs stay wood.
+- **Tested in Play (Plot1):** StorageShelfCheck 23/23 PASS (new: RackModels + all templates present); setUpgrade 0 / 1 / 3 / 5 switched
+  the props within ~1 s; test save's wall paint showed on the room walls; seen in screenshots, 0 errors. Overlap check: nothing clips
+  (the first sign spot, the room's outside front wall, is inside the Showroom staircase: moved inside). NOT yet: 2 players, a phone, night.
+- **Known (not fixed):** the hidden `DecorSlots.KitchenPotRack` / `KitchenAparador` stand inside the storage room on the side shelf;
+  invisible while decor is closed, but they would clip if the Kitchen set is ever reopened.
+- **Studio change:** SAVE / publish the place, or `ServerStorage.StorageRackLevels` is lost (the code then just warns once).
+
+## 2026-12-06 (Sean + Claude, Ace OK): plaza clean-up, kids park, market stalls
+- **Why:** the plaza had a toddler playground scattered over all four corners and duplicate benches at the rim.
+- **Kids park "PALARUAN"** (`Workspace.PlazaRefresh.KidsPark`, the corner between the west entrance and the museum stairs, a = 135): the swing set, slide, carousel, sandbox and seesaw MOVED here from `CanalTownWow.ParkDecor` (each part keeps `OriginalPath` / `OriginalCFrame` attributes), on a soft play mat with coloured pads, a white picket fence with pastel caps, a front gate arch with a "PALARUAN / KIDS PARK" sign and bunting, a side gate, a parents' bench (the old a = 135 ring bench), a small tree and a flower bed.
+- **Market** (`Workspace.PlazaRefresh.Market`): 6 tiangge stalls facing the fountain, 3 each side of the main entrance: Bulaklak, Prutas, Gulay (west) and Kakanin, Antigo, Laruan (east). Striped awnings, counters, goods, name boards. Each is a TownPoints vendor (`Stall<id>`): a shopkeeper stands behind the counter and walkers stop to buy.
+- **Archived, not deleted** (`ServerStorage.PlazaArchive_20261206`): the 3 rim benches of `TownT2.Phase8.Decor.PlazaRing` (they stood right behind ring benches) and the 2 ring benches where the stalls are. Full backup of the old ParkDecor + PlazaRing: `ServerStorage.PlazaBackup_20261206`.
+- **Townsfolk:** the 4 upper-plaza routes are now one ring path round the water (r 56, dips to 52.5 in front of the kids park); the 2 plaza cart spurs are gone (the ring passes every cart). Raycast-checked; TownGraphCheck 32/32 PASS (all 6 stalls in reach, 3 studs off the moat).
+- **Tested in Play:** shopkeepers stand in 4 checked stalls, a walker bought at Antigo, 0 errors. NOT yet: a phone, 2 players, night look.
+- **Studio change:** SAVE / publish the place, or the park, stalls and archive are lost.
+
+## 2026-12-05 (Sean + Claude, Ace OK): VIP cash discount, Music Box + Doorbell + ride passes, Corner tabs
+- **VIP: 10% off everything bought with cash** (crates, upgrades / decor, skins, paints, cash themes; never Robux items).
+  `Config/Monetization.cashPrice` is the one rule; ShipmentService, UpgradeService, SkinService and PaintService (paints + themes)
+  charge it, and the Supply / Upgrades / Paint Bar / Skins buttons show it as "$45 VIP" (`UiTheme.myPrice`).
+  Verified in Play: a $50 Starter Crate cost $45. The world plaques (skin / crate showrooms) still show the full price.
+- **Shop Music Box (99 R$) + Custom Doorbell (49 R$)** passes (pass ids 0 = Coming soon). Picks: 5 playlists and 6 chimes in
+  `Config/Sounds` (MUSIC_BOX, DOORBELLS); saved in the new data field `shopSounds` (data v14); remote `RequestSetShopSound`
+  (pass + list checked). MonetizationService publishes DF_ShopMusic / DF_ShopBell; SoundController plays the owner's playlist for
+  everyone inside that shop and their chime when a customer walks in. Verified in Play: playlist switches, bad ids refused, picks save.
+- **Collector's Corner tabs:** PASSES (VIP banner + other passes), THEMES (bundle + theme packs), MY PERKS (VIP choices + music +
+  doorbell pickers, locked cards for passes you don't own), TIP JAR.
+- **Ride passes: Roller Skates (35 speed), Skateboard (38), Hoverboard (41)**, each with a trail (walk 16, Sprint 26). Prices
+  149 / 199 / 299 R$ are proposals for Ace; pass ids 0. New `src/Client/Controllers/RideController.luau` (+ Main ORDER): a Ride HUD
+  tile above Sprint (shown only to owners) and the Q key hop on / off; My Perks has a RIDE row to pick one. Remote `RequestSetRide`
+  (server checks the pass, sets DF_Ride, not saved). Every client draws the ride from DF_Ride (part-built models: skates on the
+  feet, a wooden board, a neon hoverboard with a downward glow); trails off with Reduce effects. Sprint steps aside while riding.
+  You step off when you sit, restore, die or respawn.
+  Verified in Play: all 3 rides draw and set speed / lift, Q on / off, Shift while riding keeps the ride speed, an unowned ride and a
+  non-ride id are refused, losing the pass mid-ride steps you off, 0 errors.
+- **Ride animations + sounds (same day, RideController):** procedural poses, no animation assets. Every client sets each rider's joint
+  `Transform` in RunService.Stepped (after Roblox's animations), from the rider's real speed and turning:
+  - Skateboard: sideways stance, knees bent, arms out; back-foot kick-push while speeding up; rider and board lean into turns.
+  - Hoverboard: taller stance, arms wide, rider + board bob together, deeper carve.
+  - Roller skates: forward lean, alternating side-push strides with opposite arm swing, timed to speed.
+  - This place's avatars use **AnimationConstraint** joints (physics-based rigs), not Motor6D; the code handles both. R6 keeps a still stance.
+  - 3D loops from `Config/Sounds.RIDES` (skateboard rolling, roller skating, hover hum) get louder / higher with speed; sfx switch mutes them.
+  - Board got painted stripes underneath, the hoverboard two glowing fins.
+  Verified in Play: the pose applies (root 75° side stance, arms out), skate strides alternate with opposite arms, hover bob ±0.12,
+  board tilts into turns, sounds load and follow speed, stepping off hands the joints back to the walk animation, 0 errors.
+- **Ride polish (same day, RideController + Config/Sounds.RIDES):**
+  - Roller skates: a real skating stride (push leg sweeps out + back and straightens toe-out, then lifts back under the body; body
+    low over the bent support leg and shifting over it; arms swing across the chest opposite the push). Slow = relaxed glide.
+  - Jumps on every ride: knees tuck, arms lift; the board / hoverboard rises with the feet and tips its nose up while rising.
+    Air is found by a short ray down from the root (Humanoid states don't replicate reliably for other players).
+  - Sounds: takeoff + landing one-shots per ride (ollie pop / board slap, skate hop / wheel clatter, hover boost whoosh / soft
+    whomp), landing skipped for hops under 0.25 s. Hoverboard: louder hum, a deep second hum layer, power-up on stepping on and
+    power-down on stepping off. Clip start / length cuts were measured from each clip's loudness (AudioAnalyzer).
+  Verified in Play: skate legs alternate (hip out to 25°, body shift ±0.18, steady height), jump tuck (knee 89°), board up
+  0.37 studs + 10° nose, hover up 0.40, all 6 jump / land sounds and both hover power sounds fire, 0 errors.
+- **Ride trails longer + brighter (same day):** Lifetime 0.55 -> 1.3 s, glowing (LightEmission 1, Brightness 1.4; higher washes the
+  colours to white in daylight), solid for the first two thirds then fading, tapering to a point; skate ribbons wider (0.3 -> 0.5).
+  Seen in Play on the hoverboard, 0 errors. Respects Reduce Effects (no trail) as before.
+- **Hoverboard louder (same day):** hum ~2.5x (it was ~0.13 standing still through the 0.6 sfx group: inaudible), pitched lower,
+  idle near full; jump / land / power sounds louder too. Verified: both hum layers 0.85-0.9 standing still, PlaybackLoudness > 0.
+- **Blender rides (same day, Ace's dusty-blender skill):** `tools/blender/rides.py` builds Ride_Skateboard (kicktail deck,
+  woodgrain + grip tape textures, metal trucks), Ride_Hoverboard (pearly shell, grip pad, metal trim, neon side rails, glow pad,
+  tail fins), Ride_Skate (rounded suede boot, cuff, laces, toe stop, quad wheels): 3.5k-5k triangles each. Sean imported them;
+  `tools/studio/SetupRides.luau` turned them into `ReplicatedStorage.Assets.Rides.Board / Hover / Skate` (an invisible
+  Deck / Plate anchor where the soles go + the meshes). RideController clones them (wheels / stripes / glow / toe recoloured from
+  the trail colours), falls back to the block rides if a template is missing. Skates scale to the foot (min 85%) and lift
+  the rider by their real height. Verified in Play: all three draw, wheels on the ground standing still (0.00 / 0.03 gap),
+  hover floats 1.1, fins at the back, toe at the front, ride / jump / land, step off restores hip + speed, 0 errors.
+  Known: wide layered trousers hide most of the skate boot. **The templates only exist in the place: File > Save.**
+- **Blender pets (same day):** `tools/blender/pets.py` builds Pet_Cat / Pet_Bunny / Pet_Pup (sitting chibi: big head, shiny eyes,
+  lighter belly + paws; cat ears + curled tail, bunny long ears + cotton tail + teeth, pup floppy ears + tongue): 2.8k-3.4k tris.
+  `tools/studio/SetupPets.luau` -> `ReplicatedStorage.Assets.Pets.Cat / Bunny / Pup`. FlairController (Ace's module, pet section
+  only) clones them, tints Fur / ears / tail with the pet colour and Light / TailPuff with a lighter shade, falls back to the ball
+  pets. New: hops while the owner moves, tail wag (pup fast, cat slow), ear flick every ~4 s, blink. Verified in Play: Cat
+  natural, Bunny Pink, Pup Sky all draw facing the player; tail 52 deg swing, ears flick, blink, hop, keeps up, 0 errors.
+  **The templates only exist in the place: File > Save.**
+- **Pass icons (same day):** Sean's Gemini icons (`assets/gamepass-icons`, 23 of 26; Gilded / Celestial / Machuca not made yet)
+  uploaded as Roblox images; ids in `Monetization.PASS_ICONS` (display only). The Collector's Corner cards (VIP banner, bundle
+  banner, pass cards, My Perks locked rows) show the icon as a rounded tile (cropped to the art's own tile) in place of the
+  emoji; passes without an icon keep the emoji. Verified in Play: Passes + Themes tabs show the icons, all loaded, 0 errors.
+  To do: the bundle art says "PARLER" (re-make, re-upload, swap the id); use the same art for the passes on the Creator Dashboard.
+- **Kitsune Shrine: third Secret set (2026-12-05, Sean). v2 REMODEL ("don't follow the reference ... a nine-tails aura instead of the jumping fox"). Built and Play-tested; perf / phone checks left.**
+  - Look: a night shrine. White plaster walls in a vermilion post-and-beam frame, black lacquer cap, gold, blue hitodama (fox fire) on the panels, a white Inari fox mask on a vermilion crest. On top: a white porcelain kyubi (seated nine-tailed fox, red bib, gold bell, a fox-fire jewel, nine tails with blue flame tips) before a vermilion torii; stone lanterns.
+  - Models: `tools/blender/skins.py` (kyubi_* / torii / toro / kitsune_bi), exported to `assets/models/Skins_Kitsune_v2.glb` (6.9k / 4.9k / 5.1k tris). A tiny `Aura` cube marks the statue's tail root (size = 0.1 x statue scale).
+  - Effects (`SecretFx` kind `kitsune`, Ace's file): nine glowing blue tails (curved beams) fan out from the statue and sway in a slow wave; every 8 s they flare with a burst of sparks; a blue halo with a turning sunburst behind the fox; five fox-fire wisps; blue embers; gold glints; a blue floor glow. The v1 leaping spirit fox and paw prints are gone.
+  - Items on Kitsune pieces: `pounce` style and `foxfire` wisps (now blue). Pay screen, Secret reveal and shop card recoloured (vermilion crest, white fox, blue glow).
+  - Prices set 2026-12-05 (Sean): 300k / 280k / 350k, above the other Secrets on purpose. Name "Kitsune Shrine" is still a placeholder.
+  - v2 templates built in `ReplicatedStorage.Assets.Skins` (v1 backed up in `ServerStorage.SkinTemplateBackups.2026-12-05_kitsune_v1`; raw import = Workspace `Scene` with attribute KitsuneImport "2026-12-05 v2", safe to delete).
+  - First Play test: all 19 pieces draw at scale 1.00 with the aura (18 beams + a halo each). The aura was too faint (ember texture shrank to stubs, pale colours washed out); retuned to the ray texture, deep blue, ~40% longer and wider, stronger halo. The retuned aura is NOT yet re-checked in Play.
+  - Retuned aura checked in Play: a big streaky blue fan behind each fox (cashier and shelves seen close up).
+  - Added (Sean: "blue flame floating at the edge ... make items look like it's a secret skin"): four floating blue fox fires at each piece's corners (a flickering flame billboard + sparks, burn brighter in the flare); items on Kitsune shelves / pedestals get the kyubi's blessing (DisplayController `foxfire`): a blue fox-fire seal turning on the pad, a ghostly nine-tails fan behind the item (always behind it as you look), rising sparks, a flash with a spark burst every 6 s.
+  - Reduce effects hides all of it (aura, halo, corner fires, item blessing) and brings it back; 0 errors.
+  - Round 4 (Sean, 2026-12-06), Play-tested (shelf item, pedestal item, cashier; Reduce effects hides the item aura; 0 errors). v3 cashier template backed up in ServerStorage.SkinTemplateBackups.2026-12-06_kitsune_cashier_v3; import Scene tagged "2026-12-06 v4":
+    - Cashier: ONE big torii over the whole counter (posts on the counter top at x ±3.5, 3.4 high, inside the counter's width so it doesn't shrink); the small gate behind the fox is gone. Lattice bars under the 3 front bays stay. `assets/models/Skins_Kitsune_Cashier_v4.glb` imported, template rebuilt.
+    - Item effect `kyubi` (DisplayController, replaces round 3's per-item torii, which Sean didn't like): nine CRIMSON fox-fire tails with gold-hot cores fan out behind the item (always behind it as you look), red flames rise from its footprint, a red glow ring turns on the pad; every 6 s the tails flare and embers burst. Red on purpose, to stand apart from the piece's blue aura.
+    - Kept from round 3: prices 300k / 280k / 350k; the corner fox fires travelling slowly round the edge (~40 s a lap).
+  - Name final (Sean 2026-12-06): "Kitsune Shrine".
+  - Sounds (Sean 2026-12-06, SecretFx + Config/Sounds `SECRET.kitsune`): a soft crackling fox-fire loop and glass wind chimes on each 8 s flare, played from the nearest lit Kitsune piece only (same floor preferred), through DF_sfx. Play-tested: loop plays, chime rings on the flare, Sound effects OFF mutes it, Reduce effects stops it, 0 errors.
+  - Still to check: frame rate in a full Kitsune shop (342 aura beams + 76 corner fires + up to 108 item tail beams), a phone, 2 players.
+- **Relic / Mythic skins now beat Legendary (same day, Sean: "legendary is way more better than those 2 rarity"):**
+  Why Legendary won: its effects (gold leaf, light shafts, star dust) show on an EMPTY piece, while Relic / Mythic had only
+  per-item effects; they were dark plain boxes; and a BUG drew the Sakura shelf at 71% and its pedestal at 78% size.
+  (1) **Bug fix** `SkinModelController.renderNow`: a template's `FitHeight` attribute is now used (the block's height, not the
+  whole model's, so spires / crowns above the top no longer shrink the piece). (2) **Models** (`tools/blender/skins.py`
+  "PREMIUM CROWNS", export `assets/models/Skins_Premium_v2.glb`): Runic = a shrine gate over the back edge (two carved
+  standing stones, rune crystals, a lintel hovering above with a rune band), gold edging round the panels, lighter slate, rune
+  posts on the pedestal's front corners; Cosmic = a gold orbit arc over the back with starlight beads and a planet, gold
+  orreries at the shelf ends, crystal spires; Sakura = a cherry-blossom arch over the back + blossom branches. Item spots stay
+  clear; top stays 4.2. Shelf templates up to 7.4 studs tall (Runic), triangles 1.7k-9.6k per piece. Imported; the 9
+  templates rebuilt in `ReplicatedStorage.Assets.Skins` (FitHeight 4.2 on shelves / pedestals), old ones in
+  `ServerStorage.SkinTemplateBackups.2026-12-05_premium`. The raw import is `Workspace.Scene` (attribute PremiumImport): safe to
+  delete, as are the older `Scene` leftovers. (3) **Effects** `src/Client/PremiumFx.luau` (new, `look.premium` in
+  Config/Skins on the 9 skins): Runic = a circle of runes on the floor lighting up in a wave, violet light rising from the
+  stones, rune sparks; Cosmic = a turning galaxy glow on the floor, a shooting star every 5-7 s, twinkling stars; Sakura =
+  falling petals, fallen petals in a soft pink floor glow, two floating lanterns. All have a floor glow pool + light (Legendary
+  has none); below the Secret tier (no serpent / god-rays). Inside the skin model, so the nearest-40 limit and Reduce effects
+  apply (moving parts are OrbitStar; runes stand still and only their glow animates, 10x a second, to keep a full Runic shop light).
+  Tested in Play: side-by-side line-up with Legendary, all 9 draw at full scale, Reduce effects turns them off with the real
+  controller, 0 errors. Sean's test save: Settings were re-saved as music / sfx / announcements ON, Reduce effects OFF.
+  NOT checked: a phone, a full shop of one set (frame rate), the second floor ceiling with the taller crowns, skin stall cards
+  (the taller templates draw a bit smaller in the card picture).
+- **Achievements, part 1 (same day; Ace's ServerStorage.Docs.AchievementTitlesProposal):** 23 achievements in 5 groups
+  (Restoration, Commerce, Collection, Categories, Crates) in `Shared/Config/Achievements`, each unlocking a title. NO save change and
+  NO new remote: every one counts a number that is already saved and never goes down (stats.restored / sold / earned / cratesBought,
+  collection found + golden), so `Shared/Achievements` works progress out on both sides. Titles: `Shared/Titles` lists them after
+  the special titles (id = achievement id, "🏆 " + title; Auto never picks them); `ProgressionService.unlockAttrs` adds
+  `achievements` from the SAVED data, so `RequestSetTitle` can't wear one not earned. Window: `AchievementsController` (Menu cell
+  slot (3,1), Museum art, coral): All + group tabs, progress bars "13 / 250", ??? for hidden (Secret Keeper), Wear title, a toast
+  when one unlocks while playing (none for ones already had on join). Titles window lists earned achievement titles too.
+  Note: "earned" counts SALES only (EconomyService reason "Sale"), so admin / DevTools cash never unlocks Commerce ones.
+  Tests: AchievementCheck 25/0 (in testAll), ProgressionCheck 42/0. Verified in Play: 3 / 23 on Sean's save (Restore10, Find10,
+  FirstGolden; matches the saved stats), wore "🏆 Dust Buster" (above the head + player list), toast via a harness with a fake
+  ClientState (restored 13 -> 250 = one toast "Busy Bench", none on join, none on a sale). NOT checked yet: phone size, 2 players.
+  Part 2 (needs saved counters, team OK for data v15): perfect restorations, big single sale, five-star shop (rating can drop),
+  critic / robber ones, hidden event ones.
+- **FIX customers giving up ("route blocked") + broken HUD on a slow join (same day):**
+  - Customers: two causes, found with new debug lines in `CustomerNpcService.followPath` (why a walk failed). (1) After the stairs
+    leg the customer stops on the top step's edge, and the pathfinder finds NoPath from there to ANY upstairs spot: they now step
+    3 studs straight off the stairs (`STAIR_STEP_OFF`) before the last leg. (2) Unbought shelves (invisible, e.g. Shelf13-16 upstairs)
+    were browse targets: `shelfSpots` skips Transparency >= 0.99.
+  - HUD: StarterGui screens only reach PlayerGui when the character first spawns; on a slow join that was after the controllers'
+    10-15 s waits, so HUD / Inventory / Supply / Settings... gave up for good. `Client/Main.local.luau` now waits (up to 120 s)
+    for PlayerGui.HUD before any controller's Start. Verified: character spawned by hand 30 s late (CharacterAutoLoads briefly
+    off, back on after), Main waited 34.9 s, 57 controllers, 0 "not found" warnings, skinned HUD.
+- **Theme TRY shows the whole look + bigger Corner text (same day):** `PreviewController` now previews model skins as the REAL
+  model: it sets the piece's Skin attribute on this screen only, SkinModelController draws it (light + effects), and Stop puts the
+  old value back. Covers shelves, pedestals AND the cash counter (was colour-only shelves / pedestals, no counter), so a theme's
+  TRY shows paint + all 3 skins. Skins without a model still preview as colour. Collector's Corner text: min 10 px (was 7),
+  tile name 20 / blurb 15, banners 16, buttons and tabs 17, chips 13, taller tiles. Verified in Play: Beach TRY put ShelfBeach
+  x16, PedestalBeach x14, CashierBeach on the counter, 19 models drawn; Stop restored Arcade / Insider; every Corner label fits.
+- **Inventory Items tab + Corner is shop-only (same day):** new `Client/PerksPanel.luau` (the pickers, one copy). Inventory
+  gets a 4th tab **Items** (made in code from the Restored tab; "Needs Restoring" now reads "To Restore" so 4 tabs fit):
+  icon cards for owned rides / pet / VIP aura + title / Music Box / Doorbell / Glow Pack / Big Storage + a "Get more" card
+  (opens Passes); the right panel rides / puts away, picks pet + colour, aura, title, playlist, chime, or says "Always on".
+  The Collector's Corner lost My Perks (Passes / Themes / Tip jar). Same remotes, no server change; Companion-only keeps the
+  Cat (choices are VIP, as before). Verified in Play: ride + put away from the panel (card shows RIDING), pet Bunny then Pup
+  (DF_Pet follows), doorbell panel shows the saved chime, Get more opens Passes, back to All restores details, 0 errors.
+- **Christmas lights on HUD buttons (same day):** `ChristmasUi.ButtonLights` replaced `SnowCap`: a dark wire in two swags with
+  4-7 twinkling bulbs (red / gold / green / warm white / blue) and soft halos, one shared loop; Reduce effects
+  (`ChristmasUi.SetCalm`, from ChristmasController.sync, now also on settings changes) keeps them lit and still. Verified: 6-7
+  HUD buttons get lights, no snow caps left. Not checked: Reduce effects toggle in Play, phone size.
+- **Store tiles (same day):** pass cards are now icon-first tiles, 3 per row: 112 px icon (pops on hover), price on its corner,
+  a fact tag (NEW on Skateboard / Roller Skates, FASTEST on Hoverboard, FREE WITH SET on set themes, OWNED when owned), name,
+  blurb, TRY / BUY. VIP and bundle banners: ~100 px icons that gently breathe. Look only (CollectorsCornerController); buying
+  unchanged. Verified in Play as an owner and as a new player (entitlements blanked client-side for the test): 0 errors.
+- **Not tested yet:** 2 players (a visitor hearing the music / chime, seeing someone's ride), phone (the Ride tile next to Sprint and
+  the jump button), listening to every track / chime (picked by title). Rides use parts, not Blender meshes; swap in models later.
+
+## 2026-12-05 (Sean + Claude): VIP Collector's Corner booth (Ace OK'd the swap)
+- **New booth** in the Warehouse entrance hall, built from Sean's reference (`assets/models/collectors corner.png`):
+  - `tools/blender/vip_collectors_corner.py` writes `assets/models/VIPCollectorsCorner.glb` (26 one-colour meshes,
+    ~8,500 tris) and `VIPCollectorsCorner_points.json` (lantern, sign, collision and shopkeeper spots). Uploaded as asset
+    86809693835955.
+  - Look: mahogany frame, velvet gabled canopy, scalloped sign with a VIP crown, swag drapes with gold fringe, tied-back
+    curtains, gold-panel counter with a register, 3-bay bookcase, 2 velvet pedestals, rope posts, 4 lanterns.
+- **Studio** (`Workspace.CollectorsCorner`):
+  - `Booth` (the meshes). The meshes don't collide; a `Collision` folder of clear boxes does.
+  - Lantern PointLights sit on attachments in `VIPBooth_Lanterns_Glow`.
+  - `SignFace` / `CrownFace` hold the SurfaceGui text ("Collector's Corner" and "VIP", Merriweather).
+  - `KeeperSpot` is the shopkeeper's spot.
+  - **`Counter` is the same part with the same `CornerPrompt`** (tag MarketPrompt), now moved into the new counter as its
+    clear collision box, so `CollectorsCornerController` and the market hours work unchanged.
+  - Old parts: `ServerStorage.CollectorsCorner_OldParts_Backup_20261205`. The raw import: `ServerStorage.VIPCollectorsCorner_Import`.
+- **New** `src/Client/Controllers/CornerKeeperController.luau` (+ Main ORDER): a decoration-only shopkeeper on each client,
+  a `Assets.Townsfolk` look picked by the spot's `Look` attribute (now "Collector"). Idle animation only when the camera is
+  within 120 studs. No clicks, no collisions, no remotes.
+- **Not added on purpose:** the VIP game-pass gate from the brief. The Corner sells the passes, so a gate would lock out buyers
+  (docs/11). Sean chose no gate.
+- Tested in Play: booth placed and facing the hall, sign and crown text visible, shopkeeper on the floor and playing idle, 0 errors.
+  Not tested yet: opening the window in daytime from the new counter, 2 players, phone.
+
+## 2026-12-05 (Sean + Claude): both Warehouse displays centred + snow caps third pass
+- **Centred:** the skin display now sits on the Skins Booth's centre line (x -89, its counter and sign) and the crate display on the
+  Supply Crates stall's (x -11). Only `Config/Stock.Showroom.Center` and `Config/SupplyShowroom.Center` changed (data). The old "free
+  floor" numbers were wrong: raycasts hit the merged Warehouse meshes' collision hulls, not real objects. Checked by eye that both
+  booths are open floor out to the side walls.
+- **Snow caps** (`Shared/ChristmasUi.luau`, `SnowCap`): rebuilt as a snow blanket cut from the tile's own rounded shape, so it follows
+  the tile's corners instead of floating lumps. Icy-blue edge, blue shade line, two mounds, three drips kept clear of the icon, holly on the
+  right, same shared glint loop. Same API; nothing else calls new code.
+- Tested in Play: both display centres measured (-89.0 / -11.0), buttons checked at 3.2x zoom, 0 errors. Not tested yet: phone.
+
+## 2026-12-05 (Sean + Claude): skin showroom is now a ranked 2-step display with turntables
+- `SkinShowroomController` layout redone like the crate display: a 2-step oak display behind the Skins Booth counter (x -94..-72, z 265..281; the old platform overlapped the left wall shelves), steps 1 and 5.5 studs high.
+  - Ranked by rarity: the Rare-and-up skins in stock, commonest at the front, rarest on the high back step (rarest half, rounded up, at the back); left to right by rarity as seen from the hall. Up to 6 (3 per step); if more are in stock the commonest are left out.
+  - Every piece spins a full turn (14 s) on a round turntable with a rarity-colour rim. Each is scaled so its whole turn fits a 6.8-stud circle, so nothing ever overlaps: shelves ~0.57x, cashiers ~0.81x, pedestals full size (the area can't fit a 12-stud full-size shelf spin).
+  - Plaques, restock rise/sink, Legendary+ spotlight and the "?" empty state (top step) kept.
+- `Config/Stock.Showroom` reworked (data only): `MaxPieces` 6, `PerRow` 3, `Center`, `Width`, `TierDepth`, `TierHeights`, `SpinSeconds` (replaces StageFloor / StageSize / Sway*).
+- Tested in Play (1 player): 6 pieces Rare..Secret (placed by rank), 2 pieces, empty state, swaps leave no models behind, 0 errors.
+- **Not yet:** 2 players, phone, Reduce effects on.
+
+## 2026-12-05 (Sean + Claude): live crate display in the Warehouse Supply Crates stall
+- New `SupplyShowroomController` (client only) + `Config/SupplyShowroom.luau` (new, data only): every crate in `Config/Crates` stands behind the Supply Crates counter as its real box model (`Assets.Boxes`, 1.5x) on a 3-step oak display, cheapest at the front (rows of 4 / 4 / 3; on-sale crates first, Coming soon at the back). A new crate in `Config/Crates` gets a spot by itself.
+  - Each crate turns gently on a riser that glows in its tier colour (1 green, 2 blue, 3 gold; Coming soon violet). Brass plaque in front: name + "$price · LV n+" / "FREE", "LOCKED · LV n" (red) when my level is too low, or "COMING SOON · LV n".
+  - Plaques follow my level (`ClientState` "level"); a crate that unlocks while on show sparkles once.
+- **Warehouse change (Ace OK'd):** the 6 crate pallets behind the Supply counter are gone (the 5 boxes on the counter top stay).
+  - `tools/blender/warehouse_market.py`: pallet loop removed. `Stalls_Oak`, `Stalls_Iron`, `Stalls_Timber` rebuilt (these include the Skins Booth table removal too), uploaded as group asset **76509132416727** and swapped in. Nothing else changed; the pallets had no WalkCollision.
+  - Old meshes: `ServerStorage.Warehouse_SupplyPallets_Backup_20261205`. Undo waypoint "Warehouse: Supply Crates pallets removed".
+  - **To do (Sean):** publish the Warehouse package (99200784514192) once; it covers this and the Skins Booth change below.
+- Tested in Play (Studio MCP, 1 player, level 13): 11 crates on 3 steps, plaques correct, order cheapest-first from the hall's left, 0 errors.
+- **Not yet:** the LOCKED look and the unlock sparkle (needs a low-level test save: DevTools `setLevel` also clears XP, so I didn't run it on Sean's save), 2 players, phone. From in front of the counter the 5 counter-top boxes hide much of the display.
+- **Found, not touched (Ace):** `Config/Crates.luau` defines `YardSale` twice (lines 42 and 58); the second wins.
+
+## 2026-12-05 (Sean + Claude): live skin stock showroom in the Warehouse
+- New `SkinShowroomController` (client only): a low (1 stud) oak platform behind the Skins Booth counter shows the Rare-and-up skins in stock **right now** as the real models (full size, real light / aura / motifs).
+  - Up to 3 pieces (rarest kept, rarest in the middle), each on a riser with a glowing rarity-colour edge, a spotlight beam for Legendary+, gentle sway (pedestals turn). A tilted brass plaque in front of each piece: name, rarity, price.
+  - Restock: old pieces sink into the platform, new ones rise with a sparkle burst. Nothing rare: a turning "?" crate + plaque "NEXT STOCK IN m:ss".
+  - Studio test switch: Workspace attribute `ShowroomTest = "ShelfPerlas,PedestalGilded"` (ignored outside Studio).
+- **Warehouse change (Ace OK'd):** the 4 tool-skin tables behind the Skins Booth are gone.
+  - `tools/blender/warehouse_market.py`: the tables loop is removed. The script still matched Studio exactly before the change (all 63 meshes same size and place).
+  - 5 merged meshes rebuilt (`Stalls_Oak`, `Stalls_Maroon`, `Stalls_Iron`, `Stalls_Brass`, `Stalls_Plum`), uploaded as group asset **70611286914721** and swapped into `CanalTownWow.BlenderBuildings.Warehouse` (same colours, materials, settings). Nothing else in the Warehouse changed. The tables had no WalkCollision.
+  - Old meshes: `ServerStorage.Warehouse_SkinTables_Backup_20261205`. Studio undo waypoint "Warehouse: Skins Booth tool-skin tables removed".
+  - **To do (Sean):** the Warehouse is package 99200784514192. Publish the package once (right-click Warehouse → Publish to Package / Save to Roblox) so the change is in the package and a package update can't bring the tables back.
+- `SkinModelController.Track(part)` added (public, one line) so the showroom's model skins use the normal drawer and effect limits.
+- **Ace:** `Config/Stock` has a `Showroom` section (data only: on/off, min rarity, max pieces, platform position/size, sway). Your rarity chances are untouched.
+- Tested in Play (Studio MCP, 1 player): real stock, test pieces from Rare to Secret (shelf, pedestal, counter), the empty state, a live swap (no models left over); plaques line up and read from the counter; 0 errors.
+- **Not yet:** 2 players, phone (Device Emulator), Reduce effects on, a colour-only skin (all Rare+ skins are models today).
+
+## 2026-12-05 (Sean + Claude): Pasko snow caps on HUD buttons restyled
+- `ChristmasUi.SnowCap` (Dec 1 - Jan 6): a thin lumpy snow layer (about 11 px, half the first try): one silhouette (low drift + 4 small lumps) with a soft icy-blue edge (the dark ink outline made it look like a white blob), a blue shade underneath, 3 see-through icicles, a small holly sprig and a white glint that twinkles. The old gold bulb (it sat on the tile's own sparkle) is gone.
+- The cap now sits on the tile's `DfFace`, so it moves with the face on hover / press. All glints share ONE throttled Heartbeat loop (was one `task.spawn` loop per button).
+- Tested in Play (1 player): 16 caps, the 7 visible tiles have them on the face, glint pulses about every 4 s, 0 errors / warnings. Buttons moved into the Menu are hidden, so their caps don't show (same as before).
+- **Not yet:** looked at by eye, phone.
+- Note: `src/Shared` is now Script-Synced on Sean's PC (linked 2026-12-05).
+
+## 2026-12-05 (Sean + Claude): Collector's Corner restyle + 2 pet/aura crash fixes
+- `CollectorsCornerController` now uses the Figma window look (WindowKit shell with the violet Passes medallion, gold/walnut chunky tabs, cards, badges, `WindowKit.Fit` at 560 x 325, a small pop when it opens). Same remotes, same rules: price always shown, "Fixed prices · Nothing random · Looks only" in the header, never opens by itself.
+  - Passes: the Bundle is a wide "BEST VALUE" banner (saving computed from the config prices of the passes inside) with a gold shine sweeping its border; other passes are a 2-column grid (kind icon, gold price badge, blurb, BUY / COMING SOON / ✓ OWNED, "👁 TRY" on themes). Owned passes sort to the end.
+  - VIP: banner (shine until owned) + "What you get" read from `Monetization.VIP`; once owned, 4 choice rows (pet colours and aura styles show their real colour, ✓ on the current pick). A pick keeps the scroll position.
+  - **Fix:** the Tip jar listed every developer product (paints, sets, vouchers) as tips; it now shows only `PRODUCTS` without a `kind` (the 3 tips).
+- **Fix (Ace's files, one line each):** `FlairController.placePet` and `AuraController` called `Vector3:Distance()`, which doesn't exist: a VIP/Companion pet errored every frame, and other players' auras would error in a 2-player server. Now `(a - b).Magnitude`.
+- Tested in Play (Studio MCP, 1 player, 992 x 392 viewport): opened from the HUD Passes button, all 3 tabs, VIP owned and not owned, picked and cleared a pet (server saved it, ✓ shown), owned theme card, no errors in Output. Test passes given with DevTools `givePass` were taken back.
+- **Not yet:** looked at by eye (the MCP screenshot doesn't show GUI), phone (Device Emulator), 2 players, a real Buy (all passIds are still 0).
+
 ## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2)
 - 9 new Blender wall finishes, neutral and tinted by each theme's wall paint (`tools/blender/textures.py` `set_finish()`, run with `finishes.py`, `DF_FINISH_KEYS=...`):
   - Gilded: raised gilt panels

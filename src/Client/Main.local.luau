@@ -63,6 +63,7 @@ local ORDER = {
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)
 	"AuraController", -- Dev 1: collector auras (sparkles + glow by collector tier, DF_CollectorTier); Reduce effects turns them off
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
+	"DevAnnouncementController", -- Sean 2026-12-06: dev announcements banner (DevAnnouncement: avatar, name, title, message), every player
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
 	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights
@@ -142,6 +143,10 @@ local LAZY = {
 	{ near = "Plots", each = true, radius = 250, load = { "SkinModelController", "StorageShelfController" } },
 	-- mini events: the banner only matters while an event phase is running
 	{ attribute = "EventPhase", load = { "EventBannerController" } },
+	-- Sean 2026-12-06: also when an event is COMING (its info card + countdown chip, before any phase) and on a robber
+	-- night (the ROBBER NIGHT chip + card live in the banner too; a robber night sets no EventPhase)
+	{ attribute = "EventNextId", load = { "EventBannerController" } },
+	{ attribute = "RobberNightUntil", load = { "EventBannerController" } },
 }
 local LAZY_ACCESS = { -- no trigger at all: these load purely on first use through their stub
 	"PreviewController", -- Try / TryTheme, called by the paint / skins / corner windows when a Try button is pressed

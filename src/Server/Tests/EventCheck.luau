@@ -638,6 +638,39 @@ function EventCheck.run()
 	if not ok then
 		check("EventCheck completed", false, err)
 	end
+
+	-- Event info cards (2026-12-06): every event (and the VIP Rush and the robber night) has its card texts, short enough for a phone
+	local MAX_LINE = 48
+	local aboutProblems = {}
+	local keys = { "RushHourVip", "RobberNight" }
+	for id in Events.List do
+		table.insert(keys, id)
+	end
+	for _, key in keys do
+		local about = Events.About and Events.About[key]
+		if type(about) ~= "table" then
+			table.insert(aboutProblems, `{key}: no About`)
+		else
+			if type(about.tagline) ~= "string" or about.tagline == "" then
+				table.insert(aboutProblems, `{key}: no tagline`)
+			end
+			for _, field in { "prepare", "todo" } do
+				local list = about[field]
+				if type(list) ~= "table" or #list == 0 then
+					table.insert(aboutProblems, `{key}: no {field}`)
+				else
+					for _, line in list do
+						if utf8.len(line) == nil or utf8.len(line) > MAX_LINE then
+							table.insert(aboutProblems, `{key}.{field} too long: {line}`)
+						end
+					end
+				end
+			end
+		end
+	end
+	check("info cards: every event + VIP Rush + Robber Night has tagline / prepare / todo", #aboutProblems == 0, table.concat(aboutProblems, "; "))
+	check("info cards: the XP line has the Top 3 prizes", type(Economy.EventXp) == "table" and #Economy.EventXp == 3)
+	check("info cards: close time is set", type(Events.InfoCardSeconds) == "number" and Events.InfoCardSeconds >= 8)
 	for _, line in lines do
 		print("[EventCheck] " .. line)
 	end
