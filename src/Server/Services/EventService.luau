@@ -987,11 +987,6 @@ function EventService.StartNow(eventId: string, warningSeconds: number?): (boole
 	return true, nil
 end
 
--- Tests (EventCheck works on its own CLONE of this module): a copy of the state, the last Top 3, and a reset with a seeded
--- Random and quiet mode.
-function EventService._state()
-	return table.clone(state), table.clone(stats)
-end
 -- Admin panel (Sean 2026-12-06): ends the running event now. In its warning it is simply called off (nobody scored yet);
 -- once started it ends normally (Top 3 card + XP for what players did so far). Don Kritiko's tour is not cut short.
 function EventService.EndNow(): (boolean, string?)
@@ -1019,6 +1014,11 @@ function EventService.EndNow(): (boolean, string?)
 	return true, nil
 end
 
+-- Tests (EventCheck works on its own CLONE of this module): a copy of the state, the last Top 3, and a reset with a seeded
+-- Random and quiet mode.
+function EventService._state()
+	return table.clone(state), table.clone(stats)
+end
 function EventService._lastResults()
 	return lastResults
 end

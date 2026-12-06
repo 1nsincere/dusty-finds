@@ -940,50 +940,6 @@ local function run(admin: Player, name: string, text: string)
 	log.info(admin.Name, "ran", text)
 end
 
-function AdminService.Init(services)
-	S = services
-	log.info("Init")
-end
-
--- Welcome toast for admins: sent once their client HUD is up (delay), so it isn't lost during loading.
-local function welcomeAdmin(player: Player)
-	if Admins[player.UserId] == nil then
-		return
-	end
-	task.delay(8, function()
-		if player.Parent then
-			Remotes.Notify:FireClient(player, "Info", "⚡ You have the power! Type /admin in chat to see your commands.")
-		end
-	end)
-end
-
-function AdminService.Start()
-	-- Admins get a welcome notification when they join.
-	Players.PlayerAdded:Connect(welcomeAdmin)
-	for _, player in Players:GetPlayers() do
-		welcomeAdmin(player)
-	end
-	-- Server-created TextChatCommands: Triggered fires here on the server with the speaker; the text is not posted to chat.
-	local folder = TextChatService:FindFirstChild("AdminCommands") or Instance.new("Folder")
-	folder.Name = "AdminCommands"
-	folder.Parent = TextChatService
-	for name in COMMANDS do
-		local alias = "/" .. name
-		local existing = folder:FindFirstChild(name)
-		local command = existing or Instance.new("TextChatCommand")
-		command.Name = name
-		command.PrimaryAlias = alias
-		command.Parent = folder
-		command.Triggered:Connect(function(source: TextSource, text: string)
-			local admin = Players:GetPlayerByUserId(source.UserId)
-			if admin then
-				run(admin, name, text)
-			end
-		end)
-	end
-	log.info("Start: admin commands for", #(function() local t = {} for id in Admins do table.insert(t, id) end return t end)(), "admin(s)")
-end
-
 -- ===== Admin panel buttons (RequestAdminAction) =====
 -- (action, ...): "cmd" (name, { args }) runs a COMMANDS entry, "startEvent" (eventId, warningSeconds), "endEvent",
 -- "announce" (text, style, scope), "open" (the panel, like /admin). Admins only, 5 actions a second.
@@ -1060,7 +1016,47 @@ local function onAdminAction(admin: Player, action: any, a1: any, a2: any, a3: a
 	end
 end
 
-return AdminService
+function AdminService.Init(services)
+	S = services
+	log.info("Init")
+end
+
+-- Welcome toast for admins: sent once their client HUD is up (delay), so it isn't lost during loading.
+local function welcomeAdmin(player: Player)
+	if Admins[player.UserId] == nil then
+		return
+	end
+	task.delay(8, function()
+		if player.Parent then
+			Remotes.Notify:FireClient(player, "Info", "⚡ You have the power! Type /admin in chat to see your commands.")
+		end
+	end)
+end
+
+function AdminService.Start()
+	-- Admins get a welcome notification when they join.
+	Players.PlayerAdded:Connect(welcomeAdmin)
+	for _, player in Players:GetPlayers() do
+		welcomeAdmin(player)
+	end
+	-- Server-created TextChatCommands: Triggered fires here on the server with the speaker; the text is not posted to chat.
+	local folder = TextChatService:FindFirstChild("AdminCommands") or Instance.new("Folder")
+	folder.Name = "AdminCommands"
+	folder.Parent = TextChatService
+	for name in COMMANDS do
+		local alias = "/" .. name
+		local existing = folder:FindFirstChild(name)
+		local command = existing or Instance.new("TextChatCommand")
+		command.Name = name
+		command.PrimaryAlias = alias
+		command.Parent = folder
+		command.Triggered:Connect(function(source: TextSource, text: string)
+			local admin = Players:GetPlayerByUserId(source.UserId)
+			if admin then
+				run(admin, name, text)
+			end
+		end)
+	end
 	Remotes.RequestAdminAction.OnServerEvent:Connect(function(player, action, a1, a2, a3)
 		local ok, err = pcall(onAdminAction, player, action, a1, a2, a3)
 		if not ok then
@@ -1070,3 +1066,7 @@ return AdminService
 	Players.PlayerRemoving:Connect(function(player)
 		actionWindow[player.UserId] = nil
 	end)
+	log.info("Start: admin commands for", #(function() local t = {} for id in Admins do table.insert(t, id) end return t end)(), "admin(s)")
+end
+
+return AdminService
