@@ -4,7 +4,9 @@
 -- checks the speaker's UserId on every command, so other players typing them get nothing.
 -- Owner: Dev 1 (Ace). Depends on: TextChatService (server-side TextChatCommands), DataService, EconomyService,
 -- InventoryService, ShipmentService, PlotService, Shared.Config (Admins, Items, Crates, Upgrades, Economy), Remotes.Notify.
--- Targets: me | all | others | a name (start of username or display name, case-insensitive).
+-- Targets: me | all | others | a name (start of username or display name, case-insensitive) | #userId (exactly one player).
+-- Admin panel buttons (Sean 2026-12-06): RequestAdminAction runs the same COMMANDS (no second money / item system), starts or
+-- ends a mini event (EventService) and sends dev announcements (AnnounceService). Same Admins check as the chat commands.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -35,6 +37,12 @@ local function targets(admin: Player, word: string?): { Player }
 	word = string.lower(word or "me")
 	if word == "me" then
 		return { admin }
+	end
+	-- "#12345": exactly that player (the admin panel's player rows use it, so "Bob" never also hits "Bobby")
+	local userId = tonumber(string.match(word, "^#(%d+)$"))
+	if userId then
+		local p = Players:GetPlayerByUserId(userId)
+		return if p then { p } else {}
 	end
 	local list = {}
 	for _, p in Players:GetPlayers() do
@@ -932,4 +940,89 @@ function AdminService.Start()
 	log.info("Start: admin commands for", #(function() local t = {} for id in Admins do table.insert(t, id) end return t end)(), "admin(s)")
 end
 
+-- ===== Admin panel buttons (RequestAdminAction) =====
+-- (action, ...): "cmd" (name, { args }) runs a COMMANDS entry, "startEvent" (eventId, warningSeconds), "endEvent",
+-- "announce" (text, style, scope), "open" (the panel, like /admin). Admins only, 5 actions a second.
+local ACTION_RATE = 5
+local actionWindow: { [number]: { at: number, count: number } } = {}
+
+local function rateOk(admin: Player): boolean
+	local now = os.clock()
+	local w = actionWindow[admin.UserId]
+	if w == nil or now - w.at >= 1 then
+		actionWindow[admin.UserId] = { at = now, count = 1 }
+		return true
+	end
+	w.count += 1
+	return w.count <= ACTION_RATE
+end
+
+local function validArgs(args: any): boolean
+	if type(args) ~= "table" or #args > 12 then
+		return false
+	end
+	local n = 0
+	for key, value in args do
+		n += 1
+		if type(key) ~= "number" or type(value) ~= "string" or #value > 80 then
+			return false
+		end
+	end
+	return n == #args
+end
+
+local function onAdminAction(admin: Player, action: any, a1: any, a2: any, a3: any)
+	if Admins[admin.UserId] == nil then
+		return -- not an admin: silently ignored, exactly like the chat commands
+	end
+	if type(action) ~= "string" or not rateOk(admin) then
+		return
+	end
+	if action == "cmd" then
+		local cmd = type(a1) == "string" and COMMANDS[a1] or nil
+		if cmd == nil then
+			return tell(admin, "Unknown command.")
+		elseif not validArgs(a2) then
+			return tell(admin, "Bad input: up to 12 words, 80 characters each.")
+		end
+		local ok, err = pcall(cmd.run, admin, table.clone(a2))
+		if not ok then
+			tell(admin, "Error: " .. tostring(err))
+		end
+		log.info(admin.Name, "panel ran", a1, table.concat(a2, " "))
+	elseif action == "startEvent" then
+		local seconds = tonumber(a2)
+		if type(a1) ~= "string" or S.EventService == nil then
+			return
+		end
+		local ok, reason = S.EventService.StartNow(a1, if seconds and seconds == seconds then math.clamp(math.floor(seconds), 5, 600) else nil)
+		tell(admin, if ok then `🎉 {a1} starting (warning first).` else `Can't start: {reason}`)
+		log.info(admin.Name, "panel started event", a1, ok)
+	elseif action == "endEvent" then
+		if S.EventService == nil or S.EventService.EndNow == nil then
+			return
+		end
+		local ok, reason = S.EventService.EndNow()
+		tell(admin, if ok then "🛑 Event ended." else `Can't end: {reason}`)
+		log.info(admin.Name, "panel ended the event", ok)
+	elseif action == "announce" then
+		if S.AnnounceService == nil then
+			return tell(admin, "Announcements are not available.")
+		end
+		local _, message = S.AnnounceService.Send(admin, a1, a2, a3)
+		tell(admin, message)
+	elseif action == "open" then
+		COMMANDS.admin.run(admin, {})
+	end
+end
+
 return AdminService
+	Remotes.RequestAdminAction.OnServerEvent:Connect(function(player, action, a1, a2, a3)
+		local ok, err = pcall(onAdminAction, player, action, a1, a2, a3)
+		if not ok then
+			warn("[AdminService] panel action failed:", tostring(err))
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		actionWindow[player.UserId] = nil
+	end)

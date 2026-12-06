@@ -987,6 +987,33 @@ end
 function EventService._state()
 	return table.clone(state), table.clone(stats)
 end
+-- Admin panel (Sean 2026-12-06): ends the running event now. In its warning it is simply called off (nobody scored yet);
+-- once started it ends normally (Top 3 card + XP for what players did so far). Don Kritiko's tour is not cut short.
+function EventService.EndNow(): (boolean, string?)
+	if state.phase == "Idle" then
+		return false, "no event is running"
+	end
+	local def = current()
+	if state.phase == "Warning" then
+		info(`{state.eventId} called off in its warning`)
+		state.phase = "Idle"
+		state.eventId = nil
+		state.hot = nil
+		state.vip = false
+		state.boxes = {}
+		state.guess = nil
+		state.stars = {}
+		stats = {}
+		publish()
+		return true, nil
+	end
+	if def and def.kind == "Critic" then
+		return false, "Don Kritiko's tour can't be cut short"
+	end
+	finish()
+	return true, nil
+end
+
 function EventService._lastResults()
 	return lastResults
 end

@@ -49,6 +49,7 @@ local ORDER = {
 	"ProgressionService", -- Sean: Restorer titles (DF_LevelTitle, RequestSetTitle) + milestone boxes (RequestClaimMilestone); watches DF_Level
 	"RobberService", -- Dev 2 / Dev 1: the night robber (WP8/9): sneaky visitors at a few shops every other night, shoo prompt, Tanod post to reclaim
 	"TravelService", -- Dev 1: Travel menu teleports (RequestTravel; places in Config.Travel)
+	"AnnounceService", -- Sean: dev announcements to every server (MessagingService, text filtered); the admin panel sends them
 	"AdminService", -- Dev 1: live admin chat commands (/admin), only for Config.Admins user ids
 	"LeaderboardService", -- Dev 1: keeps the two Park boards (top earners / most valuable item) updated with avatar headshots
 	"LeaderboardService", -- Dev 1: park monument leaderboard (top cash / most valuable item), avatars beside each entry

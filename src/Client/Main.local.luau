@@ -74,6 +74,7 @@ local ORDER = {
 	"SupplyShowroomController", -- Sean: live crate display behind the Supply Crates counter (every Config/Crates box model, lock state per my level)
 	"EventBannerController", -- Sean: mini events (Rush Hour): top banner with countdown + the Top 3 results card (EventEnded)
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
+	"DevAnnouncementController", -- Sean 2026-12-06: dev announcements banner (DevAnnouncement: avatar, name, title, message), every player
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
 	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights

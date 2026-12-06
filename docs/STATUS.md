@@ -1,6 +1,31 @@
 # STATUS: what's real right now
 
 
+## 2026-12-06 late (Sean + Claude): Admin Panel 2.0 + dev announcements to every server
+- **/admin** opens a new premium panel (walnut + gold, fits any screen) with tabs: 📢 Announce, 🎉 Events, 📦 Items,
+  👤 Players, 💰 Progress, 📜 Commands (the old list, searchable, + a Run box). Buttons, not copy-paste. Only the ids in
+  `Config/Admins` (Ace, Sean, Dwayne) can use it: the server checks every button (`RequestAdminAction`) and reuses the
+  same chat commands (no second money / item system).
+- **Announcements:** type a message, pick a style (Announcement / New update / Event / Celebration), Preview, then
+  send to every server (MessagingService) or only this one. Every player gets a big banner: avatar face in a gold ring,
+  display name + @username, title badge (`Config/Announce.Titles`: Sean = OWNER, Ace + Dwayne = DEVELOPER), message,
+  chime, shine, timer bar. Roblox text filter on every message; 200 characters; one per admin every 30 s.
+- **Events tab:** what is running now (live countdown) + End event (asks "Sure?"), start any mini event with a 10 s /
+  1 min / normal warning, robber at my shop, clock day / night / auto. New `EventService.EndNow` (warning = called off;
+  started = ends normally with the Top 3 card; Don Kritiko's tour can't be cut short).
+- **Files:** new `Config/Announce.luau`, `Server/Services/AnnounceService.luau`, `Client/Controllers/DevAnnouncementController.luau`;
+  rebuilt `Client/Controllers/AdminPanelController.luau` (Ace's); `AdminService.luau` (Ace's: `RequestAdminAction`
+  handler + `#userId` targets; his uncommitted `/sbox` is in the same file); `EventService.luau` (`EndNow`); `Remotes.luau`
+  (+`RequestAdminAction`, +`DevAnnouncement`); `Main.server.luau` (+AnnounceService before AdminService) and
+  `Main.local.luau` (+DevAnnouncementController, eager) both hold Ace's uncommitted work; docs/03 §6.
+- **Tested in Play:** both sides load, 0 errors; MessagingService subscribed; a real announcement (filter + publish)
+  showed once, with face / name / title; cooldown refused the next one; Preview; End event on a live Rush Hour;
+  Start Lost Boxes (10 s warning); give dirty Epic x3 by `#userId`, give a 3★ item; unknown command + too-long input
+  refused; Announce / Events / Items / Players tabs screenshotted; OWNER badge.
+- **NOT yet:** a real second server (MessagingService only crosses servers in the published game: send one from a
+  live server and check another), a non-admin firing the remote (Start Server, 2 players), Kick, Progress tab buttons,
+  phone (Device Emulator). **Ace should OK** the changes in his AdminService / AdminPanelController / Main files.
+
 ## 2026-12-06 night (Sean + Claude): event info cards + taller event beams
 - **Event info cards:** when a mini event is coming (heads-up) or starts, every player gets a card in the event's colour: what
   it is, How to prepare | What to do, the reward + XP prizes, a live countdown. Also on joining mid-event, on robber nights,

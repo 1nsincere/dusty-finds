@@ -56,6 +56,7 @@ local CLIENT_TO_SERVER = {
 	"RequestGuessPrice", -- mini events: (amount) my guess for this Guess the Price round (EventService: integer 0..maxGuess, one per round, only while a round is open)
 	"RequestSetTitle", -- titles: (titleId or "" for Auto) the Restorer title to wear (ProgressionService: known id, owned by level / attribute)
 	"RequestClaimMilestone", -- titles: (level) take a milestone box (ProgressionService: a milestone, reached, not taken, delivery spot has room)
+	"RequestAdminAction", -- admin panel: (action, ...) a panel button (AdminService: sender must be in Config/Admins, known action, typed args, 5 per second)
 }
 
 -- Server -> Client notifications
@@ -73,6 +74,7 @@ local SERVER_TO_CLIENT = {
 	"EventEnded", -- mini events: { eventId, name, hotCategory?, top = { { userId, name, score, count } x up to 3 }, you = { rank, score, count }? } (EventService; how score / count show: Config/Events results)
 	"FounderArrived", -- the Founder joined: { userId, name } to everyone (GroupRewardService, Sean 2026-11-29); FounderArrivalController shows the grand welcome
 	"CriticVerdict", -- Don Kritiko judged MY shop: { stars, score, parts, review, mutations = { { itemId, mutation, name, mult } } } (CriticService)
+	"DevAnnouncement", -- a dev announcement for everyone: { id, userId, name, displayName, text (filtered), style, title } (AnnounceService; all servers via MessagingService)
 }
 
 -- The only RemoteFunction we allow (client asks once for its full data after the profile loads)
