@@ -15,3 +15,46 @@ assets/jeepney/
 assets/tricycle/
 assets/workbench/
 assets/counter/
+
+# Local environment and credential material
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials.json
+service-account*.json
+secrets.local.*
+config.local.*
+local.config.*
+*.local.config.*
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+
+# Blender and editor backup files
+*.blend[0-9]*
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+
+# Local review and Studio recovery material
+/security-review/
+/wp[0-9]*-review/
+/backups/
+/dusty-finds-backups/
+/integration-backup-*/
+/stage4-evidence-*/
+*.studio-*.luau

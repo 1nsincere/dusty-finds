@@ -1,0 +1,3 @@
+# Batch 2 ? Sale and disposal consistency (decision required)
+
+InventoryService:227?246 and 301?313 remove the item and ignore a failed AddCash. Crediting first moves the loss boundary to a potential duplicate. Ace: approve a single profile transition for item removal and balance/stat changes, or an idempotent recovery record with explicit compensation. Preserve slot synchronization, payout, rounding and notification timing. Planned fake tests: failed credit leaves the item recoverable, interrupted sale is retried once, duplicate requests don't double-pay, and refund failure preserves recoverability. No production patch for this batch.

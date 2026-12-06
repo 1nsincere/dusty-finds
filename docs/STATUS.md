@@ -1,5 +1,44 @@
 # STATUS: what's real right now
 
+### Security status, 2026-12-06
+
+Dusty Finds: Restore & Sell (place 113871213495650). Installed means verified in the shared Studio Edit place. Fixture results are from detached tests with fake dependencies. Staged means saved for review in a local review folder.
+
+| Status | Area | State |
+| --- | --- | --- |
+| Installed | Doorbell and inventory | Guest-request expiry, disposal list validation, and atomic sale/disposal payout. |
+| Installed | Restoration | Server step timing, Studio-only `[STEPLOG]` and the three-script Exit session-ID check. Existing scoring remains in use. |
+| Installed | Player data and logs | DataService initial-state request limit, ProfileStore log redactions, and client snapshot/delta allowlist. |
+| Installed | Remote guards | `Lib.RemoteGuard` and bounded server-only refusal counters. Guards cover purchase, reward, restoration, inventory, display, layout, cosmetic, title, visitor, doorbell, settings, tutorial, cashier and travel requests. Layout editing remains disabled. |
+| Installed | Coverage check | Inert `Server.Tests.SecurityCoverageCheck` passed 47/47 in detached Edit tests, covering 44 inbound declarations and three ride keys. Counter fixture passed 15/15, follow-up 5 passed 147/147, follow-up 6 passed 187/187, and all eight standing suites and four prior RemoteGuard fixtures passed. |
+| Installed | Reward and theme transactions | Daily, group and free-delivery claims update rewards and markers together. Theme purchase Option A commits Cash and paint ownership together. |
+| Installed | Movement and admin | Movement telemetry is advisory and silent live. `/sbox` accepts only Studio admin requests and uses an atomic box grant. |
+| Staged | Receipts and scores | Receipt durability alternatives and per-step restoration score ceiling are held for Ace. |
+| Staged | NPC privacy | Recipient-only quote/review delivery pair is held. The focused fixture passed, while two existing ReviewCheck assertions still expect public attributes. |
+| Staged | Coverage registration | DevTools registration and optional purchase-counter labels remain review-only. Installed purchase prompts share the `PurchasePrompt` counter. |
+
+**Decisions and next checks**
+
+- **Pending** (Ace): choose receipt storage, retention and confirm-save policy.
+- **Pending** (Ace): decide Visit/shutter access rules and review movement calibration before any enforcement.
+- **Installed (2026-12-06)**: retired the inactive `RequestCheckout` and `RequestLikeShop` remote declarations after checking callers. The native Checkout and Like prompts remain.
+- **Pending** (Ace): reconcile the Studio-only revisions, review the diffs, then decide when to commit and publish. No security commit, push or publication is recorded for these installs.
+- **Pending**: `RollerSkates`, `Skateboard` and `Hoverboard` all still have Roblox pass IDs of `0`; the server checks the matching entitlement before equipping.
+- **Unverified**: live Play for the installed allowlist, purchase/reward, ownership and counter changes; two-player behavior and native purchase dialogs. Enabled-layout and shutter behavior still need live checks.
+- **Unverified**: cross-server recovery and real receipt retries. Earlier Play observations repeatedly logged `PlayerData_DEV` `UpdateAsync` `InternalServerError`; cause and persistence after Stop remain unverified.
+
+**Studio versus Git**
+
+This branch records verified Studio edits as documentation. Ace will sync Studio sources separately. See the [Follow-up 9 install hashes](security-review/followup-9/INSTALL-20261206-HASHES.md). The restoration Exit production and HUD fallback checks passed detached fixtures, and native Play, movement, persistence and the paired publication remain unverified.
+
+**Manual security checklist (Dwayne and Ace)**
+
+- **Unverified**: confirm Allow copying is off for the live place and Studio Access to API Services is off on the live experience.
+- **Unverified**: review Team Create membership, confirm each editor uses Roblox 2-step verification, and review group publishing and asset-access roles.
+- **Unverified**: review Open Cloud key scopes, expiry, experience restrictions and unused keys. Confirm GitHub repo privacy and collaborator/team access.
+
+Evidence: [Follow-up 9 decision sheet](security-review/followup-9/ACE-DECISIONS.md), [exposure audit](security-review/CODE-EXPOSURE-AUDIT.md) and the local Session Log (excluded from this branch).
+
 ## 2026-12-05 (Ace + Claude): skin-set theme shop-front decor (part 2 of 2, all 9 done)
 - `Facade.Decor_Set<Set>` is on all 6 plots for every set, with 10–16 merged parts per plot each. They were built from Parts with UnionAsync, like Decor_Arcade, by `tools/studio/BuildSetDecor.luau`. Re-running it is safe: old folders move to ServerStorage.DecorArchive.
   - Gilded: gilt urns with topiaries, velvet valances and drapes, sconces, red carpet with rope stanchions

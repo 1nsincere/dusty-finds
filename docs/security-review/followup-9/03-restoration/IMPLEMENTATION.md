@@ -1,0 +1,7 @@
+# Restoration exit identity
+
+Option A leaves the wire unchanged. It prevents overlapping local starts and defers a provisional Exit until the existing server confirmation, while suppressing the cancelled UI. The server still cannot distinguish a delayed UID-only Exit from a new Exit for the same item. Treat this as a client mitigation only.
+
+Option B adds the existing server-issued RestoreSession ID to RequestExitRestore. RequestStartRestore keeps sending uid and benchName because the server token is minted after Start. The Exit handler rejects missing, malformed and nonmatching IDs. The controller defers a click made before confirmation, cancels minigame work, and suppresses the corresponding HUD event. The fallback HUD Exit sender also uses the token. Existing synchronous trusted service calls can still omit the token internally. A prolonged missing confirmation still follows the existing provisional timeout and needs a live latency/rejoin check.
+
+The baseline server-handler fixture passed 3/4 and closed a resumed session on its old Exit. Option B passed 5/5. It exercised the real registered callbacks on detached modules with fake benches, players, remotes and data. It did not exercise the provisional UI or native delivery. The score ceiling and step reporting contract are untouched. Prefer B. Ace and Sean need to approve coordinated server and both client updates. Restore those three files together on rollback.
