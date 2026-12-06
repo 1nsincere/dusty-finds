@@ -1,5 +1,38 @@
 # STATUS: what's real right now
 
+
+## 2026-12-06 evening (Sean + Claude): 4 leaderboards at the museum, playground moved to the court
+- **What:** a row of 4 boards on the museum terrace (Studio: `Workspace.MuseumBoards`, no town art edited). Visitor's left ->
+  right from the stairs: **Top Collectors** (teal, x -49, between the right-hand benches: Collection Book items found,
+  "22 / 60" + "36% of the book", counted like the book) | **Top Earners** (green, x -66, `Cash`: most cash ever held) | stairs |
+  **Most Valuable Shop** (navy, x -94, `BestItem`: total item value + "Best: item") | **Master Restorers** (plum, x -111, between
+  the left-hand benches: all-time `stats.restored`). Top 5 rows with headshots; the top 3 dance on gold / silver / bronze
+  podiums in front of each board, facing the stairs (new opt-in board attribute `PodiumsFaceOut`).
+- **No names above podium avatars** (Sean: annoying): the always-on-top "#1 name" tag is gone and Roblox's own humanoid name
+  is hidden (`DisplayDistanceType = None`). The board rows show the names.
+- **The old Park boards** (Top Earners, Most Valuable Shop) were missing from the place (the service ran with nothing to fill):
+  rebuilt here as part of the row.
+- **Code:** `LeaderboardService.luau` (**Ace's: Ace to OK**): board types `Collectors` and `Restorers` (a BOARD_TYPES table,
+  any type without a model is skipped, a debug line lists found / missing boards); all-time records gain `found` and
+  `restored` (old records read them as 0, saves merge "highest wins" like cash); rows can show "X / 60" or "N restored".
+  Pure helpers `CountFound`, `FormatValue`, `ReadRecord`. New `Server/Tests/LeaderboardCheck.luau` (12 checks). No save-data
+  template, remote or DataStore name change.
+- **Bug fixed in passing (Ace's code):** `buildPodiumNPC` cached the fetched avatar but never used it, so the FIRST podium
+  avatar for every player failed ("Argument 1 missing or nil") and was never retried. Now it uses it, and a failed build is
+  retried on the next refresh.
+- **Found, NOT fixed (for Ace):** `Main.server.luau` lists `"LeaderboardService"` twice (lines 53-54), so it Inits / Starts
+  twice: two refresh loops, double record saves. One line to delete; left alone (Main may hold Ace's uncommitted work).
+- **Playground "PALARUAN" moved** (`Workspace.PlazaRefresh.KidsPark`, kept its name / folder): from the plaza corner to the
+  empty grass lot beside the Barangay covered court (DistrictI, centre 132, 0.4, -313.5, yaw 90, gate facing the court),
+  next to the jeepney palm roundabout and the TODA stand. No townsfolk route crosses the lot (237 legs checked), 0 overlaps.
+  The museum terrace **statue** moved into the plaza corner the playground left (-128.5, 18.15, 48.5).
+- **Backup:** `ServerStorage.TownMoveBackup_20261206` (playground, statue, the first 2-board version, with `OriginalPath`).
+- **Tested in Play:** LeaderboardCheck 12/12 PASS; all 4 boards filled (DEV records: teammates' test accounts + Studio's
+  Player1 / Player2 test players appear on the DEV boards only; the live game uses LeaderboardRecords_v1); 9 podium avatars,
+  0 name labels; 0 game errors / warnings. NOT yet: 2 players, phone, a restore ticking the Restorers number up live.
+- **Scope:** roadmap had "global leaderboards (collection %)" in Update 2: brought forward, team to agree.
+- **SAVE the place** (boards, playground and statue are Studio changes).
+
 ## 2026-12-06 (Sean + Claude): Storage Racks you can see + storage room takes the paint
 - **Why:** Storage Racks (5 levels, up to 80 slots) and the Big Storage Room pass changed nothing you could see: visible progress.
 - **Props** (Studio, `ServerStorage.StorageRackLevels`, plain parts, plot-local around `Plot.Floor`, no collision on small pieces):
