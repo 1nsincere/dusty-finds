@@ -12,10 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Paints = require(ReplicatedStorage.Shared.Config.Paints)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local PlotTargets = require(ReplicatedStorage.Shared.PlotTargets)
 local Contrast = require(ReplicatedStorage.Shared.Contrast)
 local Themes = require(ReplicatedStorage.Shared.Config.Themes)
@@ -155,15 +157,16 @@ function PaintService.Buy(player: Player, paintId: any): (boolean, string?)
 	if not nearCounter(player) then
 		return false, "far"
 	end
-	if not EconomyService.Spend(player, paint.price, "Shop", paintId) then
+	local price = Monetization.cashPrice(paint.price, data.entitlements) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", paintId) then
 		return false, "cash"
 	end
 	if not DataService.Set(player, "paints.owned." .. paintId, true) then
-		EconomyService.AddCash(player, paint.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, "saveFailed"
 	end
 	Analytics.Event(player, "PaintBought", 1, paint.kind, paintId)
-	log.info(`{player.Name} bought {paintId} for ${paint.price}`)
+	log.info(`{player.Name} bought {paintId} for ${price}`)
 	return true, nil
 end
 
@@ -257,7 +260,7 @@ function PaintService.BuyTheme(player: Player, themeId: any): (boolean, string?,
 	if not nearCounter(player) then
 		return false, "far", nil
 	end
-	local price = if theme.tier == "skinset" then 0 else (Themes.price(theme, owned) or 0)
+	local price = if theme.tier == "skinset" then 0 else Monetization.cashPrice(Themes.price(theme, owned) or 0, data.entitlements) -- VIP pays 10% less
 	if price > 0 and not EconomyService.Spend(player, price, "Shop", theme.id) then
 		return false, "cash", nil
 	end
@@ -345,8 +348,9 @@ function PaintService.Init(services)
 end
 
 function PaintService.Start()
-	Remotes.RequestBuyPaint.OnServerEvent:Connect(function(player, paintId)
-		if not Validate.rateLimit(player, "RequestBuyPaint", 2) then
+	Remotes.RequestBuyPaint.OnServerEvent:Connect(function(player, paintId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(paintId, 96) and Paints.BY_ID[paintId] ~= nil
+		if not RemoteGuard.allow(player, "RequestBuyPaint", 2, valid) then
 			return
 		end
 		if not Hours.marketOpen() then
@@ -361,8 +365,10 @@ function PaintService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestApplyPaint.OnServerEvent:Connect(function(player, kind, paintId)
-		if not Validate.rateLimit(player, "RequestApplyPaint", 4) then
+	Remotes.RequestApplyPaint.OnServerEvent:Connect(function(player, kind, paintId, ...)
+		local valid = select("#", ...) == 0 and type(kind) == "string" and FIELD[kind] ~= nil and Validate.isString(paintId, 96)
+			and (paintId == "" or Paints.BY_ID[paintId] ~= nil)
+		if not RemoteGuard.allow(player, "RequestApplyPaint", 4, valid) then
 			return
 		end
 		local _, reason = PaintService.Apply(player, kind, paintId)
@@ -370,8 +376,9 @@ function PaintService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestBuyTheme.OnServerEvent:Connect(function(player, themeId)
-		if not Validate.rateLimit(player, "RequestBuyTheme", 2) then
+	Remotes.RequestBuyTheme.OnServerEvent:Connect(function(player, themeId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(themeId, 96) and Themes.BY_ID[themeId] ~= nil
+		if not RemoteGuard.allow(player, "RequestBuyTheme", 2, valid) then
 			return
 		end
 		if not Hours.marketOpen() then
@@ -387,8 +394,9 @@ function PaintService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestApplyTheme.OnServerEvent:Connect(function(player, themeId)
-		if not Validate.rateLimit(player, "RequestApplyTheme", 3) then
+	Remotes.RequestApplyTheme.OnServerEvent:Connect(function(player, themeId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(themeId, 96) and Themes.BY_ID[themeId] ~= nil
+		if not RemoteGuard.allow(player, "RequestApplyTheme", 3, valid) then
 			return
 		end
 		local _, reason = PaintService.ApplyTheme(player, themeId)

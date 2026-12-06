@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
@@ -54,7 +55,7 @@ local function samePlacement(a: any, b: any): boolean
 end
 
 -- Cleans what a client sent into plain placements. Returns the clean table, or nil + reason ("badInput").
-function LayoutService.Clean(raw: any): ({ [string]: Layout.Placement }?, string?)
+function LayoutService.Clean(raw: any, strict: boolean?): ({ [string]: Layout.Placement }?, string?)
 	if type(raw) ~= "table" then
 		return nil, "badInput"
 	end
@@ -64,6 +65,13 @@ function LayoutService.Clean(raw: any): ({ [string]: Layout.Placement }?, string
 		count += 1
 		if count > Layout.MAX_PIECES or type(id) ~= "string" or #id == 0 or #id > MAX_ID_LENGTH or type(p) ~= "table" then
 			return nil, "badInput"
+		end
+		if strict then
+			for key in p do
+				if key ~= "x" and key ~= "z" and key ~= "rot" and key ~= "floor" then
+					return nil, "badInput"
+				end
+			end
 		end
 		if not (isFiniteNumber(p.x) and isFiniteNumber(p.z) and math.abs(p.x) <= MAX_COORD and math.abs(p.z) <= MAX_COORD) then
 			return nil, "badInput"
@@ -390,14 +398,19 @@ function LayoutService.Start()
 		getInfo(plot)
 	end
 
-	Remotes.RequestSaveLayout.OnServerEvent:Connect(function(player, raw)
+	Remotes.RequestSaveLayout.OnServerEvent:Connect(function(player, raw, ...)
 		if not Layout.ENABLED then
 			return -- Edit mode is paused (Shared/Layout.luau ENABLED = false): fixed shelf and pedestal spots only
 		end
-		if not Validate.rateLimit(player, "RequestSaveLayout", 2) then
+		local valid = select("#", ...) == 0 and type(raw) == "table"
+		if not RemoteGuard.allow(player, "RequestSaveLayout", 2, valid) then
 			return
 		end
-		local ok, reason, detail = LayoutService.Save(player, raw)
+		local clean, reason = LayoutService.Clean(raw, true)
+		local ok, detail = false, nil
+		if clean then
+			ok, reason, detail = LayoutService.Save(player, clean)
+		end
 		local plot = PlotService.GetPlot(player)
 		local text = if ok then SAVED_TEXT else (Layout.REASON_TEXT[reason or ""] or "Couldn't save the layout.")
 		if not ok and detail and (reason == "overlap" or reason == "keepClear" or reason == "reserved") then
@@ -412,21 +425,23 @@ function LayoutService.Start()
 		Remotes.Notify:FireClient(player, "Info", text)
 	end)
 
-	Remotes.RequestSaveLayoutSlot.OnServerEvent:Connect(function(player, slot)
+	Remotes.RequestSaveLayoutSlot.OnServerEvent:Connect(function(player, slot, ...)
 		if not Layout.ENABLED then
 			return -- Edit mode is paused (Shared/Layout.luau ENABLED = false): fixed shelf and pedestal spots only
 		end
-		if not Validate.rateLimit(player, "RequestSaveLayoutSlot", 2) then
+		local valid = select("#", ...) == 0 and Validate.isInteger(slot, 1, 4)
+		if not RemoteGuard.allow(player, "RequestSaveLayoutSlot", 2, valid) then
 			return
 		end
 		local ok, reason = LayoutService.SaveSlot(player, slot)
 		Remotes.Notify:FireClient(player, "Info", if ok then `Layout saved in slot {slot}!` else (SLOT_TEXT[reason or ""] or "Couldn't save the layout slot."))
 	end)
-	Remotes.RequestLoadLayoutSlot.OnServerEvent:Connect(function(player, slot)
+	Remotes.RequestLoadLayoutSlot.OnServerEvent:Connect(function(player, slot, ...)
 		if not Layout.ENABLED then
 			return -- Edit mode is paused (Shared/Layout.luau ENABLED = false): fixed shelf and pedestal spots only
 		end
-		if not Validate.rateLimit(player, "RequestLoadLayoutSlot", 2) then
+		local valid = select("#", ...) == 0 and Validate.isInteger(slot, 1, 4)
+		if not RemoteGuard.allow(player, "RequestLoadLayoutSlot", 2, valid) then
 			return
 		end
 		local ok, reason = LayoutService.LoadSlot(player, slot)

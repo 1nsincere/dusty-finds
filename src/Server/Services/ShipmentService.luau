@@ -9,10 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Conditions = require(ReplicatedStorage.Shared.Config.Conditions)
@@ -319,14 +321,15 @@ function ShipmentService.BuyCrate(player: Player, crateId: string): (boolean, st
 	if deliveriesLocked(player) then
 		return false, "tooManyBoxes", nil
 	end
-	if not EconomyService.Spend(player, crate.price, "Shop", crateId) then
+	local price = Monetization.cashPrice(crate.price, DataService.GetValue(player, "entitlements")) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", crateId) then
 		return false, "cash", nil
 	end
 	-- Lucky Delivery (mini event): better odds for crates bought right now
 	local luck = if EventService then EventService.CrateLuck(player) else 1
 	local uids, reason = addBox(player, crateId, luck)
 	if uids == nil then
-		EconomyService.AddCash(player, crate.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, reason, nil
 	end
 	if luck > 1 and EventService then
@@ -501,8 +504,9 @@ function ShipmentService.Init(services)
 end
 
 function ShipmentService.Start()
-	Remotes.RequestOpenBox.OnServerEvent:Connect(function(player, uid)
-		if not Validate.rateLimit(player, "RequestOpenBox", 3) or type(uid) ~= "string" then
+	Remotes.RequestOpenBox.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+		if not RemoteGuard.allow(player, "RequestOpenBox", 3, valid) then
 			return
 		end
 		-- Boxes are opened at the door: the player must be near their own DeliveryPoint.
@@ -514,8 +518,9 @@ function ShipmentService.Start()
 		ShipmentService.OpenBox(player, uid)
 	end)
 
-	Remotes.RequestBuyCrate.OnServerEvent:Connect(function(player, crateId)
-		if not Validate.rateLimit(player, "RequestBuyCrate", 3) or type(crateId) ~= "string" then
+	Remotes.RequestBuyCrate.OnServerEvent:Connect(function(player, crateId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(crateId, 64) and Validate.isConfigId(crateId, Crates)
+		if not RemoteGuard.allow(player, "RequestBuyCrate", 3, valid) then
 			return
 		end
 		if not Hours.marketOpen() then
@@ -540,8 +545,9 @@ function ShipmentService.Start()
 		end
 	end)
 
-	Remotes.RequestClaimFreeDelivery.OnServerEvent:Connect(function(player)
-		if not Validate.rateLimit(player, "RequestClaimFreeDelivery", 2) then
+	Remotes.RequestClaimFreeDelivery.OnServerEvent:Connect(function(player, ...)
+		local valid = select("#", ...) == 0
+		if not RemoteGuard.allow(player, "RequestClaimFreeDelivery", 2, valid) then
 			return
 		end
 		local plot = PlotService.GetPlot(player)

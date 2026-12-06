@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
@@ -25,6 +26,15 @@ local log = Log.new("RestorationService", DEBUG)
 
 local DataService, InventoryService, CollectionBookService, EconomyService, PlotService = nil, nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Restoration Contest counts accepted steps. nil in tests.
+
+-- Studio measurement only. The staged ceiling is printed for comparison and never applied.
+local function logAcceptedStep(recipeId: string, stepName: string, stepIndex: number, elapsed: number, minimum: number, clientScore: number)
+	if DEBUG then
+		local timeProgress = math.clamp((elapsed - minimum) / (minimum / 4), 0, 1)
+		local stagedCeiling = math.floor(83 + 17 * timeProgress)
+		print(("[STEPLOG] recipeId=%s step=%s stepIndex=%d elapsedSeconds=%.6f minimumSeconds=%.6f clientScore=%.17g stagedCeiling=%d"):format(recipeId, stepName, stepIndex, elapsed, minimum, clientScore, stagedCeiling))
+	end
+end
 
 -- Tells the Restoration Contest about a step that was just accepted and saved. Best effort: never breaks restoring.
 local function reportToEvent(player: Player, score: number, finished: boolean)
@@ -197,7 +207,11 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 	local recipe = Items[item.itemId].recipe
 	local step = recipe[session.stepIndex]
 	local time = now or os.clock()
-	if time - session.stepStartedAt < (Economy.MinStepSeconds[step.type] or 0) then
+	local minimum = Economy.MinStepSeconds[step.type]
+	if not Validate.isNumber(minimum) or minimum <= 0 then
+		return false, "tooFast", nil
+	end
+	if time - session.stepStartedAt < minimum then
 		log.warn(`{player.Name} reported {step.type} in {string.format("%.1f", time - session.stepStartedAt)}s: too fast`)
 		return false, "tooFast", nil
 	end
@@ -214,6 +228,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 			log.warn(`{player.Name}: saving step {session.stepIndex} of {uid} failed`)
 			return false, "saveFailed", nil
 		end
+		logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
 		session.scores = scores
 		session.stepIndex += 1
 		session.stepStartedAt = time
@@ -241,6 +256,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 		log.warn(`{player.Name}: finishing {uid} failed to save`)
 		return false, "saveFailed", nil
 	end
+	logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
 	endSession(player)
 
 	-- The item is Restored for good (it can't be restored twice), so these are best effort: a failure is logged, never retried.
@@ -289,8 +305,9 @@ function RestorationService.Init(services)
 end
 
 function RestorationService.Start()
-	Remotes.RequestStartRestore.OnServerEvent:Connect(function(player, uid, benchName)
-		if not Validate.rateLimit(player, "RequestStartRestore", 3) or type(uid) ~= "string" or type(benchName) ~= "string" then
+	Remotes.RequestStartRestore.OnServerEvent:Connect(function(player, uid, benchName, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and type(benchName) == "string" and BENCHES[benchName] == true
+		if not RemoteGuard.allow(player, "RequestStartRestore", 3, valid) then
 			return
 		end
 		-- the bench must be in the player's own plot and close by
@@ -313,16 +330,19 @@ function RestorationService.Start()
 		reply(player, ok, reason)
 	end)
 
-	Remotes.ReportStepComplete.OnServerEvent:Connect(function(player, uid, stepIndex, score, sessionId)
-		if not Validate.rateLimit(player, "ReportStepComplete", 2) or type(uid) ~= "string" then
+	Remotes.ReportStepComplete.OnServerEvent:Connect(function(player, uid, stepIndex, score, sessionId, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and Validate.isInteger(stepIndex, 1, 20)
+			and Validate.isNumber(score, 0, 100) and Validate.isInteger(sessionId, 1, 9007199254740991)
+		if not RemoteGuard.allow(player, "ReportStepComplete", 2, valid) then
 			return
 		end
 		local ok, reason = RestorationService.ReportStepComplete(player, uid, stepIndex, score, sessionId)
 		reply(player, ok, reason)
 	end)
 
-	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid)
-		if not Validate.rateLimit(player, "RequestExitRestore", 3) or type(uid) ~= "string" then
+	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+		if not RemoteGuard.allow(player, "RequestExitRestore", 3, valid) then
 			return
 		end
 		RestorationService.ExitRestore(player, uid)

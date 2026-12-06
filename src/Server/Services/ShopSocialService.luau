@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 
@@ -189,11 +190,9 @@ function ShopSocialService.Init(services)
 end
 
 function ShopSocialService.Start()
-	Remotes.RequestVisit.OnServerEvent:Connect(function(player, ownerUserId)
-		if not Validate.rateLimit(player, "RequestVisit", 1) then
-			return
-		end
-		if not Validate.isInteger(ownerUserId) then
+	Remotes.RequestVisit.OnServerEvent:Connect(function(player, ownerUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(ownerUserId, 1, 9007199254740991)
+		if not RemoteGuard.allow(player, "RequestVisit", 1, valid) then
 			return
 		end
 		ShopSocialService.Visit(player, ownerUserId)

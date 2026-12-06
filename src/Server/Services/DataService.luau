@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 13, -- 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 14, -- 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	xp = 0,
 	level = 1,
@@ -59,6 +59,9 @@ local TEMPLATE = {
 	vouchers = { Epic = 0, Legendary = 0, Relic = 0, Mythic = 0, seen = {} }, -- Relic + Mythic 2026-12-04 (Ace OK; Reconcile fills old saves)
 	-- VIP cosmetic choices (not built yet, Stage 5): cosmetic only, never cash, XP, speed or odds.
 	vip = { title = "", pet = "", petColor = "", auraStyle = "" },
+	-- v14 (2026-12-05, Sean, Ace OK): the Shop Music Box / Custom Doorbell picks (Config/Sounds MUSIC_BOX / DOORBELLS ids, "" = the
+	-- normal music / classic bell). Written only by MonetizationService.SetShopSound after it checks the pass.
+	shopSounds = { music = "", doorbell = "" },
 	-- saved shop layouts (Saved Layouts pass 3 slots, VIP +1; LayoutService.SaveSlot / LoadSlot): layoutSlots["1"] = a copy of `layout`
 	-- (same shape: { [pieceId] = { x, z, rot, floor } }); string keys "1".."4". Empty until the player saves one.
 	layoutSlots = {},
@@ -308,6 +311,87 @@ function DataService.GetValue(player: Player, path: string): any
 	return deepCopy(node)
 end
 
+-- Client wire schema. Empty records are presence-only (saved layout slots).
+-- MAP explicitly allows data-defined string keys; fixed records reject unlisted children.
+local MAP = {}
+local CLIENT = {
+	cash = true, xp = true, level = true, rating = true,
+	groupRewardClaimed = true, titleChoice = true,
+	inventory = { [MAP] = {
+		uid = true, itemId = true, state = true, golden = true, stars = true, slot = true,
+		stepIndex = true, mutation = true, crateId = true, boxId = true, acquiredAt = true,
+		condition = true,
+	} },
+	upgrades = { [MAP] = true },
+	collection = { [MAP] = { found = true, bestStars = true, golden = true } },
+	likes = { day = true, givenToday = { [MAP] = true } },
+	stats = { restored = true, sold = true, earned = true, cratesBought = true },
+	timers = { lastFreeDelivery = true },
+	daily = { lastDay = true, streak = true },
+	tutorial = { step = true, done = true },
+	settings = {
+		music = true, sfx = true, reduceEffects = true, announcements = true,
+		autoSellCommon = true, autoSellUncommon = true, autoSellRare = true, autoSellEpic = true,
+	},
+	skins = { owned = { [MAP] = true }, shelf = true, pedestal = true, cashier = true },
+	paints = { owned = { [MAP] = true }, wall = true, floor = true, trim = true, accent = true },
+	entitlements = { [MAP] = true },
+	vouchers = { Epic = true, Legendary = true, Relic = true, Mythic = true },
+	vip = { title = true, pet = true, petColor = true, auraStyle = true },
+	shopSounds = { music = true, doorbell = true },
+	layoutSlots = { ['1'] = {}, ['2'] = {}, ['3'] = {}, ['4'] = {} }, decorHidden = { [MAP] = true }, milestonesClaimed = { [MAP] = true },
+}
+local warnedMissingClientRoots = {}
+
+local function childRule(rule: any, key: any): any
+	if type(rule) == "table" and type(key) == "string" then
+		return rule[key] or rule[MAP]
+	end
+	return nil
+end
+
+local function project(rule: any, value: any): any
+	if rule == true then
+		local kind = type(value)
+		return if kind == "boolean" or kind == "string" or kind == "number" then value else nil
+	end
+	if type(rule) ~= "table" or type(value) ~= "table" then
+		return nil
+	end
+	local copy = {}
+	for key, field in value do
+		local child = childRule(rule, key)
+		if child then copy[key] = project(child, field) end
+	end
+	return copy
+end
+
+local function clientSnapshot(data: any): any
+	local snapshot = project(CLIENT, data)
+	for key, rule in CLIENT do
+		if snapshot[key] == nil then
+			if DEBUG and not warnedMissingClientRoots[key] then
+				warnedMissingClientRoots[key] = true
+				warn("[DataService] Client snapshot missing field: " .. key)
+			end
+			snapshot[key] = project(rule, TEMPLATE[key])
+		end
+	end
+	return snapshot
+end
+
+local function sendClientDelta(player: Player, path: string, value: any)
+	local rule: any = CLIENT
+	for _, key in string.split(path, ".") do
+		rule = childRule(rule, key)
+		if rule == nil then return end
+	end
+	local sanitized = project(rule, value)
+	if value == nil or sanitized ~= nil then
+		Remotes.StateChanged:FireClient(player, path, sanitized)
+	end
+end
+
 -- Set one value by path, e.g. Set(player, "cash", 150) or Set(player, "upgrades.CleaningBrush", 1), then push the
 -- change to that player's client. Returns true if it was saved into the profile, false if it was refused:
 --   - profile not loaded / already released    - path's first part isn't a field of the template (or is `version`)
@@ -352,14 +436,67 @@ function DataService.Set(player: Player, path: string, value: any): boolean
 	end
 
 	node[lastKey] = deepCopy(value) -- store our own copy so the caller can't keep editing it
-	Remotes.StateChanged:FireClient(player, path, deepCopy(value))
+	sendClientDelta(player, path, value)
 	return true
+end
+
+-- Commit the validated item removals and payout to the same active profile without yielding.
+-- expected is a server-owned snapshot keyed by UID. Recheck the live record before touching it.
+function DataService.CommitItemPayout(player: Player, expected: { [string]: any }, amount: number, sale: boolean): number?
+	local profile = activeProfile(player)
+	if profile == nil or not Validate.isInteger(amount, 1) or next(expected) == nil then
+		return nil
+	end
+	local data = profile.Data
+	local cash, inventory, stats = data.cash, data.inventory, data.stats
+	if not Validate.isInteger(cash, 0) or type(inventory) ~= "table" or type(stats) ~= "table" then
+		return nil
+	end
+	local newCash = cash + amount
+	local previousSold, previousEarned = stats.sold or 0, stats.earned or 0
+	if sale and (not Validate.isInteger(previousSold, 0) or not Validate.isInteger(previousEarned, 0)) then
+		return nil
+	end
+	local sold = if sale then previousSold + 1 else 0
+	local earned = if sale then previousEarned + amount else 0
+	if not Validate.isInteger(newCash, 1, 9007199254740991)
+		or (sale and (not Validate.isInteger(sold, 1, 9007199254740991) or not Validate.isInteger(earned, 1, 9007199254740991))) then
+		return nil
+	end
+	for uid, previous in expected do
+		local item = inventory[uid]
+		if item == nil or item.state ~= previous.state or item.itemId ~= previous.itemId
+			or item.stars ~= previous.stars or item.golden ~= previous.golden
+			or item.mutation ~= previous.mutation or item.slot ~= previous.slot then
+			return nil
+		end
+	end
+
+	for uid in expected do
+		inventory[uid] = nil
+	end
+	data.cash = newCash
+	if sale then
+		stats.sold = sold
+		stats.earned = earned
+	end
+
+	-- Replication follows the complete mutation, even if a client reads state immediately.
+	for uid in expected do
+		DataService.Push(player, "inventory." .. uid, nil)
+	end
+	DataService.Push(player, "cash", newCash)
+	if sale then
+		DataService.Push(player, "stats.earned", earned)
+		DataService.Push(player, "stats.sold", sold)
+	end
+	return newCash
 end
 
 -- Sends a value to the client that is NOT saved data (e.g. the shop rating, worked out by another service).
 function DataService.Push(player: Player, path: string, value: any)
 	if Validate.isPlayer(player) then
-		Remotes.StateChanged:FireClient(player, path, deepCopy(value))
+		sendClientDelta(player, path, value)
 	end
 end
 
@@ -397,10 +534,10 @@ end
 function DataService.Start()
 	-- ProfileStore reports problems through these signals. Saving keeps retrying by itself; we just make it visible.
 	ProfileStore.OnError:Connect(function(message, storeName, profileKey)
-		warn(`[DataService] ProfileStore error ({storeName}/{profileKey}): {message}`)
+		warn("[DataService] ProfileStore operation failed")
 	end)
 	ProfileStore.OnOverwrite:Connect(function(storeName, profileKey)
-		warn(`[DataService] ProfileStore: {storeName}/{profileKey} was changed by something other than ProfileStore`)
+		warn("[DataService] ProfileStore detected an external write")
 	end)
 	ProfileStore.OnCriticalToggle:Connect(function(isCritical)
 		if isCritical then
@@ -411,28 +548,41 @@ function DataService.Start()
 	end)
 
 	-- A client asks once for its full data after joining. We wait (with a limit) for the profile to load.
+	local initialStateInFlight: { [Player]: boolean } = {}
 	Remotes.GetInitialState.OnServerInvoke = function(player)
 		if not Validate.rateLimit(player, "GetInitialState", 2) then
 			return nil
 		end
-		local waited = 0
-		while not DataService.IsLoaded(player) do
-			if player.Parent ~= Players or waited >= INITIAL_STATE_TIMEOUT then
-				return nil
-			end
-			task.wait(0.25)
-			waited += 0.25
+		if initialStateInFlight[player] then
+			return nil
 		end
-		local snapshot = DataService.Get(player)
-		if snapshot then
-			for key, fn in snapshotExtras do -- derived values such as "rating"
-				local ok, value = pcall(fn, player)
-				if ok then
-					snapshot[key] = value
+		initialStateInFlight[player] = true
+		local ok, result = pcall(function()
+			local waited = 0
+			while not DataService.IsLoaded(player) do
+				if player.Parent ~= Players or waited >= INITIAL_STATE_TIMEOUT then
+					return nil
+				end
+				task.wait(0.25)
+				waited += 0.25
+			end
+			local snapshot = DataService.Get(player)
+			if snapshot then
+				for key, fn in snapshotExtras do -- derived values such as "rating"
+					local ok, value = pcall(fn, player)
+					if ok then
+						snapshot[key] = value
+					end
 				end
 			end
+			return if snapshot then clientSnapshot(snapshot) else nil
+		end)
+		initialStateInFlight[player] = nil
+		if not ok then
+			warn("[DataService] Initial state request failed")
+			return nil
 		end
-		return snapshot
+		return result
 	end
 
 	Players.PlayerAdded:Connect(function(player)

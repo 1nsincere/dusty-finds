@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -357,16 +358,18 @@ function DoorbellService.Start()
 	end)
 
 	-- A visitor rings a closed shop's doorbell from the Visit window.
-	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId)
-		if not Validate.rateLimit(visitor, "RequestDoorbell", 2) or not Validate.isInteger(ownerUserId) then
+	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(ownerUserId, 1, 9007199254740991)
+		if not RemoteGuard.allow(visitor, "RequestDoorbell", 2, valid) then
 			return
 		end
 		ring(visitor, ownerUserId)
 	end)
 
 	-- The owner answers the card: let them in or decline.
-	Remotes.RequestDoorbellAnswer.OnServerEvent:Connect(function(owner, visitorUserId, accept)
-		if not Validate.rateLimit(owner, "RequestDoorbellAnswer", 1) or not Validate.isInteger(visitorUserId) or type(accept) ~= "boolean" then
+	Remotes.RequestDoorbellAnswer.OnServerEvent:Connect(function(owner, visitorUserId, accept, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(visitorUserId, 1, 9007199254740991) and visitorUserId ~= owner.UserId and type(accept) == "boolean"
+		if not RemoteGuard.allow(owner, "RequestDoorbellAnswer", 1, valid) then
 			return
 		end
 		local request = pending[owner]
@@ -374,6 +377,13 @@ function DoorbellService.Start()
 			return -- stale, or not theirs to answer
 		end
 		pending[owner] = nil
+		if os.clock() >= request.expiresAt then
+			Remotes.DoorbellPrompt:FireClient(owner, { type = "cancel" })
+			if request.visitor.Parent then
+				notify(request.visitor, "No answer at the door. Try again later.")
+			end
+			return
+		end
 		local visitor = Players:GetPlayerByUserId(visitorUserId)
 		if visitor == nil then
 			notify(owner, "They left before you answered.")
@@ -393,8 +403,9 @@ function DoorbellService.Start()
 	end)
 
 	-- The owner sends a visiting guest back out.
-	Remotes.RequestKickVisitor.OnServerEvent:Connect(function(owner, visitorUserId)
-		if not Validate.rateLimit(owner, "RequestKickVisitor", 1) or not Validate.isInteger(visitorUserId) then
+	Remotes.RequestKickVisitor.OnServerEvent:Connect(function(owner, visitorUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(visitorUserId, 1, 9007199254740991) and visitorUserId ~= owner.UserId
+		if not RemoteGuard.allow(owner, "RequestKickVisitor", 1, valid) then
 			return
 		end
 		local visitor = Players:GetPlayerByUserId(visitorUserId)

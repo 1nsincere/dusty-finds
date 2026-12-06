@@ -60,6 +60,16 @@ function EconomyService.AddCash(player: Player, amount: number, reason: string?)
 	return true
 end
 
+-- Receives only server-priced inventory sales or disposals. Analytics follow a successful profile commit.
+function EconomyService.CreditItemPayout(player: Player, expected: { [string]: any }, amount: number, sale: boolean): boolean
+	local cash = DataService.CommitItemPayout(player, expected, amount, sale)
+	if cash == nil then
+		return false
+	end
+	Analytics.CashIn(player, amount, cash, if sale then "Sale" else "Dispose")
+	return true
+end
+
 -- Takes the cash only if the player has enough. No yielding between the check and the write, so it can't double-spend.
 -- reason / sku (optional) only label the analytics event ("Shop", the crate / skin / upgrade id); they change nothing else.
 function EconomyService.Spend(player: Player, amount: number, reason: string?, sku: string?): boolean

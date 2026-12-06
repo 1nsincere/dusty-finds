@@ -12,6 +12,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Travel = require(Shared.Config:WaitForChild("Travel"))
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 
 local TravelService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -119,8 +120,9 @@ function TravelService.Init(services)
 end
 
 function TravelService.Start()
-	Remotes.RequestTravel.OnServerEvent:Connect(function(player, placeId)
-		if not Validate.rateLimit(player, "RequestTravel", 2) or type(placeId) ~= "string" or #placeId > 32 then
+	Remotes.RequestTravel.OnServerEvent:Connect(function(player, placeId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(placeId, 32) and byId[placeId] ~= nil
+		if not RemoteGuard.allow(player, "RequestTravel", 2, valid) then
 			return
 		end
 		travel(player, placeId)

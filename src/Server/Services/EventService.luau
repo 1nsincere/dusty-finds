@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local LostBoxes = require(script.Parent.Parent.Events.LostBoxes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -1018,8 +1019,11 @@ function EventService.Start()
 	ShootingStars.Clear()
 	publish()
 	-- Guess the Price: a player's guess for the round on show (validated in SubmitGuess: type, range, one per round, open round)
-	Remotes.RequestGuessPrice.OnServerEvent:Connect(function(player, amount)
-		if not Validate.rateLimit(player, "RequestGuessPrice", 2) then
+	Remotes.RequestGuessPrice.OnServerEvent:Connect(function(player, amount, ...)
+		local def = current()
+		local valid = select("#", ...) == 0 and def ~= nil and def.kind == "Guess"
+			and Validate.isInteger(amount, 0, def.maxGuess)
+		if not RemoteGuard.allow(player, "RequestGuessPrice", 2, valid) then
 			return
 		end
 		local ok, reason = EventService.SubmitGuess(player, amount)

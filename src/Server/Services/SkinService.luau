@@ -13,10 +13,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local StockConfig = require(ReplicatedStorage.Shared.Config.Stock)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 
@@ -253,16 +255,17 @@ function SkinService.Buy(player: Player, skinId: any, now: number?): (boolean, s
 	if not near then
 		return false, "far"
 	end
-	if not EconomyService.Spend(player, skin.price, "Shop", skinId) then
+	local price = Monetization.cashPrice(skin.price, data.entitlements) -- VIP pays 10% less
+	if not EconomyService.Spend(player, price, "Shop", skinId) then
 		return false, "cash"
 	end
 	if not DataService.Set(player, "skins.owned." .. skinId, true) then
-		EconomyService.AddCash(player, skin.price, "Refund")
+		EconomyService.AddCash(player, price, "Refund")
 		return false, "saveFailed"
 	end
 	Analytics.Step(player, Analytics.STEP.BoughtSkin)
 	Analytics.Event(player, "SkinBought", 1, skin.kind, skin.rarity, skinId)
-	log.info(`{player.Name} bought {skinId} for ${skin.price}`)
+	log.info(`{player.Name} bought {skinId} for ${price}`)
 	if skin.rarity == "Secret" then -- the whole server sees it claimed (SecretRevealController)
 		Remotes.Announcement:FireAllClients(`🔱 {player.DisplayName} claimed the SECRET {skin.name}!`, "Secret",
 			{ secret = "bought", skinId = skinId, name = player.DisplayName })
@@ -415,8 +418,9 @@ function SkinService.Init(services)
 end
 
 function SkinService.Start()
-	Remotes.RequestBuySkin.OnServerEvent:Connect(function(player, skinId)
-		if not Validate.rateLimit(player, "RequestBuySkin", 2) then
+	Remotes.RequestBuySkin.OnServerEvent:Connect(function(player, skinId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(skinId, 96) and Skins.BY_ID[skinId] ~= nil
+		if not RemoteGuard.allow(player, "RequestBuySkin", 2, valid) then
 			return
 		end
 		if not Hours.marketOpen() then
@@ -431,8 +435,10 @@ function SkinService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestApplySkin.OnServerEvent:Connect(function(player, kind, skinId)
-		if not Validate.rateLimit(player, "RequestApplySkin", 4) then
+	Remotes.RequestApplySkin.OnServerEvent:Connect(function(player, kind, skinId, ...)
+		local valid = select("#", ...) == 0 and type(kind) == "string" and KIND_FIELD[kind] ~= nil and Validate.isString(skinId, 96)
+			and (skinId == "" or Skins.BY_ID[skinId] ~= nil)
+		if not RemoteGuard.allow(player, "RequestApplySkin", 4, valid) then
 			return
 		end
 		local _, reason = SkinService.Apply(player, kind, skinId)
@@ -441,8 +447,9 @@ function SkinService.Start()
 		end
 	end)
 
-	Remotes.RequestSetWishlist.OnServerEvent:Connect(function(player, skinId, on)
-		if not Validate.rateLimit(player, "RequestSetWishlist", 4) then
+	Remotes.RequestSetWishlist.OnServerEvent:Connect(function(player, skinId, on, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(skinId, 96) and Skins.BY_ID[skinId] ~= nil and type(on) == "boolean"
+		if not RemoteGuard.allow(player, "RequestSetWishlist", 4, valid) then
 			return
 		end
 		local _, reason = SkinService.SetWishlist(player, skinId, on)

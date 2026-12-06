@@ -866,3 +866,6 @@ Changed from the earlier proposal: `Wheels` -> `Wheel`, `Limbs` -> `Leg`, `ArmL`
 - New finish textures `arcadegrid` and `logwall` (assets/textures/finishes/, tools/blender/textures.py). Config/Finishes.luau ids are "" until uploaded (walls stay plain tint meanwhile). Paints: WallArcade=arcadegrid, WallCabin=logwall, WallPasko/WallNoche=pearl (existing).
 - Config: Skins.luau Arcade/Cabin got models + effects, NEW Pasko skin entry; Monetization ThemePasko now grants ShelfPasko/PedestalPasko/CashierPasko (pass contents changed); Seasons Arcade/Cabin `always = true`.
 - TODO in Studio: import the 3 GLBs and build templates in ReplicatedStorage.Assets.Skins; build Facade.Decor_Arcade / Decor_Cabin, expand Decor_Pasko; ShellTextures holders arcadegrid/logwall; then Play test and rerun testAll.
+
+## Performance pass (2026-12-06)
+See docs/18_Performance_Handoff.md. Phases 1-3.1 done; two live bugs fixed (loading screen syntax, lazy triggers). Studio and Git are out of sync for Main/LoadingScreen.

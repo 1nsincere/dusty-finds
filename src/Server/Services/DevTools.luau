@@ -310,6 +310,7 @@ local ALL_CHECKS = {
 	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
 	{ "CriticCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CriticCheck") end }, -- Dev 3: Don Kritiko: score, stars, mutation rolls, Critic Day
 	{ "ProgressionCheck", function() return script.Parent.Parent.Tests:FindFirstChild("ProgressionCheck") end }, -- Dev 3: titles, milestone boxes, XP road, tool levels 4-5
+	{ "AchievementCheck", function() return script.Parent.Parent.Tests:FindFirstChild("AchievementCheck") end }, -- Dev 3: achievements progress + achievement titles
 	{ "TownGraphCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TownGraphCheck") end },
 	{ "RobberCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RobberCheck") end },
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },

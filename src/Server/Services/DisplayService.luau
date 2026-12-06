@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
@@ -327,8 +328,9 @@ function DisplayService.Init(services)
 end
 
 function DisplayService.Start()
-	Remotes.RequestPlaceDisplay.OnServerEvent:Connect(function(player, uid, slotIndex)
-		if not Validate.rateLimit(player, "RequestPlaceDisplay", 4) or type(uid) ~= "string" then
+	Remotes.RequestPlaceDisplay.OnServerEvent:Connect(function(player, uid, slotIndex, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and (slotIndex == nil or Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX))
+		if not RemoteGuard.allow(player, "RequestPlaceDisplay", 4, valid) then
 			return
 		end
 		local slot, why = resolvePlace(player, "Display", slotIndex)
@@ -340,8 +342,9 @@ function DisplayService.Start()
 		tell(player, reason)
 	end)
 
-	Remotes.RequestPlaceExhibit.OnServerEvent:Connect(function(player, uid, slotIndex)
-		if not Validate.rateLimit(player, "RequestPlaceExhibit", 4) or type(uid) ~= "string" then
+	Remotes.RequestPlaceExhibit.OnServerEvent:Connect(function(player, uid, slotIndex, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and (slotIndex == nil or Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX))
+		if not RemoteGuard.allow(player, "RequestPlaceExhibit", 4, valid) then
 			return
 		end
 		local slot, why = resolvePlace(player, "Exhibit", slotIndex)
@@ -353,11 +356,9 @@ function DisplayService.Start()
 		tell(player, reason)
 	end)
 
-	Remotes.RequestRemoveFromSlot.OnServerEvent:Connect(function(player, kind, slotIndex)
-		if not Validate.rateLimit(player, "RequestRemoveFromSlot", 4) or type(kind) ~= "string" or KINDS[kind] == nil then
-			return
-		end
-		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) then
+	Remotes.RequestRemoveFromSlot.OnServerEvent:Connect(function(player, kind, slotIndex, ...)
+		local valid = select("#", ...) == 0 and type(kind) == "string" and KINDS[kind] ~= nil and Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX)
+		if not RemoteGuard.allow(player, "RequestRemoveFromSlot", 4, valid) then
 			return
 		end
 		if not (nearSlot(player, kind, slotIndex) or inMyShop(player)) then

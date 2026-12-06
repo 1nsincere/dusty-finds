@@ -226,6 +226,43 @@ COMMANDS.box = { usage = "/box <who> <crateId>", run = function(admin, a)
 	tell(admin, string.format("%s box to %d player(s)", crateId, n))
 end }
 
+COMMANDS.sbox = { usage = "/sbox <who> [relic|mythic|secret]  (Sovereign box with a GUARANTEED special pull inside; rest roll normally)", run = function(admin, a)
+	local crateId = "SovereignChest"
+	local specials = { "Relic", "Mythic", "Secret" }
+	local word = a[2] and (string.upper(string.sub(a[2], 1, 1)) .. string.lower(string.sub(a[2], 2))) or ""
+	if word ~= "" and table.find(specials, word) == nil then
+		return tell(admin, COMMANDS.sbox.usage)
+	end
+	-- item ids of one rarity inside this crate's pool (specials are never Golden, like real special pulls)
+	local function specialPool(rarity: string): { string }
+		local ids = {}
+		for _, id in Crates[crateId].pool or {} do
+			if Items[id] and Items[id].rarity == rarity then
+				table.insert(ids, id)
+			end
+		end
+		table.sort(ids)
+		return ids
+	end
+	local n = each(admin, a[1], function(p)
+		local rarity = if word ~= "" then word else specials[math.random(1, #specials)]
+		local pool = specialPool(rarity)
+		if #pool == 0 then
+			return false
+		end
+		local boxId = HttpService:GenerateGUID(false)
+		S.InventoryService.Add(p, pool[math.random(1, #pool)], { state = "Unopened", crateId = crateId, boxId = boxId })
+		for _ = 2, Crates[crateId].itemCount do
+			local itemId, golden = S.ShipmentService.RollItem(crateId)
+			if itemId then
+				S.InventoryService.Add(p, itemId, { state = "Unopened", golden = golden, crateId = crateId, boxId = boxId })
+			end
+		end
+		return true
+	end)
+	tell(admin, string.format("Sovereign box with a guaranteed special to %d player(s)", n))
+end }
+
 COMMANDS.maxupgrades = { usage = "/maxupgrades <who>", run = function(admin, a)
 	local n = each(admin, a[1], function(p)
 		for id, def in Upgrades do
@@ -851,7 +888,7 @@ local CATEGORY: { [string]: string } = {}
 for cat, names in {
 	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset" },
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "lockall", "skins" },
-	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "stars", "clearitems", "items", "crates" },
+	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
 	Events = { "robber", "time" },
 } do

@@ -755,6 +755,9 @@ local function assignPlot(player: Player): Model?
 	plotOf[player] = plot
 	ownerOf[plot] = player
 	plot:SetAttribute("OwnerUserId", player.UserId)
+	-- Streaming (perf plan 2.2): plots are PersistentPerPlayer, so the owner's own shop never streams out on
+	-- them (client prompts/UI for the plot stay connected no matter how far they wander; everyone else gets Atomic).
+	plot:AddPersistentPlayer(player)
 	setSign(plot, player.DisplayName)
 	applySlots(plot, DataService.GetValue(player, "upgrades"), DataService.GetValue(player, "decorHidden"))
 
@@ -779,6 +782,7 @@ local function releasePlot(player: Player)
 	end
 	plotOf[player] = nil
 	ownerOf[plot] = nil
+	plot:RemovePersistentPlayer(player) -- back to normal Atomic streaming for the leaving player
 	plot:SetAttribute("OwnerUserId", nil)
 	-- Shelves show their item through attributes (DisplayService.SyncSlots): clear them for the next owner.
 	for _, folderName in { "DisplaySlots", "ExhibitSlots" } do

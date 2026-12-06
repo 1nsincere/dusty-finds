@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Daily = require(ReplicatedStorage.Shared.Daily)
 local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward)
@@ -130,8 +131,9 @@ function GroupRewardService.Start()
 		end)
 	end)
 
-	Remotes.RequestClaimGroupReward.OnServerEvent:Connect(function(player)
-		if not Validate.rateLimit(player, "RequestClaimGroupReward", 1) then
+	Remotes.RequestClaimGroupReward.OnServerEvent:Connect(function(player, ...)
+		local valid = select("#", ...) == 0
+		if not RemoteGuard.allow(player, "RequestClaimGroupReward", 1, valid) then
 			return
 		end
 		local ok, reason = GroupRewardService.Claim(player)
