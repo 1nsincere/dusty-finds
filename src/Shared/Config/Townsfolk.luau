@@ -27,13 +27,12 @@ local Townsfolk = {
 	GraphExcluded = { 4 },
 	-- Short extra walking lines that are ONLY graph edges (no walker starts on them): they reach town points (carts, benches) that no scanned
 	-- route passes near. Each starts on a corner that already exists. Raycast-checked in Studio 2026-11-27 (ground within 1.2 studs every
-	-- 2 studs, nothing solid at knee, chest and shoulder height). Taho and HaloHalo carts on the upper plaza; ParkBench1 in the park.
+	-- 2 studs, nothing solid at knee, chest and shoulder height). ParkBench1 in the park. (The two upper-plaza cart spurs went
+	-- 2026-12-06: the new plaza ring passes every cart.)
 	-- Walkers that are GUARANTEED a given route (route number = number of walkers), so a route past the Count still gets people:
 	-- the entrance corridor (route 35) must have walkers, they are the ones who walk into Sulit Mart and Kainan ni Bida.
 	Reserved = { [35] = 2 },
 	Spurs = {
-		"-130,18.0,62;-138,18.1,29",
-		"-130,18.1,-58;-138,18.1,-29",
 		"-218,8.5,280;-204,9.2,272",
 		-- INTO the stores (WP7, raycast-checked): Sulit Mart and Kainan ni Bida off the corridor, the Sari-sari store by its door, the Panaderia from its west side
 		"-80,0.8,-314;-112,0.8,-314",
@@ -59,11 +58,14 @@ local Townsfolk = {
 		"94,8.5,-280;-34,8.5,-280;-34,8.5,-256",
 		"-178,8.5,200;-210,8.5,200;-210,8.5,224;-234,8.5,224;-234,8.5,192;-250,8.5,192;-250,8.5,80;-106,8.5,80",
 		-- 2026-11-27: routes 17 and 18 had a leg straight THROUGH the Fishball and Pandesal carts; each now detours round the cart (raycast-checked).
-		-- upper plaza (y ~18)
-		"-26.00,18.000,-58.00;-28.00,18.000,-58.00;-26.00,18.150,-48.00;-26,18.2,-10",
-		"-26.00,18.000,-58.00;-28.00,18.000,-58.00;-34.00,18.150,-52.00;-34,18.2,-26",
-		"-130,18.1,-58;-114,18.15,-52;-92,18.15,-52;-76.00,18.150,-54.00;-52.00,18.150,-46.00;-40.00,18.150,-34.00;-8.00,18.150,12.00;-10,18.2,22",
-		"-130.00,18.000,62.00;-112,18.1,54;-96,18.1,54;-38.00,18.150,48.00;-4.00,18.000,22.00",
+		-- upper plaza (y ~18). 2026-12-06 (Sean): ONE ring path round the water, r = 56 from the fountain (-80, 0), in four
+		-- quarters that share their end corners; it dips to r = 52.5 in front of the kids park (a = 118..152) and passes 10 studs
+		-- in front of every food cart and market stall (Workspace.PlazaRefresh). Raycast-checked in Studio the same day
+		-- (ground every stud, nothing solid in a 1.6 x 4 box). The old lines ran through the new stalls and the park.
+		"-80.0,18.2,-56.0;-65.5,18.2,-54.1;-52.0,18.2,-48.5;-40.4,18.2,-39.6;-31.5,18.2,-28.0;-25.9,18.2,-14.5;-24.0,18.2,0.0",
+		"-24.0,18.2,0.0;-25.9,18.2,14.5;-31.5,18.2,28.0;-40.4,18.2,39.6;-52.0,18.2,48.5;-65.5,18.2,54.1;-80.0,18.2,56.0",
+		"-136.0,18.2,0.0;-134.1,18.2,-14.5;-128.5,18.2,-28.0;-119.6,18.2,-39.6;-108.0,18.2,-48.5;-94.5,18.2,-54.1;-80.0,18.2,-56.0",
+		"-80.0,18.2,56.0;-94.5,18.2,54.1;-100.6,18.2,51.0;-104.6,18.2,46.4;-110.9,18.2,42.5;-117.1,18.2,37.1;-122.5,18.2,30.9;-126.4,18.2,24.6;-131.0,18.2,20.6;-134.1,18.2,14.5;-136.0,18.2,0.0",
 		-- Warehouse square (sunken, y ~4)
 		"-108,4.0,296;-28,4.0,280",
 		"8,4.1,192;0,4.0,228",

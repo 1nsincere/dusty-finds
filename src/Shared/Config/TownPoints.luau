@@ -16,6 +16,13 @@ local TownPoints = {
 		{ id = "HaloHalo", kind = "vendor", pos = Vector3.new(-139, 18, -24), dwell = { 3, 6 } },
 		{ id = "Fishball", kind = "vendor", pos = Vector3.new(-104, 18, -59), dwell = { 3, 6 } },
 		{ id = "Pandesal", kind = "vendor", pos = Vector3.new(-104, 18, 59), dwell = { 3, 6 } },
+		-- the plaza market (2026-12-06, Sean): Workspace.PlazaRefresh.Market.Stall_<id>; the shopkeeper stands behind the counter
+		{ id = "StallBulaklak", kind = "vendor", pos = Vector3.new(-135.0, 18.4, -37.1), vendorPos = Vector3.new(-137.3, 18.65, -38.6), dwell = { 3, 6 } },
+		{ id = "StallPrutas", kind = "vendor", pos = Vector3.new(-127.0, 18.4, -47.0), vendorPos = Vector3.new(-128.9, 18.65, -48.9), dwell = { 3, 6 } },
+		{ id = "StallGulay", kind = "vendor", pos = Vector3.new(-117.1, 18.4, -55.0), vendorPos = Vector3.new(-118.6, 18.65, -57.3), dwell = { 3, 6 } },
+		{ id = "StallKakanin", kind = "vendor", pos = Vector3.new(-42.9, 18.4, -55.0), vendorPos = Vector3.new(-41.4, 18.65, -57.3), dwell = { 3, 6 } },
+		{ id = "StallAntigo", kind = "vendor", pos = Vector3.new(-33.0, 18.4, -47.0), vendorPos = Vector3.new(-31.1, 18.65, -48.9), dwell = { 3, 6 } },
+		{ id = "StallLaruan", kind = "vendor", pos = Vector3.new(-25.0, 18.4, -37.1), vendorPos = Vector3.new(-22.7, 18.65, -38.6), dwell = { 3, 6 } },
 		-- WP7 (light version): town STORES with a shopkeeper inside, walkers stop out front as customers. `vendorPos` = where the
 		-- shopkeeper stands (inside, behind the window / door), because a store front is not a cart you can walk around.
 		-- Workspace.CanalTownWow.BlenderBuildings.SariSari (open grilled front facing +X) and .Bakery ("Panaderia", door facing +Z).

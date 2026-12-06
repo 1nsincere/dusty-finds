@@ -20,6 +20,15 @@
   invisible while decor is closed, but they would clip if the Kitchen set is ever reopened.
 - **Studio change:** SAVE / publish the place, or `ServerStorage.StorageRackLevels` is lost (the code then just warns once).
 
+## 2026-12-06 (Sean + Claude, Ace OK): plaza clean-up, kids park, market stalls
+- **Why:** the plaza had a toddler playground scattered over all four corners and duplicate benches at the rim.
+- **Kids park "PALARUAN"** (`Workspace.PlazaRefresh.KidsPark`, the corner between the west entrance and the museum stairs, a = 135): the swing set, slide, carousel, sandbox and seesaw MOVED here from `CanalTownWow.ParkDecor` (each part keeps `OriginalPath` / `OriginalCFrame` attributes), on a soft play mat with coloured pads, a white picket fence with pastel caps, a front gate arch with a "PALARUAN / KIDS PARK" sign and bunting, a side gate, a parents' bench (the old a = 135 ring bench), a small tree and a flower bed.
+- **Market** (`Workspace.PlazaRefresh.Market`): 6 tiangge stalls facing the fountain, 3 each side of the main entrance: Bulaklak, Prutas, Gulay (west) and Kakanin, Antigo, Laruan (east). Striped awnings, counters, goods, name boards. Each is a TownPoints vendor (`Stall<id>`): a shopkeeper stands behind the counter and walkers stop to buy.
+- **Archived, not deleted** (`ServerStorage.PlazaArchive_20261206`): the 3 rim benches of `TownT2.Phase8.Decor.PlazaRing` (they stood right behind ring benches) and the 2 ring benches where the stalls are. Full backup of the old ParkDecor + PlazaRing: `ServerStorage.PlazaBackup_20261206`.
+- **Townsfolk:** the 4 upper-plaza routes are now one ring path round the water (r 56, dips to 52.5 in front of the kids park); the 2 plaza cart spurs are gone (the ring passes every cart). Raycast-checked; TownGraphCheck 32/32 PASS (all 6 stalls in reach, 3 studs off the moat).
+- **Tested in Play:** shopkeepers stand in 4 checked stalls, a walker bought at Antigo, 0 errors. NOT yet: a phone, 2 players, night look.
+- **Studio change:** SAVE / publish the place, or the park, stalls and archive are lost.
+
 ## 2026-12-05 (Sean + Claude, Ace OK): VIP cash discount, Music Box + Doorbell + ride passes, Corner tabs
 - **VIP: 10% off everything bought with cash** (crates, upgrades / decor, skins, paints, cash themes; never Robux items).
   `Config/Monetization.cashPrice` is the one rule; ShipmentService, UpgradeService, SkinService and PaintService (paints + themes)
