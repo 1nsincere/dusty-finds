@@ -152,7 +152,7 @@ end }
 COMMANDS.xp = { usage = "/xp <who> <amount>  (level-ups + rewards happen)", run = function(admin, a)
 	local amount = whole(a[2], 1, 1e9)
 	if not amount then return tell(admin, COMMANDS.xp.usage) end
-	local n = each(admin, a[1], function(p) return (S.EconomyService.AddXp(p, amount)) end)
+	local n = each(admin, a[1], function(p) return (S.EconomyService.AddXp(p, amount, true)) end)
 	tell(admin, string.format("+%d XP for %d player(s)", amount, n))
 end }
 

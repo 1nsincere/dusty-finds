@@ -34,6 +34,8 @@ local ORDER = {
 	"TutorialService", -- Sean: saves tutorial.step/done (RequestTutorialStep), checked against Shared.Tutorial
 	"DailyRewardService", -- Sean: daily login rewards (RequestClaimDaily; Shared.Daily rules, Config.DailyRewards); after Economy + Shipment
 	"GroupRewardService", -- Sean: community group reward + "Shop Insider" title (RequestClaimGroupReward, DF_Insider); uses SkinService.Grant at claim time
+	"PotionService", -- Sean 2026-12-08: boost potions: bag, RequestDrinkPotion, timers; Economy.AddXp + Inventory.CompleteSale ask it
+	"PlaytimeService", -- Sean 2026-12-08: playtime rewards (minutes played today, RequestClaimPlaytimeReward); gives potions via PotionService
 	"StorageShelfService", -- Sean: storage room shelves show each owner's unrestored items (slot attributes, no remotes)
 	"SkinService", -- Sean: shelf / pedestal skins: buy at the stall (RequestBuySkin), use (RequestApplySkin), draw on every shop
 	"MonetizationService", -- Dev 1: Robux: passes + tip jar (prompt, ownership check, entitlements, theme grants), VIP choices, public cosmetics attributes

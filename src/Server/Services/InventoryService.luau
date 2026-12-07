@@ -29,6 +29,7 @@ local NOT_COUNTED = { Unopened = true, Displayed = true, Exhibited = true }
 local DataService, EconomyService, PlotService, CollectionBookService = nil, nil, nil, nil
 local DisplayService = nil -- optional: tests may run without it
 local FriendBoostService = nil -- optional: tests may run without it (no boost then)
+local PotionService = nil -- optional: tests may run without it (no Money Potion boost then)
 
 -- uids come from HttpService:GenerateGUID. Only letters, digits and dashes are allowed, because a "." would
 -- change the DataService path ("inventory.<uid>.state").
@@ -300,7 +301,10 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	-- the friend boost (Sean 2026-11-29): +5% of the price per Roblox friend in the server, max 25% (FriendBoostService, Config)
 	local friendFraction = if FriendBoostService then FriendBoostService.Fraction(player) else 0
 	local friend = if friendFraction > 0 then math.max(1, math.floor(price * friendFraction + 0.5)) else 0
-	local total = price + bonus + tip + friend
+	-- the Money Potion (Sean 2026-12-08, Ace OK): +50% of the price while the boost runs (PotionService, Config.Potions)
+	local potionFraction = if PotionService then PotionService.CashFraction(player) else 0
+	local potion = if potionFraction > 0 then math.max(1, math.floor(price * potionFraction + 0.5)) else 0
+	local total = price + bonus + tip + friend + potion
 	if not Validate.isInteger(total, 1) then
 		return false, "noPrice", nil
 	end
@@ -319,7 +323,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end
-	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, total = total }
+	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, total = total }
 end
 
 function InventoryService.Init(services)
@@ -329,6 +333,7 @@ function InventoryService.Init(services)
 	CollectionBookService = services.CollectionBookService
 	DisplayService = services.DisplayService
 	FriendBoostService = services.FriendBoostService
+	PotionService = services.PotionService
 	log.info("Init")
 end
 

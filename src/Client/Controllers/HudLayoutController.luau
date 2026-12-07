@@ -87,6 +87,8 @@ local CELLS = {
 	-- HUD.LeftButtons.Achievements is made by AchievementsController (Sean, 2026-12-05); moved into the Group cell's old slot
 	-- (2026-12-08), so the free slot is the last one again, (3, 1)
 	Achievements = { slot = Vector2.new(2, 0), label = "Achievements", art = "Museum", color = Color3.fromRGB(255, 112, 92) },
+	-- HUD.LeftButtons.Playtime is made by PlaytimeController (Sean 2026-12-08): playtime rewards + potions. The grid is full now
+	Playtime = { slot = Vector2.new(3, 1), label = "Playtime", art = "Clock", color = Color3.fromRGB(46, 196, 120) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }

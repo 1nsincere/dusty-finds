@@ -56,6 +56,8 @@ local ORDER = {
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
 	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
 	"AchievementsController", -- Sean 2026-12-05: Achievements Menu cell + window (progress, wear the title); before HudLayoutController too
+	"PlaytimeController", -- Sean 2026-12-08: Playtime Menu cell + window (6 rewards, MY POTIONS button); before HudLayoutController too
+	"PotionController", -- Sean 2026-12-08: boost timer chips in the HUD top row (DF_Boost*Ends); tap opens Inventory -> Items
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController

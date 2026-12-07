@@ -18,6 +18,7 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("EconomyService", DEBUG)
 
 local DataService = nil
+local PotionService = nil -- optional (tests run without it): the XP Potion boost (Sean 2026-12-08, Ace OK)
 
 -- Players can leave mid-action, so only fire to real, present players.
 local function notify(player: any, kind: string, text: string)
@@ -94,10 +95,17 @@ end
 
 -- Adds XP, levels up as often as needed (up to Economy.MaxLevel) and pays $50 x new level for each level.
 -- Returns ok, levelsGained.
-function EconomyService.AddXp(player: Player, amount: number): (boolean, number)
+-- noBoost = true: exactly `amount` (admin / DevTools). Otherwise a running XP Potion multiplies it (PotionService.XpMult).
+function EconomyService.AddXp(player: Player, amount: number, noBoost: boolean?): (boolean, number)
 	if not Validate.isInteger(amount, 0) then
 		log.warn("AddXp refused: bad amount", tostring(amount))
 		return false, 0
+	end
+	if noBoost ~= true and PotionService then
+		local mult = PotionService.XpMult(player)
+		if mult > 1 then
+			amount = math.floor(amount * mult + 0.5)
+		end
 	end
 	local level = DataService.GetValue(player, "level")
 	local xp = DataService.GetValue(player, "xp")
@@ -156,6 +164,7 @@ end
 
 function EconomyService.Init(services)
 	DataService = services.DataService
+	PotionService = services.PotionService
 	log.info("Init")
 end
 

@@ -32,6 +32,9 @@ Passive income: Roblox's **Creator Rewards** program (which replaced Premium/eng
 ### K4. Avoid list
 Robux loot boxes, cash or XP boosts, "2× money" passes, energy/timer skips, Robux-only items with gameplay effects, limited-time pressure, purchase prompts on spawn, social pressure ("your friend bought…").
 
+**Potions (2026-12-08):** the Money / XP / Super boost potions are **earned only** (playtime rewards). They must never
+be sold for Robux, put in a pass, or given by a developer product: that would be exactly the "cash or XP boosts" above.
+
 ---
 
 ## L. Testing & Quality Assurance

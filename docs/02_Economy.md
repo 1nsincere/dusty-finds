@@ -226,6 +226,15 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 - **Level-up reward:** $50 × new level, plus unlock popups ("Flea Market crates unlocked!").
 - **Level cap: 50** (`Economy.MaxLevel`; raised from 15 on 2026-11-20, this doc caught up 2026-11-29).
 - **Likes (social, docs/01 E):** an owner gets **$25 per like**, cash for at most **10 likes per UTC day** (more likes still count, no cash). A visitor can like each shop once per UTC day. Config: `Economy.LikeReward`, `Economy.LikeRewardMaxPerDay`.
+- **Playtime rewards + potions (2026-12-08, Sean, Ace OK; `Config/Playtime`, `Config/Potions`, `PlaytimeService`, `PotionService`):**
+  minutes played **today** (UTC day, like Daily Rewards; counted by the server, saved, so rejoining keeps them) unlock 6
+  rewards, each taken once a day from Menu → Playtime: **5 min** $150 + $60 × level · **10 min** XP Potion · **20 min**
+  Flea Market crate · **30 min** Money Potion · **45 min** Antique Dealer crate + $300 + $120 × level · **60 min** Super
+  Potion. A crate the player's level can't open yet becomes the best unlocked one (`Daily.crateFor`).
+  **Potions** (earned only, **never sold for Robux**, docs/05 K4): Money Potion = **+50% of each customer sale's price**
+  for 10 min · XP Potion = **2× XP** for 10 min · Super Potion = both for 15 min. Drinking another adds time, up to
+  60 min per boost; the bag holds 20 of each. Timers only run while the player is online. Admin / DevTools XP is never
+  boosted. The sale bonus stacks with the friend boost (both are % of the base price, not of each other).
 - **Friend boost (2026-11-29, Sean):** every Roblox friend in your server adds **+5%** of each customer sale's price as extra cash, up to **+25%** (5 friends). Free, never sold for Robux. Config: `Economy.FriendBoostPerFriend`, `Economy.FriendBoostMax`; server: `FriendBoostService` + `InventoryService.CompleteSale`.
 
 | Level | Unlock |

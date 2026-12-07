@@ -46,6 +46,8 @@ local COVERAGE = {
 	RequestKickVisitor = { handler = "DoorbellService", status = "guarded", followup = "6" },
 	RequestClaimDaily = { handler = "DailyRewardService", status = "guarded", followup = "5" },
 	RequestClaimGroupReward = { handler = "GroupRewardService", status = "guarded", followup = "5" },
+	RequestClaimPlaytimeReward = { handler = "PlaytimeService", status = "guarded", followup = "5" },
+	RequestDrinkPotion = { handler = "PotionService", status = "guarded", followup = "6" },
 	RequestGuessPrice = { handler = "EventService", status = "guarded", followup = "5" },
 	RequestSetTitle = { handler = "ProgressionService", status = "guarded", followup = "6" },
 	RequestClaimMilestone = { handler = "ProgressionService", status = "guarded", followup = "5" },

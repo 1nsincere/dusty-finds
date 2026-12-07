@@ -123,6 +123,23 @@ function commands.dailyReset(player: Player)
 	return S.DataService.Set(player, "daily", { lastDay = 0, streak = 0 }), nil
 end
 
+-- playtime(player, minutes): adds played minutes today (Sean 2026-12-08), so playtime rewards can be tested without waiting.
+-- playtimeReset(player): today back to 0 minutes, nothing claimed.
+function commands.playtime(player: Player, minutes: any)
+	local m = tonumber(minutes) or 5
+	return S.PlaytimeService.AddSeconds(player, m * 60), nil
+end
+
+function commands.playtimeReset(player: Player)
+	S.PlaytimeService.Unload(player)
+	return S.DataService.Set(player, "playtime", { day = 0, seconds = 0, claimed = {} }), nil
+end
+
+-- potion(player, kind, count): puts potions in the bag ("Money" | "Xp" | "Super").
+function commands.potion(player: Player, kind: any, count: any)
+	return S.PotionService.Give(player, tostring(kind or "Money"), tonumber(count) or 1)
+end
+
 -- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
 function commands.groupRewardReset(player: Player)
 	return S.DataService.Set(player, "groupRewardClaimed", false), nil
@@ -233,7 +250,7 @@ function commands.addXp(player: Player, amount: any)
 	if not Validate.isInteger(amount, 0, 1e9) then
 		return false, "amount must be a whole number 0 - 1,000,000,000"
 	end
-	return S.EconomyService.AddXp(player, amount)
+	return S.EconomyService.AddXp(player, amount, true) -- exact: never boosted by an XP Potion
 end
 
 -- giveItem(player, itemId, state?, stars?, golden?): state defaults to "Dirty"; Restored/Displayed/Exhibited get stars (default 2)
@@ -393,6 +410,7 @@ local ALL_CHECKS = {
 	{ "TutorialCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TutorialCheck") end },
 	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
 	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
+	{ "PlaytimeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PlaytimeCheck") end }, -- Dev 3: playtime rewards + potions (fakes)
 	{ "MinigamesCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MinigamesCheck") end },
 	{ "CashierCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CashierCheck") end }, -- Dev 3: till speed/mistake rules
 	{ "StorageShelfCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StorageShelfCheck") end }, -- Dev 3: storage room shelf rule

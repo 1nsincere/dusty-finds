@@ -1,5 +1,39 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Sean + Claude, Ace OK): Playtime rewards + boost potions
+- **Playtime rewards:** the server counts the minutes each player is in the game **today** (UTC day; saved every 30 s
+  and on leaving, so rejoining keeps them). Menu → **Playtime** (the last free Menu slot, clock art, red dot when a
+  reward waits; a toast when one becomes ready) opens the PLAYTIME REWARDS window: today's time, time to the next day,
+  6 cards: 5 min cash · 10 min XP Potion · 20 min Flea Market crate · 30 min Money Potion · 45 min Antique Dealer crate +
+  cash · 60 min Super Potion (gold). Cash scales with level; crates follow `Daily.crateFor`. A full box pile or potion
+  bag refuses the whole reward (it stays claimable).
+- **Potions:** Money = +50% of each sale's price (10 min), XP = 2x XP (10 min), Super = both (15 min). They live in
+  **Inventory → Items** (first cards, "POTION x2"; `PerksPanel`), with what it does, the boost time left and a DRINK
+  button. The Playtime window only has a MY POTIONS button that opens that tab. Drinking more adds time (cap 60 min per
+  boost). Timers only run while online (seconds left are saved). Running boosts show as chips in the HUD top row with a
+  countdown (tap = Inventory → Items).
+  **Earned only, never Robux** (docs/05 K4 note).
+- **Server:** new `PlaytimeService` (`RequestClaimPlaytimeReward`), `PotionService` (`RequestDrinkPotion`, `CashFraction`,
+  `XpMult`, `Give`); `EconomyService.AddXp(player, amount, noBoost?)` multiplies by the XP boost (Admin + DevTools pass
+  noBoost); `InventoryService.CompleteSale` adds `potion` to the payout. Save **v17**: `playtime`, `potions`, `boosts`
+  (+ client wire schema). Both remotes use RemoteGuard and are in Ace's SecurityCoverageCheck.
+- **Files:** new `Shared/Config/Playtime.luau`, `Shared/Config/Potions.luau`, `Shared/PlaytimeRules.luau`,
+  `Server/Services/PlaytimeService.luau`, `Server/Services/PotionService.luau`, `Server/Tests/PlaytimeCheck.luau`,
+  `Client/Controllers/PlaytimeController.luau`, `Client/Controllers/PotionController.luau`; changed `Remotes.luau`,
+  `DataService.luau`, `EconomyService.luau`, `InventoryService.luau`, `AdminService.luau`, `DevTools.luau` (`playtime`,
+  `playtimeReset`, `potion` commands + test list), `Main.server.luau`, `Main.local.luau`, `HudLayoutController.luau`,
+  `SecurityCoverageCheck.luau`, `PerksPanel.luau` + `InventoryController.luau` (potions in the Items tab); docs 02 §7, 03 §6 + §10.5, 05 K4.
+- **Tested in Play:** PlaytimeCheck 34/34; playtime counts and survives a rejoin; window shows the right level cash,
+  claims (ticks), XP Potion added, Money Potion drunk -> "MONEY BOOST +50% sales 9:59" chip; potions in Inventory → Items, Super drunk there (+15 min Money, XP chip on, card gone); 0 errors. **NOT yet:** a
+  real customer sale with the boost on (expect a bigger payout), XP x2 on a non-max-level player, phone (the top chip row
+  is getting wide with 5 chips), 2 players, crossing 00:00 UTC while playing.
+- **Unrelated test fails seen in the same run** (not from this change): DevToolsCheck (giveBox, maxUpgrades), PlotCheck
+  ("Unable to cast value to Object"), RobberCheck (breach on a closed shop).
+- **Branch note:** committed on `sean/playtime-potions`, which starts from Ace's `Ace_LatestUpdates` (RemoteGuard,
+  DataService.CommitReward, save v15) with main merged in. Merge it to main **after** Ace's branch. Save version 17
+  skips 16 on purpose: 16 is Ace's Bayanihan (`bayanihan`), not pushed yet; when it lands, keep both fields.
+
+
 ## 2026-12-08 (Sean + Claude): Group Rewards booth in the Warehouse market hall (replaces the Menu "Group" cell)
 - **Booth:** `Workspace.GroupRewardsBooth`, in the market hall's free floor in front of the stairs, beside the Skins Booth,
   facing into the hall (pivot -89.75, 4.9, 233: moved 3 studs south on 2026-12-08 so the Skins counter keeps an 11.5-stud walkway; ~15 x 15 x 19 studs). Walnut + sapphire + gold, from Sean's reference

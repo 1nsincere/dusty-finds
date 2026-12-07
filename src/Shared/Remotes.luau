@@ -53,6 +53,8 @@ local CLIENT_TO_SERVER = {
 	"RequestKickVisitor", -- doorbell: (visitorUserId) owner sends a guest back out of their shop
 	"RequestClaimDaily", -- daily reward: () claim today's login reward (DailyRewardService works out the day, streak and reward from saved data)
 	"RequestClaimGroupReward", -- group reward: () claim the one-time community group reward (GroupRewardService checks membership with Roblox)
+	"RequestClaimPlaytimeReward", -- playtime rewards: (index 1..#Config.Playtime.Rewards) (PlaytimeService: the server counts the minutes; reached, not taken today, box pile / potion bag has room)
+	"RequestDrinkPotion", -- potions: (kind "Money"|"Xp"|"Super") drink one from the bag (PotionService: owned, boost not already at the 60 min cap)
 	"RequestGuessPrice", -- mini events: (amount) my guess for this Guess the Price round (EventService: integer 0..maxGuess, one per round, only while a round is open)
 	"RequestSetTitle", -- titles: (titleId or "" for Auto) the Restorer title to wear (ProgressionService: known id, owned by level / attribute)
 	"RequestClaimMilestone", -- titles: (level) take a milestone box (ProgressionService: a milestone, reached, not taken, delivery spot has room)
