@@ -1,5 +1,29 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Sean + Claude): Group Rewards booth in the Warehouse market hall (replaces the Menu "Group" cell)
+- **Booth:** `Workspace.GroupRewardsBooth`, in the market hall's free floor in front of the stairs, beside the Skins Booth,
+  facing into the hall (pivot -89.75, 4.9, 236; ~15 x 15 x 19 studs). Walnut + sapphire + gold, from Sean's reference
+  `assets/models/Group rewards.png`: arched "Group Rewards" sign with a glowing gift + star (sparkles), scalloped sapphire
+  awnings with gold tassels, drapes, gold-panel counter (ledger, tome, register), book shelves, 2 lanterns (lights),
+  sapphire carpet with stars between 6 brass posts with ropes. Blender: `tools/blender/group_rewards_booth.py`
+  (8.6k tris, 33 meshes) -> asset **127908342628632** (group), raw import kept in `ServerStorage.GroupRewardsBoothRaw`.
+  Meshes don't collide; `Collision` folder = clear boxes. A steward (Townsfolk look "Vendor", `KeeperSpot`).
+- **Prompt:** `Counter.GroupPrompt` "Claim Group Rewards" (after claiming: "View Group Rewards") opens the same COMMUNITY
+  GROUP window as before. Not tagged MarketPrompt (free reward, and HoursCheck counts 5 tags); the hall itself closes
+  at night, so it follows market hours anyway. A floating "🎁 FREE REWARD!" sign shows until you claim.
+- **Reward showcase (client only, read from Config/GroupReward):** 4 plinths beside the carpet: the real Insider's Plinth
+  skin turning on a velvet stage with its pink glow, the "Shop Insider" nameplate floating like the one over a head, the
+  reward crate's real box (the one your level gets, `Daily.crateFor`), the cash pile with "$500". Brass plaques say what
+  each is. Reduce Effects stops the spin / bob / sparkles.
+- **Menu:** the Group cell is gone; Achievements moved into its slot (the free slot is the last one again).
+- **Files:** `GroupRewardController.luau` (booth hookup, sign, showcase; Menu cell removed), `CornerKeeperController.luau`
+  (staffs both booths), `HudLayoutController.luau` (Ace's: Group cell removed, Achievements slot), new
+  `tools/blender/group_rewards_booth.py`. Studio: the booth (only additions).
+- **Tested in Play:** 0 errors; booth, steward, showcase, plaques, sign drawn; prompt opens the window (claimed state);
+  Menu has no Group cell. **NOT yet:** a player who hasn't claimed (sign on, claim from the booth), daytime look with
+  players walking past, phone, 2 players. **Save the place** (the booth is a Studio change). **Ace should OK** the
+  HudLayoutController change.
+
 
 ## 2026-12-06 late (Sean + Claude): Admin Panel 2.0 + dev announcements to every server
 - **/admin** opens a new premium panel (walnut + gold, fits any screen) with tabs: 📢 Announce, 🎉 Events, 📦 Items,
