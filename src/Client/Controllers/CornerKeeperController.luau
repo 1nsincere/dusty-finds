@@ -1,9 +1,10 @@
 -- CornerKeeperController.luau (StarterPlayerScripts.Client.Controllers.CornerKeeperController)
--- Purpose: the Collector's Corner shopkeeper. A decoration only, drawn on each client: one R15 look from
--- ReplicatedStorage.Assets.Townsfolk (the KeeperSpot's "Look" attribute) standing behind the VIP booth's counter, playing its
--- idle animation while you are near. It can't be clicked and never collides; the counter's prompt still opens the window.
--- Owner: Dev 3 (Sean). Depends on: Workspace.CollectorsCorner.KeeperSpot (an invisible part; its front faces the hall),
--- ReplicatedStorage.Assets.Townsfolk.
+-- Purpose: the market booths' shopkeepers (the Collector's Corner, and the Group Rewards booth's steward since 2026-12-08).
+-- A decoration only, drawn on each client: one R15 look from ReplicatedStorage.Assets.Townsfolk (the KeeperSpot's "Look"
+-- attribute) standing behind the booth's counter, playing its idle animation while you are near. It can't be clicked and
+-- never collides; the counter's prompt still opens the window.
+-- Owner: Dev 3 (Sean). Depends on: Workspace.<booth>.KeeperSpot for each booth in BOOTHS (an invisible part; its front faces
+-- the hall), ReplicatedStorage.Assets.Townsfolk.
 -- If the spot or the look is missing, nothing is drawn and nothing breaks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,11 @@ local DEBUG = RunService:IsStudio() -- logs only in Studio, silent in the live g
 
 local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle (same as TownsfolkController)
 local ANIMATE_STUDS = 120 -- the idle only plays when the camera is this close (saves work everywhere else in town)
+-- Workspace model -> the keeper's model name
+local BOOTHS = {
+	CollectorsCorner = "CornerKeeper",
+	GroupRewardsBooth = "GroupSteward",
+}
 
 local function log(...)
 	if DEBUG then
@@ -65,7 +71,7 @@ local function idleAnimation(model: Model): Animation
 	return animation
 end
 
-local function spawnKeeper(spot: BasePart)
+local function spawnKeeper(spot: BasePart, keeperName: string)
 	local looks = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Townsfolk")
 	local lookName = spot:GetAttribute("Look")
 	local template = looks and type(lookName) == "string" and looks:FindFirstChild(lookName)
@@ -78,7 +84,7 @@ local function spawnKeeper(spot: BasePart)
 		warn("[CornerKeeperController] look '" .. tostring(lookName) .. "' has no Humanoid / HumanoidRootPart: no shopkeeper")
 		return
 	end
-	model.Name = "CornerKeeper"
+	model.Name = keeperName
 	-- feet on the spot's top, facing where the spot faces (the hall)
 	local feet = spot.Position + Vector3.new(0, spot.Size.Y / 2, 0)
 	local rootPos = feet + Vector3.new(0, rootHeight, 0)
@@ -119,21 +125,23 @@ end
 function CornerKeeperController.Init(_controllers) end
 
 function CornerKeeperController.Start()
-	task.spawn(function()
-		-- Streaming-safe (Phase 2.1): the Corner only exists on the client once it streams in, so keep
-		-- retrying instead of giving up. The keeper is created locally and parented to workspace, so it
-		-- survives the Corner streaming back out: spawn once, then stop.
-		while true do
-			local corner = workspace:WaitForChild("CollectorsCorner", 10)
-			local spot = corner and corner:WaitForChild("KeeperSpot", 10)
-			if spot and spot:IsA("BasePart") then
-				spawnKeeper(spot)
-				return
+	for boothName, keeperName in BOOTHS do
+		task.spawn(function()
+			-- Streaming-safe (Phase 2.1): a booth only exists on the client once it streams in, so keep
+			-- retrying instead of giving up. The keeper is created locally and parented to workspace, so it
+			-- survives the booth streaming back out: spawn once, then stop.
+			while true do
+				local booth = workspace:WaitForChild(boothName, 10)
+				local spot = booth and booth:WaitForChild("KeeperSpot", 10)
+				if spot and spot:IsA("BasePart") then
+					spawnKeeper(spot, keeperName)
+					return
+				end
+				log("no Workspace." .. boothName .. ".KeeperSpot yet; retrying until it streams in")
+				task.wait(5)
 			end
-			log("no Workspace.CollectorsCorner.KeeperSpot yet; retrying until the Corner streams in")
-			task.wait(5)
-		end
-	end)
+		end)
+	end
 end
 
 return CornerKeeperController

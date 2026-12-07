@@ -1,17 +1,23 @@
 -- GroupRewardController.luau (StarterPlayerScripts.Client.Controllers.GroupRewardController)
--- Purpose: the "Group" Menu cell (red dot until the reward is claimed) and the COMMUNITY GROUP window: a preview of the
--- "Shop Insider" title, the 4 rewards as cards, two steps (join, claim) with ticks, a Join Group button (Roblox's own
--- prompt, GroupService:PromptJoinAsync), a Claim button (RequestClaimGroupReward) and a friendly "please like and
--- favorite" line with NO reward (Roblox has no way for a game to check those).
+-- Purpose: the Group Rewards booth in the Warehouse market hall (2026-12-08; it replaced the "Group" Menu cell) and the
+-- COMMUNITY GROUP window it opens: a preview of the "Shop Insider" title, the 4 rewards as cards, two steps (join, claim)
+-- with ticks, a Join Group button (Roblox's own prompt, GroupService:PromptJoinAsync), a Claim button
+-- (RequestClaimGroupReward) and a friendly "please like and favorite" line with NO reward (Roblox has no way for a game
+-- to check those). At the booth (decoration only, on each client): a floating "FREE REWARD!" sign until you claim, and
+-- the REAL rewards on the 4 showcase plinths (the Insider pedestal skin, the title nameplate, the reward crate's box, the
+-- cash amount), all read from Config so they always match what you get.
 -- Look (Sean, 2026-11-28): the Figma "Main HUD — Windows" style (WindowKit shell, cards, chunky buttons), drawn at the
 -- 560 x 325 design size and scaled to the screen by WindowKit.Fit.
 -- Owner: Dev 3 (Sean). Depends on: Shared.Config (GroupReward, Skins, Crates, UiSkin), Shared.Daily (crateFor),
--- Shared.Remotes, ClientState (groupRewardClaimed, level), WindowKit + HudKit (look), HUD.LeftButtons, the player
--- attribute DF_Insider (GroupRewardService). The server checks the membership; this only shows and asks.
+-- Shared.Remotes, ClientState (groupRewardClaimed, level), WindowKit + HudKit (look), SkinModelController.Preview,
+-- ReplicatedStorage.Assets.Boxes, Workspace.GroupRewardsBooth (Counter.GroupPrompt, Beacon, Showcase.<Skin|Title|Crate|Cash>
+-- + <name>Plaque, Booth.GroupBooth_Gift_Glow.CrestSparkles), the player attribute DF_Insider (GroupRewardService).
+-- The server checks the membership; this only shows and asks.
 
 local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -38,11 +44,16 @@ local DESIGN = Vector2.new(560, 325) -- px, like the other Figma windows
 local VIOLET = Color3.fromRGB(145, 104, 255)
 local GREEN = Color3.fromRGB(110, 214, 120)
 local CLAIM_COOLDOWN = 2 -- the server checks with Roblox (a short wait); this stops double taps
+local BOOTH_NAME = "GroupRewardsBooth"
+local ANIMATE_STUDS = 90 -- the showcase only spins / bobs while the camera is this close
+local SPIN_SPEED = 0.6 -- radians per second
+local SIGN_GOLD = Color3.fromRGB(255, 213, 90)
+local PLAQUE_FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 
 local others: { [string]: any } = {}
 local gui: ScreenGui? = nil
 local ui: { [string]: any } = {}
-local dots: { GuiObject } = {}
+local booth: { [string]: any } = {} -- what this client drew at the booth (rebuilt when the booth streams back in)
 local joining = false
 local joinedHere = false -- the join prompt said Joined / AlreadyMember on this screen
 local lastClaimClick = 0
@@ -90,25 +101,6 @@ local function medallion(parent: Instance, color: Color3, art: string?, position
 		}, m)
 	end
 	return m
-end
-
--- ===== red dot on the Menu cell =====
-
-local function addDot(target: GuiObject)
-	local dot = make("Frame", {
-		Name = "GroupDot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(14, 14),
-		BackgroundColor3 = Color3.fromRGB(235, 64, 52), BorderSizePixel = 0, ZIndex = 20, Visible = false,
-	}, target)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-	make("UIStroke", { Color = C.ink, Thickness = 2 }, dot)
-	table.insert(dots, dot)
-end
-
-local function updateDots()
-	local show = ClientState.Get("groupRewardClaimed") == false -- nil = data not loaded yet: no dot
-	for _, dot in dots do
-		dot.Visible = show
-	end
 end
 
 -- ===== the window =====
@@ -319,27 +311,234 @@ function GroupRewardController.Open()
 	(gui :: ScreenGui).Enabled = true
 end
 
--- The Menu cell: HUD.LeftButtons.Group; HudLayoutController turns it into a Menu cell (CELLS.Group).
-local function addHudButton()
-	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD", 15)
-	local column = hud and hud:WaitForChild("LeftButtons", 15)
-	if column == nil then
-		warn("[GroupRewardController] HUD.LeftButtons not found: no Group button")
+-- ===== the booth (Workspace.GroupRewardsBooth) =====
+
+-- Makes a model a still decoration: anchored, no collisions, no prompts / scripts / effects of its own.
+local function decoration(model: Model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		elseif d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("BaseScript") or d:IsA("ParticleEmitter")
+			or d:IsA("BillboardGui") then
+			d:Destroy()
+		end
+	end
+end
+
+-- Scales a model to fit inside `fit` (studs) and stands it on `spot` (bottom centre on the spot's middle, facing the spot's front).
+-- Returns the CFrame it was placed at, so it can spin around it.
+local function standOn(model: Model, spot: BasePart, fit: Vector3): CFrame
+	local _, size = model:GetBoundingBox()
+	local scale = math.min(fit.X / size.X, fit.Y / size.Y, fit.Z / size.Z)
+	if scale > 0 and scale ~= 1 then
+		model:ScaleTo(model:GetScale() * scale)
+	end
+	local base = spot.CFrame.Rotation + spot.Position + Vector3.new(0, spot.Size.Y / 2, 0)
+	model:PivotTo(base)
+	local box, boxSize = model:GetBoundingBox()
+	local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
+	local placed = model:GetPivot() + (base.Position - bottom) -- move by box, not pivot: a pivot can sit anywhere
+	model:PivotTo(placed)
+	return placed
+end
+
+-- Gold text on a plaque part's front face (the mesh draws the frame around it).
+local function plaqueText(plaque: BasePart?, main: string, small: string?)
+	if plaque == nil then
 		return
 	end
-	if column:FindFirstChild("Group") then
-		return
+	local old = plaque:FindFirstChild("PlaqueGui")
+	if old then
+		old:Destroy()
 	end
-	local b = make("ImageButton", { Name = "Group", Image = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(84, 58) }, column)
-	b.Activated:Connect(function()
-		if GroupRewardController.IsOpen() then
-			GroupRewardController.Close()
+	local gui = make("SurfaceGui", {
+		Name = "PlaqueGui", Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 80,
+		LightInfluence = 0.3, MaxDistance = 80, ResetOnSpawn = false,
+	}, plaque)
+	local two = small ~= nil and plaque.Size.Y > 0.6
+	local mainLabel = make("TextLabel", {
+		Name = "Main", BackgroundTransparency = 1, Text = main, FontFace = PLAQUE_FONT, TextColor3 = SIGN_GOLD, TextScaled = true,
+		Position = UDim2.fromScale(0.06, if two then 0.1 else 0.08), Size = UDim2.fromScale(0.88, if two then 0.5 else 0.84),
+	}, gui)
+	make("UIStroke", { Color = Color3.fromRGB(40, 22, 10), Thickness = 1.5 }, mainLabel)
+	if two then
+		make("TextLabel", {
+			Name = "Small", BackgroundTransparency = 1, Text = small, FontFace = Skin.FONT_TEXT, TextColor3 = Color3.fromRGB(245, 230, 200),
+			TextScaled = true, Position = UDim2.fromScale(0.08, 0.6), Size = UDim2.fromScale(0.84, 0.3),
+		}, gui)
+	end
+end
+
+-- The Shop Insider nameplate floating over its plinth, drawn like the one over a member's head.
+local function nameplate(spot: BasePart): BillboardGui
+	local bb = make("BillboardGui", {
+		Name = "TitleShowcase", Adornee = spot, Size = UDim2.fromScale(4.2, 1.1), StudsOffset = Vector3.new(0, 1.1, 0),
+		LightInfluence = 0, MaxDistance = 90, ResetOnSpawn = false,
+	}, spot)
+	local plate = make("Frame", { Name = "Plate", BackgroundColor3 = Color3.fromRGB(28, 20, 30), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, bb)
+	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, plate)
+	make("UIStroke", { Color = GroupReward.TitleColor, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
+	local text = make("TextLabel", {
+		Name = "Text", BackgroundTransparency = 1, Text = "🏷️ " .. GroupReward.Title, FontFace = Font.fromEnum(Enum.Font.GothamBold),
+		TextColor3 = GroupReward.TitleColor, TextScaled = true, Position = UDim2.fromScale(0.06, 0.14), Size = UDim2.fromScale(0.88, 0.72),
+		TextStrokeTransparency = 0.4,
+	}, plate)
+	text.TextStrokeColor3 = Color3.new(0, 0, 0)
+	return bb
+end
+
+-- The floating "FREE REWARD!" sign over the booth (until this player claims).
+local function beaconSign(beacon: BasePart): BillboardGui
+	local bb = make("BillboardGui", {
+		Name = "FreeRewardSign", Adornee = beacon, Size = UDim2.fromScale(7.5, 1.9), StudsOffset = Vector3.zero,
+		LightInfluence = 0, MaxDistance = 160, ResetOnSpawn = false, Enabled = false,
+	}, beacon)
+	local pill = make("Frame", { Name = "Pill", BackgroundColor3 = SIGN_GOLD, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, bb)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+	make("UIStroke", { Color = C.ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 236, 160), Color3.fromRGB(240, 176, 50)), Rotation = 90 }, pill)
+	make("TextLabel", {
+		Name = "Text", BackgroundTransparency = 1, Text = "🎁 FREE REWARD!", FontFace = Skin.FONT_TITLE, TextColor3 = C.ink,
+		TextScaled = true, Position = UDim2.fromScale(0.07, 0.12), Size = UDim2.fromScale(0.86, 0.76),
+	}, pill)
+	return bb
+end
+
+-- Shows / hides what depends on "have I claimed?": the FREE REWARD sign and the prompt's words.
+local function updateBooth()
+	if booth.sign then
+		booth.sign.Enabled = ClientState.Get("groupRewardClaimed") == false -- nil = data not loaded yet: no sign
+	end
+	if booth.prompt then
+		booth.prompt.ActionText = if claimed() then "View Group Rewards" else "Claim Group Rewards"
+	end
+	local crateId = Daily.crateFor(GroupReward.Crate, tonumber(ClientState.Get("level")) or 1, Crates)
+	if booth.crateSpot and crateId ~= booth.crateId then -- the reward crate gets better with your level: show the one you'd get
+		booth.crateId = crateId
+		if booth.crate then
+			booth.crate:Destroy()
+			booth.crate = nil
+		end
+		local crate = crateId and Crates[crateId]
+		local boxes = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Boxes")
+		local template = crate and boxes and (boxes:FindFirstChild(crate.boxModel or "") or boxes:FindFirstChild("Box"))
+		if template and template:IsA("Model") then
+			local model = template:Clone()
+			model.Name = "CrateShowcase"
+			decoration(model)
+			standOn(model, booth.crateSpot, booth.crateSpot:GetAttribute("Fit") or Vector3.new(2.2, 2.2, 2.2))
+			model.Parent = booth.crateSpot
+			booth.crate = model
 		else
+			log("no box model for crate", crateId)
+		end
+		plaqueText(booth.crateSpot.Parent:FindFirstChild("CratePlaque"), if crate and crate.name then crate.name else "Mystery Crate", "x1 · GROUP REWARD")
+	end
+end
+
+local function setUpBooth(model: Model)
+	booth = { model = model }
+	local counter = model:WaitForChild("Counter", 10)
+	local prompt = counter and counter:WaitForChild("GroupPrompt", 10)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		booth.prompt = prompt
+		prompt.Triggered:Connect(function()
 			GroupRewardController.Open()
+		end)
+	else
+		warn("[GroupRewardController] no GroupRewardsBooth.Counter.GroupPrompt: the booth can't open the window")
+	end
+	local beacon = model:FindFirstChild("Beacon")
+	if beacon and beacon:IsA("BasePart") then
+		booth.sign = beaconSign(beacon)
+	end
+	local gift = model:FindFirstChild("Booth") and model.Booth:FindFirstChild("GroupBooth_Gift_Glow")
+	local crest = gift and gift:FindFirstChild("CrestSparkles")
+	booth.sparkles = crest and crest:FindFirstChildOfClass("ParticleEmitter")
+
+	local show = model:FindFirstChild("Showcase")
+	if show then
+		-- the pedestal skin, turning on its velvet stage
+		local skinSpot = show:FindFirstChild("Skin")
+		local skin = Skins.BY_ID[GroupReward.SkinId]
+		local preview = others.SkinModelController and others.SkinModelController.Preview
+		if skinSpot and skin and preview then
+			local m = preview(skin, skin.kind or "Pedestal")
+			if m then
+				m.Name = "SkinShowcase"
+				standOn(m, skinSpot, skinSpot:GetAttribute("Fit") or Vector3.new(2.4, 3.2, 2.4))
+				m.Parent = skinSpot
+				-- the skin's own glow (the Skins Booth shows it lit like this), so a dark skin still stands out
+				local glow = skin.look and (skin.look.light or skin.look.trim)
+				if glow then
+					make("PointLight", { Name = "SkinGlow", Color = glow, Brightness = 2, Range = 7, Shadows = false }, skinSpot)
+				end
+				booth.skin, booth.skinBase = m, m:GetPivot()
+			end
+		end
+		plaqueText(show:FindFirstChild("SkinPlaque"), if skin then skin.name else "Insider Skin")
+		-- the title nameplate
+		local titleSpot = show:FindFirstChild("Title")
+		if titleSpot then
+			booth.title = nameplate(titleSpot)
+		end
+		plaqueText(show:FindFirstChild("TitlePlaque"), `"{GroupReward.Title}"`, "TITLE · GROUP ONLY")
+		-- the crate (picked in updateBooth: it depends on your level)
+		booth.crateSpot = show:FindFirstChild("Crate")
+		-- the cash pile is part of the booth mesh; the plaque says how much
+		plaqueText(show:FindFirstChild("CashPlaque"), `${GroupReward.Cash}`, "CASH · YOURS TO SPEND")
+	end
+	updateBooth()
+
+	local t, since = 0, 1
+	booth.beat = RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		local cam = workspace.CurrentCamera
+		local near = cam ~= nil and booth.skinBase ~= nil and (cam.CFrame.Position - booth.skinBase.Position).Magnitude <= ANIMATE_STUDS
+		local still = HudKit.Reduced()
+		if since >= 0.5 then
+			since = 0
+			if booth.sparkles then
+				booth.sparkles.Enabled = not still
+			end
+		end
+		if not near or still then
+			return
+		end
+		t += dt
+		if booth.skin then
+			booth.skin:PivotTo(booth.skinBase * CFrame.Angles(0, t * SPIN_SPEED, 0))
+		end
+		local bob = math.sin(t * 2) * 0.15
+		if booth.title then
+			booth.title.StudsOffset = Vector3.new(0, 1.1 + bob, 0)
+		end
+		if booth.sign then
+			booth.sign.StudsOffset = Vector3.new(0, bob * 1.5, 0)
 		end
 	end)
-	addDot(b)
-	updateDots()
+	log("booth ready")
+end
+
+-- The booth streams in and out with the market hall: draw it each time it arrives.
+local function watchBooth()
+	while true do
+		local model = workspace:WaitForChild(BOOTH_NAME, 30)
+		if model and model:IsA("Model") then
+			setUpBooth(model)
+			while model.Parent ~= nil do
+				model.AncestryChanged:Wait()
+			end
+			if booth.beat then
+				booth.beat:Disconnect() -- a streamed-out model is unparented, not destroyed: stop the animation here
+			end
+			booth = {}
+			log("booth streamed out")
+		end
+	end
 end
 
 function GroupRewardController.Init(controllers)
@@ -349,7 +548,7 @@ end
 function GroupRewardController.Start()
 	ClientState.OnChanged("groupRewardClaimed", function()
 		local justClaimed = claimed() and gui ~= nil and gui.Enabled
-		updateDots()
+		updateBooth()
 		render()
 		if justClaimed and ui.ribbon and not HudKit.Reduced() then
 			local scale = ui.ribbon:FindFirstChildOfClass("UIScale") or make("UIScale", {}, ui.ribbon)
@@ -357,9 +556,12 @@ function GroupRewardController.Start()
 			TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end
 	end)
-	ClientState.OnChanged("level", render)
+	ClientState.OnChanged("level", function()
+		render()
+		updateBooth()
+	end)
 	player:GetAttributeChangedSignal("DF_Insider"):Connect(render)
-	task.spawn(addHudButton)
+	task.spawn(watchBooth)
 	log("ready")
 end
 
