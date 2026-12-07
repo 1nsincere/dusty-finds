@@ -2,7 +2,7 @@
 
 ## 2026-12-08 (Sean + Claude): Group Rewards booth in the Warehouse market hall (replaces the Menu "Group" cell)
 - **Booth:** `Workspace.GroupRewardsBooth`, in the market hall's free floor in front of the stairs, beside the Skins Booth,
-  facing into the hall (pivot -89.75, 4.9, 236; ~15 x 15 x 19 studs). Walnut + sapphire + gold, from Sean's reference
+  facing into the hall (pivot -89.75, 4.9, 233: moved 3 studs south on 2026-12-08 so the Skins counter keeps an 11.5-stud walkway; ~15 x 15 x 19 studs). Walnut + sapphire + gold, from Sean's reference
   `assets/models/Group rewards.png`: arched "Group Rewards" sign with a glowing gift + star (sparkles), scalloped sapphire
   awnings with gold tassels, drapes, gold-panel counter (ledger, tome, register), book shelves, 2 lanterns (lights),
   sapphire carpet with stars between 6 brass posts with ropes. Blender: `tools/blender/group_rewards_booth.py`
