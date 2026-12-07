@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 14, -- 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 15, -- 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	xp = 0,
 	level = 1,
@@ -40,7 +40,7 @@ local TEMPLATE = {
 	tutorial = { step = 0, done = false, rewarded = false }, -- rewarded: the finish reward was paid (only once)
 	-- autoSell<Rarity> (Sean, Ace OK 2026-11-25): Config.Economy.AutoSellRarities, all OFF; Reconcile adds them to old saves.
 	settings = {
-		music = true, sfx = true, reduceEffects = false, announcements = true,
+		music = true, sfx = true, reduceEffects = false, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
 		autoSellCommon = false, autoSellUncommon = false, autoSellRare = false, autoSellEpic = false,
 	},
 	-- shelf / pedestal skins (Sean, Ace OK 2026-11-24; SkinService): owned = { [skinId] = true }; shelf / pedestal =
@@ -348,7 +348,7 @@ local CLIENT = {
 	daily = { lastDay = true, streak = true },
 	tutorial = { step = true, done = true },
 	settings = {
-		music = true, sfx = true, reduceEffects = true, announcements = true,
+		music = true, sfx = true, reduceEffects = true, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
 		autoSellCommon = true, autoSellUncommon = true, autoSellRare = true, autoSellEpic = true,
 	},
 	skins = { owned = { [MAP] = true }, shelf = true, pedestal = true, cashier = true },

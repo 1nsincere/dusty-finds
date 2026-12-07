@@ -362,7 +362,7 @@ function InventoryService.Start()
 			return
 		end
 		if Validate.isPlayer(player) then
-			Remotes.Notify:FireClient(player, "Info", "Restored items sell only on your display shelves.")
+			Remotes.Notify:FireClient(player, "Problem", "Restored items sell only on your display shelves.")
 		end
 	end)
 	-- Dispose: the client sends a plain list of uids; everything else (state, price, ownership) is decided here.

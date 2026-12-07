@@ -129,9 +129,10 @@ end
 
 -- ===== Helpers =====
 
-local function notify(player: Player, text: string)
+-- kind = a Config/Notifications kind (docs/19): "Robber" = the takeover card, "Danger" = red toasts, "Good", "Problem"
+local function notify(player: Player, text: string, kind: string?)
 	if Validate.isPlayer(player) then
-		Remotes.Notify:FireClient(player, "Info", text)
+		Remotes.Notify:FireClient(player, kind or "Info", text)
 	end
 end
 
@@ -644,7 +645,7 @@ local function runVisit(visit: Visit)
 		visit.insidePoint = door + (door - approach).Unit * 4
 	end
 
-	notify(owner, `💜 A sneaky visitor is near your shop! Hurry back, take out your {Robber.Broom.ToolName} and bonk them {Robber.ShooHits} times!`)
+	notify(owner, `💜 A sneaky visitor is near your shop! Hurry back, take out your {Robber.Broom.ToolName} and bonk them {Robber.ShooHits} times!`, "Robber")
 	task.wait(Robber.WarnSeconds) -- a fair warning: the robber loiters in the street while the owner gets back
 	if not alive() then
 		return finish(visit)
@@ -659,7 +660,7 @@ local function runVisit(visit: Visit)
 		end
 		if not arrived then
 			if alive() then
-				notify(owner, "💨 The sneaky visitor got lost and gave up!")
+				notify(owner, "💨 The sneaky visitor got lost and gave up!", "Good")
 			end
 			return finish(visit)
 		end
@@ -677,7 +678,7 @@ local function runVisit(visit: Visit)
 		end
 		if alive() and HoursService.Breach(plot, Robber.BreachSeconds) then
 			sfx("creak", plot:FindFirstChild("ShopShutter") or root)
-			notify(owner, "🔔 Your shop's shutter is being pried open!")
+			notify(owner, "🔔 Your shop's shutter is being pried open!", "Danger")
 		end
 		task.wait(Robber.PeekSeconds)
 		if os.clock() >= visit.stunUntil then
@@ -704,7 +705,7 @@ local function runVisit(visit: Visit)
 					visit.stolenName = itemName(target.itemId)
 					local seconds = RobberService.RecoverySeconds(target.itemId)
 					StolenItems.Add(owner, uid, target.itemId, RobberService.Fee(target.itemId, target.stars, target.golden), seconds)
-					notify(owner, `💜 They took your {visit.stolenName}! Catch them before they get away!`)
+					notify(owner, `💜 They took your {visit.stolenName}! Catch them before they get away!`, "Danger")
 					log.info(owner.Name, "robbed:", target.itemId, "recovery", seconds, "s")
 					grabEffects(visit)
 					-- one quick suspicious look round, then it bolts
@@ -722,7 +723,7 @@ local function runVisit(visit: Visit)
 		ranTo = flee(visit, door, approach, street)
 	end
 	if not visit.shooed and visit.stolenUid and Validate.isPlayer(owner) then
-		notify(owner, `💨 They jumped into the {if ranTo == "canal" then "canal" else "crowd"} with your {visit.stolenName}! Find the Tanod post {Robber.Post.Where} to get it back (a small fee).`)
+		notify(owner, `💨 They jumped into the {if ranTo == "canal" then "canal" else "crowd"} with your {visit.stolenName}! Find the Tanod post {Robber.Post.Where} to get it back (a small fee).`, "Danger")
 		log.info(owner.Name, "robber escaped with", visit.stolenUid, "via the", ranTo)
 		sfx("whistle", Workspace:FindFirstChild(Robber.Post.Name)) -- the Tanod blows the whistle
 	end
@@ -810,9 +811,9 @@ local function hitRobber(visit: Visit, tapper: Player): string?
 	say(visit.model, pick(Robber.Lines.shoo), 1.4)
 	if visit.stolenUid then
 		StolenItems.Remove(visit.owner, visit.stolenUid) -- the item was never lost from the saved inventory
-		notify(tapper, `✨ Bonk! They dropped your {visit.stolenName}! It's back in your inventory.`)
+		notify(tapper, `✨ Bonk! They dropped your {visit.stolenName}! It's back in your inventory.`, "Good")
 	else
-		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!")
+		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!", "Good")
 	end
 	log.info(tapper.Name, "bonked the robber away", visit.stolenUid and "(item returned)" or "(nothing taken)")
 	task.spawn(function()
@@ -881,7 +882,7 @@ local function onSwing(player: Player, tool: Tool)
 	if visit and visit.model.Parent then
 		if hitRobber(visit, player) == "far" and now - (lastHint[player] or -10) > 2 then
 			lastHint[player] = now
-			notify(player, "🧹 Missed! Get closer to the sneaky visitor!")
+			notify(player, "🧹 Missed! Get closer to the sneaky visitor!", "Problem")
 		end
 	end
 end
@@ -1092,7 +1093,7 @@ local function sweep()
 	for _, player in Players:GetPlayers() do
 		setBroom(player, visits[player] ~= nil) -- only while a robber is at THEIR shop (Sean 2026-11-29: not the whole night)
 		for _, back in StolenItems.TakeExpired(player) do
-			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`)
+			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`, "Good")
 			log.info(player.Name, "stolen item expired, returned:", back.itemId)
 		end
 	end
@@ -1119,7 +1120,7 @@ local function claim(player: Player)
 		return
 	end
 	StolenItems.Remove(player, entry.uid) -- charged exactly once: the entry is gone the moment the money is taken
-	notify(player, `✅ You got your {itemName(entry.itemId)} back for ${entry.fee}. Thank you, Tanod!`)
+	notify(player, `✅ You got your {itemName(entry.itemId)} back for ${entry.fee}. Thank you, Tanod!`, "Good")
 	log.info(player.Name, "reclaimed", entry.itemId, "for", entry.fee)
 end
 

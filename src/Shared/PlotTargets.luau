@@ -149,15 +149,19 @@ local function addNamed(list: { BasePart }, plot: Instance, expansion: string, g
 	end
 end
 
--- The storage room (Plot.StorageRoom, plain parts in every shop): the named parts that sit directly in it.
+-- The storage room (Plot.StorageRoom, plain parts in every shop): the named parts that sit directly in it or in its
+-- Stockroom Annex (StorageRoom.Annex, shown with the Back Room; painting a hidden part only changes its colour).
 local function addStorageRoom(list: { BasePart }, plot: Instance, names: { string })
 	local room = plot:FindFirstChild("StorageRoom")
 	if room == nil then
 		return
 	end
-	for _, part in room:GetChildren() do
-		if part:IsA("BasePart") and table.find(names, part.Name) then
-			table.insert(list, part)
+	local annex = room:FindFirstChild("Annex")
+	for _, holder in { room, annex } do
+		for _, part in holder:GetChildren() do
+			if part:IsA("BasePart") and table.find(names, part.Name) then
+				table.insert(list, part)
+			end
 		end
 	end
 end
@@ -191,7 +195,7 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 			addAll(list, room:FindFirstChild("BackRoom_UpWalls", true))
 		end
 		-- the storage room's own walls (every shop has it; Sean 2026-12-06, so a paint or theme covers it too)
-		addStorageRoom(list, plot, { "WallFront", "WallSide", "WallBack", "Lintel" })
+		addStorageRoom(list, plot, { "WallFront", "WallSide", "WallBack", "WallBackTop", "WallBackGate", "Lintel", "AnnexWallSide", "AnnexWallBack" })
 	elseif kind == "Floor" then
 		addNamed(list, plot, "Expansion_BackRoom", "Shell", { "Floor" })
 		addNamed(list, plot, "Expansion_Showroom", "UpperFloor", { "FloorMain", "FloorBack", "FloorFront" }) -- the strips beside the stairwell too
@@ -208,7 +212,7 @@ function PlotTargets.paint(plot: Instance, kind: string): { BasePart }
 		local decor = facade and facade:FindFirstChild("Decor")
 		local room = plot:FindFirstChild("Expansion_BackRoom")
 		if kind == "Trim" then
-			addStorageRoom(list, plot, { "TrimFront", "TrimSide" }) -- the storage room's top trim (its shelves and signs stay wood)
+			addStorageRoom(list, plot, { "TrimFront", "TrimSide", "AnnexTrimSide", "AnnexTrimBack" }) -- the storage room's top trim (its shelves and signs stay wood)
 			addAll(list, shell and shell:FindFirstChild("Shop_Trim"))
 			addAll(list, upper and upper:FindFirstChild("Shop_UpTrim"))
 			addAll(list, upper and upper:FindFirstChild("Shop_BackCapTrim"))

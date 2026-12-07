@@ -43,7 +43,7 @@ export type PlayerData = {
 	timers: { lastFreeDelivery: number },
 	tutorial: { step: number, done: boolean, rewarded: boolean },
 	settings: {
-		music: boolean, sfx: boolean, reduceEffects: boolean, announcements: boolean,
+		music: boolean, sfx: boolean, reduceEffects: boolean, announcements: boolean, notifyRare: boolean?, notifyEvents: boolean?, notifyChatter: boolean?,
 		-- auto sell from boxes (Config.Economy.AutoSellRarities), all false by default
 		autoSellCommon: boolean, autoSellUncommon: boolean, autoSellRare: boolean, autoSellEpic: boolean,
 	},

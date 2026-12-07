@@ -69,7 +69,7 @@ local function prepareClaim(player: Player, now: number?): (boolean, string?, nu
 			if not EconomyService.AddCash(player, gabi.cash, "Daily") then return false, "saveFailed", nil end
 			DataService.AfterRewardCommit(player, function()
 	if typeof(player) == "Instance" then
-					Remotes.Notify:FireClient(player, "Info", `🎄 Simbang Gabi gift: +${gabi.cash}! Maligayang Pasko!`)
+					Remotes.Notify:FireClient(player, "Good", `🎄 Simbang Gabi gift: +${gabi.cash}! Maligayang Pasko!`)
 				end
 			end)
 		end

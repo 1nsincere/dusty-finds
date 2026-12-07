@@ -65,6 +65,9 @@ local ORDER = {
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
 	"DevAnnouncementController", -- Sean 2026-12-06: dev announcements banner (DevAnnouncement: avatar, name, title, message), every player
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
+	"FindBeamController", -- Ace 2026-12-07: light beam over the shop of whoever unearthed a Relic / Mythic / Secret (Announcement { find = true }); docs/20
+	"AlertController", -- Ace 2026-12-07: takeover cards (robber Tanod notice, Don Kritiko invitation), last-orders plate + tick; docs/19
+	"NotificationBellController", -- Ace 2026-12-07: the bell + ledger (last 30 notifications); docs/19
 	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights
 	"CriticController", -- Sean: Don Kritiko's verdict card (CriticVerdict) + mutation effects on the slots

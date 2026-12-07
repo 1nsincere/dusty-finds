@@ -250,7 +250,7 @@ local function emptyClosedShops()
 					MovementTelemetry.MarkDestination(character, exit.Position + Vector3.new(0, 3, 0))
 					character:PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
 				end
-				Remotes.Notify:FireClient(player, "Info", "This shop is closed. Come back at " .. Hours.format(Hours.SHOP_OPEN) .. ".")
+				Remotes.Notify:FireClient(player, "Problem", "This shop is closed. Come back at " .. Hours.format(Hours.SHOP_OPEN) .. ".")
 			end
 		end
 	end
@@ -264,7 +264,7 @@ local function emptyClosedMarket()
 			local character = player.Character :: Model
 			MovementTelemetry.MarkDestination(character, MARKET_DOOR.exit + Vector3.new(0, 3, 0))
 			character:PivotTo(CFrame.new(MARKET_DOOR.exit + Vector3.new(0, 3, 0)))
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 		end
 	end
 end

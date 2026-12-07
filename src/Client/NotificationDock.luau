@@ -1,19 +1,24 @@
 -- NotificationDock.luau (StarterPlayerScripts.Client.NotificationDock)
--- Purpose: the ONE place notifications appear (Figma "Main HUD — Notifications"): a small dock under the top chips with
--- at most 3 stacked toasts (newest on top, older ones fade), 4 s each, identical messages merge ("Crate delivered! x2"),
--- and a single priority banner (rare-find announcements) that covers the dock for 5 s while other toasts wait.
--- Look = the Figma components "HUD Toast" (82:4212) and "HUD Priority Banner" (82:4235), Desktop + Phone variants
--- (rebuilt to the design by Sean + Claude, 2026-11-25). Messages are plain text from the server; the first sentence
--- becomes the title and the rest the second line ("Inventory full (16/16)!" / "Sell unrestored items ...").
--- Reduce effects: no pop, just a quick fade. Built entirely in code, no Studio objects needed.
--- Owner: Dev 1 (Ace); design pass Dev 3 (Sean). Depends on: Shared.Config.UiSkin, HudKit (make, Label, Reduced).
+-- Purpose: the ONE place notifications appear. Toasts: a small dock under the top chips with at most 3 stacked toasts
+-- (newest on top, older ones fade), identical messages merge ("Crate delivered! x2"). How long a toast stays, how big it
+-- is and whether a tap closes it come from its tier (Config/Notifications). Plates: one rarity / event plate at a time
+-- across the top (Legendary brass, Mythic red lacquer, Relic bronze, Secret black lacquer, Don Kritiko, last orders),
+-- queued by rank so a rich restock never loses its best one. History: every notification is written in a ledger
+-- (the bell, NotificationBellController). Quiet toasts wait while the restoration screen is open.
+-- Look: the HUD's walnut card with a coloured lip (toasts) and one plate shape for every theme (docs/19 §8, slimmed
+-- 2026-12-07: two fonts, Nunito + Merriweather). Reduce effects: no pop, no swing, no glint / embers, just a fade.
+-- Built entirely in code, no Studio objects needed.
+-- Owner: Dev 1 (Ace); toast look Dev 3 (Sean). Depends on: Shared.Config (UiSkin, Notifications), HudKit (make, Label, Reduced).
 -- Used by HudController (Notify / Announcement remotes) and created by HudLayoutController (it owns the ScreenGui).
 
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("UiSkin"))
+local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Skin = require(Config:WaitForChild("UiSkin"))
+local N = require(Config:WaitForChild("Notifications"))
 local HudKit = require(script.Parent:WaitForChild("HudKit"))
 
 local C = Skin.COLORS
@@ -21,47 +26,96 @@ local make = HudKit.make
 
 local NotificationDock = {}
 
-local TOAST_SECONDS = 4
-local BANNER_SECONDS = 5
 local FADE = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local POP = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
--- Sizes straight from the Figma variants (reference pixels; HudTop's UIScale scales them with the HUD).
+-- reference pixels; HudTop's UIScale scales them with the HUD
 local TOAST_SIZES = {
-	Desktop = { radius = 18, padL = 8, padR = 18, padY = 8, gap = 10, medallion = 42, icon = 32, title = 18, sub = 13, line = 23, subLine = 16, maxText = 236 }, -- 236 = the 320 px dock zone minus padding + medallion
+	Desktop = { radius = 18, padL = 8, padR = 18, padY = 8, gap = 10, medallion = 42, icon = 32, title = 18, sub = 14, line = 23, subLine = 17, maxText = 236 },
 	Phone = { radius = 14, padL = 6, padR = 12, padY = 5, gap = 8, medallion = 32, icon = 25, title = 14, sub = 11, line = 18, subLine = 14, maxText = 190 },
 }
-local BANNER_SIZES = {
-	Desktop = { radius = 24, padL = 14, padR = 28, padY = 10, gap = 14, star = 48, title = 26, sub = 15, line = 32, subLine = 19, maxText = 460 },
-	Phone = { radius = 18, padL = 10, padR = 18, padY = 7, gap = 10, star = 36, title = 19, sub = 12, line = 24, subLine = 15, maxText = 290 },
+local PLATE_SIZES = {
+	Desktop = { width = 600, padL = 104, padR = 30, padY = 14, medallion = 66, icon = 38, tag = 12, title = 25, sub = 14, lip = 6 },
+	Phone = { width = 340, padL = 70, padR = 14, padY = 9, medallion = 46, icon = 26, tag = 10, title = 17, sub = 11, lip = 4 },
 }
-local TOAST_LIP = 3 -- the type colour showing under a toast (Figma: 0 3px 0 <lip>)
-local BANNER_LIP = 4 -- the ink edge under the banner (Figma: 0 4px 0 ink)
-local STACK_FADE = { 0, 0.1, 0.22 } -- newest, older, oldest (Figma: 100 / 90 / 78 % opacity)
-local BANNER_TOP = Color3.fromRGB(169, 139, 255) -- #a98bff
-local BANNER_BOTTOM = Color3.fromRGB(90, 58, 196) -- #5a3ac4
+local TOAST_LIP = 3
+local STACK_FADE = { 0, 0.1, 0.22 } -- newest, older, oldest
 
-type Toast = { frame: CanvasGroup, key: string, title: string, sub: string, kind: string, count: number, token: number, titleLabel: TextLabel }
+type Toast = { frame: CanvasGroup, key: string, title: string, sub: string, kind: string, count: number, token: number, titleLabel: TextLabel, seconds: number }
+type PlateJob = { text: string, theme: string, suffix: string?, rank: number, seq: number }
+export type Entry = { title: string, sub: string, color: Color3, at: number }
 
 local dock: Frame? = nil
 local dockList: UIListLayout? = nil
-local banner: CanvasGroup? = nil
+local plateHolder: Frame? = nil
 local maxVisible = 3
 local compact = false -- phone variant (SetLayout: a narrow dock means a phone)
-local dockWidth = 380 -- the widest a toast may get (SetLayout)
+local dockWidth = 380
 local stack: { Toast } = {} -- newest first
 local order = 0
-local bannerQueue: { string } = {}
-local bannerBusy = false
+local plateQueue: { PlateJob } = {}
+local plateSeq = 0
+local plateBusy = false
 local priorityListener: ((boolean) -> ())? = nil
-local pending: { { string } } = {} -- messages that arrived before Init
+local soundHook: ((string) -> ())? = nil
+local pending: { { any } } = {} -- messages that arrived before Init
+local held: { { string } } = {} -- quiet toasts waiting for the restoration screen to close
+local history: { Entry } = {}
+local unread = 0
+local historyListeners: { () -> () } = {}
 
 function NotificationDock.IsReady(): boolean
 	return dock ~= nil
 end
 
--- A callback(active) for "the priority banner is showing" (the chips hide behind it on phones).
+-- A callback(active) for "a plate is showing" (the chips hide behind it on phones).
 function NotificationDock.OnPriority(callback: (boolean) -> ())
 	priorityListener = callback
+end
+
+-- fn(soundName): plays a Config/Sounds SFX when a notification actually shows (HudController wires SoundController).
+function NotificationDock.SetSoundHook(fn: (string) -> ())
+	soundHook = fn
+end
+
+local function playSound(name: string?)
+	if name and soundHook then
+		task.spawn(soundHook, name)
+	end
+end
+
+-- ===== history (the bell's ledger) =====
+
+local function addHistory(title: string, sub: string, color: Color3)
+	table.insert(history, 1, { title = title, sub = sub, color = color, at = os.time() })
+	while #history > N.HISTORY_SIZE do
+		table.remove(history)
+	end
+	unread += 1
+	for _, listener in historyListeners do
+		task.spawn(listener)
+	end
+end
+
+function NotificationDock.History(): { Entry }
+	return history
+end
+
+function NotificationDock.Unread(): number
+	return unread
+end
+
+function NotificationDock.MarkRead()
+	if unread == 0 then
+		return -- nothing changed (and a listener that marks read again can't loop)
+	end
+	unread = 0
+	for _, listener in historyListeners do
+		task.spawn(listener)
+	end
+end
+
+function NotificationDock.OnHistory(callback: () -> ())
+	table.insert(historyListeners, callback)
 end
 
 -- Where the dock sits and how wide it may get (reference pixels). Called again when the screen shape changes.
@@ -78,16 +132,16 @@ function NotificationDock.SetLayout(position: UDim2, anchor: Vector2, width: num
 	if dockList then
 		dockList.HorizontalAlignment = if anchor.X < 0.25 then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
 	end
-	if banner then
-		banner.Position = position
-		banner.AnchorPoint = anchor
+	if plateHolder then
+		-- the plate is always centred (it is wider than the dock); on phones it starts where the dock does
+		plateHolder.Position = UDim2.new(0.5, 0, position.Y.Scale, position.Y.Offset)
 	end
 end
 
 -- "Inventory full (16/16)! Sell unrestored items, ..." -> "Inventory full (16/16)!", "Sell unrestored items, ..."
 -- Leading emoji/symbols are dropped (the medallion shows the type). A "\n" in the message splits it explicitly.
 local function splitMessage(text: string): (string, string)
-	local clean = string.gsub(text, "^[^%w%(%$%+%-]+", "")
+	local clean = string.gsub(text, "^[^%w%(%$%+%-\"']+", "")
 	local first, rest = string.match(clean, "^(.-)\n(.*)$")
 	if first then
 		return first, rest
@@ -137,8 +191,8 @@ local function restack()
 	end
 end
 
--- A label hugs its text, but past `maxWidth` it gets that fixed width and wraps onto more lines. (Roblox's AutomaticSize
--- ignores a UISizeConstraint's max width, so the line is measured first; the legacy font is close enough to measure with.)
+-- A label hugs its text, but past `maxWidth` it gets that fixed width and wraps. (AutomaticSize ignores a max width, so the
+-- line is measured first. Nunito has no legacy Enum.Font: Gotham is a little wider, so the measure errs on the safe side.)
 local function fitWidth(label: TextLabel, text: string, size: number, legacyFont: Enum.Font, maxWidth: number)
 	local width = TextService:GetTextSize(text, size, legacyFont, Vector2.new(4000, 1000)).X + 4
 	if width > maxWidth then
@@ -150,32 +204,53 @@ local function fitWidth(label: TextLabel, text: string, size: number, legacyFont
 	end
 end
 
--- Title + optional second line, hugging the text up to `maxWidth` (longer lines wrap).
-local function textColumn(parent: Instance, s, title: string, sub: string, titleColor: Color3, subColor: Color3, subFont: Font, subAlpha: number, layoutOrder: number): (TextLabel, TextLabel)
+local function textColumn(parent: Instance, s, title: string, sub: string, layoutOrder: number): TextLabel
 	local column = make("Frame", {
 		Name = "Text", BackgroundTransparency = 1, Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = layoutOrder,
 	}, parent)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0) }, column)
 	local titleLabel = HudKit.Label(column, {
-		Name = "Title", Text = title, FontFace = Skin.FONT_TITLE, TextSize = s.title, LineHeight = 1, TextColor3 = titleColor,
+		Name = "Title", Text = title, FontFace = N.FONT_HEAVY, TextSize = s.title, LineHeight = 1, TextColor3 = C.cream,
 		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, LayoutOrder = 1,
 	})
 	make("UISizeConstraint", { MinSize = Vector2.new(0, s.line) }, titleLabel)
-	fitWidth(titleLabel, title .. "  x99", s.title, Enum.Font.Oswald, s.maxText) -- room for a merge counter
+	fitWidth(titleLabel, title .. "  x99", s.title, Enum.Font.GothamBlack, s.maxText) -- room for a merge counter
 	local subLabel = HudKit.Label(column, {
-		Name = "Sub", Text = sub, FontFace = subFont, TextSize = s.sub, TextColor3 = subColor, TextTransparency = subAlpha,
+		Name = "Sub", Text = sub, FontFace = N.FONT_BODY, TextSize = s.sub, TextColor3 = C.textDim,
 		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Visible = sub ~= "", LayoutOrder = 2,
 	})
 	make("UISizeConstraint", { MinSize = Vector2.new(0, s.subLine) }, subLabel)
-	fitWidth(subLabel, sub, s.sub, Enum.Font.TitilliumWeb, s.maxText)
-	return titleLabel, subLabel
+	fitWidth(subLabel, sub, s.sub, Enum.Font.GothamBold, s.maxText)
+	return titleLabel
+end
+
+-- One light sweep across a card (Epic toast, Legendary / Critic plates). A soft slanted band (UIGradient), so it needs
+-- no rotation and stays inside the card.
+local function glint(parent: GuiObject, delay: number, width: number)
+	local band = make("Frame", {
+		Name = "Glint", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0,
+		Position = UDim2.new(0, -width, 0, 0), Size = UDim2.new(0, width, 1, 0), ZIndex = 20,
+	}, parent)
+	make("UIGradient", {
+		Rotation = 0,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+	}, band)
+	task.delay(delay, function()
+		if band.Parent then
+			local sweep = TweenService:Create(band, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = UDim2.new(1, width, 0, 0) })
+			sweep:Play()
+			sweep.Completed:Once(function()
+				band:Destroy()
+			end)
+		end
+	end)
 end
 
 -- One toast: a transparent CanvasGroup (for fading) holding the lip strip and the walnut card on top of it.
 local function buildToast(kind: string, title: string, sub: string): Toast
-	local style = Skin.TOAST[kind] or Skin.TOAST.Info
+	local style = N.Kind(kind)
+	local tier = N.TIERS[style.tier] or N.TIERS[1]
 	local base = if compact then TOAST_SIZES.Phone else TOAST_SIZES.Desktop
-	-- never wider than the dock: the text gets what is left after padding, medallion, gap and the 3 px outline
 	local s = table.clone(base)
 	s.maxText = math.max(120, math.min(base.maxText, dockWidth - (base.padL + base.padR + base.medallion + base.gap + 6)))
 	order += 1
@@ -183,7 +258,6 @@ local function buildToast(kind: string, title: string, sub: string): Toast
 		Name = "Toast_" .. kind, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = -order, GroupTransparency = 1,
 		Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY,
 	}, dock)
-	-- room round the card for its 3 px outline (drawn outside the card) and the lip below it
 	make("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3 + TOAST_LIP) }, group)
 	local lip = make("Frame", {
 		Name = "Lip", BackgroundColor3 = style.lip, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -3, 1, 3 + TOAST_LIP),
@@ -192,36 +266,58 @@ local function buildToast(kind: string, title: string, sub: string): Toast
 	make("UICorner", { CornerRadius = UDim.new(0, s.radius + 3) }, lip)
 	local card = make("Frame", {
 		Name = "Card", BackgroundColor3 = C.walnut, BorderSizePixel = 0, Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY, ZIndex = 2,
+		ClipsDescendants = true,
 	}, group)
 	make("UICorner", { CornerRadius = UDim.new(0, s.radius) }, card)
 	make("UIStroke", { Color = C.ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
-	make("UIPadding", { PaddingLeft = UDim.new(0, s.padL), PaddingRight = UDim.new(0, s.padR), PaddingTop = UDim.new(0, s.padY), PaddingBottom = UDim.new(0, s.padY) }, card)
+	-- the row holds the layout, so the card can also hold a glint without the list layout moving it
+	local row = make("Frame", { Name = "Row", BackgroundTransparency = 1, Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY, ZIndex = 2 }, card)
+	make("UIPadding", { PaddingLeft = UDim.new(0, s.padL), PaddingRight = UDim.new(0, s.padR), PaddingTop = UDim.new(0, s.padY), PaddingBottom = UDim.new(0, s.padY) }, row)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, s.gap), SortOrder = Enum.SortOrder.LayoutOrder,
-	}, card)
-	local medallion = make("Frame", { Name = "Medallion", BackgroundColor3 = style.color, BorderSizePixel = 0, Size = UDim2.fromOffset(s.medallion, s.medallion), LayoutOrder = 1 }, card)
+	}, row)
+	local medallion = make("Frame", { Name = "Medallion", BackgroundColor3 = style.color, BorderSizePixel = 0, Size = UDim2.fromOffset(s.medallion, s.medallion), LayoutOrder = 1 }, row)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, medallion)
 	make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, medallion)
 	make("ImageLabel", {
 		Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = Skin.Art(style.art), ScaleType = Enum.ScaleType.Fit,
 		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(s.icon, s.icon),
 	}, medallion)
-	local titleLabel = textColumn(card, s, title, sub, C.cream, C.cream, Skin.FONT_BODY, 0.15, 2)
+	local titleLabel = textColumn(row, s, title, sub, 2)
 
-	if HudKit.Reduced() then
-		TweenService:Create(group, FADE, { GroupTransparency = 0 }):Play()
-	else
-		local scale = make("UIScale", { Scale = 0.9 }, group)
-		TweenService:Create(scale, POP, { Scale = 1 }):Play()
-		TweenService:Create(group, FADE, { GroupTransparency = 0 }):Play()
+	local toast: Toast = {
+		frame = group, key = kind .. ":" .. title .. "|" .. sub, title = title, sub = sub, kind = kind, count = 1, token = 0,
+		titleLabel = titleLabel, seconds = tier.seconds,
+	}
+	if tier.tapToClose then
+		-- an important toast stays until tapped (or its time runs out): the whole card is the button
+		local button = make("TextButton", {
+			Name = "Close", BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 30, AutoButtonColor = false,
+		}, group)
+		button.Activated:Connect(function()
+			if group.Parent then
+				removeToast(toast)
+				restack()
+			end
+		end)
 	end
-	return { frame = group, key = kind .. ":" .. title .. "|" .. sub, title = title, sub = sub, kind = kind, count = 1, token = 0, titleLabel = titleLabel }
+
+	local reduced = HudKit.Reduced()
+	local scale = make("UIScale", { Scale = (tier.scale or 1) * (if reduced then 1 else 0.9) }, group)
+	if not reduced then
+		TweenService:Create(scale, POP, { Scale = tier.scale or 1 }):Play()
+		if style.shine then
+			glint(card, 0.35, 60)
+		end
+	end
+	TweenService:Create(group, FADE, { GroupTransparency = 0 }):Play()
+	return toast
 end
 
 local function scheduleRemoval(toast: Toast)
 	toast.token += 1
 	local token = toast.token
-	task.delay(TOAST_SECONDS, function()
+	task.delay(toast.seconds, function()
 		if toast.token == token and toast.frame.Parent ~= nil then
 			removeToast(toast)
 			restack()
@@ -229,11 +325,12 @@ local function scheduleRemoval(toast: Toast)
 	end)
 end
 
-function NotificationDock.Notify(kind: string, text: string)
-	if dock == nil then
-		table.insert(pending, { kind, text })
-		return
-	end
+local function restoring(): boolean
+	return Players.LocalPlayer:GetAttribute("DF_Restoring") == true
+end
+
+local function showToast(kind: string, text: string)
+	local style = N.Kind(kind)
 	local title, sub = splitMessage(text)
 	local key = kind .. ":" .. title .. "|" .. sub
 	for _, toast in stack do
@@ -244,6 +341,7 @@ function NotificationDock.Notify(kind: string, text: string)
 			return
 		end
 	end
+	playSound(style.sound)
 	local toast = buildToast(kind, title, sub)
 	table.insert(stack, 1, toast)
 	while #stack > maxVisible do
@@ -253,62 +351,209 @@ function NotificationDock.Notify(kind: string, text: string)
 	scheduleRemoval(toast)
 end
 
--- ===== priority banner =====
-
--- Rebuilt for each announcement (so it always uses the current Desktop / Phone size).
-local function fillBanner(group: CanvasGroup, text: string)
-	for _, child in group:GetChildren() do
-		child:Destroy()
-	end
-	local s = if compact then BANNER_SIZES.Phone else BANNER_SIZES.Desktop
-	local title, sub = splitMessage(text)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3 + BANNER_LIP) }, group)
-	local lip = make("Frame", {
-		Name = "Lip", BackgroundColor3 = C.ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -3, 1, 3 + BANNER_LIP),
-		Size = UDim2.new(1, 6, 0, s.radius * 2), ZIndex = 1,
-	}, group)
-	make("UICorner", { CornerRadius = UDim.new(0, s.radius + 3) }, lip)
-	local card = make("Frame", {
-		Name = "Card", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY, ZIndex = 2,
-	}, group)
-	make("UICorner", { CornerRadius = UDim.new(0, s.radius) }, card)
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(BANNER_TOP, BANNER_BOTTOM) }, card)
-	make("UIStroke", { Color = C.gold, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
-	make("UIPadding", { PaddingLeft = UDim.new(0, s.padL), PaddingRight = UDim.new(0, s.padR), PaddingTop = UDim.new(0, s.padY), PaddingBottom = UDim.new(0, s.padY) }, card)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, s.gap), SortOrder = Enum.SortOrder.LayoutOrder }, card)
-	make("ImageLabel", { Name = "Star", BackgroundTransparency = 1, Image = Skin.Art("Star"), ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromOffset(s.star, s.star), LayoutOrder = 1 }, card)
-	local titleLabel = textColumn(card, s, title, sub, C.gold, C.cream, Skin.FONT_TEXT, 0, 2)
-	make("UIStroke", { Color = C.ink, Thickness = if compact then 2 else 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, titleLabel)
-end
-
-local function showNextBanner()
-	if bannerBusy or banner == nil or #bannerQueue == 0 then
+-- kind = a Config/Notifications KINDS key (unknown = Info). T4 kinds are drawn by AlertController: here they only go in
+-- the history. T0 / T1 wait while the restoration screen is open (written in the history straight away).
+function NotificationDock.Notify(kind: string, text: string)
+	if dock == nil then
+		table.insert(pending, { "Toast", kind, text })
 		return
 	end
-	bannerBusy = true
-	local shown = banner :: CanvasGroup
-	fillBanner(shown, table.remove(bannerQueue, 1) :: string)
-	shown.GroupTransparency = 1
-	shown.Visible = true
+	local style = N.Kind(kind)
+	local title, sub = splitMessage(text)
+	addHistory(title, sub, style.color)
+	if style.tier >= 4 then
+		return
+	end
+	if N.HOLD_WHILE_RESTORING and style.tier <= 1 and restoring() then
+		table.insert(held, { kind, text })
+		return
+	end
+	showToast(kind, text)
+end
+
+-- ===== plates (rarity / event / Don Kritiko) =====
+
+local function addEmbers(plate: Frame, seconds: number)
+	task.spawn(function()
+		local rng = Random.new()
+		local untilAt = os.clock() + seconds
+		while plate.Parent and os.clock() < untilAt do
+			local spark = make("Frame", {
+				Name = "Ember", BackgroundColor3 = if rng:NextNumber() < 0.5 then Color3.fromRGB(255, 154, 60) else Color3.fromRGB(255, 200, 58),
+				BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(rng:NextNumber(0.2, 0.95), 0, 1, -4),
+				Size = UDim2.fromOffset(5, 5), ZIndex = 15,
+			}, plate)
+			local rise = TweenService:Create(spark, TweenInfo.new(rng:NextNumber(1.6, 2.4), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = spark.Position - UDim2.fromOffset(0, rng:NextInteger(34, 52)), BackgroundTransparency = 1,
+			})
+			rise:Play()
+			rise.Completed:Once(function()
+				spark:Destroy()
+			end)
+			task.wait(rng:NextNumber(0.35, 0.6)) -- never more than ~2 new sparks a second
+		end
+	end)
+end
+
+local function addDust(plate: Frame)
+	-- the dust layer: the plate arrives dusty and is wiped clean from left to right (restoration!)
+	local dust = make("Frame", {
+		Name = "Dust", BackgroundColor3 = Color3.fromRGB(199, 180, 141), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(1, 1), ZIndex = 18,
+	}, plate)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, dust)
+	task.delay(0.6, function()
+		if dust.Parent then
+			local wipe = TweenService:Create(dust, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.fromScale(0, 1) })
+			wipe:Play()
+			wipe.Completed:Once(function()
+				dust:Destroy()
+			end)
+		end
+	end)
+end
+
+local function addPearl(plate: Frame, seconds: number)
+	local band = make("Frame", {
+		Name = "Pearl", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 4), ZIndex = 16,
+	}, plate)
+	local gradient = make("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(159, 216, 255)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(230, 184, 255)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255, 214, 168)), ColorSequenceKeypoint.new(1, Color3.fromRGB(184, 240, 216)),
+		}),
+		Offset = Vector2.new(-1, 0),
+	}, band)
+	TweenService:Create(gradient, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Offset = Vector2.new(1, 0) }):Play()
+end
+
+-- Builds one plate (rebuilt for each, so it always uses the current Desktop / Phone size). Returns the group to fade.
+local function buildPlate(job: PlateJob): CanvasGroup
+	local theme = N.Plate(job.theme)
+	local s = if compact then PLATE_SIZES.Phone else PLATE_SIZES.Desktop
+	local title, sub = splitMessage(job.text)
+	local tag = theme.tag
+	if job.suffix and N.TAG_SUFFIX[job.suffix] and tag ~= "" then
+		tag = `{tag} {N.TAG_SUFFIX[job.suffix]}`
+	end
+	local width = math.min(s.width, math.max(300, dockWidth + (if compact then 40 else 220)))
+
+	local group = make("CanvasGroup", {
+		Name = "Plate_" .. job.theme, AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, BorderSizePixel = 0, GroupTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(width + 6, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	}, plateHolder)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3 + s.lip) }, group)
+	local lip = make("Frame", {
+		Name = "Lip", BackgroundColor3 = theme.lip, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -3, 1, 3 + s.lip),
+		Size = UDim2.new(1, 6, 0, 30), ZIndex = 1,
+	}, group)
+	make("UICorner", { CornerRadius = UDim.new(0, 15) }, lip)
+	local plate = make("Frame", {
+		Name = "Plate", BackgroundColor3 = theme.face, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 2, ClipsDescendants = true,
+	}, group)
+	make("UICorner", { CornerRadius = UDim.new(0, 12) }, plate)
+	make("UIStroke", { Color = theme.edge, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
+	-- the inner border: the one line that makes it a plate and not a box
+	local inner = make("Frame", {
+		Name = "Inner", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), ZIndex = 3,
+	}, plate)
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, inner)
+	make("UIStroke", { Color = theme.inner, Thickness = if compact then 1.5 else 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, inner)
+
+	local medallion = make("Frame", {
+		Name = "Medallion", AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = theme.medal, BorderSizePixel = 0,
+		Position = UDim2.new(0, math.floor((s.padL - s.medallion) / 2), 0.5, 0), Size = UDim2.fromOffset(s.medallion, s.medallion), ZIndex = 5,
+	}, plate)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, medallion)
+	make("UIStroke", { Color = theme.edge, Thickness = if compact then 2.5 else 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, medallion)
+	make("ImageLabel", {
+		Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = Skin.Art(theme.art), ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(s.icon, s.icon), ZIndex = 6,
+	}, medallion)
+
+	local column = make("Frame", { Name = "Text", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 5 }, plate)
+	make("UIPadding", { PaddingLeft = UDim.new(0, s.padL), PaddingRight = UDim.new(0, s.padR), PaddingTop = UDim.new(0, s.padY), PaddingBottom = UDim.new(0, s.padY) }, column)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }, column)
+	-- Wrapped text in a scale-wide label doesn't grow by itself (AutomaticSize keeps one line), so each line is measured
+	-- at the width it gets (legacy look-alike fonts, slightly wider, so it errs on an extra line rather than a clipped one).
+	local textWidth = width - s.padL - s.padR
+	local function line(name: string, text: string, font: Font, legacy: Enum.Font, size: number, color: Color3, layoutOrder: number)
+		local height = TextService:GetTextSize(text, size, legacy, Vector2.new(textWidth, 1000)).Y
+		return HudKit.Label(column, {
+			Name = name, Text = text, FontFace = font, TextSize = size, TextColor3 = color, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, height + 2),
+			Visible = text ~= "", LayoutOrder = layoutOrder, ZIndex = 5,
+		})
+	end
+	line("Tag", tag, N.FONT_HEAVY, Enum.Font.GothamBlack, s.tag, theme.tagInk, 1)
+	line("Title", title, N.FONT_PLATE, Enum.Font.Merriweather, s.title, theme.ink, 2)
+	line("Sub", sub, N.FONT_BODY, Enum.Font.GothamBold, s.sub, theme.tagInk, 3)
+
+	if not HudKit.Reduced() then
+		if theme.motion == "glint" then
+			glint(plate, 0.8, 90)
+		elseif theme.motion == "embers" then
+			addEmbers(plate, N.TIERS[3].seconds - 0.5)
+		elseif theme.motion == "dust" then
+			addDust(plate)
+		elseif theme.motion == "pearl" then
+			addPearl(plate, N.TIERS[3].seconds)
+		end
+	end
+	return group
+end
+
+local function nextPlate(): PlateJob?
+	local bestIndex = nil
+	for index, job in plateQueue do
+		local best = if bestIndex then plateQueue[bestIndex] else nil
+		if best == nil or job.rank > best.rank or (job.rank == best.rank and job.seq < best.seq) then
+			bestIndex = index
+		end
+	end
+	return if bestIndex then table.remove(plateQueue, bestIndex) else nil
+end
+
+local function showNextPlate()
+	if plateBusy or plateHolder == nil then
+		return
+	end
+	local job = nextPlate()
+	if job == nil then
+		return
+	end
+	plateBusy = true
+	local theme = N.Plate(job.theme)
+	local group = buildPlate(job)
 	if dock then
 		dock.Visible = false
 	end
 	if priorityListener then
 		priorityListener(true)
 	end
-	TweenService:Create(shown, FADE, { GroupTransparency = 0 }):Play()
+	playSound(theme.sound)
+	TweenService:Create(group, FADE, { GroupTransparency = 0 }):Play()
 	if not HudKit.Reduced() then
-		local scale = shown:FindFirstChild("Pop") or make("UIScale", { Name = "Pop" }, shown)
-		scale.Scale = 0.92
-		TweenService:Create(scale, POP, { Scale = 1 }):Play()
+		-- it drops in and swings once on its hanging point, like a sign on two hooks
+		group.Position = UDim2.new(0.5, 0, 0, -26)
+		group.Rotation = -3
+		TweenService:Create(group, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0) }):Play()
+		task.spawn(function()
+			for _, angle in { 2, -1, 0.4, 0 } do
+				local swing = TweenService:Create(group, TweenInfo.new(0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Rotation = angle })
+				swing:Play()
+				swing.Completed:Wait()
+			end
+		end)
 	end
-	task.delay(BANNER_SECONDS, function()
-		local out = TweenService:Create(shown, FADE, { GroupTransparency = 1 })
+	task.delay(N.TIERS[3].seconds, function()
+		local out = TweenService:Create(group, FADE, { GroupTransparency = 1 })
 		out:Play()
 		out.Completed:Wait()
-		shown.Visible = false
-		bannerBusy = false
-		if #bannerQueue == 0 then
+		group:Destroy()
+		plateBusy = false
+		if #plateQueue == 0 then
 			if dock then
 				dock.Visible = true
 			end
@@ -316,23 +561,41 @@ local function showNextBanner()
 				priorityListener(false)
 			end
 		end
-		showNextBanner()
+		showNextPlate()
 	end)
 end
 
-function NotificationDock.Priority(text: string)
-	if banner == nil then
-		table.insert(pending, { "Priority", text })
+-- A plate. theme = a rarity, "Critic", "Event" (Config/Notifications PLATES; unknown = Default). suffix = "find" | "stock".
+function NotificationDock.Plate(text: string, theme: string, suffix: string?)
+	if plateHolder == nil then
+		table.insert(pending, { "Plate", text, theme, suffix })
 		return
 	end
-	if #bannerQueue >= 3 then
-		table.remove(bannerQueue, 1)
+	local style = N.Plate(theme)
+	local title, sub = splitMessage(text)
+	addHistory(title, sub, style.face)
+	plateSeq += 1
+	table.insert(plateQueue, { text = text, theme = theme, suffix = suffix, rank = style.rank, seq = plateSeq })
+	-- too many waiting: the lowest rank goes (the newest of those), never a higher one
+	while #plateQueue > N.PLATE_QUEUE do
+		local worst = 1
+		for index, job in plateQueue do
+			local w = plateQueue[worst]
+			if job.rank < w.rank or (job.rank == w.rank and job.seq > w.seq) then
+				worst = index
+			end
+		end
+		table.remove(plateQueue, worst)
 	end
-	table.insert(bannerQueue, text)
-	showNextBanner()
+	showNextPlate()
 end
 
--- Creates the dock + banner inside `screenGui` (HudLayoutController's "HudTop").
+-- Old name (before 2026-12-07): a gold plate.
+function NotificationDock.Priority(text: string)
+	NotificationDock.Plate(text, "Default")
+end
+
+-- Creates the dock + plate holder inside `screenGui` (HudLayoutController's "HudTop").
 function NotificationDock.Init(screenGui: ScreenGui)
 	if dock ~= nil then
 		return
@@ -341,21 +604,39 @@ function NotificationDock.Init(screenGui: ScreenGui)
 		Name = "NotificationDock", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 56),
 		Size = UDim2.fromOffset(380, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 5,
 	}, screenGui)
-	-- Figma stacks toasts 4 px apart (64 px tall toasts at 68 px steps)
 	dockList = make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }, dock)
 
-	banner = make("CanvasGroup", {
-		Name = "PriorityBanner", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, BorderSizePixel = 0, GroupTransparency = 1,
-		Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.new(), AutomaticSize = Enum.AutomaticSize.XY, Visible = false, ZIndex = 6,
+	plateHolder = make("Frame", {
+		Name = "PlateHolder", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 56),
+		Size = UDim2.fromOffset(0, 0), ZIndex = 6,
 	}, screenGui)
 
-	-- load every toast glyph now, so the first toast of each type doesn't show an empty medallion while it downloads
-	task.spawn(function()
-		local images = {}
-		for _, style in Skin.TOAST do
-			table.insert(images, make("ImageLabel", { Image = Skin.Art(style.art) }))
+	-- held quiet toasts come out when the restoration screen closes
+	Players.LocalPlayer:GetAttributeChangedSignal("DF_Restoring"):Connect(function()
+		if not restoring() and #held > 0 then
+			local waiting = held
+			held = {}
+			for _, message in waiting do
+				showToast(message[1], message[2])
+			end
 		end
-		table.insert(images, make("ImageLabel", { Image = Skin.Art("Star") }))
+	end)
+
+	-- load every toast / plate glyph now, so the first one of each type doesn't show an empty medallion while it downloads
+	task.spawn(function()
+		local images, seen = {}, {}
+		local function add(art: string)
+			if not seen[art] then
+				seen[art] = true
+				table.insert(images, make("ImageLabel", { Image = Skin.Art(art) }))
+			end
+		end
+		for _, style in N.KINDS do
+			add(style.art)
+		end
+		for _, theme in N.PLATES do
+			add(theme.art)
+		end
 		pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync(images)
 		end)
@@ -365,10 +646,10 @@ function NotificationDock.Init(screenGui: ScreenGui)
 	end)
 
 	for _, message in pending do
-		if message[1] == "Priority" then
-			NotificationDock.Priority(message[2])
+		if message[1] == "Plate" then
+			NotificationDock.Plate(message[2], message[3], message[4])
 		else
-			NotificationDock.Notify(message[1], message[2])
+			NotificationDock.Notify(message[2], message[3])
 		end
 	end
 	table.clear(pending)

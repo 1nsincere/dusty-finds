@@ -14,7 +14,9 @@
 --   4. The lamp clicks off; back to your shop.
 -- First-ever pull of an item = the full version; repeats = a ~3 s short version. 4+ finds in one box: short versions.
 -- Film look: letterbox bars, colour grade, depth of field, bloom, handheld sway; Reduce effects = no shake / sway / strobe,
--- softer flashes, shorter holds. Low-end devices: fewer particles, no shadows / depth of field. Hold anywhere to skip.
+-- softer flashes, shorter holds. Low-end devices: fewer particles, no shadows / depth of field. SKIP button (or gamepad B) skips.
+-- "The Last Seal" (docs/20, 2026-12-07): the player HOLDS (anywhere) to break each seal of the climb; the hold after the real
+-- rarity opens the case. Repeats: one quick hold per case. A seal breaks by itself after SEAL_IDLE seconds without a press.
 -- A guard ALWAYS gives back the camera, HUD, controls, music and lighting, even if something errors or you respawn.
 -- Client only, no remotes: the server already rolled the items; this only decides how they are shown.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Shared.Config.Items, Shared.Config.Sounds (CUTSCENE), UiTheme (rarity colours),
@@ -57,7 +59,18 @@ end
 local STAGE = Vector3.new(0, 3200, 0) -- the vault floor centre: far above the town, out of everyone's view
 local UP = Vector3.new(0, 1, 0)
 local SKIP = "__DF_REVEAL_SKIP__" -- error value that unwinds the timeline when the player holds to skip
-local HOLD_TO_SKIP = 0.85 -- seconds of holding
+-- "The Last Seal" (docs/20): the player holds to break each seal; the hold after the real rarity opens the case
+local SEAL_HOLD = { 0.5, 0.7, 0.9, 1.1 } -- seconds of holding per seal, first-ever find (Legendary, Relic, Mythic, Secret)
+local OPEN_HOLD = 1.0 -- the last hold (opens the case); looks the same as a seal so the player never knows it's the last
+local QUICK_HOLD = 0.35 -- repeats / big hauls: one quick hold per case, then the short climb plays by itself
+local SEAL_IDLE = 7 -- seconds without a press before a seal breaks by itself (nobody gets stuck)
+-- docs/20 stage 2: the appraiser's verdict, stamped onto the title card. A Secret gets no stamp: it is beyond his scale,
+-- so a handwritten line types itself out instead.
+local VERDICT = { Relic = "AUTHENTIC.", Mythic = "UNPRECEDENTED." }
+local SECRET_LINE = "I have never seen this before."
+local STAMP_INK = Color3.fromRGB(206, 52, 44)
+local APPRAISER_LOOK = "Grandpa" -- the townsfolk look (Assets.Townsfolk) the Appraiser wears (docs/20 stage 4)
+local APPRAISER_SCALE = 1.3 -- bigger than the townsfolk: the reveal bench is tall (seated, his head clears it by ~2 studs)
 local FX = { -- the Blender light sprites (tools/blender/unbox_vfx.py), same ids as UnboxingKit
 	glow = "rbxassetid://93831669035461",
 	flare = "rbxassetid://111849707739506",
@@ -380,14 +393,15 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.055), Size = UDim2.fromScale(0.6, 0.035),
 		BackgroundTransparency = 1, FontFace = FONT_TEXT, TextScaled = true, TextColor3 = WARM, TextTransparency = 1, Text = "", ZIndex = 21,
 	}, gui)
-	local skipPill = new("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.975, 0.945), Size = UDim2.fromScale(0.13, 0.04),
-		BackgroundTransparency = 1, ZIndex = 21,
+	-- a SKIP button (holding anywhere breaks the seals now, so skipping needs its own button; gamepad B also skips)
+	local skipPill = new("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.975, 0.945), Size = UDim2.fromScale(0.16, 0.06),
+		BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 21,
 	}, gui)
-	new("UIAspectRatioConstraint", { AspectRatio = 4.2 }, skipPill)
+	new("UIAspectRatioConstraint", { AspectRatio = 3.2 }, skipPill)
 	local skipText = new("TextLabel", {
 		Size = UDim2.fromScale(1, 0.7), BackgroundTransparency = 1, FontFace = FONT_TEXT, TextScaled = true,
-		TextColor3 = WARM, TextTransparency = 1, Text = "HOLD TO SKIP", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
+		TextColor3 = WARM, TextTransparency = 1, Text = "SKIP  ›", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
 	}, skipPill)
 	local skipTrack = new("Frame", {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.new(1, 0, 0, 2),
@@ -427,6 +441,31 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		counter.TextTransparency = 1
 		tween(counter, 0.4, { TextTransparency = 0.15 })
 	end
+
+	-- the seal prompt: a ring at the bottom that fills while the player holds (docs/20 stage 1)
+	local prompt = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.fromScale(0.13, 0.13),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 1, Visible = false, ZIndex = 25,
+	}, gui)
+	local promptScale = new("UIScale", { Scale = 1 }, prompt)
+	local ringBack = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, ZIndex = 25 }, prompt)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ringBack)
+	local ringStroke = new("UIStroke", { Color = WARM, Thickness = 2.5, Transparency = 0.2 }, ringBack)
+	local ringFill = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0, 0),
+		BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, ZIndex = 26,
+	}, prompt)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ringFill)
+	local promptText = new("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.3),
+		BackgroundTransparency = 1, FontFace = FONT_TITLE, TextScaled = true, TextColor3 = WHITE, Text = "HOLD", ZIndex = 27,
+	}, prompt)
+	new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.4 }, promptText)
+	local promptHint = new("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.12), Size = UDim2.fromScale(3.2, 0.3),
+		BackgroundTransparency = 1, FontFace = FONT_TEXT, TextScaled = true, TextColor3 = WARM, Text = "", ZIndex = 25,
+	}, prompt)
+	new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.5 }, promptHint)
 
 	-- ---------- lighting (film grade) ----------
 	local grade = new("ColorCorrectionEffect", { Name = "DF_RevealGrade", Contrast = 0, Saturation = 0, Brightness = 0, TintColor = WHITE }, Lighting)
@@ -623,41 +662,38 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		S.updaters = keep
 	end))
 
-	-- ---------- hold to skip ----------
-	local presses: { [any]: boolean } = {}
-	local holdT = 0
+	-- ---------- input: hold anywhere = break a seal; the SKIP button (or gamepad B) = skip ----------
+	local presses: { [any]: number } = {} -- press start times that count for the seals (not the ones on the SKIP button)
 	local started = os.clock()
 	local function isPress(input: InputObject): boolean
 		local t = input.UserInputType
 		return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
 			or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonA
 	end
-	table.insert(S.conns, UserInputService.InputBegan:Connect(function(input)
-		if isPress(input) then
-			presses[input] = true
+	table.insert(S.conns, UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if input.KeyCode == Enum.KeyCode.ButtonB and not S.outro and os.clock() - started > 0.6 then
+			skipped = true
+		elseif isPress(input) and not gameProcessed then
+			presses[input] = os.clock()
 		end
 	end))
 	table.insert(S.conns, UserInputService.InputEnded:Connect(function(input)
 		presses[input] = nil
 	end))
-	table.insert(S.conns, RunService.Heartbeat:Connect(function(dt)
+	table.insert(S.conns, skipPill.Activated:Connect(function()
+		if not S.outro and os.clock() - started > 0.6 then
+			skipped = true
+		end
+	end))
+	table.insert(S.conns, RunService.Heartbeat:Connect(function()
 		if os.clock() - started < 0.6 then
 			return
 		end
 		if skipText.TextTransparency > 0.99 and not S.outro then
-			tween(skipText, 0.5, { TextTransparency = 0.45 })
-			tween(skipTrack, 0.5, { BackgroundTransparency = 0.75 })
-		end
-		if next(presses) and not S.outro then
-			holdT += dt
-		else
-			holdT = math.max(0, holdT - dt * 3)
-		end
-		skipFill.Size = UDim2.fromScale(math.clamp(holdT / HOLD_TO_SKIP, 0, 1), 1)
-		if holdT >= HOLD_TO_SKIP and not skipped then
-			skipped = true
+			tween(skipText, 0.5, { TextTransparency = 0.35 })
 		end
 	end))
+	skipFill.Visible = false
 	-- respawning mid-cutscene: stop cleanly (the guard gives everything back)
 	table.insert(S.conns, player.CharacterRemoving:Connect(function()
 		skipped = true
@@ -1172,6 +1208,211 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		return model, place
 	end
 
+	-- ---------- the Appraiser (docs/20 stage 4) ----------
+	-- An old appraiser sits on a stool at the right end of the bench, turned to the case. He is a client-only copy of a
+	-- townsfolk look (ReplicatedStorage.Assets.Townsfolk), posed from code: every frame his joints ease towards a pose
+	-- (AnimationConstraint.Transform; a Motor6D rig works the same). He leans in as the seals break; in the long version a
+	-- short reaction shot after the reveal shows him: Relic = glasses off, Mythic = jumps up and the stool tips over,
+	-- Secret = jumps up, the stool tips, and he backs away. No look in Assets = simply no Appraiser.
+	local A = nil
+	do
+		local looks = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Townsfolk")
+		local template = looks and (looks:FindFirstChild(APPRAISER_LOOK) or looks:FindFirstChildWhichIsA("Model"))
+		local model = template and template:Clone()
+		if model then
+			model:ScaleTo(APPRAISER_SCALE) -- the townsfolk are small for this tall bench
+		end
+		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		local head = model and model:FindFirstChild("Head")
+		local upperLeg = model and model:FindFirstChild("RightUpperLeg")
+		if model and humanoid and root and head and upperLeg and root:IsA("BasePart") and head:IsA("BasePart") and upperLeg:IsA("BasePart") then
+			local joints = {}
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CanTouch = false
+					d.Anchored = d == root
+				elseif d:IsA("LocalScript") or d:IsA("Script") or d:IsA("Animator") then
+					d:Destroy() -- nothing may play animations over the poses
+				elseif (d:IsA("AnimationConstraint") or d:IsA("Motor6D")) and d.Name ~= "Root" then
+					joints[d.Name] = d
+				end
+			end
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			humanoid.EvaluateStateMachine = false
+			humanoid.BreakJointsOnDeath = false
+			-- the stool height comes from the rig itself, so any look fits it
+			local PERCH_DROP = 0.6 * APPRAISER_SCALE -- how much lower his hips sit on the stool than standing
+			local standY = STAGE.Y + humanoid.HipHeight + root.Size.Y / 2
+			local seat = Vector3.new(caseX + 7.4, STAGE.Y, caseZ + 3.3)
+			local face = Vector3.new(caseX - seat.X, 0, caseZ - seat.Z).Unit
+			local baseCF = CFrame.lookAt(Vector3.new(seat.X, standY, seat.Z), Vector3.new(seat.X, standY, seat.Z) + face)
+			-- the stool (walnut, three legs): it tips over backwards about its back edge
+			local stool = new("Model", { Name = "AppraiserStool" }, stage)
+			local seatTop = humanoid.HipHeight - PERCH_DROP - upperLeg.Size.Z / 2 -- a tall workshop stool: the bench is high
+			local stoolCF = CFrame.lookAt(seat - face * 0.1, seat - face * 0.1 + face)
+			local WALNUT = Color3.fromRGB(78, 50, 32)
+			part({ Name = "Seat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.22, 1.5, 1.5), CFrame = stoolCF * CFrame.new(0, seatTop - 0.11, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = WALNUT, Material = Enum.Material.Wood }, stool)
+			for k = 0, 2 do
+				local a = math.rad(k * 120 + 30)
+				local off = Vector3.new(math.cos(a) * 0.5, (seatTop - 0.22) / 2, math.sin(a) * 0.5)
+				part({ Name = "Leg", Size = Vector3.new(0.14, seatTop - 0.22, 0.14), CFrame = stoolCF * CFrame.new(off), Color = WALNUT, Material = Enum.Material.Wood }, stool)
+			end
+			stool.PrimaryPart = stool:FindFirstChild("Seat") :: BasePart
+			local stoolHome = stool:GetPivot()
+			-- round brass reading glasses on his nose; a Weld, so they can move to his hand
+			local glasses = part({ Name = "Glasses", Size = Vector3.new(0.6, 0.2, 0.05), Transparency = 1 }, model)
+			glasses.Anchored = false
+			local hs = head.Size
+			for side = -1, 1, 2 do
+				local ring = part({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.04, hs.X * 0.27, hs.X * 0.27), Color = Color3.fromRGB(196, 158, 84), Material = Enum.Material.Metal }, glasses)
+				ring.Anchored = false
+				ring.CFrame = glasses.CFrame * CFrame.new(side * hs.X * 0.16, 0, 0) * CFrame.Angles(0, math.rad(90), 0)
+				new("WeldConstraint", { Part0 = glasses, Part1 = ring }, ring)
+				local lens = part({ Name = "Lens", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, hs.X * 0.22, hs.X * 0.22), Color = Color3.fromRGB(220, 236, 255), Material = Enum.Material.Glass, Transparency = 0.55 }, glasses)
+				lens.Anchored = false
+				lens.CFrame = ring.CFrame
+				new("WeldConstraint", { Part0 = glasses, Part1 = lens }, lens)
+			end
+			local ON_NOSE = CFrame.new(0, hs.Y * 0.08, -(hs.Z / 2 + 0.05))
+			local IN_HAND = CFrame.new(0, -0.25, -0.2) * CFrame.Angles(math.rad(-70), 0, 0)
+			local glassesWeld = new("Weld", { Part0 = head, Part1 = glasses, C0 = ON_NOSE }, glasses)
+			root.CFrame = baseCF
+			model.Name = "Appraiser"
+			model.Parent = stage
+
+			-- poses: degrees per joint (X = swing forward, Z = out to the side), sit = how far down on the stool, back = studs
+			local function P(j, sit, back) return { j = j, sit = sit, back = back or 0 } end
+			local SEATED_LEGS = { LeftHip = { 72, 0, 4 }, RightHip = { 72, 0, -4 }, LeftKnee = { -62, 0, 0 }, RightKnee = { -62, 0, 0 } }
+			local function seated(extra)
+				local j = table.clone(SEATED_LEGS)
+				for k, v in extra do
+					j[k] = v
+				end
+				return j
+			end
+			local POSES = {
+				sit = P(seated({ Waist = { -8, 0, 0 }, Neck = { -10, 0, 0 }, LeftShoulder = { 38, 0, 6 }, RightShoulder = { 38, 0, -6 }, LeftElbow = { 50, 0, 0 }, RightElbow = { 50, 0, 0 } }), 1),
+				lean = P(seated({ Waist = { -30, 0, 0 }, Neck = { -6, 0, 0 }, LeftShoulder = { 62, 0, 10 }, RightShoulder = { 62, 0, -10 }, LeftElbow = { 40, 0, 0 }, RightElbow = { 40, 0, 0 } }), 1),
+				slump = P(seated({ Waist = { 4, 0, 0 }, Neck = { -22, 0, 0 }, LeftShoulder = { 8, 0, 4 }, RightShoulder = { 8, 0, -4 }, LeftElbow = { 25, 0, 0 }, RightElbow = { 25, 0, 0 } }), 1),
+				glassesUp = P(seated({ Waist = { -4, 0, 0 }, Neck = { 4, 0, 0 }, LeftShoulder = { 30, 0, 6 }, LeftElbow = { 45, 0, 0 }, RightShoulder = { 105, 0, -24 }, RightElbow = { 118, 0, 0 } }), 1),
+				glassesDown = P(seated({ Waist = { 4, 0, 0 }, Neck = { 8, 0, 0 }, LeftShoulder = { 30, 0, 6 }, LeftElbow = { 45, 0, 0 }, RightShoulder = { 48, 0, 6 }, RightElbow = { 70, 0, 0 } }), 1),
+				jump = P({ Waist = { 10, 0, 0 }, Neck = { 12, 0, 0 }, LeftShoulder = { 30, 0, -40 }, RightShoulder = { 30, 0, 40 }, LeftElbow = { 50, 0, 0 }, RightElbow = { 50, 0, 0 } }, 0),
+				backAway = P({ Waist = { 14, 0, 0 }, Neck = { 10, 0, 0 }, LeftShoulder = { 85, 0, -18 }, RightShoulder = { 85, 0, 18 }, LeftElbow = { 55, 0, 0 }, RightElbow = { 55, 0, 0 }, LeftHip = { -12, 0, 0 }, RightKnee = { -20, 0, 0 } }, 0, 2.6),
+			}
+			A = { pose = POSES.sit, speed = 6, sit = 1, back = 0, cur = {}, tip = 0, tipTo = 0, tipT = 0, drop = PERCH_DROP, alive = true }
+			for name, v in POSES.sit.j do
+				A.cur[name] = Vector3.new(v[1], v[2], v[3])
+			end
+			local backDir = -face
+			local tipAxis = face:Cross(UP) -- a positive turn about it takes the stool's top backwards
+			local tipPivot = Vector3.new(seat.X, STAGE.Y, seat.Z) + backDir * 0.75 - face * 0.1
+			local born = os.clock()
+			onFrame(function(dt)
+				if not model.Parent then
+					A.alive = false
+					return false
+				end
+				local a = 1 - math.exp(-dt * A.speed)
+				for name, joint in joints do
+					local t = A.pose.j[name]
+					local goal = if t then Vector3.new(t[1], t[2], t[3]) else Vector3.zero
+					local c = (A.cur[name] or Vector3.zero):Lerp(goal, a)
+					A.cur[name] = c
+					local breath = if name == "Waist" then math.sin((os.clock() - born) * 1.7) * 1.2 else 0
+					joint.Transform = CFrame.Angles(math.rad(c.X + breath), math.rad(c.Y), math.rad(c.Z))
+				end
+				A.sit += (A.pose.sit - A.sit) * a
+				A.back += (A.pose.back - A.back) * (1 - math.exp(-dt * 2.2))
+				root.CFrame = baseCF * CFrame.new(0, -A.drop * A.sit, A.back)
+				-- the stool: a quick fall, one bounce on the floor
+				if A.tipTo ~= A.tip then
+					local k = math.clamp((os.clock() - A.tipT) / 0.55, 0, 1)
+					local ang = ease(k, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out) * A.tipTo
+					stool:PivotTo(CFrame.new(tipPivot) * CFrame.fromAxisAngle(tipAxis, ang) * CFrame.new(-tipPivot) * stoolHome)
+					if k >= 1 then
+						A.tip = A.tipTo
+					end
+				end
+				return true
+			end)
+			function A.set(name: string, speed: number?)
+				A.pose = POSES[name] or POSES.sit
+				A.speed = speed or 6
+			end
+			-- lean in a little more with every seal (k 0..1)
+			function A.lean(k: number, speed: number?)
+				local s, l = POSES.sit.j, POSES.lean.j
+				local j = {}
+				for name, v in l do
+					local b = s[name] or { 0, 0, 0 }
+					j[name] = { lerp(b[1], v[1], k), lerp(b[2], v[2], k), lerp(b[3], v[3], k) }
+				end
+				A.pose = { j = j, sit = 1, back = 0 }
+				A.speed = speed or 4
+			end
+			-- back on his stool, glasses on, stool upright (between cases, while the camera is on the next case)
+			function A.reset()
+				A.set("sit")
+				A.tip, A.tipTo = 0, 0
+				stool:PivotTo(stoolHome)
+				glassesWeld.Part0 = head
+				glassesWeld.C0 = ON_NOSE
+			end
+			local function waitAlive(t: number): boolean
+				task.wait(t)
+				return A.alive
+			end
+			function A.react(rarity: string)
+				if rarity == "Relic" then
+					A.set("glassesUp", 9)
+					if not waitAlive(0.42) then return end
+					glassesWeld.Part0 = model:FindFirstChild("RightHand") or head
+					glassesWeld.C0 = if glassesWeld.Part0 == head then ON_NOSE else IN_HAND
+					A.set("glassesDown", 5)
+				else
+					A.set("jump", 16)
+					if not waitAlive(0.06) then return end
+					A.tipT, A.tipTo = os.clock(), math.rad(86)
+					task.delay(0.2, function()
+						if A.alive then
+							play("impact", 0.35)
+						end
+					end)
+					if rarity == "Secret" then
+						if not waitAlive(0.45) then return end
+						A.set("backAway", 5)
+					end
+				end
+			end
+			-- where to frame him in the reaction shot
+			A.headPos = function(): Vector3
+				return head.Position
+			end
+		elseif model then
+			model:Destroy()
+		end
+	end
+
+	-- the reaction shot (long version only): a wide look at the open case and the Appraiser as he reacts
+	local REACT_SECS = { Relic = 1.7, Mythic = 1.5, Secret = 2.1 }
+	local function reactionShot(P, find)
+		if not (A and A.alive and REACT_SECS[find.rarity]) then
+			return
+		end
+		phase("react")
+		-- over the open case's shoulder, towards his face (he sits turned to the case)
+		local look = A.headPos():Lerp(P.centre, 0.3) - UP * 0.5
+		cutTo({ eye = P.centre + Vector3.new(-3.6, 1.7, 5.2), target = look, fov = 40 })
+		moveTo({ eye = P.centre + Vector3.new(-3.2, 1.6, 4.7), target = look, fov = 38 }, REACT_SECS[find.rarity] + 0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		beat(0.22)
+		task.spawn(A.react, find.rarity)
+		beat(REACT_SECS[find.rarity])
+		phase("reacted") -- test hook: DF_RevealPauseAt = "reacted" freezes on his final pose
+	end
+
 	-- ---------- the title card: quiet and typeset, not a sticker ----------
 	local function showTitle(find)
 		local color = rarityColor(find.rarity)
@@ -1229,6 +1470,71 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				tween(r, 0.8, { Size = UDim2.new(0.12, 0, 0, 1) }, Enum.EasingStyle.Quint)
 			end
 		end)
+		-- the verdict (docs/20 stage 2): an ink stamp slams onto the card after the name has settled
+		local verdict = VERDICT[find.rarity]
+		if verdict then
+			local stamp = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.86, 0.1), Size = UDim2.fromScale(0.3, 0.3),
+				BackgroundTransparency = 1, Rotation = -9 + rng:NextNumber(-2, 2), ZIndex = 33, Visible = false,
+			}, frame)
+			new("UICorner", { CornerRadius = UDim.new(0.12, 0) }, stamp)
+			local border = new("UIStroke", { Color = STAMP_INK, Thickness = 3, Transparency = 0.1 }, stamp)
+			local ink = new("TextLabel", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.7),
+				BackgroundTransparency = 1, FontFace = Font.new(FONT_CAPS.Family, Enum.FontWeight.Bold), TextScaled = true,
+				TextColor3 = STAMP_INK, TextTransparency = 0.1, Text = verdict, ZIndex = 34,
+			}, stamp)
+			local scale = new("UIScale", { Scale = 2.6 }, stamp)
+			task.delay(0.95, function()
+				if not frame.Parent then
+					return
+				end
+				stamp.Visible = true
+				tween(scale, 0.13, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				task.delay(0.13, function()
+					if not frame.Parent then
+						return
+					end
+					play("impact", 0.55)
+					punch(1.5, 0.12)
+					-- a little ink squash on impact, then it settles
+					scale.Scale = 0.94
+					tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+				end)
+			end)
+			-- hideTitle fades every TextLabel and Frame; the stamp's border (a UIStroke) follows its text
+			task.spawn(function()
+				while frame.Parent and ink.TextTransparency < 0.99 do
+					border.Transparency = math.max(0.1, ink.TextTransparency)
+					task.wait(0.05)
+				end
+				border.Transparency = 1
+			end)
+		elseif find.rarity == "Secret" then
+			-- no verdict: a handwritten line types itself out, letter by letter (all at once in the short version)
+			local line = text({
+				Position = UDim2.fromScale(0.5, 1.09), Size = UDim2.fromScale(0.7, 0.19), FontFace = FONT_ITALIC, -- inside the letterbox bar, like a subtitle
+				TextColor3 = Color3.fromRGB(255, 236, 228), Text = SECRET_LINE, ZIndex = 32,
+			})
+			new("UITextSizeConstraint", { MaxTextSize = 26 }, line)
+			local long = find.isNew and not fast
+			line.MaxVisibleGraphemes = if long then 0 else -1
+			task.delay(if long then 1.1 else 0.5, function()
+				if not frame.Parent then
+					return
+				end
+				tween(line, 0.3, { TextTransparency = 0.05 })
+				if long then
+					for i = 1, #SECRET_LINE do
+						if not frame.Parent then
+							return
+						end
+						line.MaxVisibleGraphemes = i
+						task.wait(if string.sub(SECRET_LINE, i, i) == " " then 0.09 else 0.055)
+					end
+				end
+			end)
+		end
 		-- a Secret's name stutters in (red / cyan copies jitter for half a second)
 		if find.rarity == "Secret" and not reduce then
 			local ghosts = {}
@@ -1630,7 +1936,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		phase("reveal")
 		beat(riseTime * 0.65)
 		-- a slow orbit while the name holds
-		local hold = if long then (if find.rarity == "Secret" then 2.8 else 2.3) else 1.2
+		local hold = if long then (if find.rarity == "Secret" then 3.6 else 2.5) else 1.4 -- long enough to read the verdict (stage 2)
 		local dir = Vector3.new(1.7, 1.0, 6.6) * s
 		local a0 = math.atan2(dir.X, dir.Z)
 		local flatD = math.sqrt(dir.X * dir.X + dir.Z * dir.Z)
@@ -1641,6 +1947,131 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		beat(hold)
 		hideTitle()
 		beat(0.3)
+	end
+
+	-- wait until the player has held for `seconds` (letting go drains it). While held the case strains harder, the glow
+	-- brightens and the camera leans in. Breaks by itself after SEAL_IDLE seconds without a press.
+	local hintShown = false
+	local function awaitHold(P, seconds: number)
+		local baseRattle, baseGlow = P.rattle, P.glow
+		ringFill.BackgroundColor3 = lighten(P.color, 0.25)
+		ringStroke.Color = lighten(P.color, 0.45)
+		ringFill.Size = UDim2.fromScale(0, 0)
+		promptHint.Text = if hintShown then "" else "hold to break the seal"
+		hintShown = true
+		S.promptToken = (S.promptToken or 0) + 1 -- cancels a hide still pending from the last seal
+		promptScale.Scale = 0.6
+		prompt.Visible = true
+		tween(promptScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+		local held, idle, k = 0, 0, 0
+		local t0 = os.clock()
+		-- only a press made after this prompt showed counts: each seal needs its own press (holding through would break them all)
+		local function pressed(): boolean
+			for _, at in presses do
+				if at >= t0 then
+					return true
+				end
+			end
+			return false
+		end
+		while true do
+			local dt = RunService.Heartbeat:Wait()
+			if skipped then
+				prompt.Visible = false
+				error(SKIP, 0)
+			end
+			if pressed() then
+				held += dt
+				idle = 0
+			else
+				held = math.max(0, held - dt * 1.5)
+				idle += dt
+			end
+			k = math.clamp(held / seconds, 0, 1)
+			ringFill.Size = UDim2.fromScale(0.15 + k * 0.85, 0.15 + k * 0.85)
+			ringFill.BackgroundTransparency = if k > 0 then 0.2 else 1
+			if k == 0 then -- waiting: the ring breathes so it reads as "press me"
+				promptScale.Scale = 1 + math.sin((os.clock() - t0) * 5) * 0.05
+			else
+				promptScale.Scale = 1 + k * 0.08
+			end
+			P.rattle = baseRattle + k * 0.035
+			P.glow = baseGlow + k * 0.6
+			if not reduce then
+				fovKick = math.min(fovKick, -k * 4) -- lean in while holding
+			end
+			if k >= 1 or idle >= SEAL_IDLE then
+				break
+			end
+		end
+		P.rattle, P.glow = baseRattle, baseGlow
+		tween(promptScale, 0.15, { Scale = 1.3 })
+		S.promptToken = (S.promptToken or 0) + 1
+		local token = S.promptToken
+		task.delay(0.15, function()
+			if S.promptToken == token then -- not if the next seal's prompt is already up
+				prompt.Visible = false
+			end
+		end)
+	end
+
+	-- docs/20 stage 2: the Secret false ending (long version only). After the Mythic seal it all goes quiet and dark, as if
+	-- it were over: the glow dies, the drone fades, the lamp dims, the camera drifts back. Silence. Then one heartbeat, and a
+	-- red crack opens where there was no seal: one more hold.
+	local function falseEnding(P)
+		phase("falseEnd")
+		if A then
+			A.set("slump", 2.5) -- it looks over: he sits back
+		end
+		S.falseCrack = false
+		if S.drone then
+			fadeSound(S.drone, 1.2)
+			S.drone = nil
+		end
+		P.rattle = 0
+		local g0 = P.glow
+		local t0 = os.clock()
+		onFrame(function()
+			local k = math.clamp((os.clock() - t0) / 1.3, 0, 1)
+			if P.open > 0 or S.falseCrack then
+				return false
+			end
+			P.glow = lerp(g0, 0, k)
+			return k < 1
+		end)
+		for _, Q in cases do
+			tween(Q.key, 1.3, { Brightness = 0.15 })
+		end
+		moveTo({ eye = P.centre + Vector3.new(2.6, 1.6, 7.4) * P.scale, target = P.centre, fov = 38 }, 3.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		for step = 1, 8 do
+			setLamp(1 - step * 0.07)
+			beat(0.12)
+		end
+		beat(1.5) -- the silence: it looks finished
+		-- one heartbeat in the dark
+		local hb = play("heartbeat", 0.9)
+		task.delay(0.75, function()
+			fadeSound(hb, 0.3)
+		end)
+		beat(0.55)
+		-- a red crack where there was no seal
+		S.falseCrack = true
+		if A then
+			A.lean(1, 14) -- the red crack: he jerks forward
+		end
+		play("crack", 1.1)
+		local kh = P.keyhole.Position
+		cutTo({ eye = kh + Vector3.new(0.35, 0.1, 2.3) * P.scale, target = kh, fov = 30 })
+		moveTo({ eye = kh + Vector3.new(0.3, 0.08, 2.0) * P.scale, target = kh, fov = 28 }, 2.0, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		P.color = Color3.fromRGB(255, 18, 28)
+		P.glow = 1.5
+		P.jolt = 0.09
+		P.dust:Emit(if low then 5 else 12)
+		punch(-3, 0.16)
+		tintPulse(Color3.fromRGB(120, 0, 10), 0.75, 0.6)
+		beat(0.3)
+		P.glow = 0.45
+		P.rattle = 0.01
 	end
 
 	local function climb(i: number, find)
@@ -1667,23 +2098,45 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			end
 		end
 		P.rattle = 0.004
-		beat(if long then 1.2 else 0.55)
+		if A then
+			A.reset() -- back on his stool for this case (the camera is on the case, so the snap is not seen)
+			A.lean(if long then 0.15 else 0.6)
+		end
+		beat(if long then 0.6 else 0.3)
+		if not long then
+			-- repeats / big hauls: one quick hold, then the short climb plays by itself
+			phase("hold")
+			awaitHold(P, QUICK_HOLD)
+		end
 		-- the climb
 		for st = 2, target do
 			local r = LADDER[st]
-			-- tension: the case trembles harder, the light breathes faster
-			local tens = if long then (if st == 2 then 1.15 else 0.95) else 0.38
-			local tt0 = os.clock()
-			local startRattle = P.rattle
-			onFrame(function()
-				local k = math.clamp((os.clock() - tt0) / (tens * HOLD), 0, 1)
-				if P.open > 0 then
-					return false
+			if long then
+				-- the player breaks this seal: each one takes a little longer to hold
+				P.rattle = 0.006 + (st - 1) * 0.007
+				if r == "Secret" then
+					falseEnding(P) -- it looks over... then a red crack where there was no seal
 				end
-				P.rattle = lerp(startRattle, 0.006 + st * 0.007, k)
-				return k < 1
-			end)
-			beat(tens)
+				phase("hold" .. r)
+				if A then
+					A.lean(math.clamp((st - 1) / 4, 0, 1)) -- the Appraiser leans in closer with every seal
+				end
+				awaitHold(P, SEAL_HOLD[st - 1] or OPEN_HOLD)
+			else
+				-- tension: the case trembles harder, the light breathes faster
+				local tens = 0.38
+				local tt0 = os.clock()
+				local startRattle = P.rattle
+				onFrame(function()
+					local k = math.clamp((os.clock() - tt0) / (tens * HOLD), 0, 1)
+					if P.open > 0 then
+						return false
+					end
+					P.rattle = lerp(startRattle, 0.006 + st * 0.007, k)
+					return k < 1
+				end)
+				beat(tens)
+			end
 			if r == "Secret" then
 				phase("dark")
 				secretDark(P, long)
@@ -1693,16 +2146,23 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				beat(if long then 0.45 else 0.18)
 			end
 		end
-		-- the last breath before it gives
+		-- the last breath before it gives: in the long version the player holds once more, and this hold OPENS the case
+		-- (the prompt looks the same as a seal, so they never know which hold is the last)
 		if long then
+			P.rattle = 0.006 + target * 0.007
+			phase("holdOpen")
+			awaitHold(P, OPEN_HOLD)
 			P.rattle = 0.05
 			P.glow = 1.8
 			play("riser", 0.6)
-			beat(0.55)
+			beat(0.3)
 		else
 			beat(0.12)
 		end
 		reveal(P, find, long)
+		if long then
+			reactionShot(P, find) -- the Appraiser's reaction (docs/20 stage 4)
+		end
 	end
 
 	local function heroShot()

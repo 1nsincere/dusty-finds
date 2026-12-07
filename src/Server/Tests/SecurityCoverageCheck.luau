@@ -49,6 +49,7 @@ local COVERAGE = {
 	RequestGuessPrice = { handler = "EventService", status = "guarded", followup = "5" },
 	RequestSetTitle = { handler = "ProgressionService", status = "guarded", followup = "6" },
 	RequestClaimMilestone = { handler = "ProgressionService", status = "guarded", followup = "5" },
+	RequestAnnounceFind = { handler = "ShipmentService", status = "guarded", followup = "6" },
 	GetInitialState = { handler = "DataService", status = "guarded-with-existing-checks", followup = "existing", reason = "DataService limits requests, allows one in-flight call per player, and projects the caller's state. No payload is consumed." },
 }
 local STATUS = { guarded = true, ["guarded-with-existing-checks"] = true, exempt = true }

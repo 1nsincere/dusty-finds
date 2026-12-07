@@ -57,6 +57,7 @@ local CLIENT_TO_SERVER = {
 	"RequestSetTitle", -- titles: (titleId or "" for Auto) the Restorer title to wear (ProgressionService: known id, owned by level / attribute)
 	"RequestClaimMilestone", -- titles: (level) take a milestone box (ProgressionService: a milestone, reached, not taken, delivery spot has room)
 	"RequestAdminAction", -- admin panel: (action, ...) a panel button (AdminService: sender must be in Config/Admins, known action, typed args, 5 per second)
+	"RequestAnnounceFind", -- reveal cutscene: (uid) my Relic / Mythic / Secret reveal is over, tell the server now (ShipmentService: only a find it is holding back for me, once; it announces anyway after 120 s)
 }
 
 -- Server -> Client notifications

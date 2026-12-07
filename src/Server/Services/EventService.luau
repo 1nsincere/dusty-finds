@@ -366,7 +366,7 @@ local function scoreRound(g)
 		g.winner = `{entry.player.DisplayName or entry.player.Name} ({UiCash(entry.amount)})`
 	end
 	for _, entry in g.guesses do
-		notify(entry.player, "Info", `💰 It was {UiCash(g.price)}! Your guess {UiCash(entry.amount)}: +{entry.points} pts`)
+		notify(entry.player, "Good", `💰 It was {UiCash(g.price)}! Your guess {UiCash(entry.amount)}: +{entry.points} pts`)
 	end
 end
 
@@ -480,7 +480,7 @@ function EventService.CatchStar(player: any, id: number, now: number?): (boolean
 		player:SetAttribute("GoldenCharms", charms[player])
 	end
 	if charms[player] > before then
-		notify(player, "Info", `🌠 Golden charm! Your next {charms[player]} crate{if charms[player] == 1 then "" else "s"} get double Golden chance.`)
+		notify(player, "Good", `🌠 Golden charm! Your next {charms[player]} crate{if charms[player] == 1 then "" else "s"} get double Golden chance.`)
 	end
 	return true, nil
 end
@@ -691,7 +691,7 @@ function EventService.RobberHeadsUp(now: number): boolean
 	if not quiet then
 		workspace:SetAttribute("RobberNightUntil", untilAt)
 		for _, player in Players:GetPlayers() do
-			Remotes.Notify:FireClient(player, "Info", Events.RobberHeadsUp.text)
+			Remotes.Notify:FireClient(player, "Warning", Events.RobberHeadsUp.text)
 		end
 	end
 	info(`robber night {day}: heads-up sent`)
@@ -732,7 +732,7 @@ function EventService.EventHeadsUp(now: number): string?
 	publish() -- EventNextId / EventNextAt: clients show the "coming" info card
 	if not quiet then
 		for _, player in Players:GetPlayers() do
-			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (UiSkin.TOAST.Event, SoundController)
+			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (Config/Notifications KINDS.Event)
 		end
 	end
 	info("heads-up:", text)
@@ -921,7 +921,7 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	if def.respectCrateLevel then
 		local level = DataService.GetValue(player, "level")
 		if type(level) ~= "number" or level < crate.requiredLevel then
-			notify(player, "Info", `📦 You need level {crate.requiredLevel} for the {crate.name}. Leave it for someone else!`)
+			notify(player, "Problem", `📦 You need level {crate.requiredLevel} for the {crate.name}. Leave it for someone else!`)
 			return false, "level"
 		end
 	end
@@ -931,7 +931,7 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	if not ok then
 		box.taken = false
 		if reason == "tooManyBoxes" then
-			notify(player, "Info", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
+			notify(player, "Warning", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
 		end
 		return false, reason
 	end
@@ -1066,11 +1066,11 @@ function EventService.Start()
 		end
 		local ok, reason = EventService.SubmitGuess(player, amount)
 		if ok then
-			notify(player, "Info", `💰 Guess locked in: {UiCash(amount)}`)
+			notify(player, "Good", `💰 Guess locked in: {UiCash(amount)}`)
 		elseif reason == "already" then
-			notify(player, "Info", "You already guessed this round. Wait for the next one!")
+			notify(player, "Problem", "You already guessed this round. Wait for the next one!")
 		elseif reason == "bad" then
-			notify(player, "Info", "Type a whole number of dollars.")
+			notify(player, "Problem", "Type a whole number of dollars.")
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

@@ -34,6 +34,81 @@ function commands.help()
 	return true, "commands: " .. table.concat(names, ", ")
 end
 
+-- notifytest(player, which?): fires sample notifications at that player so the team can review the whole set (docs/19).
+-- which = a toast kind ("Good", "Danger", ...), a plate theme ("Legendary", "Mythic", "Relic", "Secret", "Critic", "Event"),
+-- "toasts", "plates", "takeovers" or "all" (default). Only this player sees them; nothing is saved or paid.
+local NOTIFY_SAMPLES = {
+	toasts = {
+		{ "Quiet", "Welcome home! The door is always open for you." },
+		{ "Info", "Layout saved in slot 2!" },
+		{ "Sale", "Sold! +$120\nTeacup bought by a Collector" },
+		{ "Good", "Bonk! They dropped your Tin Robot! It's back in your inventory." },
+		{ "Problem", "The Warehouse Market is closed. It opens at 6:00 AM." },
+		{ "Warning", "Your delivery spot is full! Open ALL your boxes, then come back for this one." },
+		{ "Delivery", "Crate delivered!" },
+		{ "LevelUp", "Level 7! New crates unlocked." },
+		{ "Upgrade", "Cleaning Brush upgraded!" },
+		{ "Event", "Rush Hour starts in 1 minute! Stock your shelves." },
+		{ "Skins", "On your wishlist: Ruby Shelf (Shelf) is in stock at the skins stall!" },
+		{ "Visitor", "Ana invited you in! The door is open for 30 more seconds." },
+		{ "Danger", "Your shop's shutter is being pried open!" },
+		{ "Epic", "Mika found an Epic Brass Gramophone!" },
+	},
+	plates = {
+		{ "Legendary", "Ana found a Legendary Sovereign Orrery!", { find = true } },
+		{ "Mythic", "Restock! Kitsune Shrine\nAlso new: Ruby Shelf, Capiz Pedestal.", { stock = true } },
+		{ "Relic", "LOST MASTERPIECE! Sean unearthed the Jade Idol!", { find = true } },
+		{ "Critic", "Don Kritiko gave Ana's shop ★★★★!" },
+		{ "Event", "Last orders: Rush Hour!\nIt ends in 30 seconds. Finish what you are doing." },
+	},
+	takeovers = {
+		{ "Robber", "💜 A sneaky visitor is near your shop! Hurry back, take out your Broom and bonk them 3 times!" },
+		{ "Critic", "🎩 Don Kritiko is at YOUR shop! Go greet him (+20 pts)!" },
+	},
+}
+
+function commands.notifytest(player: Player, which: any)
+	if not Validate.isPlayer(player) then
+		return false, "player?"
+	end
+	local Remotes = require(ReplicatedStorage.Shared.Remotes)
+	local groups = if which == nil or which == "all" then { "toasts", "plates", "takeovers" }
+		elseif NOTIFY_SAMPLES[which] then { which } else {}
+	local count = 0
+	task.spawn(function()
+		for _, group in groups do
+			for _, sample in NOTIFY_SAMPLES[group] do
+				if group == "plates" then
+					local details = sample[3] and table.clone(sample[3]) or {}
+					details.userId = 0 -- someone else's find (so the Rare finds switch applies)
+					Remotes.Announcement:FireClient(player, sample[2], sample[1], details)
+				else
+					Remotes.Notify:FireClient(player, sample[1], sample[2])
+				end
+				task.wait(if group == "toasts" then 1.2 elseif group == "plates" then 6 else 8)
+			end
+		end
+		-- one kind / theme by name
+		if #groups == 0 then
+			for _, group in { "toasts", "plates", "takeovers" } do
+				for _, sample in NOTIFY_SAMPLES[group] do
+					if sample[1] == which then
+						if group == "plates" then
+							Remotes.Announcement:FireClient(player, sample[2], sample[1], sample[3])
+						else
+							Remotes.Notify:FireClient(player, sample[1], sample[2])
+						end
+					end
+				end
+			end
+		end
+	end)
+	for _, group in groups do
+		count += #NOTIFY_SAMPLES[group]
+	end
+	return true, if #groups > 0 then `firing {count} notifications` else `firing "{tostring(which)}"`
+end
+
 -- dailyNextDay(player): makes a TEST profile's last daily claim one day earlier, so the next streak day can be claimed now
 -- (dailyNextDay twice in a row = a missed day: the streak resets). dailyReset(player): back to "never claimed".
 function commands.dailyNextDay(player: Player)

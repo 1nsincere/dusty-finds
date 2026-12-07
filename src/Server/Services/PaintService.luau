@@ -350,7 +350,7 @@ function PaintService.Start()
 			return
 		end
 		if not Hours.marketOpen() then
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
 		local ok, reason = PaintService.Buy(player, paintId)
@@ -378,7 +378,7 @@ function PaintService.Start()
 			return
 		end
 		if not Hours.marketOpen() then
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
 		local ok, reason = PaintService.BuyTheme(player, themeId)

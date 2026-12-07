@@ -18,7 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
-local UiSkin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin")) -- toast styles per kind (NotificationDock)
+local Notifications = require(Shared:WaitForChild("Config"):WaitForChild("Notifications")) -- tiers, styles, switches (docs/19)
 
 local HudController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -207,6 +207,15 @@ local function cleanText(text: any): string?
 	return string.sub(text, 1, MAX_TEXT_LENGTH)
 end
 
+-- A Config/Notifications switch ("rare" / "events" / "chatter") -> is it on? No switch = always on. Missing = on.
+local function switchOn(switch: string?): boolean
+	if switch == nil then
+		return true
+	end
+	local key = Notifications.SWITCHES[switch]
+	return key == nil or ClientState.Get("settings." .. key) ~= false
+end
+
 local function onNotify(kind: any, text: any)
 	local message = cleanText(text)
 	if message == nil then
@@ -219,9 +228,12 @@ local function onNotify(kind: any, text: any)
 	-- Since 2026-11-25 every message goes to the notification dock (HudLayoutController builds it). The old Toasts /
 	-- Banner path below stays as a fallback for the first moments of a session and for an old place without the dock.
 	if NotificationDock.IsReady() then
-		-- every kind with its own toast style (UiSkin.TOAST: Delivery, LevelUp, Upgrade, Sale) keeps it; others use Info
-		local styled = type(kind) == "string" and UiSkin.TOAST[kind] ~= nil
-		NotificationDock.Notify(if styled then kind else "Info", message)
+		-- the kind picks the look, tier and sound (Config/Notifications); unknown kinds use Info
+		local name = if type(kind) == "string" and Notifications.KINDS[kind] then kind else "Info"
+		if not switchOn(Notifications.KINDS[name].switch) then
+			return
+		end
+		NotificationDock.Notify(name, message)
 		return
 	end
 	if icon then
@@ -231,7 +243,9 @@ local function onNotify(kind: any, text: any)
 	end
 end
 
-local function onAnnouncement(text: any, _rarity: any)
+-- theme = a rarity, "Critic" or "Event" (docs/19). Epic / Rare arrive as toasts; Legendary and up get a plate.
+-- details.find = a box find, details.stock / secret == "stock" = the skins stall (the plate's tag line).
+local function onAnnouncement(text: any, theme: any, details: any)
 	local message = cleanText(text)
 	if message == nil then
 		return
@@ -241,7 +255,22 @@ local function onAnnouncement(text: any, _rarity: any)
 		return
 	end
 	if NotificationDock.IsReady() then
-		NotificationDock.Priority(message) -- the one full-width banner
+		local mine = type(details) == "table" and details.userId == Players.LocalPlayer.UserId
+		if type(theme) == "string" and Notifications.TOAST_RARITIES[theme] then
+			if mine or switchOn(Notifications.KINDS[theme].switch) then
+				NotificationDock.Notify(theme, message)
+			end
+			return
+		end
+		local plate = Notifications.Plate(theme)
+		if not mine and not switchOn(plate.switch) then
+			return
+		end
+		local suffix = nil
+		if type(details) == "table" then
+			suffix = if details.find then "find" elseif details.stock or details.secret == "stock" then "stock" else nil
+		end
+		NotificationDock.Plate(message, if type(theme) == "string" then theme else "Default", suffix)
 		return
 	end
 	queueBanner(`{ANNOUNCEMENT_ICON} {message}`)
@@ -288,7 +317,14 @@ end
 
 -- ===== Lifecycle =====
 
-function HudController.Init(_others)
+function HudController.Init(others)
+	-- notification sounds play when the notification shows (Config/Notifications names them)
+	NotificationDock.SetSoundHook(function(name: string)
+		local sounds = others and others.SoundController
+		if sounds and sounds.Play then
+			pcall(sounds.Play, name)
+		end
+	end)
 	if DEBUG then
 		print("[HudController] Init")
 	end

@@ -18,6 +18,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Skins = require(ReplicatedStorage.Shared.Config.Skins)
+local Rarities = require(ReplicatedStorage.Shared.Config.Rarities) -- index: the restock plate shows the best skin
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization) -- cashPrice: the VIP cash discount
 local StockConfig = require(ReplicatedStorage.Shared.Config.Stock)
 local Stock = require(ReplicatedStorage.Shared.Stock)
@@ -30,9 +31,9 @@ local DataService, EconomyService = nil, nil
 local KIND_FIELD = Skins.FIELD -- Shelf / Pedestal / Cashier -> data.skins field
 local watched: { [BasePart]: { RBXScriptConnection } } = {}
 
-local function notify(player: any, text: string)
+local function notify(player: any, text: string, kind: string?) -- kind: Config/Notifications (docs/19)
 	if Validate.isPlayer(player) then
-		Remotes.Notify:FireClient(player, "Skins", text)
+		Remotes.Notify:FireClient(player, kind or "Info", text)
 	end
 end
 
@@ -386,13 +387,33 @@ local function announceLoop()
 		if index ~= lastIndex then
 			lastIndex = index
 			local rolled = Stock.roll(index)
+			-- ONE plate per restock (docs/19), themed by the best skin, naming up to two more: a rich restock used to send a
+			-- banner per skin and the client's queue of 3 could drop the best one.
+			local worthy = {}
 			for _, id in rolled do
 				local skin = Skins.BY_ID[id]
 				if skin and StockConfig.AnnounceRarities[skin.rarity] then
-					-- 3rd argument (Secret only): the details SecretRevealController needs for its cinematic
-					Remotes.Announcement:FireAllClients(`New at the skins stall: {skin.name} ({skin.rarity})!`, skin.rarity,
-						if skin.rarity == "Secret" then { secret = "stock", skinId = skin.id } else nil)
+					table.insert(worthy, skin)
 				end
+			end
+			table.sort(worthy, function(a, b)
+				local ra, rb = Rarities[a.rarity], Rarities[b.rarity]
+				return (ra and ra.index or 0) > (rb and rb.index or 0)
+			end)
+			local best = worthy[1]
+			if best then
+				local also = {}
+				for i = 2, math.min(3, #worthy) do
+					table.insert(also, worthy[i].name)
+				end
+				local more = if #worthy > 3 then ` and {#worthy - 3} more` else ""
+				local text = `Restock! {best.name}` -- the plate tag already says "<RARITY> AT THE SKINS STALL"
+				if #also > 0 then
+					text ..= `\nAlso new: {table.concat(also, ", ")}{more}.`
+				end
+				-- 3rd argument: stock = the plate's "AT THE SKINS STALL" tag; Secret also carries what SecretRevealController needs
+				Remotes.Announcement:FireAllClients(text, best.rarity,
+					if best.rarity == "Secret" then { secret = "stock", skinId = best.id, stock = true } else { stock = true })
 			end
 			-- wishlist: tell each player whose pinned skin is in this restock (once per restock)
 			for _, player in Players:GetPlayers() do
@@ -401,7 +422,7 @@ local function announceLoop()
 					for _, id in rolled do
 						local skin = Skins.BY_ID[id]
 						if skin and data.wishlist[id] and not (data.skins and data.skins.owned[id]) then
-							notify(player, `On your wishlist: {skin.name} ({skin.kind}) is in stock at the skins stall!`)
+							notify(player, `On your wishlist: {skin.name} ({skin.kind}) is in stock at the skins stall!`, "Skins")
 						end
 					end
 				end
@@ -424,7 +445,7 @@ function SkinService.Start()
 			return
 		end
 		if not Hours.marketOpen() then
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
 		local ok, reason = SkinService.Buy(player, skinId)

@@ -1,5 +1,38 @@
 # STATUS: what's real right now
 
+## 2026-12-07 (Ace + Claude): notifications overhaul (docs/19), all 6 phases
+- **New `Shared/Config/Notifications.luau`**: every Notify kind has a tier (T0 quiet 3 s, T1 4 s, T2 8 s + tap to close, T3 plate, T4 takeover), a look (colour, lip, icon), a sound and a Settings switch. Plate themes per rarity + `Critic` + `Event`. Two fonts only: Nunito (text) + Merriweather (plate / card titles).
+- **`NotificationDock` rewritten**: toasts by tier; plates (Legendary brass + glint, Mythic red lacquer + embers, Relic bronze + dust wipe, Secret black lacquer + pearl band, Don Kritiko, Event), queued by rank (a rich restock never loses its best); a history of the last 30; T0 / T1 wait while restoring (`DF_Restoring`).
+- **`HudController`**: uses the kind and the Announcement theme (it ignored the rarity before); Epic / Rare announcements become toasts; plays the sound when the notification really shows (SoundController no longer plays Notify / Announcement sounds itself).
+- **New `AlertController`** (takeovers): robber = Tanod "BABALA!" notice with URGENT stamp, slow red edge pulse and a "Your shop" arrow while you are away; Don Kritiko = invitation card with wax seal. Last orders of a mini event = an Event plate + a tick for the last 10 s. Sean's EventInfoCard stays the event START moment (Ace's call).
+- **New `NotificationBellController`**: a bell at the start of the top chip row (unread count) opens "Today's ledger".
+- **Settings (data change, Ace OK)**: `notifyRare`, `notifyEvents`, `notifyChatter` (DataService template v15, SettingsService, Types, SettingsController "NOTIFICATIONS" section). Robber, Don Kritiko and event start always show.
+- **Server retags** (no new remotes): RobberService (`Robber` takeover, `Danger`, `Good`, `Problem`: fixes the dead robber siren), CriticService (`Critic` takeover for the owner, Critic plates for everyone else and for the verdict / Critic's Choice), EventService, SkinService (ONE restock plate with the best skin + up to 2 more; wishlist = `Skins`), DoorbellService, GFHouse, VipLounge, "market closed" lines (`Problem`), Collector / Daily (`Good`), Legendary finds carry `{ find, userId }`.
+- **Sounds**: new SFX in Config/Sounds (notify*, plate*, criticArrive, notifyTick) from ids the game already uses, pitched. **Nobody has listened yet: Ace / Sean audition and swap ids.**
+- **DevTools `notifytest`**: `game.ServerStorage.DevTools:Invoke("notifytest", player, "all" | "toasts" | "plates" | "takeovers" | <kind>)`.
+- Tested in Play (2026-12-07): toasts (Problem, Danger, Epic with shine), Relic and Mythic plates (wrap fixed), robber and Don Kritiko takeovers, the ledger; testAll 1886 passed, 0 failed; no errors in Output.
+- Not tested yet: phone (Device Emulator), Reduce effects, 2-player Start Server, the robber arrow while away from the shop, the 3 switches turned off, a real restock / critic visit / last orders.
+- Left for Ace (Sean's note): `Main.server.luau` starts `LeaderboardService` twice (lines 54-55).
+
+
+## 2026-12-07 (Ace + Claude): reveal cutscene v2 "The Last Seal", all 4 stages (docs/20)
+- **Stage 1, seals** (`src/Client/RevealCutscene.luau`): the player **holds** (mouse, touch, Space / E, gamepad A) to break each seal of the climb. The hold after the real rarity **opens the case**; it looks the same as a seal, so the player never knows which hold is the last.
+  - First-ever find: one press per seal (0.5 / 0.7 / 0.9 / 1.1 s), then a 1.0 s open hold. Repeats and 4+ finds: one quick 0.35 s hold per case.
+  - A seal breaks by itself after 7 s without a press. Skipping is a **SKIP button** (bottom right) or gamepad B.
+- **Stage 2, stamp + false ending**: Relic "AUTHENTIC." and Mythic "UNPRECEDENTED." stamps on the title card. Secret: everything goes quiet and dark, a heartbeat, a red crack, one more hold; its title line "I have never seen this before." types out.
+- **Stage 3, brag moment**:
+  - `DiscoveryController.openBox` (**Sean's file, please review**): Relic / Mythic / Secret items skip the tap show and card ("saved for last" toast); after the rest of the box, one `RevealCutscene.Play` opens them all, then their cards show.
+  - `ShipmentService`: their server banner is held until the cutscene ends. New remote **`RequestAnnounceFind(uid)`** (Remotes.luau, docs/03 §6, SecurityCoverageCheck): only a uid held for that player, once, 5/s. Fallback: it goes out after 120 s or when the player leaves. Legendary stays instant.
+  - New `src/Client/Controllers/FindBeamController.luau` (in Main ORDER): a rarity-coloured light beam from the finder's shop roof, for everyone (Announcement 3rd arg `{ find = true, userId, itemId }`).
+- **Stage 4, the Appraiser**: an old appraiser on a tall stool at the bench, posed from code. He leans in with each seal; in the long version a short reaction shot: Relic = glasses off, Mythic = jumps up and the stool tips, Secret = also backs away.
+- Tested in Play on 2026-12-07:
+  - A real box (Mythic Music Box via DevTools giveItem): the cutscene started from the box prompt; no banner during the cutscene; the banner, card and beam came after.
+  - Stamps for Relic and Mythic, and the Secret line, show.
+  - Appraiser: Relic, Mythic and Secret reactions are seen; all ran to "done"; the camera came back; no errors.
+- Not tested yet: a phone (Device Emulator), Reduce effects, 2-player Start Server (the beam on the other client), a box with 2+ specials.
+- Script Sync is linked again (2026-12-07); Studio matches disk.
+- Test leftovers on the DEV profile: a few extra Music Box / Orrery items from testing. StorageRacks was set back to 0.
+
 ## 2026-12-05 (Ace + Claude): skin-set theme shop-front decor (part 2 of 2, all 9 done)
 - `Facade.Decor_Set<Set>` is on all 6 plots for every set, with 10–16 merged parts per plot each. They were built from Parts with UnionAsync, like Decor_Arcade, by `tools/studio/BuildSetDecor.luau`. Re-running it is safe: old folders move to ServerStorage.DecorArchive.
   - Gilded: gilt urns with topiaries, velvet valances and drapes, sconces, red carpet with rope stanchions

@@ -14,6 +14,8 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow")) -- one window at a time
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- the tap-to-open show (before the card)
+local RevealCutscene = require(script.Parent.Parent:WaitForChild("RevealCutscene")) -- Relic / Mythic / Secret: one cutscene at the end of the box
+local SPECIAL = { Relic = true, Mythic = true, Secret = true } -- finds saved for the cutscene (docs/20); the server holds their banner until it ends
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -444,6 +446,7 @@ local function openBox(boxId: string)
 
 	local total = #box.uids
 	local skipShow = false
+	local specials = {} -- Relic / Mythic / Secret finds: saved for the reveal cutscene at the end (docs/20)
 	for index, uid in box.uids do
 		if isInventoryFull() and not wouldAutoSell(uid) then -- a box with several items can fill the last slots part-way through
 			notifyFull()
@@ -460,6 +463,16 @@ local function openBox(boxId: string)
 		if info == nil then
 			log("no BoxOpened for", uid, "- server refused (see toast)")
 			break
+		end
+		-- Relic / Mythic / Secret: no show and no card now (they would spoil it); the reveal cutscene opens them all at the end
+		local found = Items[info.itemId]
+		if found and SPECIAL[found.rarity] then
+			table.insert(specials, { uid = uid, info = info, index = index })
+			RevealCutscene.Warm() -- start loading its sounds while the rest of the box opens
+			if others and others.HudController and others.HudController.Notify then
+				others.HudController.Notify("Info", "🔒 Something special... saved for last.")
+			end
+			continue
 		end
 		-- the tap-to-open show first (full for the first item, quick for the rest, none after "Skip all")
 		if not skipShow then
@@ -484,6 +497,31 @@ local function openBox(boxId: string)
 		storePressed.Event:Wait()
 	end
 	hideCard()
+	if #specials > 0 then
+		-- the reveal cutscene (Client/RevealCutscene): all special finds in one scene, lowest first, Secret last
+		local finds = {}
+		for _, s in specials do
+			local def = Items[s.info.itemId]
+			table.insert(finds, { itemId = s.info.itemId, rarity = def and def.rarity, name = def and def.name, isNew = s.info.isNew })
+		end
+		local settings = ClientState.Get("settings")
+		local ok, result = pcall(function()
+			return RevealCutscene.Play(finds, {
+				crate = box.crateId and Crates[box.crateId] and Crates[box.crateId].boxModel or nil,
+				reduce = type(settings) == "table" and settings.reduceEffects == true,
+			})
+		end)
+		log("reveal cutscene:", ok, result)
+		-- now the server may tell everyone (it held the banner back so it could not spoil this); then the usual cards
+		for _, s in specials do
+			Remotes.RequestAnnounceFind:FireServer(s.uid)
+		end
+		for _, s in specials do
+			showCard(s.info, s.index, total)
+			storePressed.Event:Wait()
+		end
+		hideCard()
+	end
 	opening = false
 end
 

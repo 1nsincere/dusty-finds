@@ -217,6 +217,34 @@ local function addBox(player: Player, crateId: string, luck: number?): ({ string
 	return uids, nil
 end
 
+-- ===== Held-back find banners (docs/20, reveal cutscene) =====
+-- A Relic / Mythic / Secret find is announced to the whole server, but the opener first watches the reveal cutscene, and
+-- the banner would spoil it. So the banner waits here until the opener's client says the cutscene is over
+-- (RequestAnnounceFind), or ANNOUNCE_FALLBACK seconds pass, or the opener leaves: it always goes out, exactly once.
+-- The third Announcement argument lets FindBeamController light a beam over the finder's shop.
+local ANNOUNCE_FALLBACK = 120
+local heldFinds: { [any]: { [string]: { text: string, rarity: string, itemId: string } } } = {}
+
+local function releaseFind(player: any, uid: string)
+	local held = heldFinds[player]
+	local find = held and held[uid]
+	if find == nil then
+		return false
+	end
+	held[uid] = nil
+	local userId = if Validate.isPlayer(player) then player.UserId else 0
+	Remotes.Announcement:FireAllClients(find.text, find.rarity, { find = true, userId = userId, itemId = find.itemId })
+	return true
+end
+
+local function holdFind(player: any, uid: string, text: string, rarity: string, itemId: string)
+	heldFinds[player] = heldFinds[player] or {}
+	heldFinds[player][uid] = { text = text, rarity = rarity, itemId = itemId }
+	task.delay(ANNOUNCE_FALLBACK, function()
+		releaseFind(player, uid)
+	end)
+end
+
 local function notify(player: any, kind: string, text: string)
 	if Validate.isPlayer(player) then
 		Remotes.Notify:FireClient(player, kind, text)
@@ -504,14 +532,14 @@ function ShipmentService.OpenBox(player: Player, uid: string): (boolean, string?
 	if def.rarity == "Secret" or def.rarity == "Mythic" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
 		local headline = if def.rarity == "Secret" then "🔒 SECRET FIND!!" else "🌌 MYTHIC FIND!"
-		Remotes.Announcement:FireAllClients(`{headline} {name} unearthed {def.name}!`, def.rarity)
+		holdFind(player, uid, `{headline} {name} unearthed {def.name}!`, def.rarity, item.itemId)
 	elseif def.rarity == "Relic" then
 		-- unique wording for the rarest pull in the game, shown to everyone on the server
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(`✨ LOST MASTERPIECE! {name} unearthed the {def.name}!`, def.rarity)
+		holdFind(player, uid, `✨ LOST MASTERPIECE! {name} unearthed the {def.name}!`, def.rarity, item.itemId)
 	elseif def.rarity == "Legendary" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity)
+		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity, { find = true, userId = player.UserId, itemId = item.itemId }) -- find: the plate says "LEGENDARY FIND" (no beam: FindBeamController skips Legendary)
 	end
 	return true, nil, { itemId = item.itemId, golden = item.golden, isNew = isNew, bonus = bonus, autoSold = autoSold }
 end
@@ -547,7 +575,7 @@ function ShipmentService.Start()
 			return
 		end
 		if not Hours.marketOpen() then
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
 		-- Crates are sold at the Supply Warehouse (Environment.Districts.Warehouse.SupplyCounter), not from anywhere:
@@ -586,8 +614,21 @@ function ShipmentService.Start()
 		ShipmentService.GrantFirstBox(player)
 		deliveriesLocked(player) -- a full pile saved from last time is locked again
 	end)
+	-- the reveal cutscene is over on the opener's screen: release that find's banner (only a find held for this player, once)
+	Remotes.RequestAnnounceFind.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+		if not RemoteGuard.allow(player, "RequestAnnounceFind", 5, valid) then
+			return
+		end
+		releaseFind(player, uid)
+	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		lockedUntilClear[player] = nil
+		-- leaving mid-cutscene: their finds are still announced
+		for uid in heldFinds[player] or {} do
+			releaseFind(player, uid)
+		end
+		heldFinds[player] = nil
 	end)
 	log.info("Start")
 end

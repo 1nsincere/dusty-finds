@@ -4,7 +4,7 @@
 > and the whole notification layer needs a pass. Claude swept every sender and every screen. This doc is the list; **no code was changed**.
 > Owners: Ace (systems), Sean (UI: dock, banners, event chips).
 
-> **STATUS (2026-12-06): PARKED, waiting for Ace's "go". Nothing is built.** All decisions are answered (section 6). The look and the fonts were
+> **STATUS (2026-12-07): BUILT, all 6 phases (see docs/STATUS.md). Changes from this plan: the event START moment is Sean's EventInfoCard (no second signboard); the look was slimmed to 2 fonts (Nunito + Merriweather) and one plate shape for every theme; the event chip and glow stay where Sean put them.** All decisions are answered (section 6). The look and the fonts were
 > redone in **section 8, which supersedes the look in sections 3 and 7** (first preview was rejected as generic "AI slop"). Sections 1, 2, 4, 5, 6 still hold.
 > Design preview (two boards: the looks, and the type): the claude.ai artifact "Dusty Finds: Notifications design preview"
 > (https://claude.ai/artifact/CrX5ZvHrCirPthjDL6V6Av, private to Ace). If it is gone, the looks are fully described in section 8.

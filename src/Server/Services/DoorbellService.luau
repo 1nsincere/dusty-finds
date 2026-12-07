@@ -44,8 +44,8 @@ local grants: { [Player]: Grant } = {} -- one per visitor
 local pending: { [Player]: { visitor: Player, visitorUserId: number, expiresAt: number } } = {} -- keyed by the owner
 local lastRing: { [Player]: { [number]: number } } = {} -- visitor -> ownerUserId -> clock
 
-local function notify(player: Player, text: string)
-	Remotes.Notify:FireClient(player, "Info", text)
+local function notify(player: Player, text: string, kind: string?) -- kind: Config/Notifications (docs/19)
+	Remotes.Notify:FireClient(player, kind or "Info", text)
 end
 
 -- The plot this userId owns (attribute OwnerUserId, like VipLoungeService.ownedPlotIndex).
@@ -149,7 +149,7 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 	end)
 	grants[visitor] = grant
 	notify(owner, "You let " .. visitor.DisplayName .. " in. The doorbell card can send them out while they visit.")
-	notify(visitor, owner.DisplayName .. " let you in! Walk through the door; walking away ends the visit.")
+	notify(visitor, owner.DisplayName .. " let you in! Walk through the door; walking away ends the visit.", "Good")
 	Remotes.DoorbellPrompt:FireClient(owner, { type = "admitted", visitorName = visitor.DisplayName, visitorUserId = visitor.UserId })
 	log.info(visitor.Name, "admitted to", plot.Name)
 end
@@ -400,7 +400,7 @@ function DoorbellService.Start()
 			end
 		else
 			Remotes.DoorbellPrompt:FireClient(owner, { type = "cancel" })
-			notify(visitor, owner.DisplayName .. " can't let you in right now.")
+			notify(visitor, owner.DisplayName .. " can't let you in right now.", "Problem")
 			log.info(owner.Name, "declined", visitor.Name)
 		end
 	end)
@@ -417,7 +417,7 @@ function DoorbellService.Start()
 			return
 		end
 		revoke(grant, true)
-		notify(visitor, owner.DisplayName .. " asked you to leave their shop.")
+		notify(visitor, owner.DisplayName .. " asked you to leave their shop.", "Problem")
 		notify(owner, "You sent " .. visitor.DisplayName .. " out.")
 		log.info(owner.Name, "kicked", visitor.Name, "from", grant.plot.Name)
 	end)

@@ -97,7 +97,7 @@ local function hookPrompt(part: Instance)
 		end
 		lastToast[player] = nowTime
 		if isVip(player) then
-			Remotes.Notify:FireClient(player, "Info", "Welcome to the VIP Lounge! Make yourself comfortable.")
+			Remotes.Notify:FireClient(player, "Quiet", "Welcome to the VIP Lounge! Make yourself comfortable.")
 		else
 			Remotes.Notify:FireClient(player, "Info", "The VIP Lounge is for VIP members. You can get VIP at the Collector's Corner.")
 		end

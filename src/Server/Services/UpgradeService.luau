@@ -166,7 +166,7 @@ function UpgradeService.Start()
 				return
 			end
 			if not Hours.marketOpen() then
-				Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+				Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 				return
 			end
 			if not isNearDecorStall(player, def.room) then
@@ -176,7 +176,7 @@ function UpgradeService.Start()
 		end
 		local _, reason = UpgradeService.BuyUpgrade(player, upgradeId)
 		if reason == "outOfStock" then
-			Remotes.Notify:FireClient(player, "Info", "That decor is out of stock right now. New stock arrives every few minutes.")
+			Remotes.Notify:FireClient(player, "Problem", "That decor is out of stock right now. New stock arrives every few minutes.")
 		end
 	end)
 

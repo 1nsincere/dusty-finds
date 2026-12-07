@@ -314,22 +314,8 @@ function SoundController.Start()
 		SoundController.Play("boxOpen")
 		task.delay(0.35, SoundController.Play, "reveal")
 	end)
-	Remotes.Announcement.OnClientEvent:Connect(function()
-		SoundController.Play("reveal")
-	end)
-	Remotes.Notify.OnClientEvent:Connect(function(kind)
-		if kind == "LevelUp" then
-			SoundController.Play("levelUp")
-		elseif kind == "Upgrade" then
-			SoundController.Play("purchase")
-		elseif kind == "Delivery" then
-			SoundController.Play("delivery")
-		elseif kind == "Robber" then -- the sneaky visitor warning: an audible alarm with the toast
-			SoundController.Play("robberAlert")
-		elseif kind == "Event" then -- a mini event is coming (EventService heads-up): a chime, for players who miss the toast
-			SoundController.Play("eventWarning")
-		end
-	end)
+	-- Notify / Announcement sounds (2026-12-07, docs/19): HudController plays them when the notification actually shows
+	-- (Config/Notifications says which), so a muted or hidden notification stays silent too.
 
 	-- every UI button clicks
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
