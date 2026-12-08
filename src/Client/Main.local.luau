@@ -38,6 +38,7 @@ local ORDER = {
 	"SettingsController",
 	"VisitController", -- Sean: 👥 Visit window (RequestVisit)
 	"DoorbellController", -- Dev 1: the owner's doorbell card (DoorbellPrompt request / admitted / cancel; answer + kick)
+	"IntroController", -- Dev 1: the new-player intro "The Last Lantern" (docs/24); only while intro.done is false; the tutorial waits for it
 	"TutorialController",
 	"RoofController", -- Dev 1: hides the roof of the shop you are standing in (environment pass)
 	"CameraWallController", -- Dev 1: keeps the third-person camera inside the shop walls (no seeing through them)
@@ -66,6 +67,7 @@ local ORDER = {
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)
 	"AuraController", -- Dev 1: collector auras (sparkles + glow by collector tier, DF_CollectorTier); Reduce effects turns them off
 	"FounderArrivalController", -- Sean: the grand welcome when the Founder joins (FounderArrived): overlay, fanfare, light pillar
+	"AlasArrivalController", -- Ace: the ALAS join logo (AlasArrived)
 	"DevAnnouncementController", -- Sean 2026-12-06: dev announcements banner (DevAnnouncement: avatar, name, title, message), every player
 	"SecretRevealController", -- Ace: the whole-server SECRET cinematic (Announcement with rarity "Secret" + details)
 	"FindBeamController", -- Ace 2026-12-07: light beam over the shop of whoever unearthed a Relic / Mythic / Secret (Announcement { find = true }); docs/20

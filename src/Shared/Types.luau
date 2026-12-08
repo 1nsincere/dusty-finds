@@ -42,6 +42,7 @@ export type PlayerData = {
 	stats: { restored: number, sold: number, earned: number, playSeconds: number, cratesBought: number },
 	timers: { lastFreeDelivery: number },
 	tutorial: { step: number, done: boolean, rewarded: boolean },
+	intro: { done: boolean, beat: number, lanternGiven: boolean }, -- v20, docs/24
 	settings: {
 		music: boolean, sfx: boolean, reduceEffects: boolean, announcements: boolean, notifyRare: boolean?, notifyEvents: boolean?, notifyChatter: boolean?,
 		-- auto sell from boxes (Config.Economy.AutoSellRarities), all false by default

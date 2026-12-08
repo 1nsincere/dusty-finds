@@ -961,6 +961,13 @@ function MainMenuController.Init(controllers)
 end
 
 function MainMenuController.Start()
+	-- A first-time player goes straight into the new-player intro (docs/24, IntroController): no title menu on the very first
+	-- visit. From the next visit on (intro.done) the menu shows as usual.
+	local intro = ClientState.Get("intro")
+	if type(intro) == "table" and intro.done == false then
+		log("first visit: no menu, the intro plays")
+		return
+	end
 	open = true
 	hideOtherScreens()
 	setControls(false)

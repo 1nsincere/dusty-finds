@@ -904,6 +904,7 @@ local function renderGrid()
 		local card = buildCard(item, order)
 		local uid = item.uid
 		cards[uid] = card
+		card:SetAttribute("Uid", uid) -- TutorialController spotlights the exact card to tap
 		card.Activated:Connect(function()
 			if disposeMode then
 				picked[uid] = if picked[uid] then nil else true

@@ -21,6 +21,7 @@ local COVERAGE = {
 	RequestVisit = { handler = "ShopSocialService", status = "guarded", followup = "6" },
 	RequestSaveSettings = { handler = "SettingsService", status = "guarded", followup = "6" },
 	RequestTutorialStep = { handler = "TutorialService", status = "guarded", followup = "6" },
+	RequestIntroBeat = { handler = "IntroService", status = "guarded", followup = "6" },
 	RequestGiveChange = { handler = "CashierService", status = "guarded", followup = "3" },
 	RequestCloseCashier = { handler = "CashierService", status = "guarded-with-existing-checks", followup = "existing", reason = "CashierService rate-limits and closes only the caller's active till. No payload is consumed." },
 	RequestTravel = { handler = "TravelService", status = "guarded", followup = "3" },

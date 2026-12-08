@@ -20,6 +20,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Daily = require(ReplicatedStorage.Shared.Daily)
 local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
+local Alas = require(ReplicatedStorage.Shared.Config.Alas)
 
 local GroupRewardService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -102,6 +103,14 @@ end
 function GroupRewardService.Start()
 	-- the title: members get DF_Insider when their profile loads (FlairController shows it, PlayerListController badges it)
 	DataService.OnPlayerLoaded(function(player)
+		-- the ALAS logo (Ace 2026-12-08): only the players in THIS server right now see it; later joiners do not
+		if player.UserId == Alas.UserId then
+			task.delay(Alas.DelaySeconds, function()
+				if player.Parent then
+					Remotes.AlasArrived:FireAllClients({ userId = player.UserId })
+				end
+			end)
+		end
 		task.spawn(function()
 			local ok, isMember = pcall(function()
 				return player:IsInGroupAsync(GroupReward.GroupId)
@@ -127,7 +136,7 @@ function GroupRewardService.Start()
 					-- the grand welcome for everyone on the server (FounderArrivalController); a moment later so the joining
 					-- founder's own screen has loaded too
 					task.delay(4, function()
-						if player.Parent then
+						if player.Parent and player.UserId ~= Alas.UserId then -- Ace gets the ALAS logo instead
 							Remotes.FounderArrived:FireAllClients({ userId = player.UserId, name = player.DisplayName })
 						end
 					end)

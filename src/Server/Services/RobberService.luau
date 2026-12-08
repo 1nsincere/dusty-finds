@@ -158,7 +158,8 @@ local function stealableItems(owner: Player): { Stealable }
 	local inventory = DataService.GetValue(owner, "inventory") or {}
 	for uid, item in inventory do
 		local displayed, exhibited = item.state == "Displayed", item.state == "Exhibited"
-		if (displayed or exhibited) and type(item.slot) == "number" and not StolenItems.Is(owner, uid) then
+		local story = Items[item.itemId] ~= nil and Items[item.itemId].story == true -- the intro lantern (docs/24) is never stolen
+		if (displayed or exhibited) and type(item.slot) == "number" and not story and not StolenItems.Is(owner, uid) then
 			if exhibited or not DisplayService.IsReservedAt(owner, item.slot) then
 				table.insert(out, {
 					uid = uid, kind = if exhibited then "Exhibit" else "Display", slot = item.slot,

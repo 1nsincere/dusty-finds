@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 19, -- 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 20, -- 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	favors = { day = 0, done = 0, active = "", house = 0 }, -- v19: neighbour favors (FavorService); day = os.time() // 86400
 	xp = 0,
@@ -39,6 +39,9 @@ local TEMPLATE = {
 	stats = { restored = 0, sold = 0, earned = 0, playSeconds = 0, cratesBought = 0 }, -- cratesBought: crates bought with cash (tutorial step 5)
 	timers = { lastFreeDelivery = 0 },
 	tutorial = { step = 0, done = false, rewarded = false }, -- rewarded: the finish reward was paid (only once)
+	-- v20 (2026-12-08, Ace OK, docs/24): the new-player intro "The Last Lantern" (IntroService). beat = the last beat the server
+	-- accepted (0 = not started), lanternGiven = the LastLantern item was handed over (only once), done = never show it again.
+	intro = { done = false, beat = 0, lanternGiven = false },
 	-- autoSell<Rarity> (Sean, Ace OK 2026-11-25): Config.Economy.AutoSellRarities, all OFF; Reconcile adds them to old saves.
 	settings = {
 		music = true, sfx = true, reduceEffects = false, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
@@ -161,6 +164,15 @@ end
 
 -- Placeholder for future data-version upgrades. Add one `if data.version < N` block per change.
 local function migrate(data)
+	-- v20 intro: Reconcile just gave old saves `intro.done = false`, but players who already played must never see the
+	-- new-player intro (docs/24 section 3). "Already played" = finished the tutorial or restored anything.
+	if (tonumber(data.version) or 0) < 20 and type(data.intro) == "table" then
+		local tutorialDone = type(data.tutorial) == "table" and data.tutorial.done == true
+		local restored = type(data.stats) == "table" and (tonumber(data.stats.restored) or 0) > 0
+		if tutorialDone or restored then
+			data.intro.done = true
+		end
+	end
 	if data.version < TEMPLATE.version then
 		data.version = TEMPLATE.version
 	end
@@ -205,8 +217,23 @@ local function activeProfile(player: any)
 	return profile
 end
 
-local function loadPlayer(player: Player)
+-- Studio only: ServerStorage attribute DevProfileSlot (a short word like "fresh") loads a SEPARATE dev profile, so a
+-- teammate can play as a brand-new player (intro, tutorial) without wiping their normal Studio progress. Remove the
+-- attribute to get the normal Studio profile back. Never used in the live game (the key there never changes).
+local function profileKey(player: Player): string
 	local key = "Player_" .. player.UserId
+	if RunService:IsStudio() then
+		local slot = game:GetService("ServerStorage"):GetAttribute("DevProfileSlot")
+		if type(slot) == "string" and slot ~= "" then
+			warn(`[DataService] Studio test profile slot "{slot}" for {player.Name} (remove ServerStorage.DevProfileSlot for your normal save)`)
+			return key .. "_" .. string.sub(slot, 1, 20)
+		end
+	end
+	return key
+end
+
+local function loadPlayer(player: Player)
+	local key = profileKey(player)
 	-- Cancel: stop waiting for the session if the player already left.
 	-- pcall: StartSessionAsync throws on some problems (e.g. "already loaded in this session"); a throw must end in a
 	-- kick, never in a player stuck with no data.
@@ -365,6 +392,7 @@ local CLIENT = {
 	timers = { lastFreeDelivery = true },
 	daily = { lastDay = true, streak = true },
 	tutorial = { step = true, done = true },
+	intro = { done = true, beat = true, lanternGiven = true },
 	settings = {
 		music = true, sfx = true, reduceEffects = true, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
 		autoSellCommon = true, autoSellUncommon = true, autoSellRare = true, autoSellEpic = true,

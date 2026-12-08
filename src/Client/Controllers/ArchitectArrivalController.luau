@@ -11,11 +11,14 @@
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local ArchitectEmblem = require(script.Parent.Parent:WaitForChild("ArchitectEmblem"))
+
+local Alas = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Alas"))
 
 local ArchitectArrivalController = {}
 local DEBUG = RunService:IsStudio()
@@ -448,6 +451,9 @@ end
 
 -- A player who joins AFTER you: wait (up to 30 s) for the server to publish their title, then play if they wear The Architect.
 local function watch(player: Player)
+	if player.UserId == Alas.UserId then
+		return -- Ace has the ALAS logo instead (AlasArrivalController): one entrance, not two
+	end
 	task.spawn(function()
 		for _ = 1, 60 do
 			if player.Parent == nil then

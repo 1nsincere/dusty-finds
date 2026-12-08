@@ -48,8 +48,11 @@ end
 local function attrs(): { [string]: any }
 	local a = {}
 	for _, def in TitleConfig.Special do
-		a[def.attribute] = player:GetAttribute(def.attribute)
+		if def.attribute then -- admin-only titles (Content Creator) have none
+			a[def.attribute] = player:GetAttribute(def.attribute)
+		end
 	end
+	a.given = ClientState.Get("titlesGiven") -- titles an admin gave me
 	-- achievement titles: worked out from my stats + collection (the server checks the same way before I can wear one)
 	a.achievements = Achievements.UnlockedSet({ stats = ClientState.Get("stats"), collection = ClientState.Get("collection") })
 	return a
@@ -301,7 +304,7 @@ function TitlesController.Init(controllers)
 end
 
 function TitlesController.Start()
-	for _, key in { "level", "titleChoice", "milestonesClaimed", "stats", "collection" } do
+	for _, key in { "level", "titleChoice", "milestonesClaimed", "stats", "collection", "titlesGiven" } do
 		ClientState.OnChanged(key, function()
 			updateDots()
 			render()

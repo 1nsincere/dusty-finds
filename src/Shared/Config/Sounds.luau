@@ -130,6 +130,10 @@ Sounds.SFX = {
 	eventWarning = { id = 1839901334, volume = 0.7, stopAfter = 3 },
 	-- the Founder joins the server (FounderArrivalController): a short royal fanfare (APM "Four Short Fanfare Bridges 3")
 	founderFanfare = { id = 1838583668, volume = 0.8 },
+	-- the ALAS logo (AlasArrivalController): ids the game already uses, pitched low and cold. Nobody has listened yet.
+	alasSlash = { id = 9125654847, volume = 0.7, pitch = { 1.6, 1.6 } },
+	alasImpact = { id = 9125485591, volume = 0.8, pitch = { 0.45, 0.45 }, stopAfter = 2.5 },
+	alasGlint = { id = 9120217544, volume = 0.5, pitch = { 0.7, 0.7 } },
 	-- notifications (Config/Notifications, docs/19, 2026-12-07). Picked by Claude from ids the game already uses, pitched
 	-- per meaning; nobody has listened yet. Ace / Sean: audition with DevTools notifytest and swap ids freely.
 	notifyGood = { id = 9120217544, volume = 0.3, pitch = { 1.3, 1.35 } }, -- a small bright chime

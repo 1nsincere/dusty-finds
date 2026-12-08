@@ -30,6 +30,7 @@ local CLIENT_TO_SERVER = {
 	"RequestVisit",
 	"RequestSaveSettings",
 	"RequestTutorialStep",
+	"RequestIntroBeat", -- intro (docs/24): (beat) "I finished beat N" (0 = skip); IntroService accepts only saved beat + 1 and checks the real condition
 	"RequestGiveChange", -- cashier: (amount) the change the owner counted out for the customer at the till
 	"RequestCloseCashier", -- cashier: owner closed the till window (the customer keeps waiting / auto-checks out)
 	"RequestTravel", -- travel menu: (placeId) teleport to a Config.Travel place (server checks id, cooldown, state)
@@ -79,6 +80,7 @@ local SERVER_TO_CLIENT = {
 	"DoorbellPrompt", -- doorbell: { type = "request", visitorName, visitorUserId } / { type = "admitted", ... } (owner's card shows Send out) / { type = "cancel" } (request expired, visit ended)
 	"EventEnded", -- mini events: { eventId, name, hotCategory?, top = { { userId, name, score, count } x up to 3 }, you = { rank, score, count }? } (EventService; how score / count show: Config/Events results)
 	"FounderArrived", -- the Founder joined: { userId, name } to everyone (GroupRewardService, Sean 2026-11-29); FounderArrivalController shows the grand welcome
+	"AlasArrived", -- Ace joined this server: { userId } to everyone in it (GroupRewardService); AlasArrivalController shows the ALAS logo
 	"CriticVerdict", -- Don Kritiko judged MY shop: { stars, score, parts, review, mutations = { { itemId, mutation, name, mult } } } (CriticService)
 	"DevAnnouncement", -- a dev announcement for everyone: { id, userId, name, displayName, text (filtered), style, title } (AnnounceService; all servers via MessagingService)
 }

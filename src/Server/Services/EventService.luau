@@ -338,7 +338,7 @@ end
 local function guessPool(def): { string }
 	local ids = {}
 	for id, item in Items do
-		if table.find(def.rarities, item.rarity) then
+		if item.story ~= true and table.find(def.rarities, item.rarity) then -- never the story lantern (docs/24)
 			table.insert(ids, id)
 		end
 	end

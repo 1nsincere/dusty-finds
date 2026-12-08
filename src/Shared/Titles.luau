@@ -3,6 +3,8 @@
 -- decides and checks) and the client (TitlesController only shows). No state, no yielding: tests call them directly.
 -- Achievement titles (2026-12-05): every achievement in Config/Achievements unlocks a title (id = the achievement id). They are
 -- owned when attrs.achievements[id] is true (the server fills it from Shared/Achievements.UnlockedSet); Auto never picks them.
+-- Admin-given titles (2026-12-08): attrs.given = { [titleId] = true } (the saved `titlesGiven`) makes any title owned unless it
+-- is `locked` (Founder, The Architect, Lead Developer belong to one account each).
 -- Owner: Dev 3 (Sean). Depends on: Shared.Config.Titles, Shared.Config.Achievements.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,6 +49,9 @@ end
 function Titles.Owns(def, level: number?, attrs: { [string]: any }?): boolean
 	if def == nil then
 		return false
+	end
+	if def.locked ~= true and attrs ~= nil and type(attrs.given) == "table" and attrs.given[def.id] == true then
+		return true -- given by an admin (saved in titlesGiven)
 	end
 	if def.level then
 		return type(level) == "number" and level >= def.level
@@ -93,6 +98,24 @@ function Titles.Auto(level: number?, attrs: { [string]: any }?): { [string]: any
 		end
 	end
 	return best
+end
+
+-- Can an admin give this title? Every title except the `locked` ones.
+function Titles.Giveable(def): boolean
+	return def ~= nil and def.locked ~= true
+end
+
+-- Every title an admin can give, in the order the admin panel lists them: special, level, achievement.
+function Titles.GiveableList(): { { [string]: any } }
+	local list = {}
+	for _, group in { Config.Special, Config.Level, ACHIEVEMENT_TITLES } do
+		for _, def in group do
+			if Titles.Giveable(def) then
+				table.insert(list, def)
+			end
+		end
+	end
+	return list
 end
 
 -- The title to wear: the saved choice if it is still owned, else Auto ("" or anything unknown = Auto).

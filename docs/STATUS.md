@@ -8,12 +8,65 @@
   Corner); coin/free buys only at the Paint Bar (server rule), elsewhere a hint. Pieces / Colours tiles open the old Skins / Paint windows on
   that tab (`SkinShopController.Open(stall, tab)`, `PaintShopController.Open(tab)`). Both counters (Paint Bar, Skins Booth) now open Shop Looks.
   Seen in Play: opens at Paint Bar, Themes + Premium cards, showcase, Pieces tile opens owned skins. NOT checked: buying, Skins Booth prompt, phone.
+- Shop Looks v2 (same day): 3 tabs (My Looks / Themes / Pieces). Colours tab replaced by a "Change one colour" tool under the showcase
+  (Wall/Floor/Trim/Accent + swatch strip, live repaint, Use / Buy / Premium -> Paint Bar Premium tab). Pieces built in: kind filter,
+  "In stock now" (3D cards, restock timer, Shared.Stock), Yours, Vouchers tile (old window). Bought paints/skins are put on automatically.
+  Try now reopens the window on the same tab + card when the preview ends (new `PreviewController.OnStopped`). Old windows still exist
+  (vouchers, premium colours) and can be reached directly. Seen in Play: Pieces + 3D cards, Try -> back on same card, colour tool repaint.
+  NOT checked: buying a piece/colour (auto-apply), theme Try, phone, 2 players.
+- Cozy Cabin interior (docs/22): `tools/studio/BuildCabinInterior.luau` run in Studio, Decor_Cabin in all 6 plots (53 parts, ShowWithWall=WallCabin).
+  Seen: shows in Play when the Cabin theme is on (53/53); lanterns + plaid rug seen in the shop. NOT seen properly: back room, showroom,
+  upper back room in Play (camera). Needs File > Save in Studio. Dev save now uses the Cabin theme (switch back with /theme).
+- Parol Pasko interior: `tools/studio/BuildPaskoInterior.luau` run, Decor_Pasko in all 6 plots (season only, Pasko + Noche copies).
+  Cabin + Pasko front-corner pieces moved out of the wall pillars (front-left free box only). Seen in Edit: belen. NOT seen in Play.
+  Beach surfboards + palm moved out of the front pillars / counter zone (Studio + builder). Seen in Edit.
+- Spooky Parlor interior: `tools/studio/BuildSpookyInterior.luau` run, Decor_Spooky in all 6 plots (86 parts, all year with WallSpooky).
+  Clash check: only wall/roof touches like the other themes. NOT seen at all yet (Studio viewport stopped drawing): check in Play.
+- Retro Arcade interior: `tools/studio/BuildArcadeInterior.luau` run, Decor_Arcade in all 6 plots (89 parts, all year with WallArcade).
+  Clash check clean (wall/roof touches only). NOT seen yet: check in Play.
+- Banig Weave + Winter Lodge interiors: `BuildBanigInterior.luau` (62 parts) + `BuildWinterInterior.luau` (67 parts) run in all 6 plots.
+  All 7 pass themes now have interiors. Upper Back Room is an open roof deck: Spooky's 2 hanging bats there removed (Lounge rebuilt).
+  Clash checks clean; all 3702 decor parts hidden in Edit. NOT seen yet (Studio viewport blank): check each theme in Play. Save the place!
 - Tests: main suite 1948/1948 GREEN. Still failing, not from today: PlotCheck (5 unanchored town benches, then crashes), DevToolsCheck (giveBox, maxUpgrades), SecurityCoverageCheck (no entry for RequestAdminAction).
 
 ## 2026-12-08 (Ace + Claude): favors deliver to random houses + ride suggestion
 - Neighbour gives the job; you deliver to a random house (`Config/Favors.Houses`, 📦 pin). First delivery of the day is short; long ones pay 1.6x and show a quiet "See rides" button.
 - Seen in Play: accept, kept after rejoin, knock + hand over at a far house paid $19.
 - Release blocker: the three ride passes have `passId = 0`, so the ride button stays hidden. Not checked: other 12 house spots, ride button, phone.
+
+## 2026-12-08 (Ace + Claude): Intro "The Last Lantern", step 1 of 8 (docs/24)
+- Data **v20** `intro = { done, beat, lanternGiven }`; old saves that finished the tutorial or restored anything get `done = true` (checked on Ace's save).
+- New story item `LastLantern` (no tier, not sellable), remote `RequestIntroBeat`, `IntroService`, `Config/Intro`, `Tests/IntroCheck` (16/16, in testAll).
+- Step 2: lantern model (`tools/blender/last_lantern.py`, 5,720 tris) + restore checked on the server; robbers skip story items.
+  **Ace:** import `assets/models/LastLantern.glb` + run the wrapper (CONFIG in docs/24 step 2). Your DEV save now has a test lantern (Studio only).
+- **Steps 4-8 done (2026-12-08):** sea opening (boat + your avatar), reflection, light wave (`LightingController.Wave`),
+  name sign writes itself, Collection #001 card, torn page, lantern hangs above your counter (IntroService `KeeperLantern`).
+  First visit skips the title menu (`MainMenuController`, Sean's file: small early return). Bench/pedestal use big gold
+  buttons (ProximityPrompts got hidden in the shop). Stand-in lantern model in `Assets.Items.LastLantern` until the .glb is
+  imported (`tools/studio/BuildLanternStandIn.luau`). Carolers and event info cards skip intro players
+  (`DoorVisitorService`, `EventBannerController.canAutoPop`). `CameraWallController` only guards the Custom camera now
+  (it was pulling the scripted sea shot back to the character). Rejoin after the restore no longer stays black. `introReset(player, beat)` replays any part.
+  Checked: IntroCheck 16/16, ConfigCheck 752/0, full run + ending-only run in Play. **Not yet:** phone, 2 players.
+  **Tutorial 3.0 built (2026-12-08, docs/24 section 9):** `GuideKit` (footprints, outline, spotlight, Lola bubble) +
+  rewritten `TutorialController` + `subSteps` in `Shared/Tutorial`. Fixed: the intro lantern no longer skips tutorial steps
+  1-2. IntroCheck 20/20, TutorialCheck 28/0, ConfigCheck 752/0. Seen in Play: HUD-tile spotlight, in-window spotlight,
+  footprints, Lola bubble, finish. **Not yet:** a full 6-step walk on a fresh account, phone, 2 players.
+- **Step 3 (playable, tested in Play):** `IntroController` runs the story for saves with `intro.done = false`:
+  opening words -> Lagoon pier (x -10, by the Pantalan jeepney stop), Lola Idang gives the lantern -> fade to your own shop
+  workbench, restore it (gold guide trail + prompt) -> walk to the new **Puso ng Bayan** pedestal in front of the plaza tree,
+  place it (server checks you're within 12 studs) -> town relights -> tutorial starts. "Hold to skip intro" bottom right.
+  The dark town is client only (`LightingController.SetBlackout` + a colour grade). Test: DevTools `introReset`, then rejoin.
+  Fixed during the test: the pier's `ViewSeat` was seating the player (moves then never reached the server).
+  **Ace:** File > Save (workspace.Intro lives only in the place). Not yet: phone, 2 players, the real restore minigames on a
+  fresh lantern (my test lantern was already restored), reflection / light wave / sea / torn page (steps 4-8).
+
+## 2026-12-08 (Ace + Claude): ALAS join logo
+- Look "B · Signature" (Figma): the world goes black and white, the "Alas" signature writes itself, an underline swipes, then "the Architect" and a typed "has joined the game"; film grain, black ink-smoke aura on the character. The old Architect card is skipped for Ace's account.
+- **To do (Ace):** upload `assets/textures/alas/*.png` in Studio and paste the 4 image ids into `Config/Alas.Images`. Until then the logo uses Roblox fonts (the signature looks small and plain) and has no grain.
+- `AlasArrivalController`, `Config/Alas`, remote `AlasArrived`, small change in `GroupRewardService` (Sean's file). Seen only by players in that server when Ace joins. Sounds not auditioned; phone and 2-player NOT tested.
+
+## 2026-12-08 (Ace + Claude): new-player intro planned (docs/24, "The Last Lantern")
+- PLAN ONLY, Ace builds it. Ace OK'd: data v20 `intro` field, item `LastLantern` (unsellable), remote `RequestIntroBeat`. Seasonal via `Config/Intro`.
 
 ## 2026-12-08 (Ace + Claude): docs/23 steps 1b, 2, 3 (decline, customer habits, favors)
 - Decline: `Client/DeclineConfirm`, remote `RequestDeclineCustomer`, `CustomerService.Decline`. Habits: `Config/Customers.habit`, `CustomerNpcService`. Favors: `Config/Favors`, `FavorService`, `FavorController`, remote `RequestDropFavor`, **data v19 `favors`**.

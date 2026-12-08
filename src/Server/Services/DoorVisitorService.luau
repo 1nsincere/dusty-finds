@@ -105,7 +105,10 @@ local function tryStartVisit(only: Player?)
 	for _, player in Players:GetPlayers() do
 		local plot = PlotService.GetPlot(player)
 		local wanted = plot ~= nil and (if only then player == only else visited[player.UserId] ~= day and ownerHome(player, plot))
-		if plot and wanted and DataService.IsLoaded(player) then
+		-- never during the new-player intro or tutorial (docs/24): a donation card in a new player's first minutes is noise
+		-- (and it would land on top of the cutscene / the tutorial guide)
+		local newPlayer = DataService.GetValue(player, "intro.done") == false or DataService.GetValue(player, "tutorial.done") == false
+		if plot and wanted and DataService.IsLoaded(player) and not newPlayer then
 			table.insert(candidates, { player = player, plot = plot })
 		end
 	end

@@ -150,9 +150,11 @@ local rug = model("BeachRunner")
 runner(rug, 0, 0.72, -17, 9, 12)
 
 local corner = model("SurfCorner")
-surfboard(corner, -23, 0.7, -25.8, -7, TEAL, WHITE)
-surfboard(corner, -20.5, 0.7, -25.8, -7, CORAL, SAND)
-palm(corner, 24, 0.7, -24)
+-- Front corners: walls step in to x ±22.4 and the right side is the counter queue,
+-- so everything stays in the free front-left box (x -22.2..-14.2, z -26.4..-22.6).
+surfboard(corner, -20.8, 0.7, -25.8, -7, TEAL, WHITE)
+surfboard(corner, -18.3, 0.7, -25.8, -7, CORAL, SAND)
+palm(corner, -15.8, 0.7, -24.4)
 
 -- ===== back room =====
 local backNet = model("NetWall", "BackRoom")

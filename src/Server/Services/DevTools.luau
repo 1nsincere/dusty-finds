@@ -163,6 +163,43 @@ function commands.groupRewardReset(player: Player)
 	return S.DataService.Set(player, "groupRewardClaimed", false), nil
 end
 
+-- introReset(player): a TEST profile sees the new-player intro again on the next join (docs/24). A lantern already in the
+-- bag is reused (IntroService never gives a second one). Restore it again by setting its state to Dirty with giveItem if needed.
+-- introDone(player): marks the intro as seen right now (to test what comes after it, like the tutorial).
+function commands.introDone(player: Player)
+	local intro = S.DataService.GetValue(player, "intro")
+	local given = type(intro) == "table" and intro.lanternGiven == true
+	return S.DataService.Set(player, "intro", { done = true, beat = 5, lanternGiven = given }), nil
+end
+
+-- tutorialReset(player): the tutorial shows again from the first step not done in this save (no reward again if already paid).
+function commands.tutorialReset(player: Player)
+	local tutorial = S.DataService.GetValue(player, "tutorial")
+	local rewarded = type(tutorial) == "table" and tutorial.rewarded == true
+	return S.DataService.Set(player, "tutorial", { done = false, step = 0, rewarded = rewarded }), nil
+end
+
+-- introReset(player, beat?): beat (0-4, default 0) replays from that point: 0 = the whole intro, 2 = the pier,
+-- 3 = the walk to the plaza (lantern stays restored), 4 = only the ending.
+function commands.introReset(player: Player, beat: any)
+	local from = if type(beat) == "number" then math.clamp(math.floor(beat), 0, 4) else 0
+	local ok = S.DataService.Set(player, "intro", { done = false, beat = from, lanternGiven = from >= 2 })
+	-- the test lantern goes back to dusty (when the restore is still ahead) so the real minigames run again;
+	-- the one above the counter comes down
+	local data = S.DataService.Get(player)
+	for uid, item in (data and data.inventory or {}) do
+		if type(item) == "table" and item.itemId == "LastLantern" and from < 3 then
+			S.InventoryService.Update(player, uid, { state = "Dirty" })
+		end
+	end
+	local plot = S.PlotService.GetPlot(player)
+	local hung = plot and plot:FindFirstChild("KeeperLantern")
+	if hung then
+		hung:Destroy()
+	end
+	return ok, "rejoin (stop + Play) to see the intro"
+end
+
 -- giveCash(player, amount)
 function commands.giveCash(player: Player, amount: any)
 	if not Validate.isInteger(amount, 0, 1e9) then
@@ -316,6 +353,10 @@ function commands.autoRestore(player: Player, uid: any, score: any)
 		return false, "score must be a number 0 - 100"
 	end
 	local Res = S.RestorationService
+	local open = Res.GetSession(player)
+	if open then -- a minigame left open (or a test that broke off): close it first
+		Res.ExitRestore(player, open.uid)
+	end
 	local ok, reason, info = Res.StartRestore(player, uid, "Bench1", 0)
 	if not ok then
 		return false, reason
@@ -426,6 +467,7 @@ local ALL_CHECKS = {
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },
 	{ "SettingsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SettingsCheck") end },
 	{ "TutorialCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TutorialCheck") end },
+	{ "IntroCheck", function() return script.Parent.Parent.Tests:FindFirstChild("IntroCheck") end }, -- Dev 1: intro beats in order, lantern once, pedestal distance (fakes)
 	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
 	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
 	{ "PlaytimeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PlaytimeCheck") end }, -- Dev 3: playtime rewards + potions (fakes)

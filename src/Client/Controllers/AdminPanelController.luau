@@ -2,7 +2,8 @@
 -- Purpose: the admin panel. /admin (AdminService fires AdminPanel, ONLY at Config/Admins ids, with the command list) opens it.
 -- Panel 2.0 (Sean 2026-12-06): tabs with buttons instead of copy-paste commands: 📢 Announce (every server, with your face +
 -- name; DevAnnouncementController draws it), 🎉 Events (start / end a mini event, robber, clock), 📦 Items, 👤 Players,
--- 💰 Progress and 📜 Commands (the full list + a Run box). Every button fires RequestAdminAction; the SERVER checks the
+-- 💰 Progress and 📜 Commands (the full list + a Run box). 🎁 Give (Sean 2026-12-08): pick ONE player (their face), then give or
+-- take a title (/title, /untitle), a gamepass (/pass, /unpass) or an item (/give with stars + golden). Every button fires RequestAdminAction; the SERVER checks the
 -- sender is an admin and runs the same chat commands, so nothing here is trusted. Running /admin again closes it.
 -- Owner: Dev 1 (Ace) (panel 2.0: Sean). Depends on: Shared.Remotes (AdminPanel, RequestAdminAction), Shared.Config (Announce,
 -- Events, Items, Crates, UiSkin), HudKit, UiTheme, DevAnnouncementController (Preview).
@@ -18,6 +19,9 @@ local Announce = require(Config:WaitForChild("Announce"))
 local Events = require(Config:WaitForChild("Events"))
 local Items = require(Config:WaitForChild("Items"))
 local Crates = require(Config:WaitForChild("Crates"))
+local Monetization = require(Config:WaitForChild("Monetization"))
+local TitleConfig = require(Config:WaitForChild("Titles"))
+local Titles = require(Shared:WaitForChild("Titles"))
 local Skin = require(Config:WaitForChild("UiSkin"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
@@ -40,6 +44,7 @@ local TABS = {
 	{ id = "Events", icon = "🎉", label = "Events" },
 	{ id = "Items", icon = "📦", label = "Items" },
 	{ id = "Players", icon = "👤", label = "Players" },
+	{ id = "Give", icon = "🎁", label = "Give" },
 	{ id = "Progress", icon = "💰", label = "Progress" },
 	{ id = "Commands", icon = "📜", label = "Commands" },
 }
@@ -61,6 +66,11 @@ local ui = {
 	rarity = "Epic",
 	count = "3",
 	itemSearch = "",
+	giveTitle = "ContentCreator", -- Give tab: the title / pass picked, the item search, stars and golden
+	givePass = "VIP",
+	giveSearch = "",
+	giveStars = "3",
+	giveGolden = false,
 	commandSearch = "",
 	runText = "",
 }
@@ -694,11 +704,207 @@ local function pageCommands(root: Frame)
 	fill()
 end
 
+-- 🎁 Give (Sean 2026-12-08): one player at a time (big face cards), then titles, gamepasses and items. Every button runs a chat
+-- command on the server (AdminService checks the admin); locked titles (Founder, The Architect, Lead Developer) are not offered.
+local function playerPicker(root: Frame, order: number)
+	local box = section(root, order, "🎯 GIVE TO")
+	local row = flow(box, 1, 8)
+	local list = Players:GetPlayers()
+	table.sort(list, function(a, b)
+		if a == player then
+			return true
+		elseif b == player then
+			return false
+		end
+		return a.DisplayName < b.DisplayName
+	end)
+	if ui.target == "all" or (ui.target ~= "me" and Players:GetPlayerByUserId(tonumber(string.sub(ui.target, 2)) or 0) == nil) then
+		ui.target = "me" -- one player only here ("Everyone" lives on the Items / Progress tabs)
+	end
+	for i, p in list do
+		local value = if p == player then "me" else "#" .. p.UserId
+		local picked = ui.target == value
+		local card = make("TextButton", {
+			Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(112, 112), LayoutOrder = i, BorderSizePixel = 0,
+			BackgroundColor3 = if picked then shade(C.gold, 0.45) else Color3.new(0, 0, 0), BackgroundTransparency = if picked then 0.1 else 0.55,
+		}, row) :: TextButton
+		corner(card, 12)
+		make("UIStroke", { Color = if picked then C.gold else BLUE, Thickness = if picked then 3 else 1.5, Transparency = if picked then 0 else 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+		local face = make("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = C.walnut,
+			Image = `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=150&h=150`,
+		}, card)
+		corner(face)
+		HudKit.Label(card, {
+			Position = UDim2.fromOffset(4, 72), Size = UDim2.new(1, -8, 0, 20), FontFace = Skin.FONT_TITLE, TextSize = 14, TextColor3 = WHITE,
+			TextTruncate = Enum.TextTruncate.AtEnd, Text = if p == player then "You" else p.DisplayName,
+		})
+		local worn = p:GetAttribute("DF_LevelTitle")
+		HudKit.Label(card, {
+			Position = UDim2.fromOffset(4, 90), Size = UDim2.new(1, -8, 0, 16), FontFace = Skin.FONT_BODY, TextSize = 11, TextColor3 = C.textDim,
+			TextTruncate = Enum.TextTruncate.AtEnd, Text = if type(worn) == "string" then worn else "@" .. p.Name,
+		})
+		card.Activated:Connect(function()
+			playClick()
+			ui.target = value
+			render()
+		end)
+	end
+end
+
+local function targetName(): string
+	if ui.target == "me" then
+		return "you"
+	end
+	local p = Players:GetPlayerByUserId(tonumber(string.sub(ui.target, 2)) or 0)
+	return if p then p.DisplayName else "?"
+end
+
+local function pageGive(root: Frame)
+	playerPicker(root, 1)
+	local who = ui.target
+	local name = targetName()
+
+	-- 🏷️ titles: pick one, then give / take
+	local titleBox = section(root, 2, "🏷️ TITLES (saved: they keep it after rejoining)")
+	local titleRow = flow(titleBox, 1, 6)
+	local picked = Titles.Find(ui.giveTitle)
+	for i, def in Titles.GiveableList() do
+		local color = if def.style == "ContentCreator" then Color3.fromRGB(236, 72, 92) elseif def.level then C.cream elseif def.achievement then GOOD else C.gold
+		local text = if def.display then def.display else Titles.Display(def)
+		chip(titleRow, text, ui.giveTitle == def.id, color, function()
+			ui.giveTitle = def.id
+			render()
+		end, i)
+	end
+	local titleActs = flow(titleBox, 2, 10)
+	if picked then
+		button(titleActs, `🏷️ Give "{picked.text}" to {name}`, C.gold, nil, function() cmd("title", who, picked.id) end, { order = 1 })
+		button(titleActs, "↩ Take it back", DANGER, nil, function() cmd("untitle", who, picked.id) end, { order = 2, confirm = true })
+	end
+	local locked = {}
+	for _, def in TitleConfig.Special do
+		if def.locked then
+			table.insert(locked, def.text)
+		end
+	end
+	label(titleBox, `🔒 Never given: {table.concat(locked, ", ")} (one account each).`, { LayoutOrder = 3, TextSize = 13, TextColor3 = C.textDim })
+
+	-- 🎟️ gamepasses, grouped by kind
+	local passBox = section(root, 3, "🎟️ GAMEPASSES")
+	local kinds, order = {}, {}
+	for _, pass in Monetization.PASSES do
+		local kind = pass.kind or "Other"
+		if kinds[kind] == nil then
+			kinds[kind] = {}
+			table.insert(order, kind)
+		end
+		table.insert(kinds[kind], pass)
+	end
+	for k, kind in order do
+		local row = flow(passBox, k, 6)
+		label(row, kind, { Size = UDim2.fromOffset(92, 32), AutomaticSize = Enum.AutomaticSize.None, TextSize = 13, TextColor3 = C.textDim, LayoutOrder = 0 })
+		for i, pass in kinds[kind] do
+			chip(row, pass.name, ui.givePass == pass.id, BLUE, function()
+				ui.givePass = pass.id
+				render()
+			end, i)
+		end
+	end
+	local passActs = flow(passBox, 100, 10)
+	local passDef
+	for _, pass in Monetization.PASSES do
+		if pass.id == ui.givePass then
+			passDef = pass
+		end
+	end
+	if passDef then
+		button(passActs, `🎟️ Give "{passDef.name}" to {name}`, C.gold, nil, function() cmd("pass", who, passDef.id) end, { order = 1 })
+		button(passActs, "↩ Take it back", DANGER, nil, function() cmd("unpass", who, passDef.id) end, { order = 2, confirm = true })
+	end
+	button(passActs, "🎁 Every pass", BLUE, nil, function() cmd("pass", who, "all") end, { order = 3, confirm = true })
+
+	-- 📦 one item, restored, with the stars and golden picked here
+	local itemBox = section(root, 4, "📦 ITEMS (restored, ready to sell)")
+	local opts = flow(itemBox, 1, 6)
+	label(opts, "Stars:", { Size = UDim2.fromOffset(52, 32), AutomaticSize = Enum.AutomaticSize.None, TextSize = 14, LayoutOrder = 0 })
+	for i, s in { "1", "2", "3" } do
+		chip(opts, string.rep("★", tonumber(s) :: number), ui.giveStars == s, C.gold, function()
+			ui.giveStars = s
+			render()
+		end, i)
+	end
+	chip(opts, "✨ Golden", ui.giveGolden, Color3.fromRGB(242, 193, 78), function()
+		ui.giveGolden = not ui.giveGolden
+		render()
+	end, 10)
+	local search = input(itemBox, "Search an item (name or id)...", ui.giveSearch)
+	search.LayoutOrder = 2
+	local list = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3 }, itemBox)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, list)
+	local rank = {}
+	for i, r in RARITIES do
+		rank[r] = i
+	end
+	local function fill()
+		ui.giveSearch = search.Text
+		for _, child in list:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local q = string.lower(search.Text)
+		local found = {}
+		for id, def in Items do
+			if type(def) == "table" and (q == "" or string.find(string.lower(id), q, 1, true) or (def.name and string.find(string.lower(def.name), q, 1, true))) then
+				table.insert(found, { id = id, def = def })
+			end
+		end
+		table.sort(found, function(a, b)
+			local ra, rb = rank[a.def.rarity] or 0, rank[b.def.rarity] or 0
+			if ra ~= rb then
+				return ra > rb
+			end
+			return (a.def.name or a.id) < (b.def.name or b.id)
+		end)
+		for i = 1, math.min(#found, 10) do
+			local entry = found[i]
+			local row = make("Frame", {
+				Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, BorderSizePixel = 0, LayoutOrder = i,
+			}, list)
+			corner(row, 9)
+			local bar = make("Frame", { Size = UDim2.new(0, 5, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = UiTheme.rarityColor(entry.def.rarity), BorderSizePixel = 0 }, row)
+			corner(bar, 3)
+			HudKit.Label(row, {
+				RichText = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -150, 1, 0),
+				FontFace = Skin.FONT_TEXT, TextSize = 16, TextColor3 = WHITE, TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = `{entry.def.name or entry.id}  <font size="12" color="#D6BEA0">{entry.def.rarity or "?"} · {entry.id}</font>`,
+			})
+			local give = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(120, 36), BackgroundTransparency = 1 }, row)
+			button(give, "🎁 Give", C.gold, 120, function()
+				if ui.giveGolden then
+					cmd("give", who, entry.id, ui.giveStars, "golden")
+				else
+					cmd("give", who, entry.id, ui.giveStars)
+				end
+			end, { height = 36, textSize = 14 })
+		end
+		if #found > 10 then
+			label(list, `+ {#found - 10} more: type to narrow it down`, { LayoutOrder = 99, TextSize = 13, TextColor3 = C.textDim })
+		elseif #found == 0 then
+			label(list, "No item matches.", { LayoutOrder = 99, TextSize = 13, TextColor3 = C.textDim })
+		end
+	end
+	search:GetPropertyChangedSignal("Text"):Connect(fill)
+	fill()
+end
+
 local PAGES = {
 	Announce = pageAnnounce,
 	Events = pageEvents,
 	Items = pageItems,
 	Players = pagePlayers,
+	Give = pageGive,
 	Progress = pageProgress,
 	Commands = pageCommands,
 }

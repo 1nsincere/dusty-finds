@@ -724,6 +724,7 @@ local function buildUpgradeCard(def, order: number, parent: Instance)
 
 	local z = (parent :: any).ZIndex + 1
 	local cell = new("Frame", { Name = def.id, LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(UPGRADE_CARD.X, UPGRADE_CARD.Y + 3), ZIndex = z }, parent)
+	cell:SetAttribute("ReadyToBuy", readyToBuy) -- TutorialController spotlights the first one you can buy now
 	local lip = new("Frame", { Name = "Lip", BackgroundColor3 = INK, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 3), Size = UDim2.fromOffset(UPGRADE_CARD.X, UPGRADE_CARD.Y), ZIndex = z }, cell)
 	round(lip, 14)
 	local card = new("Frame", { Name = "Card", BackgroundColor3 = WALNUT_LIGHT, BorderSizePixel = 0, Size = UDim2.fromOffset(UPGRADE_CARD.X, UPGRADE_CARD.Y), ZIndex = z + 1 }, cell)

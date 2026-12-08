@@ -69,14 +69,19 @@ function ConfigCheck.run()
 		local item = Items[itemId]
 		local missing = {}
 		for _, field in requiredFields do
-			if item[field] == nil then
+			if item[field] == nil and not (field == "tier" and item.story == true) then -- story items have no tier on purpose
 				table.insert(missing, field)
 			end
 		end
 		check(`item {itemId}: has all required fields`, #missing == 0, "missing " .. table.concat(missing, ", "))
 		check(`item {itemId}: id matches its key`, item.id == itemId)
 		check(`item {itemId}: baseValue is a positive number`, type(item.baseValue) == "number" and item.baseValue > 0)
-		check(`item {itemId}: tier is 1, 2 or 3`, item.tier == 1 or item.tier == 2 or item.tier == 3)
+		if item.story == true then
+			-- the intro lantern (docs/24): no tier on purpose, so no crate or book tier ever picks it up
+			check(`story item {itemId}: no tier and not sellable`, item.tier == nil and item.sellable == false)
+		else
+			check(`item {itemId}: tier is 1, 2 or 3`, item.tier == 1 or item.tier == 2 or item.tier == 3)
+		end
 
 		local badStep = nil
 		if type(item.recipe) ~= "table" or #item.recipe == 0 then
@@ -263,6 +268,9 @@ function ConfigCheck.run()
 	-- 6. Item counts (Phase 2, 2026-11-30): 60 total = 30 Phase 1 (tiers 1-2) + 30 Phase 2 (tier 3, 6 exclusives per crate)
 	local total, tier1, tier2, tier3 = 0, 0, 0, 0
 	for _, item in Items do
+		if item.story == true then
+			continue -- the intro lantern (docs/24) is not part of the 60
+		end
 		total += 1
 		if item.tier == 1 then
 			tier1 += 1

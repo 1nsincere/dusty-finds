@@ -55,7 +55,9 @@ Notifications.PLATES = {
 	Legendary = {
 		tag = "LEGENDARY", face = rgb(217, 164, 65), inner = rgb(240, 200, 102), edge = rgb(138, 95, 22), lip = rgb(122, 83, 20),
 		ink = rgb(58, 37, 8), tagInk = rgb(92, 62, 12), medal = rgb(243, 205, 115), art = "Star", motion = "glint",
-		sound = "plateLegendary", rank = 3, switch = "rare",
+		-- no sound (Sean 2026-12-08): the fanfare was the same one as the Founder's arrival, so every Legendary found in the
+		-- server sounded like someone spawning in. The plate still shows; Mythic and up keep their sounds.
+		rank = 3, switch = "rare",
 	},
 	Mythic = {
 		tag = "MYTHIC", face = rgb(140, 29, 44), inner = rgb(229, 180, 58), edge = rgb(74, 12, 22), lip = rgb(74, 12, 22),

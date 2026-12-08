@@ -25,7 +25,8 @@ end
 
 -- Does item definition `item` count for this "found" achievement (its rarity / category filter)?
 local function matches(def: any, item: any): boolean
-	return (def.rarity == nil or item.rarity == def.rarity) and (def.category == nil or item.category == def.category)
+	-- story items (the intro lantern, docs/24) never count: old players skip the intro and could never finish "every X"
+	return item.story ~= true and (def.rarity == nil or item.rarity == def.rarity) and (def.category == nil or item.category == def.category)
 end
 
 -- How many items an "every X" achievement needs (target nil = all matching items in Config/Items).

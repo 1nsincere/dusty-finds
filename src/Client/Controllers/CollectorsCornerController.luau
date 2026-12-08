@@ -133,12 +133,16 @@ local function card(parent: Instance, name: string, order: number, size: UDim2, 
 	return f
 end
 
--- The icon of a card: the pass's own picture (Monetization.PASS_ICONS) as a rounded tile, or a round coloured badge with an emoji.
+-- The icon of a card: a sticker (Monetization.STICKERS) on a round coloured badge, else the pass's own picture
+-- (Monetization.PASS_ICONS) as a rounded tile, else the round coloured badge with an emoji. `passId` may also be a product id.
+-- A sticker is drawn STICKER_POP times the badge, so it breaks out of the circle a little (the sticker look).
+local STICKER_POP = 1.18
 -- The pictures are drawn as a rounded tile on a glow; the crop keeps only the tile (the outer ~10% is background).
 local ICON_CROP = 0.1
 local function medallion(parent: Instance, emoji: string, color: Color3, size: number, position: UDim2, passId: string?): GuiObject
+	local sticker = passId and Monetization.STICKERS[passId]
 	local icon = passId and Monetization.PASS_ICONS[passId]
-	if icon then
+	if icon and not sticker then
 		local res = 1024 -- the uploaded art's size; ImageRect is in its pixels
 		local img = make("ImageLabel", {
 			Name = "Medallion", Image = `rbxassetid://{icon}`, BackgroundTransparency = 1, Position = position, Size = UDim2.fromOffset(size, size),
@@ -152,7 +156,14 @@ local function medallion(parent: Instance, emoji: string, color: Color3, size: n
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, m)
 	make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, m)
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)) }, m)
-	label(m, { Text = emoji, MaxText = math.floor(size * 0.6), Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 5 })
+	if sticker then
+		make("ImageLabel", {
+			Name = "Sticker", Image = `rbxassetid://{sticker}`, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(STICKER_POP, STICKER_POP), ScaleType = Enum.ScaleType.Fit, ZIndex = 5,
+		}, m)
+	else
+		label(m, { Text = emoji, MaxText = math.floor(size * 0.6), Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 5 })
+	end
 	return m
 end
 
@@ -375,15 +386,19 @@ local function commas(n: number): string
 end
 
 local POTION_EMOJI = { Money = "💰", Xp = "⚡", Super = "🌟" }
+-- the badge colour behind a product's icon: cash green, each potion its own colour
+local POTION_COLOR = { Money = GOLD, Xp = Color3.fromRGB(63, 167, 255), Super = VIOLET }
+local PRODUCT_ICON = 80 -- the picture on a cash / potion card (the card is PRODUCT_ICON + 136 tall)
 
 local function productCard(parent: Instance, product: any, order: number)
 	local f = card(parent, "Product_" .. product.id, order, UDim2.new(), GOLD)
 	local emoji = product.emoji or POTION_EMOJI[product.potion] or "🎁"
-	label(f, { Text = emoji, MaxText = 34, Position = UDim2.new(0, 0, 0, 6), Size = UDim2.new(1, 0, 0, 40) })
-	label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 19, Position = UDim2.fromOffset(8, 48), Size = UDim2.new(1, -16, 0, 24) })
+	local badge = if product.kind == "Cash" then C.good else (POTION_COLOR[product.potion] or GOLD)
+	popOnHover(f, medallion(f, emoji, badge, PRODUCT_ICON, UDim2.new(0.5, -PRODUCT_ICON / 2, 0, 6), product.id))
+	label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 19, Position = UDim2.fromOffset(8, PRODUCT_ICON + 10), Size = UDim2.new(1, -16, 0, 24) })
 	local gives = if product.kind == "Cash" then `+${commas(product.cash)}` else `{product.count}x {product.potion == "Xp" and "XP" or product.potion} Potion`
-	label(f, { Name = "Gives", Text = gives, FontFace = Skin.FONT_TEXT, MaxText = 17, TextColor3 = if product.kind == "Cash" then C.good else C.cream, Position = UDim2.fromOffset(8, 72), Size = UDim2.new(1, -16, 0, 22) })
-	priceBadge(f, product.price, UDim2.new(0.5, 0, 0, 98), 17, Vector2.new(0.5, 0))
+	label(f, { Name = "Gives", Text = gives, FontFace = Skin.FONT_TEXT, MaxText = 17, TextColor3 = if product.kind == "Cash" then C.good else C.cream, Position = UDim2.fromOffset(8, PRODUCT_ICON + 34), Size = UDim2.new(1, -16, 0, 22) })
+	priceBadge(f, product.price, UDim2.new(0.5, 0, 0, PRODUCT_ICON + 60), 17, Vector2.new(0.5, 0))
 	if product.productId <= 0 then
 		button(f, "Buy", "COMING SOON", WindowKit.BUTTON.Disabled, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), nil, 15)
 	else
@@ -408,7 +423,7 @@ local function productRow(kind: string, order: number, title: string)
 	label(list :: ScrollingFrame, { Name = kind .. "Title", LayoutOrder = order, Text = title, FontFace = Skin.FONT_TITLE, MaxText = 18, TextColor3 = C.accent,
 		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -8, 0, 24) })
 	local grid = make("Frame", { Name = kind .. "Grid", LayoutOrder = order + 1, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, 176), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, PRODUCT_ICON + 136), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	for i, product in picks do
 		productCard(grid, product, i)
 	end

@@ -17,6 +17,7 @@ local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- Post.Where: where the Tanod post is, for the "stolen" message
+local Items = require(ReplicatedStorage.Shared.Config.Items) -- sellable = false (the story lantern) never goes on a sale shelf
 
 local DisplayService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot go back on display
@@ -135,6 +136,9 @@ local function place(player: any, kind: string, uid: any, slotIndex: any): (bool
 	end
 	if item.state ~= "Restored" then
 		return false, "notRestored"
+	end
+	if kind == "Display" and Items[item.itemId] and Items[item.itemId].sellable == false then
+		return false, "notSellable" -- the story lantern (docs/24) can be an exhibit, never for sale
 	end
 	if StolenItems.Is(player, uid) then
 		return false, "stolen" -- taken by a robber: reclaim it at the Tanod post first (RobberService)

@@ -206,6 +206,9 @@ function InventoryService.QuickSell(player: Player, uid: string): (boolean, stri
 	if item.state ~= "Restored" or type(item.stars) ~= "number" then
 		return false, "notRestored", nil
 	end
+	if Items[item.itemId] and Items[item.itemId].sellable == false then
+		return false, "notSellable", nil -- the story lantern (docs/24): a keepsake, never sold
+	end
 	if StolenItems.Is(player, uid) then
 		return false, "stolen", nil -- a robber has it: reclaim it first (RobberService)
 	end

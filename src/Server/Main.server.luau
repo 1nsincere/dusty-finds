@@ -34,6 +34,7 @@ local ORDER = {
 	"DoorbellService", -- Dev 1: doorbell for closed shops (RequestDoorbell / answer / kick; guest collision group + sweep)
 	"SettingsService",
 	"TutorialService", -- Sean: saves tutorial.step/done (RequestTutorialStep), checked against Shared.Tutorial
+	"IntroService", -- Dev 1: new-player intro "The Last Lantern" (docs/24): data.intro, the lantern, RequestIntroBeat
 	"DailyRewardService", -- Sean: daily login rewards (RequestClaimDaily; Shared.Daily rules, Config.DailyRewards); after Economy + Shipment
 	"GroupRewardService", -- Sean: community group reward + "Shop Insider" title (RequestClaimGroupReward, DF_Insider); uses SkinService.Grant at claim time
 	"PotionService", -- Sean 2026-12-08: boost potions: bag, RequestDrinkPotion, timers; Economy.AddXp + Inventory.CompleteSale ask it
