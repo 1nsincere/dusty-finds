@@ -214,14 +214,14 @@ local function buildMenu(left: Frame)
 		end
 	end)
 
-	-- My Skins: a new cell that opens the skins window on your owned skins (SkinShopController.OpenOwned)
+	-- My Skins: a new cell that opens the Furniture Skins screen on your owned skins (ShopLooksController)
 	local mySkins = make("ImageButton", { Name = "MySkins" }, left)
 	skinCellButton(mySkins, "MySkins")
 	skinned[mySkins] = true
 	mySkins.Activated:Connect(function()
-		local controller = others.SkinShopController
-		if controller and controller.OpenOwned then
-			controller.OpenOwned()
+		local controller = others.ShopLooksController
+		if controller and controller.Open then
+			controller.Open("MySkins")
 		end
 	end)
 end

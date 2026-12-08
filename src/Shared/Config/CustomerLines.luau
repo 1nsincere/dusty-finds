@@ -12,6 +12,10 @@ return {
 	wow = { "Grabe, ang ganda!", "Legit?! Ang rare niyan!", "Shocks, jackpot shop!" },
 	-- said while looking at a shelf they pass (not the item they end up buying)
 	inspect = { "Uy, cute nito.", "Hmm, pwede.", "Magkano kaya 'to?", "Ang linis ng pagka-restore ah.", "Meron nito si Lola dati!", "Wait, ang aesthetic.", "Pang-display sa sala 'to." },
+	-- two shoppers side by side: one remarks, the other replies; cheer = someone nearby bought something big
+	remark = { "Uy, nakita mo 'to?", "Ang ganda ng shop na 'to 'no?", "Bibili ka ba niyan?", "Parang gusto ko 'to, ikaw?" },
+	reply = { "Oo nga, ang ganda!", "Go na, sayang!", "Mahal siguro pero worth it.", "Same, kanina ko pa tinitignan." },
+	cheer = { "Sana all!", "Ang yaman naman!", "Congrats po!", "Grabe, binili talaga!" },
 	look = { "Hmm…", "Ooh, what's this?", "Let me see…", "Interesting…" },
 	buy = { "I'll take it!", "Cute! Sold.", "That's the one!", "Perfect!" },
 	think = { "Hmm… let me think about it.", "I'll look around a bit more.", "Not sure yet…" },

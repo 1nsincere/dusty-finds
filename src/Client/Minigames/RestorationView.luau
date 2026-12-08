@@ -11,6 +11,7 @@ local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local ClientState = require(script.Parent.Parent.ClientState)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
+local Grime = require(ReplicatedStorage.Shared.Config.Grime)
 local PointerInput = require(script.Parent.PointerInput)
 local ToolRig = require(script.Parent.ToolRig) -- the tool in the player's view: cloth, scraper, buffing pad (visual only)
 
@@ -429,6 +430,15 @@ function RestorationView.new(ctx, onCancel)
 		self.model = source:Clone()
 		assert(self.model, "Item model must be Archivable")
 		self.model.Name = "RestorationItemLocal"
+		-- top rarities wear their own grime (Config.Grime); only this local copy is changed
+		for folderName, texture in Grime[def.rarity] or {} do
+			local folder = self.model:FindFirstChild(folderName)
+			for _, decal in if folder then folder:GetDescendants() else {} do
+				if decal:IsA("Decal") then
+					decal.Texture = texture
+				end
+			end
+		end
 		for _, part in self.model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.CanCollide = false

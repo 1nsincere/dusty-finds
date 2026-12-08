@@ -1165,10 +1165,10 @@ function SkinShopController.Start()
 					end
 					return
 				end
-				-- 2026-12-08: the booth opens the Shop Looks window on Pieces; its tiles open this window on a tab
+				-- both booths open the Furniture Skins screen (the old window below is only a fallback)
 				local looks = others.ShopLooksController
-				if looks and looks.Open and s.model == "SkinStall" then
-					looks.Open("Pieces", "SkinStall")
+				if looks and looks.Open then
+					looks.Open("Pieces", s.model)
 				else
 					SkinShopController.Open(s.model)
 				end

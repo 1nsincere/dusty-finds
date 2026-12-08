@@ -68,6 +68,10 @@
 ## 2026-12-09 (Ace + Claude): cinematic intro pass (docs/24)
 - New `Client/IntroCinematic`: one 12 s unbroken shot (banca, your avatar paddling, town's last light dies). Replaces the opening text + boat.
 - New `Client/IntroStage`: no HUD, no people / vehicles until the lantern is placed, night until then, sunrise after. This client only.
+- 2026-12-09: next NPC work (outfits, Collector / Kid browsing) is written up in docs/26_NPC_Handoff.md. Not built.
+- 2026-12-09: Collector Set themes show as ??? until all 3 pieces are owned. Legendary / Relic / Mythic / Secret items have their own grime on the restore screen (Config/Grime).
+- 2026-12-09: shop UI split: FURNITURE SKINS (My Skins / Skins Shop / Vouchers) and SHOP THEMES. Vouchers no longer opens the old skins window; My Skins button and both booths open the new screen. Not checked: phone, buying, Try, the booth prompt itself.
+- 2026-12-09: 34 items got real dirt / rust textures and 32 hidden spots were moved to the front (place only, save it). Customers point at rare items, chat in pairs, cheer big sales.
 - 2026-12-09: customers browse only STOCKED shelves, face each item and comment (rarer items pull harder). Playtested solo in Studio (not with 2 players or a bigger shop).
 - 2026-12-09: fixed: a new player's shop shutter stayed down at night, so customers got "route blocked" and the tutorial sell step stalled.
 - 2026-12-09: no music during intro + tutorial (SoundController, fades back after). Fixed the tutorial highlight sitting 58 px high inside full-screen windows (it pointed at My Shop instead of Warehouse).

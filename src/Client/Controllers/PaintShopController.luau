@@ -509,9 +509,14 @@ render = function()
 		hintLabel.Text = if changed then "Your trim is adjusted a little so it stays visible on your wall." else HINT
 	end
 	if tab == "Theme" then
+		local skins = ClientState.Get("skins")
+		local owned = if type(skins) == "table" and type(skins.owned) == "table" then skins.owned else {}
 		for _, theme in Themes.LIST do
-			order += 1
-			themeCard(theme, order)
+			-- Collector Set themes stay secret until earned (the themes screen shows them as "???")
+			if theme.tier ~= "skinset" or Themes.setProgress(theme, owned) >= Themes.SET_PIECES_NEEDED or Themes.ownsAll(theme, state().owned or {}) then
+				order += 1
+				themeCard(theme, order)
+			end
 		end
 	elseif tab == "Premium" then
 		for _, product in Monetization.PRODUCTS do

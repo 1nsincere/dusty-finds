@@ -46,7 +46,14 @@ Assumption: "themes" means how their grime looks and is laid out. Gameplay (step
 
 ## 3. Shop UI
 
-Not yet audited: **send screenshots of the screens that feel wrong** (crate shop, skins, shelves, paint, upgrades) and say what is off.
+Ace's feedback (2026-12-09):
+1. **Vouchers opens the old skins UI.** Cause: `ShopLooksController.openVouchers()` (new screen) calls `SkinShopController.Open("SkinStall", "Voucher")` (old screen).
+   Fix: build the voucher picker inside the new screen's style and stop opening the old window from it.
+2. **Split into two distinct screens:**
+   - **Furniture skins** (pedestal, shelf, cashier): tabs per piece, grid of 3D previews, Buy / Equip.
+   - **Shop themes** (whole shop look): large preview cards, "Preview in my shop", Buy / Apply.
+   Each gets its own entry point, title and colour. Vouchers appear inside whichever screen the item belongs to.
+3. Before building: list every button that opens either old window, so none is left pointing at it.
 
 Proposed rules for one consistent shop window:
 - Same shell everywhere (`WindowKit`): title, money, close button in the same places.

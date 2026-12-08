@@ -56,10 +56,17 @@ local C = {
 	secretGold = Color3.fromRGB(236, 196, 104),
 }
 
+-- Two screens share this window (Ace 2026-12-09): FURNITURE SKINS (shelves, pedestals, counters + vouchers) and
+-- SHOP THEMES (the whole shop's look and colours). Each has its own title, colour and tabs.
 local TABS = {
-	{ key = "Mine", icon = "⭐", label = "My Looks" },
-	{ key = "Themes", icon = "🏠", label = "Themes" },
-	{ key = "Pieces", icon = "🪑", label = "Pieces" },
+	{ key = "Mine", icon = "⭐", label = { furniture = "My Skins", themes = "My Themes" } },
+	{ key = "Themes", icon = "🏠", label = { themes = "Themes" } },
+	{ key = "Pieces", icon = "🪑", label = { furniture = "Skins Shop" } },
+	{ key = "Vouchers", icon = "🎟️", label = { furniture = "Vouchers" } },
+}
+local MODES = {
+	furniture = { title = "FURNITURE SKINS", color = Color3.fromRGB(240, 178, 58) },
+	themes = { title = "SHOP THEMES", color = Color3.fromRGB(120, 200, 235) },
 }
 local KINDS = {
 	{ key = "Shelf", icon = "🗄️", label = "Shelves" },
@@ -73,6 +80,7 @@ local gui: ScreenGui? = nil
 local scroll: ScrollingFrame? = nil
 local tabButtons: { [string]: TextButton } = {}
 local tab = "Themes"
+local mode = "themes" -- "furniture" | "themes"
 local at: string? = nil -- the counter it was opened at ("PaintCounter" | "SkinStall"); walking away from it closes the window
 local selected: any = nil -- { theme = ... } | { skin = ..., kind = ... } | nil (= your shop right now)
 local colourMode = false -- the "Change one colour" tool is open in the showcase
@@ -315,7 +323,7 @@ end
 -- ===== Try (60 s preview): close, and come back to the same place when it ends =====
 
 local function snapshot(): any
-	return {
+	return { mode = mode,
 		tab = tab, at = at, selected = selected, colourMode = colourMode, colourSlot = colourSlot, draft = table.clone(draft),
 		pieceKind = pieceKind, showMoreColours = showMoreColours, canvas = if scroll then scroll.CanvasPosition else Vector2.zero,
 	}
@@ -690,6 +698,17 @@ end
 
 local renderColourTool: () -> ()
 
+-- Collector Set themes are a mystery (Ace 2026-12-09): no name, colours or preview until all 3 pieces are yours
+-- (or the theme already is). The text must not name the set either.
+local VEIL = { Wall = Color3.fromRGB(36, 28, 40), Floor = Color3.fromRGB(26, 20, 30), Trim = Color3.fromRGB(58, 46, 66), Accent = Color3.fromRGB(58, 46, 66) }
+local function isSecretSet(theme: any): boolean
+	return theme.tier == "skinset" and setCount(theme) < Themes.SET_PIECES_NEEDED
+		and not Themes.ownsAll(theme, paintsState().owned or {}) and not Themes.isInUse(theme, paintsState())
+end
+local function secretHint(theme: any): string
+	return `Collect the shelf, pedestal and cashier of one {theme.rarity} set to reveal it ({setCount(theme)}/{Themes.SET_PIECES_NEEDED}).`
+end
+
 local function showSelected(animate: boolean)
 	if not showcase then
 		return
@@ -739,6 +758,17 @@ local function showSelected(animate: boolean)
 	sc.pill.Visible = true
 	if selected.theme then
 		local theme = selected.theme
+		if isSecretSet(theme) then
+			paintShop(sc.pic, VEIL, animate)
+			sc.name.Text = "???"
+			sc.note.Text = secretHint(theme)
+			sc.pill.Text = theme.rarity
+			sc.pill.BackgroundColor3 = UiTheme.rarityColor(theme.rarity)
+			setButton(sc.action, `🔒 {setCount(theme)}/{Themes.SET_PIECES_NEEDED}`, C.dim, nil)
+			sc.colourChip.Visible = false
+			sc.try.Visible = false
+			return
+		end
 		paintShop(sc.pic, themeColors(theme), animate)
 		sc.name.Text = theme.name
 		local text, color, run, how = themeAction(theme)
@@ -969,6 +999,14 @@ local function themeCard(grid: Frame, theme: any)
 		selected = { theme = theme }
 		showSelected(true)
 	end
+	if isSecretSet(theme) then
+		local rc = UiTheme.rarityColor(theme.rarity)
+		local card, pic = cardShell(grid, "T_" .. theme.id, "???", tierText, rc, rc, pick)
+		drawShop(pic, VEIL)
+		label(pic, "Mystery", "?", UDim2.fromScale(1, 1), UDim2.new(), rc, true, nil, 44).ZIndex = 6
+		bigButton(card, "Action", `🔒 {setCount(theme)}/{Themes.SET_PIECES_NEEDED}`, C.dim, UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), pick)
+		return
+	end
 	local card, pic = cardShell(grid, "T_" .. theme.id, theme.name, tierText, nil, C.cardEdge, pick)
 	drawShop(pic, themeColors(theme))
 	if Themes.isInUse(theme, paintsState()) then
@@ -1066,15 +1104,53 @@ local function ownedPieces(kind: string): { any }
 	return byRarity(mine)
 end
 
-local function openVouchers()
-	local skins = others.SkinShopController
-	if not skins then
-		return
+local function vouchersHeld(tier: string): number
+	local held = ClientState.Get("vouchers")
+	return if type(held) == "table" and type(held[tier]) == "number" then held[tier] else 0
+end
+
+-- One voucher = any one piece of its rarity (theme / pass pieces excluded). You see the piece first: nothing is random.
+local function voucherPieceCard(grid: Frame, skin: any, held: number)
+	local function pick()
+		colourMode = false
+		selected = { skin = skin, kind = skin.kind }
+		showSelected(true)
 	end
-	if near("SkinStall") then
-		skins.Open("SkinStall", "Voucher")
-	else
-		hint("🎟️ Vouchers are at the Skins Booth in the market.")
+	local rc = UiTheme.rarityColor(skin.rarity)
+	local card, pic = cardShell(grid, "P_" .. skin.id, skin.name, `{skin.rarity} · {skin.kind}`, rc, rc, pick)
+	table.insert(pendingArt, { holder = pic, skin = skin, kind = skin.kind })
+	local owned = skinOwned(skin.id)
+	local text = if owned then "Owned" elseif held > 0 then "Redeem" else "Needs voucher"
+	bigButton(card, "Action", text, if not owned and held > 0 then C.free else C.dim, UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), function()
+		pick()
+		if not owned and vouchersHeld(skin.rarity) > 0 then
+			Remotes.RequestRedeemVoucher:FireServer(skin.id) -- the server checks the voucher and the piece
+		end
+	end)
+end
+
+local function renderVouchers()
+	local shop = section("Buy a voucher, then pick the piece you want", C.robux)
+	for _, product in Monetization.PRODUCTS do
+		if product.kind == "Voucher" then
+			local live = product.productId > 0
+			tile(shop, "🎟️", product.tier, if live then `R$ {product.price} · you have {vouchersHeld(product.tier)}` else "Coming soon", UiTheme.rarityColor(product.tier), function()
+				if live then
+					Remotes.RequestPurchaseProduct:FireServer(product.id)
+				else
+					hint("🎟️ Vouchers are not on sale yet.")
+				end
+			end)
+		end
+	end
+	for _, tier in Monetization.VOUCHER_TIERS do
+		local held = vouchersHeld(tier)
+		local grid = section(`{tier} pieces`, UiTheme.rarityColor(tier), if held > 0 then `{held} voucher(s) to use` else nil)
+		for _, skin in Skins.LIST do
+			if skin.rarity == tier and skin.pass == nil then
+				voucherPieceCard(grid, skin, held)
+			end
+		end
 	end
 end
 
@@ -1157,26 +1233,28 @@ local function renderPieces()
 	for _, skin in ownedPieces(pieceKind) do
 		pieceCard(mineGrid, skin, pieceKind)
 	end
-	tile(mineGrid, "🎟️", "Vouchers", "Pick any rare piece now (Robux)", C.robux, openVouchers)
 end
 
 local function renderMine()
+	if mode == "furniture" then
+		local piecesGrid = section("Your skins", C.free)
+		for _, k in KINDS do
+			for _, skin in ownedPieces(k.key) do
+				pieceCard(piecesGrid, skin, k.key)
+			end
+		end
+		tile(piecesGrid, "🪑", "Get more skins", "Shelves, pedestals, counters", C.coin, function()
+			tab = "Pieces"
+			selected = nil
+			ShopLooksController.Render()
+		end)
+		return
+	end
 	local owned = paintsState().owned or {}
 	local themesGrid = section("Your themes", C.free)
 	for _, theme in themesBy(function(t) return t.tier == "starter" or Themes.ownsAll(t, owned) end) do
 		themeCard(themesGrid, theme)
 	end
-	local piecesGrid = section("Your pieces", C.free)
-	for _, k in KINDS do
-		for _, skin in ownedPieces(k.key) do
-			pieceCard(piecesGrid, skin, k.key)
-		end
-	end
-	tile(piecesGrid, "🪑", "Get more pieces", "Shelves, pedestals, counters", C.coin, function()
-		tab = "Pieces"
-		selected = nil
-		ShopLooksController.Render()
-	end)
 	local coloursGrid = section("Your colours", C.free)
 	tile(coloursGrid, "🎨", "Change one colour", "Wall, floor, trim or accent", C.coin, function()
 		setColourMode(true)
@@ -1209,11 +1287,16 @@ function ShopLooksController.Render()
 		renderThemes()
 	elseif tab == "Pieces" then
 		renderPieces()
+	elseif tab == "Vouchers" then
+		renderVouchers()
 	else
 		renderMine()
 	end
 	paintTabs()
-	showSelected(false);
+	showSelected(false)
+	if mode == "furniture" and showcase then
+		showcase.colourChip.Visible = false -- wall and floor colours belong to the themes screen
+	end;
 	(scroll :: ScrollingFrame).CanvasPosition = keep
 	task.delay(0.05, fillArt) -- after the grids have placed the new cards
 end
@@ -1253,13 +1336,13 @@ local function build()
 		local b = Instance.new("TextButton")
 		b.Name = "Tab" .. t.key
 		b.Text = ""
-		b.Size = UDim2.new(1 / #TABS, -6, 1, 0)
+		b.Size = UDim2.new(0.5, -6, 1, 0)
 		b.LayoutOrder = i
 		b.AutoButtonColor = true
 		b.Parent = bar
 		corner(b, 12)
 		stroke(b, C.cardEdge, 2).Name = "Edge"
-		label(b, "Label", `{t.icon} {t.label}`, UDim2.new(1, -10, 1, -12), UDim2.fromOffset(5, 6), C.cream, true, nil, 20)
+		label(b, "Label", t.icon, UDim2.new(1, -10, 1, -12), UDim2.fromOffset(5, 6), C.cream, true, nil, 20)
 		b.Activated:Connect(function()
 			pop(b)
 			tab = t.key
@@ -1401,14 +1484,46 @@ function ShopLooksController.IsOpen(): boolean
 	return gui ~= nil and gui.Enabled
 end
 
--- startTab: "Mine" | "Themes" | "Pieces" ("Colours" = Themes with the colour tool open); counter: where it was opened;
+-- Show the screen's own title, colour and tabs.
+local function applyMode()
+	local w = (gui :: ScreenGui):FindFirstChild("Window") :: Frame
+	local title = w:FindFirstChild("Title") :: TextLabel
+	title.Text = MODES[mode].title
+	title.TextColor3 = MODES[mode].color
+	local count = 0
+	for _, t in TABS do
+		if t.label[mode] then
+			count += 1
+		end
+	end
+	for _, t in TABS do
+		local b = tabButtons[t.key]
+		local name = t.label[mode]
+		b.Visible = name ~= nil
+		b.Size = UDim2.new(1 / count, -6, 1, 0)
+		if name then
+			(b:FindFirstChild("Label") :: TextLabel).Text = `{t.icon} {name}`
+		end
+	end
+end
+
+-- startTab: "Themes" | "Pieces" | "Vouchers" | "MySkins" ("Colours" = Themes with the colour tool open); counter: where it was opened;
 -- back: a saved place (after Try) to come back to exactly
 function ShopLooksController.Open(startTab: string?, counter: string?, back: any?)
 	if gui == nil then
 		build()
 	end
 	OneWindow.CloseOthers(others, ShopLooksController)
-	tab = if startTab == "Mine" or startTab == "Pieces" then startTab else "Themes"
+	if back then
+		mode = back.mode
+	else
+		mode = if startTab == "Pieces" or startTab == "Vouchers" or startTab == "MySkins" then "furniture" else "themes"
+	end
+	tab = if startTab == "MySkins" then "Mine"
+		elseif startTab == "Mine" or startTab == "Pieces" or startTab == "Vouchers" then startTab
+		elseif mode == "furniture" then "Pieces"
+		else "Themes"
+	applyMode()
 	at = counter
 	if back then
 		selected, colourMode, colourSlot, draft = back.selected, back.colourMode, back.colourSlot, back.draft
@@ -1476,6 +1591,11 @@ function ShopLooksController.Start()
 	end
 	ClientState.OnChanged("paints", changed)
 	ClientState.OnChanged("skins", changed)
+	ClientState.OnChanged("vouchers", function()
+		if ShopLooksController.IsOpen() then
+			ShopLooksController.Render()
+		end
+	end)
 	ClientState.OnChanged("cash", function()
 		if ShopLooksController.IsOpen() then
 			ShopLooksController.Render()

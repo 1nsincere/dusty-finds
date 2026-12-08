@@ -82,6 +82,8 @@ type Npc = {
 	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
 	standY: number?, -- root height when it sat down, to stand back up at
 	sitTrack: AnimationTrack?,
+	browsing: boolean?, -- standing still looking at a shelf: another shopper may chat with them
+	chattedAt: number?,
 }
 
 local npcs: { [string]: Npc } = {} -- [customerId] = Npc
@@ -934,7 +936,74 @@ end
 
 -- Walk to a few DIFFERENT stocked shelves, turn to the item there and react to it. Rarer items pull harder.
 -- Empty shelves are never visited. Returns false if the customer left or got stuck on the way.
-local BROWSE_WEIGHT = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Relic = 6, Mythic = 6, Secret = 6 }
+local BROWSE_WEIGHT_BY_RARITY = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Relic = 6, Mythic = 6, Secret = 6 }
+
+-- ===== reactions: Roblox's built-in R15 emotes, and a short exchange between two shoppers =====
+local EMOTES = { point = "rbxassetid://507770453", cheer = "rbxassetid://507770677" }
+local CHAT_RANGE, CHAT_COOLDOWN = 8, 30
+local chatBusy: { [Player]: number } = {} -- one shared moment per shop at a time
+
+local function emote(npc: Npc, name: string)
+	local animator = npc.humanoid:FindFirstChildOfClass("Animator")
+	if not animator or npc.seated then
+		return
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = EMOTES[name]
+	local ok, track = pcall(animator.LoadAnimation, animator, animation)
+	if ok then
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		track:Play(0.2)
+		task.delay(1.8, track.Stop, track, 0.3)
+	end
+end
+
+local function tryChat(npc: Npc, rng: Random)
+	local now = os.clock()
+	local root = npc.model.PrimaryPart
+	if not root or now < (chatBusy[npc.player] or 0) or now - (npc.chattedAt or -CHAT_COOLDOWN) < CHAT_COOLDOWN then
+		return
+	end
+	for _, other in npcs do
+		local otherRoot = other.model.PrimaryPart
+		if other ~= npc and other.player == npc.player and other.browsing and not other.gone and otherRoot
+			and (otherRoot.Position - root.Position).Magnitude < CHAT_RANGE and rng:NextNumber() < 0.6 then
+			chatBusy[npc.player] = now + 6
+			npc.chattedAt, other.chattedAt = now, now
+			faceToward(npc, otherRoot.Position)
+			say(npc, Lines.remark, 2)
+			task.delay(1.6, function()
+				if not other.gone and other.browsing then
+					faceToward(other, root.Position)
+					say(other, Lines.reply, 2)
+				end
+			end)
+			return
+		end
+	end
+end
+
+-- A big sale: shoppers standing nearby in the same shop cheer, one of them says so.
+local function cheerSale(buyer: Npc)
+	local itemId = buyer.model:GetAttribute("ItemId")
+	local item = itemId and Items[itemId]
+	if not item or (BROWSE_WEIGHT_BY_RARITY[item.rarity] or 1) < 4 then
+		return
+	end
+	local spoke = false
+	for _, other in npcs do
+		local root = other.model.PrimaryPart
+		if other ~= buyer and other.player == buyer.player and not other.gone and root and root.AssemblyLinearVelocity.Magnitude < 1 then
+			emote(other, "cheer")
+			if not spoke then
+				spoke = true
+				say(other, Lines.cheer, 2.4)
+			end
+		end
+	end
+end
+
 local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: number, rng: Random): boolean
 	local slots = plot:FindFirstChild("DisplaySlots")
 	local seen = {}
@@ -943,7 +1012,7 @@ local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: nu
 		local stand = standPointForSlot(plot, entry.slot)
 		if part and part:IsA("BasePart") and stand then
 			local rarity = Items[entry.itemId] and Items[entry.itemId].rarity
-			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, weight = BROWSE_WEIGHT[rarity] or 1 })
+			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, weight = BROWSE_WEIGHT_BY_RARITY[rarity] or 1 })
 		end
 	end
 	while stops > 0 and #seen > 0 do
@@ -963,11 +1032,15 @@ local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: nu
 		faceToward(npc, spot.look)
 		if RARE[spot.rarity] then
 			say(npc, Lines.wow, 2.2)
-			hop(npc, 1)
+			emote(npc, "point")
 		elseif rng:NextNumber() < 0.7 then -- not every stop: a room where everyone talks nonstop reads as scripted
 			say(npc, Lines.inspect, 2)
 		end
-		if not waitWhileHere(npc, pause * (0.8 + rng:NextNumber() * 0.8)) then
+		npc.browsing = true
+		tryChat(npc, rng)
+		local stayed = waitWhileHere(npc, pause * (0.8 + rng:NextNumber() * 0.8))
+		npc.browsing = false
+		if not stayed then
 			return false
 		end
 		stops -= 1
@@ -1436,6 +1509,9 @@ end
 local function onRemoved(player: Player, customerId: string, reason: string, context: ReviewContext?)
 	local npc = npcs[customerId]
 	if npc then
+		if reason == "paid" then
+			cheerSale(npc)
+		end
 		removeNpc(npc, reason, context)
 	elseif context then
 		recordReview(player, customerId, reason, nil, context, workspace:GetServerTimeNow(), nil)
@@ -1495,6 +1571,7 @@ function CustomerNpcService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
+		chatBusy[player] = nil
 		clearReviews(player)
 	end)
 
