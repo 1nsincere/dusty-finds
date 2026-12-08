@@ -32,6 +32,7 @@ local FriendBoostService = nil -- optional: tests may run without it (no boost t
 local PotionService = nil -- optional: tests may run without it (no Money Potion boost then)
 local MonetizationService = nil -- optional: tests may run without it (no 2x Cash pass bonus then)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward) -- the group members' sale bonus
 
 -- uids come from HttpService:GenerateGUID. Only letters, digits and dashes are allowed, because a "." would
 -- change the DataService path ("inventory.<uid>.state").
@@ -313,7 +314,11 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	-- the 2x Cash pass (Sean 2026-12-08, Ace OK): + saleBonus (1 = +100%) of the price, forever (Config.Monetization DoubleCash)
 	local passFraction = if MonetizationService and MonetizationService.Has(player, "DoubleCash") then (Monetization.BY_PASS.DoubleCash.saleBonus or 0) else 0
 	local pass = if passFraction > 0 then math.max(1, math.floor(price * passFraction + 0.5)) else 0
-	local total = price + bonus + tip + friend + potion + pass
+	-- the group perk (Sean 2026-12-09): + GroupReward.SaleBonus of the price while in the community group. DF_Insider is set by
+	-- GroupRewardService from Roblox's own membership check when the player joins, never by the client.
+	local groupFraction = if typeof(player) == "Instance" and player:GetAttribute("DF_Insider") == true then (GroupReward.SaleBonus or 0) else 0
+	local group = if groupFraction > 0 then math.max(1, math.floor(price * groupFraction + 0.5)) else 0
+	local total = price + bonus + tip + friend + potion + pass + group
 	if not Validate.isInteger(total, 1) then
 		return false, "noPrice", nil
 	end
@@ -332,7 +337,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end
-	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, pass = pass, total = total }
+	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, pass = pass, group = group, total = total }
 end
 
 function InventoryService.Init(services)

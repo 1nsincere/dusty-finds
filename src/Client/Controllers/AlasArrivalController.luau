@@ -224,7 +224,7 @@ local function show(userId: number)
 	if not quiet and (images.Grain or 0) > 0 then
 		grain = make("ImageLabel", screen, {
 			Size = UDim2.new(1, 256, 1, 256), Image = "rbxassetid://" .. images.Grain, ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(256, 256), ImageTransparency = 0.45, ZIndex = 10,
+			TileSize = UDim2.fromOffset(256, 256), ImageTransparency = 0.82, ZIndex = 10,
 		})
 	end
 	if not quiet then
@@ -258,6 +258,14 @@ local function show(userId: number)
 	})
 	fade(wet, 0, 0.55) -- a soft halo of wet ink that dries away
 	local signature = art(pen, images.Signature, SIG_SIZE, Alas.Signature, SIGNATURE_FONT, { ZIndex = 5 })
+	-- the PNG is cropped flat at the start of the A's tail: fade that end so it reads as a pen stroke
+	for _, ink in { wet, signature } do
+		make("UIGradient", ink, {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.07, 0), NumberSequenceKeypoint.new(1, 0),
+			}),
+		})
+	end
 	local nib = make("Frame", card, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = CREAM, BackgroundTransparency = 0.1, ZIndex = 6,
 	})

@@ -136,6 +136,11 @@ Sounds.SFX = {
 	alasGlint = { id = 9120217544, volume = 0.5, pitch = { 0.7, 0.7 } },
 	-- notifications (Config/Notifications, docs/19, 2026-12-07). Picked by Claude from ids the game already uses, pitched
 	-- per meaning; nobody has listened yet. Ace / Sean: audition with DevTools notifytest and swap ids freely.
+	-- dev announcements (Sean 2026-12-09): one soft sound per kind (Config/Announce.Styles[...].sound), quieter than eventWarning
+	announceInfo = { id = 9125485591, volume = 0.3, pitch = { 1.1, 1.1 }, stopAfter = 1.5 }, -- the counter bell, one light ring
+	announceUpdate = { id = 77566342592571, volume = 0.3, pitch = { 1.05, 1.05 } }, -- a magic shimmer: something new
+	announceEvent = { id = 1839901334, volume = 0.3, stopAfter = 2.5 }, -- the event horn, softer and shorter
+	announceCelebrate = { id = 9120749869, volume = 0.3, stopAfter = 3 }, -- Pro Sound Effects "Wind Chimes 1": happy glass bells
 	notifyGood = { id = 9120217544, volume = 0.3, pitch = { 1.3, 1.35 } }, -- a small bright chime
 	notifyProblem = { id = 9125654847, volume = 0.4, pitch = { 0.75, 0.8 } }, -- a soft low tick, never scary
 	notifyImportant = { id = 9125485591, volume = 0.45, stopAfter = 1.5 }, -- the counter bell: look at me

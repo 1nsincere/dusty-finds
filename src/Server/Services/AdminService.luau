@@ -7,6 +7,7 @@
 -- Targets: me | all | others | a name (start of username or display name, case-insensitive) | #userId (exactly one player).
 -- Admin panel buttons (Sean 2026-12-06): RequestAdminAction runs the same COMMANDS (no second money / item system), starts or
 -- ends a mini event (EventService) and sends dev announcements (AnnounceService). Same Admins check as the chat commands.
+-- /title and /untitle (Sean 2026-12-08): give / take a saved title (`titlesGiven`; locked titles never), used by the panel's Give tab.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -708,6 +709,52 @@ COMMANDS.unpass = { usage = "/unpass <who> <passId|all>  (takes the pass flag ba
 	tell(admin, string.format("Took %s from %d player(s)", if #ids > 1 then #ids .. " passes" else "the " .. ids[1] .. " pass", n))
 end }
 
+-- Sean 2026-12-08: give / take a TITLE. Saved in `titlesGiven` (stays after rejoining) and counts as owned (Shared/Titles.Owns),
+-- so they can wear it from the Titles menu. Locked titles (Founder, The Architect, Lead Developer) can never be given.
+-- Name = a title id or its text, spaces and case ignored ("contentcreator", "Content Creator", "vip").
+local function titleOf(words: { string }): { [string]: any }?
+	local TitleHelpers = require(Shared:WaitForChild("Titles"))
+	local key = string.lower((string.gsub(table.concat(words, ""), "%s", "")))
+	if key == "" then
+		return nil
+	end
+	for _, group in { require(Config:WaitForChild("Titles")).Special, require(Config:WaitForChild("Titles")).Level, TitleHelpers.Achievement } do
+		for _, def in group do
+			if string.lower(def.id) == key or string.lower((string.gsub(def.text, "%s", ""))) == key then
+				return def
+			end
+		end
+	end
+	return nil
+end
+COMMANDS.title = { usage = "/title <who> <titleId|name>  (gives a title they keep, e.g. /title me ContentCreator, /title Bob vip)", run = function(admin, a)
+	local def = titleOf({ table.unpack(a, 2) })
+	if def == nil then return tell(admin, COMMANDS.title.usage) end
+	if def.locked then return tell(admin, `🔒 {def.text} belongs to one account only and can't be given.`) end
+	local n = each(admin, a[1], function(p)
+		if not S.DataService.Set(p, "titlesGiven." .. def.id, true) then
+			return false
+		end
+		S.ProgressionService.Refresh(p)
+		Remotes.Notify:FireClient(p, "Good", `🏷️ You got the title {def.text}! Wear it from the Titles menu.`)
+		return true
+	end)
+	tell(admin, `Gave the {def.text} title to {n} player(s)`)
+end }
+COMMANDS.untitle = { usage = "/untitle <who> <titleId|name>  (takes a given title back; they go back to Auto if they wore it)", run = function(admin, a)
+	local def = titleOf({ table.unpack(a, 2) })
+	if def == nil then return tell(admin, COMMANDS.untitle.usage) end
+	local n = each(admin, a[1], function(p)
+		if S.DataService.GetValue(p, "titlesGiven." .. def.id) ~= true then
+			return false -- never given (level / achievement titles they earned stay theirs)
+		end
+		S.DataService.Set(p, "titlesGiven." .. def.id, nil)
+		S.ProgressionService.Refresh(p)
+		return true
+	end)
+	tell(admin, `Took the {def.text} title from {n} player(s)`)
+end }
+
 -- Sean 2026-11-29: give AND put on a whole shop theme in one go: its 4 paints (walls, floor, trim, accent) and, for a pass theme,
 -- the pass with its matching shelf / pedestal / counter skins. Name = a Config/Themes id or part of it ("arcade", "RetroArcade").
 COMMANDS.theme = { usage = "/theme <who> <theme>  (gives + uses a whole shop look, e.g. /theme me arcade; ids in Config/Themes)", run = function(admin, a)
@@ -912,7 +959,7 @@ end }
 local CATEGORY: { [string]: string } = {}
 for cat, names in {
 	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset" },
-	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "lockall", "skins" },
+	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
 	Events = { "robber", "mess", "time" },

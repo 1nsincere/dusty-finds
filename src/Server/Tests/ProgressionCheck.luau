@@ -81,6 +81,29 @@ function ProgressionCheck.run()
 		check("titles: a VIP's own text replaces \"VIP\"", Titles.Display(Titles.Find("VIP"), "Dust Whisperer") == "★ Dust Whisperer"
 			and Titles.Display(Titles.Find("VIP"), "") == "★ VIP")
 		check("titles: styles by id", Titles.Style("Founder") == "Founder" and Titles.Style("Master") == "Level" and Titles.Style(nil) == "Level")
+		-- admin-given titles + Content Creator + the Founder's one account (Sean 2026-12-08)
+		local givenCC = { given = { ContentCreator = true } }
+		check("given: an admin-given title is owned and can be worn", Titles.Resolve("ContentCreator", 22, givenCC).id == "ContentCreator")
+		check("given: Content Creator can't be worn without being given", Titles.Resolve("ContentCreator", 22, none).id == "Journeyman")
+		check("given: a given level title is owned below its level", Titles.Owns(Titles.Find("LivingLegend"), 3, { given = { LivingLegend = true } }))
+		check("given: Founder, The Architect and Lead Developer can never be given",
+			not Titles.Owns(Titles.Find("Founder"), 50, { given = { Founder = true } })
+			and not Titles.Owns(Titles.Find("OneOfOne"), 50, { given = { OneOfOne = true } })
+			and not Titles.Owns(Titles.Find("Developer"), 50, { given = { Developer = true } }))
+		local giveable, hasLocked, hasCC = Titles.GiveableList(), false, false
+		for _, def in giveable do
+			hasLocked = hasLocked or def.locked == true
+			hasCC = hasCC or def.id == "ContentCreator"
+		end
+		check("given: the admin list has Content Creator and no locked title", hasCC and not hasLocked and #giveable > 10, #giveable)
+		check("content creator: shows CONTENT CREATOR in its own style", Titles.Display(Titles.Find("ContentCreator")) == "CONTENT CREATOR"
+			and Titles.Style("ContentCreator") == "ContentCreator" and Titles.Find("ContentCreator").attribute == nil)
+		local collector = Titles.Find("TopCollector")
+		check("leader: a place 1-5 owns the title, nothing / 0 doesn't", Titles.Owns(collector, 1, { DF_TopCollectors = 3 })
+			and not Titles.Owns(collector, 1, {}) and not Titles.Owns(collector, 1, { DF_TopCollectors = 0 }))
+		check("leader: shows the place", Titles.Display(collector, nil, 1) == "📖 #1 Collector" and Titles.Display(Titles.Find("TopTycoon"), nil, 4) == "💰 #4 Tycoon"
+			and Titles.Display(collector) == "📖 Top Collector", Titles.Display(collector, nil, 1))
+		check("founder: only Sean's account (852433571)", TitleConfig.FounderUserId == 852433571 and Titles.Find("Founder").locked == true)
 		-- the friend boost (2026-11-29): 5% a friend, max 25%
 		local FriendBoost = require(game:GetService("ServerScriptService").Server.Services.FriendBoostService)
 		check("friend boost: none alone, 5% a friend, 25% max", FriendBoost.FractionFor(0) == 0 and math.abs(FriendBoost.FractionFor(1) - 0.05) < 1e-9
@@ -139,6 +162,13 @@ function ProgressionCheck.run()
 		check("service: unknown / bad ids are refused", select(2, Service.SetTitle(p, "Nope")) == "unknown" and select(2, Service.SetTitle(p, 5)) == "bad"
 			and select(2, Service.SetTitle(p, string.rep("x", 50))) == "bad")
 		check("service: back to Auto with \"\"", Service.SetTitle(p, "") == true and Service.CurrentTitle(p).id == "Journeyman")
+		check("service: Content Creator is refused until it is given", select(2, Service.SetTitle(p, "ContentCreator")) == "locked")
+		store[p].titlesGiven = { ContentCreator = true }
+		check("service: once given (saved titlesGiven) it can be worn", Service.SetTitle(p, "ContentCreator") == true
+			and Service.CurrentTitle(p).id == "ContentCreator")
+		store[p].titlesGiven = {}
+		check("service: taken back, they fall back to Auto", Service.CurrentTitle(p).id == "Journeyman")
+		Service.SetTitle(p, "")
 		check("milestone: not reached is refused", select(2, Service.ClaimMilestone(p, 25)) == "notReached")
 		check("milestone: not a milestone / bad value is refused", select(2, Service.ClaimMilestone(p, 21)) == "bad" and select(2, Service.ClaimMilestone(p, "20")) == "bad")
 		full[p] = true

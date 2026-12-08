@@ -56,6 +56,26 @@ function LeaderboardCheck.run()
 	check("restorers text: commas + 'restored'", LB.FormatValue("restored", 1204) == "1,204 restored", LB.FormatValue("restored", 1204))
 	check("cash text unchanged", LB.FormatValue("cash", 9751183) == "$9,751,183", LB.FormatValue("cash", 9751183))
 
+	-- leaderboard titles (Sean 2026-12-09)
+	local TitleConfig = require(ReplicatedStorage.Shared.Config.Titles)
+	local entries = {}
+	for i = 1, 7 do
+		table.insert(entries, { userId = i, cash = i * 100, found = if i == 7 then 0 else i })
+	end
+	local cashTop = LB.TopIds(LB.Ranked(entries, "cash"), 5)
+	check("titles: the top 5 by cash are the 5 richest, with their place", cashTop[7] == 1 and cashTop[3] == 5 and cashTop[2] == nil and cashTop[1] == nil, nil)
+	local foundRanked = LB.Ranked(entries, "found")
+	check("titles: a 0 value is never ranked", #foundRanked == 6 and foundRanked[1].userId == 6, #foundRanked)
+	check("titles: fewer players than places is fine", next(LB.TopIds({}, 5)) == nil)
+	local boardsWithTitle = {}
+	for _, def in TitleConfig.Special do
+		if def.board then
+			boardsWithTitle[def.board] = def.attribute ~= nil and def.locked == true
+		end
+	end
+	check("titles: each of the 4 boards has a locked title with an attribute", boardsWithTitle.Cash and boardsWithTitle.BestItem
+		and boardsWithTitle.Collectors and boardsWithTitle.Restorers and TitleConfig.LeaderTop == 5)
+
 	-- records saved before the museum boards have no found / restored
 	local old = LB.ReadRecord({ name = "Old", cash = 50, totalValue = 900, itemName = "Boombox" })
 	check("old record loads with found = 0 and restored = 0", old ~= nil and old.found == 0 and old.restored == 0 and old.cash == 50)

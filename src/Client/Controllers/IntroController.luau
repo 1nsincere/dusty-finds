@@ -20,6 +20,10 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Intro = require(Shared:WaitForChild("Config"):WaitForChild("Intro"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local NpcKit = require(script.Parent.Parent:WaitForChild("NpcKit"))
+local IntroCinematic = require(script.Parent.Parent:WaitForChild("IntroCinematic"))
+local IntroStage = require(script.Parent.Parent:WaitForChild("IntroStage"))
+local releaseTown: ((number?) -> ())? = nil -- people and vehicles come back (set by run)
+local sunrise: ((number?) -> ())? = nil
 local LanternProp = require(Shared:WaitForChild("LanternProp"))
 
 local IntroController = {}
@@ -284,7 +288,7 @@ local function darken()
 	local grade = make("ColorCorrectionEffect", Lighting, { Name = "IntroDark" })
 	-- at night the sky is already dark: only drain the colour, or the screen goes pitch black
 	local look = table.clone(Intro.Dark)
-	if Lighting.ClockTime < 6.5 or Lighting.ClockTime > 17.5 then
+	if sunrise ~= nil or Lighting.ClockTime < 6.5 or Lighting.ClockTime > 17.5 then
 		look.Brightness = Intro.DarkAtNightBrightness
 	end
 	tween(grade, 1.5, look)
@@ -510,108 +514,6 @@ local function sound(name: string)
 	end
 end
 
--- ===== beat 1: the sea (a small boat with my own avatar glides to the pier; the town's last glow goes out) =====
-
-local function buildBoat(): Model
-	local S = Intro.Sea
-	local boat = Instance.new("Model")
-	boat.Name = "IntroBoat"
-	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
-		local p = Instance.new("Part")
-		p.Name, p.Size, p.Color, p.Material = name, size, color, material
-		p.Shape = shape or Enum.PartType.Block
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-		p.CFrame = offset
-		p.Parent = boat
-		return p
-	end
-	local wood, dark = Color3.fromRGB(122, 84, 54), Color3.fromRGB(70, 46, 30)
-	local hull = piece("Hull", Vector3.new(4.6, 1.4, 11), CFrame.new(0, 0.5, 0), wood, Enum.Material.WoodPlanks)
-	piece("Bow", Vector3.new(4.6, 1.4, 3), CFrame.new(0, 0.5, 6.9) * CFrame.Angles(0, math.rad(180), 0), wood, Enum.Material.WoodPlanks, Enum.PartType.Wedge)
-	piece("RimL", Vector3.new(0.3, 0.4, 11), CFrame.new(-2.3, 1.35, 0), dark, Enum.Material.Wood)
-	piece("RimR", Vector3.new(0.3, 0.4, 11), CFrame.new(2.3, 1.35, 0), dark, Enum.Material.Wood)
-	piece("Seat", Vector3.new(4.2, 0.3, 1.4), CFrame.new(0, 1.35, -3), dark, Enum.Material.Wood)
-	piece("Post", Vector3.new(0.25, 3.6, 0.25), CFrame.new(0, 3, 5.2), dark, Enum.Material.Wood)
-	local lamp = piece("Lamp", Vector3.new(0.6, 0.6, 0.6), CFrame.new(0, 4.9, 5.2), Color3.fromRGB(120, 110, 95), Enum.Material.Glass)
-	lamp.Transparency = 0.3
-	-- a soft lamp on the bow so the boat and my avatar read even on a dark night
-	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range, light.Shadows = Color3.fromRGB(255, 214, 150), 2, 26, false
-	light.Parent = lamp
-	boat.PrimaryPart = hull
-	-- my avatar stands in the middle, facing the town
-	local me = avatarCopy(CFrame.new(0, 1.2, 0.5))
-	if me then
-		me.Parent = boat
-	end
-	boat:PivotTo(CFrame.new(S.from))
-	return boat
-end
-
-local function seaShot()
-	local S = Intro.Sea
-	hideScreens()
-	takeCamera()
-	local boat = buildBoat()
-	boat.Parent = workspace
-	table.insert(cleanups, function()
-		boat:Destroy()
-	end)
-	-- the town's last light, far ahead: a soft gold glow that flickers and dies
-	local glowAnchor = make("Part", workspace, {
-		Name = "IntroTownGlow", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1,
-		Size = Vector3.one, Position = S.townGlow,
-	})
-	table.insert(cleanups, function()
-		glowAnchor:Destroy()
-	end)
-	local bb = make("BillboardGui", glowAnchor, { Size = UDim2.fromScale(70, 70), LightInfluence = 0, AlwaysOnTop = false, MaxDistance = 2000 })
-	local glow = make("Frame", bb, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = GOLD, BackgroundTransparency = 0.15 })
-	make("UICorner", glow, { CornerRadius = UDim.new(1, 0) })
-	make("UIGradient", glow, { Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.55), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.65, 0.55), NumberSequenceKeypoint.new(1, 1),
-	}) })
-
-	local start = os.clock()
-	local seconds = S.seconds
-	local bob = RunService.RenderStepped:Connect(function()
-		local k = math.clamp((os.clock() - start) / seconds, 0, 1)
-		local eased = 1 - (1 - k) ^ 2 -- slows down as it reaches the pier
-		local pos = S.from:Lerp(S.to, eased)
-		local t = os.clock()
-		boat:PivotTo(CFrame.new(pos + Vector3.new(0, math.sin(t * 1.6) * 0.25, 0)) * CFrame.Angles(math.sin(t * 1.1) * 0.03, 0, math.sin(t * 1.3) * 0.04))
-	end)
-	table.insert(cleanups, function()
-		bob:Disconnect()
-	end)
-
-	-- shot 1: low and wide from the side as it glides in from the open sea
-	local cam = camera()
-	cam.CFrame = CFrame.lookAt(S.from + Vector3.new(26, 7, 14), S.from + Vector3.new(0, 2, 10))
-	fade(1, 1)
-	moveCamera(CFrame.lookAt(S.from + Vector3.new(22, 9, 60), S.from + Vector3.new(0, 2, 70)), seconds * 0.4)
-	task.wait(seconds * 0.4)
-	if finished() then return end
-	-- shot 2: over my shoulder toward the town: the glow flickers... and goes out
-	local now = boat:GetPivot().Position
-	cam.CFrame = CFrame.lookAt(now + Vector3.new(-3, 7, -12), S.townGlow)
-	moveCamera(CFrame.lookAt(now + Vector3.new(-3, 6, 10), S.townGlow), seconds * 0.45)
-	task.wait(seconds * 0.12)
-	for _, t in { 0.6, 0.1, 0.8, 0.3, 1 } do
-		glow.BackgroundTransparency = t
-		task.wait(0.18)
-	end
-	tween(glow, 0.8, { BackgroundTransparency = 1 })
-	task.wait(seconds * 0.33)
-	sound("plateRelic")
-	fade(0, 0.9)
-	bob:Disconnect()
-	boat:Destroy()
-	glowAnchor:Destroy()
-	giveCameraBack()
-	showScreens()
-end
-
 -- ===== beat 3, Wow 1: the polished glass shows my own face (a round ViewportFrame with a copy of my avatar) =====
 
 local function reflection(): () -> ()
@@ -670,20 +572,11 @@ local function opening()
 		return
 	end
 	fadeFrame.BackgroundTransparency = 0
-	for _, line in Intro.Lines.Opening do
-		local label = make("TextLabel", screen, {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 50),
-			BackgroundTransparency = 1, Text = line, TextColor3 = CREAM, FontFace = SERIF, TextSize = 30, TextTransparency = 1, ZIndex = 22,
-		})
-		tween(label, 0.8, { TextTransparency = 0 })
-		task.wait(2)
-		tween(label, 0.6, { TextTransparency = 1 })
-		task.wait(0.7)
-		label:Destroy()
-	end
-	if not finished() then
-		pcall(seaShot)
-	end
+	hideScreens()
+	takeCamera()
+	IntroCinematic.Play(screen, fadeFrame, finished)
+	giveCameraBack()
+	showScreens()
 	report(Intro.Beat.Sea)
 	waitBeat(Intro.Beat.Sea)
 end
@@ -694,6 +587,9 @@ local function pier()
 	local spot = folder and partOf(folder:FindFirstChild(Intro.LolaSpot))
 	if arrival then
 		teleport(arrival.CFrame)
+		-- put the camera behind me, looking up the pier at the town (it kept its old angle and showed me backwards)
+		local look = arrival.CFrame.LookVector
+		camera().CFrame = CFrame.lookAt(arrival.Position - look * 11 + arrival.CFrame.RightVector * 6 + Vector3.new(0, 5, 0), arrival.Position + look * 6 + Vector3.new(0, 2, 0))
 	end
 	-- Lola waits at the land end of the pier
 	local lola = nil
@@ -702,6 +598,7 @@ local function pier()
 		person.lines = {}
 		lola = NpcKit.MakeBody(person)
 		if lola then
+			lola.model:SetAttribute("IntroKeep", true)
 			-- LolaSpot sits 3 studs above the pier deck (BuildIntroSet): feet on the deck, root rootOffset above them
 			lola.model:PivotTo(spot.CFrame * CFrame.new(0, lola.rootOffset - 3, 0))
 			lola.model.Parent = workspace
@@ -974,6 +871,9 @@ local function plaza()
 	if grade then
 		tween(grade, 2.5, { Brightness = 0.04, Contrast = 0.02, Saturation = 0.12, TintColor = Color3.fromRGB(255, 240, 215) })
 	end
+	if releaseTown then -- the town wakes: people step back out as the light reaches them
+		task.delay(waveSeconds * 0.6, releaseTown, 2.5)
+	end
 	local season = activeSeason()
 	if season.id == "Pasko" or season.id == "NewYear" then
 		fireworks(at)
@@ -1067,6 +967,13 @@ local function tornPage()
 end
 
 local function ending()
+	if sunrise then
+		local grade = Lighting:FindFirstChild("IntroDark") -- the warm wave filter washes out daylight
+		if grade then
+			tween(grade, 4, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
+		end
+		sunrise(4)
+	end
 	say(Intro.Lola.name, { Intro.Lines.End, activeSeason().line })
 	if not finished() then
 		collectionCard()
@@ -1093,8 +1000,15 @@ local function run()
 	active = true
 	buildScreen()
 	if (tonumber(introState().beat) or 0) < Intro.Beat.Placed then -- the lantern is not on the pedestal yet: the town is dark
+		sunrise = IntroStage.NightFall()
+		releaseTown = IntroStage.EmptyTown()
+		table.insert(cleanups, function()
+			sunrise(0)
+			releaseTown(0)
+		end)
 		darken()
 	end
+	table.insert(cleanups, IntroStage.HideHud())
 	-- whatever happens (skip, error, the server finishing it): camera, HUD and my shop sign come back
 	table.insert(cleanups, function()
 		giveCameraBack()

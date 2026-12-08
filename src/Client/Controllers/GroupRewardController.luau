@@ -1,6 +1,6 @@
 -- GroupRewardController.luau (StarterPlayerScripts.Client.Controllers.GroupRewardController)
 -- Purpose: the Group Rewards booth in the Warehouse market hall (2026-12-08; it replaced the "Group" Menu cell) and the
--- COMMUNITY GROUP window it opens: a preview of the "Shop Insider" title, the 4 rewards as cards, two steps (join, claim)
+-- COMMUNITY GROUP window it opens: a preview of the "Vault Insider" title, the 4 rewards as cards, two steps (join, claim)
 -- with ticks, a Join Group button (Roblox's own prompt, GroupService:PromptJoinAsync), a Claim button
 -- (RequestClaimGroupReward) and a friendly "please like and favorite" line with NO reward (Roblox has no way for a game
 -- to check those). At the booth (decoration only, on each client): a floating "FREE REWARD!" sign until you claim, and
@@ -64,8 +64,16 @@ local function log(...)
 	end
 end
 
+-- "Done" = has the CURRENT gift (2026-12-09: the Emerald Vault one). A player who claimed only the old gift can claim
+-- again and gets the difference (GroupRewardService.ClaimKind "topUp").
 local function claimed(): boolean
-	return ClientState.Get("groupRewardClaimed") == true
+	return ClientState.Get("groupVaultGift") == true
+end
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
 end
 
 local function notify(text: string)
@@ -153,13 +161,13 @@ local function render()
 	local level = tonumber(ClientState.Get("level")) or 1
 	local crateId = Daily.crateFor(GroupReward.Crate, level, Crates)
 	local crate = crateId and Crates[crateId]
-	ui.crateSmall.Text = if crate and crate.name then crate.name else "Mystery Crate"
+	ui.crateSmall.Text = `{if crate and crate.name then crate.name else "Mystery Crate"} · Rare or better`
 
 	ui.join.Text = if insider then "✓ IN THE GROUP" elseif joining then "OPENING..." else "JOIN GROUP"
 	WindowKit.Chunky(ui.join, if insider then WindowKit.BUTTON.Disabled else WindowKit.BUTTON.Violet, 17, 13)
 	ui.join.Active = not insider
 
-	ui.claim.Text = if done then "CLAIMED ✓" else "CLAIM REWARD"
+	ui.claim.Text = if done then "CLAIMED ✓" elseif ClientState.Get("groupRewardClaimed") == true then "CLAIM NEW GIFT" else "CLAIM REWARD"
 	WindowKit.Chunky(ui.claim, if done then WindowKit.BUTTON.Disabled elseif insider then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Walnut, 17, 13)
 	ui.claim.Active = not done
 	ui.ribbon.Visible = done
@@ -227,12 +235,12 @@ local function build()
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, plaque)
 	make("UIStroke", { Color = GroupReward.TitleColor, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plaque)
 	local titleText = label(plaque, {
-		Name = "TitleText", Text = "🏷️ " .. GroupReward.Title, FontFace = Font.fromEnum(Enum.Font.GothamBold), MaxText = 18,
+		Name = "TitleText", Text = `{GroupReward.TitleIcon} {GroupReward.Title}`, FontFace = Font.fromEnum(Enum.Font.GothamBold), MaxText = 18,
 		TextColor3 = GroupReward.TitleColor, ZIndex = 5, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -8),
 	})
 	titleText.TextStrokeTransparency = 0.4
 	label(left, {
-		Name = "TitleHint", Text = "Shown above your head and in the player list while you're in the group.",
+		Name = "TitleHint", Text = `Above your head and in the player list, plus +{math.floor(GroupReward.SaleBonus * 100 + 0.5)}% on every sale, while you're in the group.`,
 		FontFace = Skin.FONT_BODY, MaxText = 12, TextColor3 = C.textDim, ZIndex = 4, TextWrapped = true,
 		Position = UDim2.fromOffset(12, 76), Size = UDim2.new(1, -24, 0, 34), TextXAlignment = Enum.TextXAlignment.Left,
 	})
@@ -243,18 +251,19 @@ local function build()
 	local grid = make("Frame", { Name = "Rewards", BackgroundTransparency = 1, Position = UDim2.fromOffset(230, 54), Size = UDim2.fromOffset(314, 200), ZIndex = 3 }, window)
 	make("UIGridLayout", { CellSize = UDim2.fromOffset(153, 96), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	local skin = Skins.BY_ID[GroupReward.SkinId]
-	rewardCard(grid, "Cash", 1, C.gold, "Cash", `${GroupReward.Cash}`, "Cash, yours to spend")
-	local crateCard = rewardCard(grid, "Crate", 2, Color3.fromRGB(31, 194, 165), "Crate", "x1", "")
-	local skinCard = rewardCard(grid, "Skin", 3, if skin and skin.look then skin.look.color else VIOLET, "Sparkles", "SKIN",
-		`{if skin then skin.name else "Insider"} (group only)`)
+	rewardCard(grid, "Cash", 1, C.gold, "Cash", `${commas(GroupReward.Cash)}`, "Cash, yours to spend")
+	local crateCard = rewardCard(grid, "Crate", 2, Color3.fromRGB(31, 194, 165), "Crate", `x{GroupReward.CrateCount or 1}`, "")
+	local skinCard = rewardCard(grid, "Skin", 3, if skin and skin.look then skin.look.color else VIOLET, "Sparkles", "SKIN SET",
+		`{GroupReward.SetName}: plinth, counter, showcase`)
 	if skin and skin.look and skin.look.trim then
 		local m = skinCard:FindFirstChild("Medallion")
 		local ring = m and m:FindFirstChildOfClass("UIStroke")
 		if ring then
-			ring.Color = skin.look.trim -- the pedestal's pink trim, so the swatch looks like the skin
+			ring.Color = skin.look.trim -- the set's platinum trim, so the swatch looks like the skin
 		end
 	end
-	rewardCard(grid, "Title", 4, GroupReward.TitleColor, "Star", "TITLE", `"{GroupReward.Title}"`)
+	-- the forever perk (the title is on the left card already)
+	rewardCard(grid, "Perk", 4, GroupReward.TitleColor, "Star", `+{math.floor(GroupReward.SaleBonus * 100 + 0.5)}% SALES`, "Every sale, while in the group")
 
 	-- claimed ribbon across the rewards (on the window, not in the grid: the grid layout would treat it as a fifth card)
 	local ribbon = make("Frame", {
@@ -372,7 +381,7 @@ local function plaqueText(plaque: BasePart?, main: string, small: string?)
 	end
 end
 
--- The Shop Insider nameplate floating over its plinth, drawn like the one over a member's head.
+-- The Vault Insider nameplate floating over its plinth, drawn like the one over a member's head.
 local function nameplate(spot: BasePart): BillboardGui
 	local bb = make("BillboardGui", {
 		Name = "TitleShowcase", Adornee = spot, Size = UDim2.fromScale(4.2, 1.1), StudsOffset = Vector3.new(0, 1.1, 0),
@@ -382,7 +391,7 @@ local function nameplate(spot: BasePart): BillboardGui
 	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, plate)
 	make("UIStroke", { Color = GroupReward.TitleColor, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
 	local text = make("TextLabel", {
-		Name = "Text", BackgroundTransparency = 1, Text = "🏷️ " .. GroupReward.Title, FontFace = Font.fromEnum(Enum.Font.GothamBold),
+		Name = "Text", BackgroundTransparency = 1, Text = `{GroupReward.TitleIcon} {GroupReward.Title}`, FontFace = Font.fromEnum(Enum.Font.GothamBold),
 		TextColor3 = GroupReward.TitleColor, TextScaled = true, Position = UDim2.fromScale(0.06, 0.14), Size = UDim2.fromScale(0.88, 0.72),
 		TextStrokeTransparency = 0.4,
 	}, plate)
@@ -410,7 +419,7 @@ end
 -- Shows / hides what depends on "have I claimed?": the FREE REWARD sign and the prompt's words.
 local function updateBooth()
 	if booth.sign then
-		booth.sign.Enabled = ClientState.Get("groupRewardClaimed") == false -- nil = data not loaded yet: no sign
+		booth.sign.Enabled = ClientState.Get("groupVaultGift") == false -- nil = data not loaded yet: no sign
 	end
 	if booth.prompt then
 		booth.prompt.ActionText = if claimed() then "View Group Rewards" else "Claim Group Rewards"
@@ -435,7 +444,7 @@ local function updateBooth()
 		else
 			log("no box model for crate", crateId)
 		end
-		plaqueText(booth.crateSpot.Parent:FindFirstChild("CratePlaque"), if crate and crate.name then crate.name else "Mystery Crate", "x1 · GROUP REWARD")
+		plaqueText(booth.crateSpot.Parent:FindFirstChild("CratePlaque"), if crate and crate.name then crate.name else "Mystery Crate", `x{GroupReward.CrateCount or 1} · RARE OR BETTER`)
 	end
 end
 
@@ -479,7 +488,7 @@ local function setUpBooth(model: Model)
 				booth.skin, booth.skinBase = m, m:GetPivot()
 			end
 		end
-		plaqueText(show:FindFirstChild("SkinPlaque"), if skin then skin.name else "Insider Skin")
+		plaqueText(show:FindFirstChild("SkinPlaque"), `{GroupReward.SetName} Set`, "PLINTH · COUNTER · SHOWCASE")
 		-- the title nameplate
 		local titleSpot = show:FindFirstChild("Title")
 		if titleSpot then
@@ -489,7 +498,7 @@ local function setUpBooth(model: Model)
 		-- the crate (picked in updateBooth: it depends on your level)
 		booth.crateSpot = show:FindFirstChild("Crate")
 		-- the cash pile is part of the booth mesh; the plaque says how much
-		plaqueText(show:FindFirstChild("CashPlaque"), `${GroupReward.Cash}`, "CASH · YOURS TO SPEND")
+		plaqueText(show:FindFirstChild("CashPlaque"), `${commas(GroupReward.Cash)}`, "CASH · YOURS TO SPEND")
 	end
 	updateBooth()
 
@@ -547,6 +556,10 @@ end
 
 function GroupRewardController.Start()
 	ClientState.OnChanged("groupRewardClaimed", function()
+		updateBooth()
+		render()
+	end)
+	ClientState.OnChanged("groupVaultGift", function()
 		local justClaimed = claimed() and gui ~= nil and gui.Enabled
 		updateBooth()
 		render()

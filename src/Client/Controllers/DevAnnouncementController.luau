@@ -253,7 +253,7 @@ local function draw(data: Payload, preview: boolean)
 	-- in: slide down with a bounce, chime, shine, glow pulse
 	TweenService:Create(root, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, TOP) }):Play()
 	if others.SoundController and others.SoundController.Play then
-		pcall(others.SoundController.Play, "eventWarning")
+		pcall(others.SoundController.Play, style.sound or "announceInfo") -- each kind has its own soft sound (Config/Announce)
 	end
 	TweenService:Create(fill, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) }):Play()
 	if not reduced then

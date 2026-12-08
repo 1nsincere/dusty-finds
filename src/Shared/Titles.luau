@@ -60,7 +60,12 @@ function Titles.Owns(def, level: number?, attrs: { [string]: any }?): boolean
 		local set = attrs and attrs.achievements
 		return type(set) == "table" and set[def.achievement] == true
 	end
-	return def.attribute ~= nil and attrs ~= nil and attrs[def.attribute] == true
+	if def.attribute == nil or attrs == nil then
+		return false
+	end
+	local value = attrs[def.attribute]
+	-- leaderboard titles hold the player's place (1-5) instead of true
+	return value == true or (def.board ~= nil and type(value) == "number" and value >= 1)
 end
 
 -- Every title this player owns: level titles first (lowest first), then special ones, then achievement titles.
@@ -129,9 +134,13 @@ end
 
 -- What shows above the head / in the player list: "🏷️ Shop Insider", "Journeyman".
 -- `custom` = a VIP's own title text (replaces "VIP", keeps the star).
-function Titles.Display(def, custom: string?): string
+-- `rank` = a leaderboard title's place (1-5): "📖 #1 Collector".
+function Titles.Display(def, custom: string?, rank: number?): string
 	if def.display then
 		return def.display
+	end
+	if def.board and type(rank) == "number" and rank >= 1 then
+		return `{def.icon or ""} #{math.floor(rank)} {def.rankText or def.text}`
 	end
 	local text = if def.id == "VIP" and type(custom) == "string" and custom ~= "" then custom else def.text
 	return if def.icon then `{def.icon} {text}` else text

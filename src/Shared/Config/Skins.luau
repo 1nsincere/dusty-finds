@@ -351,6 +351,44 @@ table.insert(Skins.LIST, {
 	look = { model = "PedestalRare", color = rgb(52, 40, 66), material = M.Marble, trim = rgb(255, 150, 190), trimMaterial = M.SmoothPlastic, light = rgb(255, 170, 205) },
 })
 
+-- ===== Emerald Vault set (Sean, 2026-12-09): the group welcome gift (Config/GroupReward.SkinIds) =====
+-- The Gilded models recoloured: deep emerald + platinum trim, a cool museum glow, emerald-and-silver leaf. `group = true`:
+-- never in the stall, never sold, never a voucher pick (MonetizationService.RedeemVoucher refuses group skins).
+local EMERALD, DEEP, PLATINUM = rgb(18, 92, 62), rgb(10, 52, 38), rgb(226, 232, 236)
+local VAULT_FX = {
+	light = rgb(150, 255, 205), sparkle = rgb(200, 255, 225), starDust = rgb(120, 240, 180), pulse = true, itemStyle = "turntable",
+	motif = { kind = "goldleaf", colors = { PLATINUM, rgb(120, 240, 180), rgb(40, 170, 110) } },
+	-- the Gilded models' parts in the vault colours (SkinModelController recolor): gold -> platinum, wood and marble ->
+	-- emerald marble, red velvet -> deep green velvet, warm glow -> museum mint
+	recolor = {
+		Gold = { PLATINUM, M.Metal },
+		Wood = { EMERALD, M.Marble },
+		WoodDark = { DEEP, M.Marble },
+		Velvet = { rgb(14, 70, 48), M.Fabric },
+		Marble = { rgb(26, 118, 80), M.Marble },
+		Glow = { rgb(170, 255, 215), M.Neon },
+	},
+}
+local function vaultLook(look)
+	for k, v in VAULT_FX do
+		look[k] = v
+	end
+	return look
+end
+for _, skin in {
+	{ id = "PedestalVault", name = "Emerald Vault Plinth", kind = "Pedestal",
+		look = vaultLook({ model = "PedestalGilded", color = EMERALD, material = M.Marble, trim = PLATINUM, trimMaterial = M.Metal }) },
+	{ id = "CashierVault", name = "Emerald Vault Counter", kind = "Cashier",
+		look = vaultLook({ model = "CashierGilded", color = DEEP, material = M.Wood, trim = PLATINUM, trimMaterial = M.Metal, top = EMERALD, topMaterial = M.Marble }) },
+	{ id = "ShelfVault", name = "Emerald Vault Showcase", kind = "Shelf",
+		look = vaultLook({ model = "ShelfGilded", color = DEEP, material = M.Wood, trim = PLATINUM, trimMaterial = M.Metal }) },
+} do
+	skin.rarity = "Legendary"
+	skin.price = 10000 -- unused (never sold); kept so every skin has one
+	skin.group = true
+	table.insert(Skins.LIST, skin)
+end
+
 Skins.BY_ID = {}
 for _, skin in Skins.LIST do
 	Skins.BY_ID[skin.id] = skin

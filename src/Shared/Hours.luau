@@ -44,6 +44,11 @@ end
 
 -- The game hour right now (same for everyone on the server). The attribute is for testing only.
 function Hours.now(): number
+	-- DF_ClientHour: set by a client on itself only (NewcomerDayController), never replicated to the server
+	local mine = workspace:GetAttribute("DF_ClientHour")
+	if type(mine) == "number" and game:GetService("RunService"):IsClient() then
+		return mine % 24
+	end
 	local override = workspace:GetAttribute("PHHourOverride")
 	if type(override) == "number" then
 		return override % 24
@@ -61,6 +66,15 @@ end
 
 function Hours.shopOpen(hour: number?): boolean
 	return inWindow(hour or Hours.now(), Hours.SHOP_OPEN, Hours.SHOP_CLOSE)
+end
+
+-- A first-time player (HoursService sets DF_Newcomer) is never shut out: the intro and tutorial play as a daytime.
+function Hours.marketOpenFor(player: Player): boolean
+	return player:GetAttribute("DF_Newcomer") == true or Hours.marketOpen()
+end
+
+function Hours.shopOpenFor(player: Player): boolean
+	return player:GetAttribute("DF_Newcomer") == true or Hours.shopOpen()
 end
 
 -- "6:15 PM" for the HUD and toasts.

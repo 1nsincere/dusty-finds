@@ -70,7 +70,7 @@ end
 local function crateList(): { any }
 	local list = {}
 	for _, crate in Crates do
-		if type(crate) == "table" and crate.id and crate.boxModel then
+		if type(crate) == "table" and crate.id and crate.boxModel and not crate.groupOnly then -- the group's Insider Crate is never shown
 			table.insert(list, crate)
 		end
 	end

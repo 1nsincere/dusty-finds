@@ -349,7 +349,7 @@ function PaintService.Start()
 		if not RemoteGuard.allow(player, "RequestBuyPaint", 2, valid) then
 			return
 		end
-		if not Hours.marketOpen() then
+		if not Hours.marketOpenFor(player) then
 			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
@@ -377,7 +377,7 @@ function PaintService.Start()
 		if not RemoteGuard.allow(player, "RequestBuyTheme", 2, valid) then
 			return
 		end
-		if not Hours.marketOpen() then
+		if not Hours.marketOpenFor(player) then
 			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end

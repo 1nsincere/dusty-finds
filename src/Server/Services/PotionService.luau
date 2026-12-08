@@ -5,9 +5,10 @@
 -- Potions are earned (PlaytimeService gives them through Give) and, since 2026-12-08 (Ace OK, docs/05 K), also sold as developer
 -- products (MonetizationService gives them through Give with `paid` = true: past the bag limit). The Longer Potions pass
 -- (Config.Monetization potionTimeMult) makes every drink last longer and raises the boost cap by the same factor.
--- While a boost runs the Player attribute DF_Boost<Money|Xp>Ends = the os.time() it ends, so the HUD can count down.
+-- While a boost runs the Player attribute DF_Boost<Money|Xp|Super>Ends = the os.time() it ends, so the HUD can count down.
+-- One of each potion at a time (2026-12-09): the same potion can't be drunk while its boost runs; different ones add up.
 -- Owner: Dev 3 (Sean). Depends on: DataService (GetValue, Set, OnPlayerLoaded, OnPlayerReleasing), Config.Potions,
--- Shared.PlaytimeRules (stack), Shared.Remotes (RequestDrinkPotion, Notify), Lib.RemoteGuard, Lib.Log.
+-- Shared.Remotes (RequestDrinkPotion, Notify), Lib.RemoteGuard, Lib.Log.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,7 +17,6 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Potions = require(ReplicatedStorage.Shared.Config.Potions)
-local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 local PotionService = {}
@@ -93,20 +93,28 @@ function PotionService.SecondsLeft(player: any, boostId: string, now: number?): 
 	return math.max(0, at - t)
 end
 
--- Extra cash as a fraction of a sale's price (0.5 while a Money boost runs, else 0).
+-- Extra cash as a fraction of a sale's price: the running boosts' cashBonus added up (Money 0.5, + Super 0.5 = 1.0).
 function PotionService.CashFraction(player: any, now: number?): number
-	if PotionService.SecondsLeft(player, "Money", now) > 0 then
-		return Potions.Boosts.Money.cashBonus
+	local total = 0
+	for _, boostId in Potions.BOOST_ORDER do
+		local boost = Potions.Boosts[boostId]
+		if boost.cashBonus and PotionService.SecondsLeft(player, boostId, now) > 0 then
+			total += boost.cashBonus
+		end
 	end
-	return 0
+	return total
 end
 
--- XP multiplier (2 while an XP boost runs, else 1).
+-- XP multiplier: 1 + each running boost's extra (XP 2x, + Super = 3x).
 function PotionService.XpMult(player: any, now: number?): number
-	if PotionService.SecondsLeft(player, "Xp", now) > 0 then
-		return Potions.Boosts.Xp.xpMult
+	local mult = 1
+	for _, boostId in Potions.BOOST_ORDER do
+		local boost = Potions.Boosts[boostId]
+		if boost.xpMult and PotionService.SecondsLeft(player, boostId, now) > 0 then
+			mult += boost.xpMult - 1
+		end
 	end
-	return 1
+	return mult
 end
 
 local function saveTimers(player: any, now: number): boolean
@@ -142,8 +150,9 @@ function PotionService.Give(player: any, kind: string, count: number?, paid: boo
 	return true, nil
 end
 
--- Drinks one potion of `kind`: its boosts get its seconds added (capped). Returns ok, reason
--- ("unknown" | "notLoaded" | "noPotion" | "full" | "saveFailed").
+-- Drinks one potion of `kind`: its boost runs for its seconds. One of each at a time (Sean 2026-12-09): refused while that
+-- potion's own boost still runs (the potion is kept); a different potion is fine. Returns ok, reason
+-- ("unknown" | "notLoaded" | "noPotion" | "running" | "saveFailed").
 function PotionService.Drink(player: any, kind: any, now: number?): (boolean, string?)
 	local t = now or os.time()
 	if type(kind) ~= "string" or Potions.Kinds[kind] == nil then
@@ -158,23 +167,16 @@ function PotionService.Drink(player: any, kind: any, now: number?): (boolean, st
 	if held < 1 then
 		return false, "noPotion"
 	end
-	-- don't waste a potion: refuse if every boost it gives is already at the cap
-	local cap = PotionService.MaxSeconds(player)
-	local anyRoom = false
 	for _, boostId in potion.boosts do
-		if PotionService.SecondsLeft(player, boostId, t) < cap then
-			anyRoom = true
+		if PotionService.SecondsLeft(player, boostId, t) > 0 then
+			return false, "running"
 		end
-	end
-	if not anyRoom then
-		return false, "full"
 	end
 	if not DataService.Set(player, "potions." .. kind, held - 1) then
 		return false, "saveFailed"
 	end
 	for _, boostId in potion.boosts do
-		local left = PlaytimeRules.stack(PotionService.SecondsLeft(player, boostId, t), potion.seconds * timeMult(player), cap)
-		mine[boostId] = t + left
+		mine[boostId] = t + potion.seconds * timeMult(player)
 	end
 	saveTimers(player, t)
 	setAttributes(player, t)
@@ -219,8 +221,12 @@ function PotionService.Start()
 			notify(player, "Good", `{potion.icon} {potion.name}! {potion.text}.`)
 		elseif reason == "noPotion" then
 			notify(player, "Info", "You don't have that potion. Earn potions from Playtime rewards!")
-		elseif reason == "full" then
-			notify(player, "Info", `That boost is already at the {PotionService.MaxSeconds(player) // 60} minute limit. Drink it later!`)
+		elseif reason == "running" and potion then
+			local left = 0
+			for _, boostId in potion.boosts do
+				left = math.max(left, PotionService.SecondsLeft(player, boostId))
+			end
+			notify(player, "Info", `{potion.icon} Your {potion.name} is still running ({math.ceil(left / 60)} min left). Drink another when it ends, or try a different potion!`)
 		elseif reason ~= "notLoaded" then
 			notify(player, "Info", "Couldn't drink the potion right now. Please try again.")
 			log.warn(player.Name, "drink refused:", tostring(reason))

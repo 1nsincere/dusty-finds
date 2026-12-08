@@ -40,6 +40,7 @@ local ORDER = {
 	"DoorbellController", -- Dev 1: the owner's doorbell card (DoorbellPrompt request / admitted / cancel; answer + kick)
 	"IntroController", -- Dev 1: the new-player intro "The Last Lantern" (docs/24); only while intro.done is false; the tutorial waits for it
 	"TutorialController",
+	"NewcomerDayController", -- Ace: first-time players see 8 AM and open shops until the tutorial ends (DF_Newcomer)
 	"RoofController", -- Dev 1: hides the roof of the shop you are standing in (environment pass)
 	"CameraWallController", -- Dev 1: keeps the third-person camera inside the shop walls (no seeing through them)
 	"AdminController", -- Dev 1: Studio-only dev commands (/fly, /tp, /noclip ...); does nothing on the live game

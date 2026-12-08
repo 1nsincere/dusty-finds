@@ -1,9 +1,9 @@
 -- CollectorsCornerController.luau (StarterPlayerScripts.Client.Controllers.CollectorsCornerController)
 -- Purpose: the Collector's Corner window (docs/12 Stage 5): every Robux product in one calm place, price always in plain sight.
--- Tabs (Sean, Ace OK 2026-12-05): Passes (the VIP banner + every non-theme pass: Glow Pack, Companion, Storage, Music Box,
--- Doorbell ...), Themes (the "best value" bundle banner + the theme packs, "Try" on each), Boosts (Sean 2026-12-08, Ace OK: the
--- 2x Cash / 2x XP / Longer Potions passes, cash packs, potions; `cashLinked` ones hidden while the Player attribute
--- DF_PaidRandomRestricted is true, set by MonetizationService from PolicyService), Tip jar (the 3 tips only). Opened from
+-- Tabs (Sean, Ace OK 2026-12-05): Passes (Sean 2026-12-08: EVERYTHING but themes and tips, sorted from most needed to least:
+-- the VIP / 2x Cash / 2x XP banners, then dividers for shop boosts, potions, cash, rides and extras; `cashLinked` ones hidden
+-- while the Player attribute DF_PaidRandomRestricted is true, set by MonetizationService from PolicyService), Themes (the
+-- "best value" bundle banner + the theme packs, "Try" on each), Tip jar (the 3 tips only). Opened from
 -- the Corner's prompt (Workspace.CollectorsCorner.Counter) or the HUD Passes button. Using what you own (ride, pet, VIP choices,
 -- Music Box, Doorbell) moved to the Inventory's Items tab (PerksPanel, Sean 2026-12-05): this window is only the shop now.
 -- Look (Sean, 2026-12-05): the Figma window style shared with Titles / Daily / Group (WindowKit shell, cards, chunky buttons,
@@ -52,8 +52,29 @@ local KIND = {
 	Ride = { emoji = "🛹", color = Color3.fromRGB(46, 196, 182) },
 	Boost = { emoji = "⚡", color = Color3.fromRGB(255, 196, 61) },
 }
--- the passes that live on the Boosts tab (not the Passes tab)
-local BOOST_KINDS = { Boost = true }
+-- Each pass's own colour, taken from its icon art (the tile's main colour, measured 2026-12-08), so the card's border, glow
+-- and ribbon match the picture. Display only. A pass missing here falls back to its KIND colour.
+local ACCENT = {
+	DoubleCash = Color3.fromRGB(216, 166, 61), DoubleXp = Color3.fromRGB(33, 147, 216), LongerPotions = Color3.fromRGB(216, 53, 112),
+	BusyShop = Color3.fromRGB(216, 100, 26), SwiftHands = Color3.fromRGB(235, 175, 46), OfflineEarnings = Color3.fromRGB(71, 90, 216),
+	FastUnbox = Color3.fromRGB(216, 61, 37), GlowPack = Color3.fromRGB(216, 174, 106), Companion = Color3.fromRGB(240, 168, 136),
+	BigStorage = Color3.fromRGB(71, 216, 163), MusicBox = Color3.fromRGB(92, 216, 175), Doorbell = Color3.fromRGB(216, 176, 113),
+	RollerSkates = Color3.fromRGB(216, 55, 105), Skateboard = Color3.fromRGB(74, 194, 216), Hoverboard = Color3.fromRGB(128, 67, 216),
+	VIP = Color3.fromRGB(216, 116, 180),
+	ThemeArcade = Color3.fromRGB(216, 68, 153), ThemeCabin = Color3.fromRGB(225, 167, 82), ThemePasko = Color3.fromRGB(216, 71, 88),
+	ThemeBeach = Color3.fromRGB(78, 198, 216), ThemeBanig = Color3.fromRGB(226, 153, 118), ThemeSpooky = Color3.fromRGB(216, 88, 164),
+	ThemeWinter = Color3.fromRGB(77, 163, 216), ThemeBundle = Color3.fromRGB(237, 193, 128), ThemeSetGalleon = Color3.fromRGB(48, 151, 216),
+	ThemeSetRunic = Color3.fromRGB(160, 82, 216), ThemeSetCosmic = Color3.fromRGB(142, 98, 216), ThemeSetSakura = Color3.fromRGB(227, 119, 128),
+	ThemeSetPerlas = Color3.fromRGB(100, 199, 216), ThemeSetBakunawa = Color3.fromRGB(216, 66, 85),
+	CashPouch = Color3.fromRGB(223, 154, 52), CashBag = Color3.fromRGB(225, 153, 46), CashChest = Color3.fromRGB(227, 154, 43),
+	CashVault = Color3.fromRGB(86, 216, 134), PotionMoney = Color3.fromRGB(227, 154, 43), PotionXp = Color3.fromRGB(30, 144, 216),
+	PotionSuper = Color3.fromRGB(200, 101, 216), PotionCrate = Color3.fromRGB(199, 96, 216),
+}
+-- the word on each card's top ribbon, by kind
+local KIND_WORD = {
+	Boost = "BOOST", Convenience = "HANDY", Effect = "EFFECT", Pet = "PET", Sound = "MUSIC", Bell = "SOUND", Ride = "RIDE",
+	Theme = "THEME", SetTheme = "THEME", Bundle = "BUNDLE", VIP = "VIP",
+}
 -- the passes that live on the Themes tab; every other (not hidden, not VIP) pass is on the Passes tab
 local THEME_KINDS = { Theme = true, Bundle = true, SetTheme = true }
 local TIP_EMOJI = { "☕", "🍰", "🎉" }
@@ -61,7 +82,6 @@ local TIP_EMOJI = { "☕", "🍰", "🎉" }
 local TABS = {
 	{ key = "Passes", label = "PASSES" },
 	{ key = "Themes", label = "🎨 THEMES" },
-	{ key = "Boosts", label = "💰 BOOSTS" },
 	{ key = "Tips", label = "TIP JAR" },
 }
 local MAX_STUDS = 22
@@ -247,10 +267,27 @@ end
 
 -- ===== Tab: passes =====
 
+-- The banners' version of the card look (2026-12-08): tinted in the pass's icon colour from the left, a coloured rim inside the
+-- gold border (the shine keeps sweeping the gold one).
+local function tintBanner(f: Frame, accent: Color3)
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	make("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(C.walnut, 0.5)),
+			ColorSequenceKeypoint.new(0.45, accent:Lerp(C.walnut, 0.82)),
+			ColorSequenceKeypoint.new(1, C.walnut),
+		}),
+	}, f)
+	local rim = make("Frame", { Name = "Rim", BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ZIndex = 3 }, f)
+	make("UICorner", { CornerRadius = UDim.new(0, 9) }, rim)
+	make("UIStroke", { Color = accent, Thickness = 2.5, Transparency = 0.15, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rim)
+end
+
 -- The bundle as a wide banner: what's inside, the saving (from the config prices), and the price.
 local function bundleBanner(pass: any, order: number)
 	local look = KIND.Bundle
 	local f = card(list :: ScrollingFrame, "Featured_" .. pass.id, order, UDim2.new(1, -8, 0, 128), GOLD)
+	tintBanner(f, ACCENT[pass.id] or GOLD)
 	if not owns(pass.id) then
 		shine(f)
 	end
@@ -273,30 +310,75 @@ local function bundleBanner(pass: any, order: number)
 	passAction(f, pass, UDim2.new(1, -134, 0, 72), UDim2.fromOffset(120, 36), 19)
 end
 
--- A store tile (Sean, 2026-12-05): the big icon on top (price on its corner, a fact tag, a check when owned), then the name,
--- what you get, and BUY (or TRY + BUY for a theme). Icon-first so the art sells the pass; the price and the blurb stay in sight.
+-- A store tile (Sean, 2026-12-05; restyled 2026-12-08 to match the icon art): a chunky cartoon card in the item's own colour
+-- (ACCENT, from its icon): a thick ink outline with a coloured rim inside it, a ribbon on top (BOOST, RIDE ... or ✓ OWNED), the
+-- card glowing in that colour behind the icon, then the name in cream lettering with a dark outline (like the icons' words).
+-- dressTile draws that shell for pass AND product cards; the caller adds the text and the button.
 local TILE_ICON = 112
+local PRODUCT_ICON = 84
+local TILE_TOP = 14 -- room for the ribbon over the top edge
+local function dressTile(parent: Instance, name: string, order: number, accent: Color3, owned: boolean, ribbonText: string, ribbonColor: Color3, iconSize: number, emoji: string, iconId: string): (Frame, GuiObject, Frame)
+	local holder = make("Frame", { Name = name, LayoutOrder = order, BackgroundTransparency = 1, ZIndex = 3 }, parent) :: Frame
+	local f = card(holder, "Card", 1, UDim2.new(1, 0, 1, -TILE_TOP + 4), C.ink)
+	f.Position = UDim2.fromOffset(0, TILE_TOP - 4)
+	local outer = f:FindFirstChildOfClass("UIStroke")
+	if outer then
+		outer.Thickness = 3
+	end
+	-- the card glows in its colour at the top and fades to walnut at the bottom (the icon's sunburst, toned down)
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(C.walnut, 0.45)),
+			ColorSequenceKeypoint.new(0.5, accent:Lerp(C.walnut, 0.78)),
+			ColorSequenceKeypoint.new(1, C.walnut),
+		}),
+	}, f)
+	local rim = make("Frame", { Name = "Rim", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 3 }, f)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, rim)
+	make("UIStroke", { Color = if owned then C.good else accent, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rim)
+	local ribbon = make("TextLabel", { Name = "Ribbon", Text = ribbonText, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(0, 22), ZIndex = 7 }, holder) :: TextLabel
+	WindowKit.Badge(ribbon, if owned then C.good else ribbonColor, 13)
+	local glowSize = iconSize + 26
+	local glow = make("Frame", {
+		Name = "Glow", BackgroundColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.35), BackgroundTransparency = 0.6, BorderSizePixel = 0,
+		Position = UDim2.new(0.5, -glowSize / 2, 0, 18 + iconSize / 2 - glowSize / 2), Size = UDim2.fromOffset(glowSize, glowSize), ZIndex = 3,
+	}, f)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, glow)
+	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 0.85) }), Rotation = 90 }, glow)
+	local icon = medallion(f, emoji, accent, iconSize, UDim2.new(0.5, -iconSize / 2, 0, 18), iconId)
+	local iconStroke = icon:FindFirstChildOfClass("UIStroke")
+	if iconStroke then
+		iconStroke.Color = accent:Lerp(C.ink, 0.55) -- the icon's own frame in a deep shade of its colour
+		iconStroke.Thickness = 3
+	end
+	popOnHover(holder, icon)
+	return f, icon, holder
+end
+
+-- the name in the icons' lettering style: cream with a dark outline in the card's colour
+local function tileName(f: Frame, text: string, accent: Color3, y: number, maxText: number?)
+	local name = label(f, { Name = "Name", Text = text, FontFace = Skin.FONT_TITLE, MaxText = maxText or 20, TextColor3 = Color3.fromRGB(255, 244, 220), Position = UDim2.fromOffset(8, y), Size = UDim2.new(1, -16, 0, 24), ZIndex = 5 })
+	make("UIStroke", { Color = accent:Lerp(C.ink, 0.75), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, name)
+end
+
 local function passCard(parent: Instance, pass: any, order: number)
 	local look = KIND[pass.kind] or KIND.Convenience
+	local accent = ACCENT[pass.id] or look.color
 	local owned = owns(pass.id)
-	local f = card(parent, "Pass_" .. pass.id, order, UDim2.new(), if owned then C.good else look.color)
-	local icon = medallion(f, look.emoji, look.color, TILE_ICON, UDim2.new(0.5, -TILE_ICON / 2, 0, 8), pass.id)
-	popOnHover(f, icon)
 	local tag = TAGS[pass.id] or (if pass.kind == "SetTheme" then { text = "FREE WITH SET", color = C.good } else nil)
-	if owned then
-		chip(icon, "✓ OWNED", C.good, UDim2.fromOffset(-6, -6)).ZIndex = 6
-	elseif tag then
-		chip(icon, tag.text, tag.color, UDim2.fromOffset(-6, -6)).ZIndex = 6
-	end
-	priceBadge(icon, pass.price, UDim2.new(1, 6, 1, 4), 17, Vector2.new(1, 1)).ZIndex = 6
-	label(f, { Name = "Name", Text = pass.name:gsub("^Theme: ", ""), FontFace = Skin.FONT_TITLE, MaxText = 20, Position = UDim2.fromOffset(8, TILE_ICON + 14), Size = UDim2.new(1, -16, 0, 24) })
+	local f, icon = dressTile(parent, "Pass_" .. pass.id, order, accent, owned, if owned then "✓ OWNED" elseif tag then tag.text else (KIND_WORD[pass.kind] or "PASS"),
+		if tag then tag.color else accent, TILE_ICON, look.emoji, pass.id)
+	priceBadge(icon, pass.price, UDim2.new(1, 8, 1, 6), 17, Vector2.new(1, 1)).ZIndex = 6
+	tileName(f, (pass.name:gsub("^Theme: ", "")), accent, TILE_ICON + 26)
 	label(f, {
 		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 15, TextColor3 = C.textDim, TextWrapped = true,
-		Position = UDim2.fromOffset(8, TILE_ICON + 40), Size = UDim2.new(1, -16, 0, 66),
+		Position = UDim2.fromOffset(10, TILE_ICON + 52), Size = UDim2.new(1, -20, 0, 66), ZIndex = 5,
 	})
 	local canTry = not owned and pass.kind == "Theme" and pass.grants ~= nil and others.PreviewController ~= nil
 	if canTry then
-		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 8, 1, -42), UDim2.new(0.5, -12, 0, 34), function()
+		button(f, "Preview", "👁 TRY", WindowKit.BUTTON.Walnut, UDim2.new(0, 10, 1, -44), UDim2.new(0.5, -14, 0, 34), function()
 			local ok, reason = others.PreviewController.TryTheme(pass.name, pass.grants.paints or {}, pass.grants.skins or {})
 			if ok then
 				CollectorsCornerController.Close()
@@ -304,34 +386,102 @@ local function passCard(parent: Instance, pass: any, order: number)
 				log("preview refused:", reason)
 			end
 		end)
-		passAction(f, pass, UDim2.new(0.5, 4, 1, -42), UDim2.new(0.5, -12, 0, 34))
+		passAction(f, pass, UDim2.new(0.5, 4, 1, -44), UDim2.new(0.5, -14, 0, 34))
 	else
-		passAction(f, pass, UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 34))
+		passAction(f, pass, UDim2.new(0, 10, 1, -44), UDim2.new(1, -20, 0, 34))
 	end
 end
 
-local vipBanner -- below (the VIP banner, at the top of the Passes tab)
 local render -- below (redraws the open tab)
 
--- A grid of pass cards, the ones you can still buy first.
-local function passGrid(cards: { any }, order: number)
+-- A grid of pass cards. `ranked` = keep the order given (the Passes tab is sorted by need); else the ones you can still buy first.
+local function passGrid(cards: { any }, order: number, ranked: boolean?)
 	local grid = make("Frame", { Name = "Grid", LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, TILE_ICON + 164), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-	-- not owned first, so the cards you can still buy come to the top
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, TILE_ICON + 184), CellPadding = UDim2.fromOffset(8, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	for i, pass in cards do
-		passCard(grid, pass, (if owns(pass.id) then 1000 else 0) + i)
+		passCard(grid, pass, (if not ranked and owns(pass.id) then 1000 else 0) + i)
 	end
 end
 
+local restricted -- below (the paid random items policy)
+local featureBanner -- below (VIP, 2x Cash, 2x XP)
+local productGrid -- below (cash packs, potions)
+
+-- A section divider (Sean 2026-12-08): the title with a gold line running to the right edge.
+local function divider(title: string, order: number)
+	local row = make("Frame", { Name = "Divider", LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 34), ZIndex = 3 }, list)
+	local t = label(row, { Name = "Title", Text = title, FontFace = Skin.FONT_TITLE, MaxText = 20, TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Left,
+		AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(4, 6), Size = UDim2.fromOffset(0, 26) })
+	t.TextScaled = false
+	t.TextSize = 20
+	make("UIStroke", { Color = C.ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, t)
+	local line = make("Frame", { Name = "Line", BackgroundColor3 = GOLD, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0, 20), Size = UDim2.new(0.62, 0, 0, 3), ZIndex = 3 }, row)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, line)
+	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.2), NumberSequenceKeypoint.new(1, 0) }) }, line)
+end
+
+-- The Passes tab, everything in one place (Sean 2026-12-08), from what a player needs most to what they need least:
+-- the 3 big banners (VIP, 2x Cash, 2x XP), the shop boosts, potions, cash, rides, then the looks-only extras.
+-- Ids missing from Config are skipped; a pass not listed here still shows, under EXTRAS.
+local FEATURED = { "VIP", "DoubleCash", "DoubleXp" }
+local SECTIONS = {
+	{ title = "⚡ SHOP BOOSTS", passes = { "BusyShop", "SwiftHands", "OfflineEarnings", "BigStorage", "LongerPotions", "FastUnbox" } },
+	{ title = "🧪 POTIONS", products = "Potion" },
+	{ title = "💵 CASH", products = "Cash" },
+	{ title = "🛹 RIDES", passes = { "Hoverboard", "Skateboard", "RollerSkates" } },
+	{ title = "✨ EXTRAS", passes = { "Companion", "GlowPack", "MusicBox", "Doorbell" }, rest = true },
+}
+local BANNER_PERKS = {
+	VIP = { "💸 10% off", "🐾 Pet", "🎨 Colour", "✨ Aura", "🏷 Title" },
+	DoubleCash = { "💵 2x sale money", "♾ Forever" },
+	DoubleXp = { "⭐ 2x XP", "♾ Forever", "🧪 3x with XP Potion" },
+}
+
 local function passesTab()
-	vipBanner(Monetization.BY_PASS.VIP, 1)
-	local cards = {}
-	for _, pass in Monetization.PASSES do
-		if pass.id ~= "VIP" and pass.hidden ~= true and not THEME_KINDS[pass.kind] and not BOOST_KINDS[pass.kind] then
-			table.insert(cards, pass)
+	local hiding = restricted()
+	local function shown(pass: any?): boolean
+		return pass ~= nil and pass.hidden ~= true and not (hiding and pass.cashLinked and not owns(pass.id))
+	end
+	local order = 0
+	local placed = {}
+	for _, id in FEATURED do
+		local pass = Monetization.BY_PASS[id]
+		placed[id] = true
+		if shown(pass) then
+			order += 1
+			featureBanner(pass, order)
 		end
 	end
-	passGrid(cards, 2)
+	for _, section in SECTIONS do
+		for _, id in section.passes or {} do
+			placed[id] = true
+		end
+	end
+	for _, section in SECTIONS do
+		local cards = {}
+		for _, id in section.passes or {} do
+			local pass = Monetization.BY_PASS[id]
+			if shown(pass) then
+				table.insert(cards, pass)
+			end
+		end
+		if section.rest then -- any other non-theme pass added to Config later lands here instead of vanishing
+			for _, pass in Monetization.PASSES do
+				if not placed[pass.id] and not THEME_KINDS[pass.kind] and shown(pass) then
+					table.insert(cards, pass)
+				end
+			end
+		end
+		order += 10
+		if section.products then
+			if productGrid(section.products, order + 1) then
+				divider(section.title, order)
+			end
+		elseif #cards > 0 then
+			divider(section.title, order)
+			passGrid(cards, order + 1, true)
+		end
+	end
 end
 
 local function themesTab()
@@ -350,32 +500,34 @@ local function themesTab()
 	passGrid(cards, order + 1)
 end
 
--- ===== VIP banner =====
+-- ===== The big banners: VIP, 2x Cash, 2x XP (same size, Sean 2026-12-08) =====
 
-function vipBanner(pass: any, order: number)
-	local f = card(list :: ScrollingFrame, "VipBanner", order, UDim2.new(1, -8, 0, 140), GOLD)
+function featureBanner(pass: any, order: number)
+	local accent = ACCENT[pass.id] or GOLD
+	local f = card(list :: ScrollingFrame, "Banner_" .. pass.id, order, UDim2.new(1, -8, 0, 140), GOLD)
+	tintBanner(f, accent)
 	if not owns(pass.id) then
 		shine(f)
 	end
-	breathe(medallion(f, KIND.VIP.emoji, GOLD, 104, UDim2.fromOffset(10, 10), pass.id))
-	label(f, { Name = "Name", Text = "VIP", FontFace = Skin.FONT_TITLE, MaxText = 32, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 6), Size = UDim2.fromOffset(120, 34) })
+	breathe(medallion(f, (KIND[pass.kind] or KIND.VIP).emoji, accent, 104, UDim2.fromOffset(10, 10), pass.id))
+	label(f, { Name = "Name", Text = pass.name, FontFace = Skin.FONT_TITLE, MaxText = 32, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 6), Size = UDim2.new(1, -270, 0, 34) })
 	label(f, {
 		Name = "Blurb", Text = pass.blurb, FontFace = Skin.FONT_BODY, MaxText = 16, TextColor3 = C.textDim, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(126, 42), Size = UDim2.new(1, -270, 0, 56),
 	})
 	local chips = make("Frame", { Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(126, 106), Size = UDim2.new(1, -270, 0, 22), ZIndex = 4 }, f)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
-	for i, text in { "💸 10% off", "🐾 Pet", "🎨 Colour", "✨ Aura", "🏷 Title" } do
+	for i, text in BANNER_PERKS[pass.id] or {} do
 		chip(chips, text, C.cream, nil, i)
 	end
 	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 14), 21, Vector2.new(0.5, 0))
 	passAction(f, pass, UDim2.new(1, -134, 0, 58), UDim2.fromOffset(120, 38), 21)
 end
 
--- ===== Tab: boosts (cash packs, potions, boost passes) =====
+-- ===== Cash packs and potions (on the Passes tab since 2026-12-08) =====
 
 -- True while Roblox says this account can't be offered paid random items (or before the server knows): cash-linked things hide.
-local function restricted(): boolean
+function restricted(): boolean
 	return player:GetAttribute("DF_PaidRandomRestricted") ~= false
 end
 
@@ -386,19 +538,18 @@ local function commas(n: number): string
 end
 
 local POTION_EMOJI = { Money = "💰", Xp = "⚡", Super = "🌟" }
--- the badge colour behind a product's icon: cash green, each potion its own colour
-local POTION_COLOR = { Money = GOLD, Xp = Color3.fromRGB(63, 167, 255), Super = VIOLET }
-local PRODUCT_ICON = 80 -- the picture on a cash / potion card (the card is PRODUCT_ICON + 136 tall)
 
+-- A cash pack / potion in the same card look as the passes (dressTile), 4 to a row: icon (price on its corner), name,
+-- what you get, BUY. The ribbon says what it is (CASH, POTION, or "3 POTIONS" for the crate).
 local function productCard(parent: Instance, product: any, order: number)
-	local f = card(parent, "Product_" .. product.id, order, UDim2.new(), GOLD)
-	local emoji = product.emoji or POTION_EMOJI[product.potion] or "🎁"
-	local badge = if product.kind == "Cash" then C.good else (POTION_COLOR[product.potion] or GOLD)
-	popOnHover(f, medallion(f, emoji, badge, PRODUCT_ICON, UDim2.new(0.5, -PRODUCT_ICON / 2, 0, 6), product.id))
-	label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 19, Position = UDim2.fromOffset(8, PRODUCT_ICON + 10), Size = UDim2.new(1, -16, 0, 24) })
-	local gives = if product.kind == "Cash" then `+${commas(product.cash)}` else `{product.count}x {product.potion == "Xp" and "XP" or product.potion} Potion`
-	label(f, { Name = "Gives", Text = gives, FontFace = Skin.FONT_TEXT, MaxText = 17, TextColor3 = if product.kind == "Cash" then C.good else C.cream, Position = UDim2.fromOffset(8, PRODUCT_ICON + 34), Size = UDim2.new(1, -16, 0, 22) })
-	priceBadge(f, product.price, UDim2.new(0.5, 0, 0, PRODUCT_ICON + 60), 17, Vector2.new(0.5, 0))
+	local accent = ACCENT[product.id] or GOLD
+	local isCash = product.kind == "Cash"
+	local ribbon = if isCash then "CASH" elseif (product.count or 1) > 1 then `{product.count} POTIONS` else "POTION"
+	local f, icon = dressTile(parent, "Product_" .. product.id, order, accent, false, ribbon, accent, PRODUCT_ICON, product.emoji or POTION_EMOJI[product.potion] or "🎁", product.id)
+	priceBadge(icon, product.price, UDim2.new(1, 8, 1, 6), 16, Vector2.new(1, 1)).ZIndex = 6
+	tileName(f, product.name, accent, PRODUCT_ICON + 26, 18)
+	local gives = if isCash then `+${commas(product.cash)}` else `{product.count}x {product.potion == "Xp" and "XP" or product.potion} Potion`
+	label(f, { Name = "Gives", Text = gives, FontFace = Skin.FONT_TEXT, MaxText = 17, TextColor3 = if isCash then C.good else C.cream, Position = UDim2.fromOffset(8, PRODUCT_ICON + 50), Size = UDim2.new(1, -16, 0, 22) })
 	if product.productId <= 0 then
 		button(f, "Buy", "COMING SOON", WindowKit.BUTTON.Disabled, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), nil, 15)
 	else
@@ -409,7 +560,8 @@ local function productCard(parent: Instance, product: any, order: number)
 	end
 end
 
-local function productRow(kind: string, order: number, title: string)
+-- The products of one kind ("Cash" / "Potion") as a grid at `order`. Returns false when there is nothing to show (all hidden).
+function productGrid(kind: string, order: number): boolean
 	local hiding = restricted()
 	local picks = {}
 	for _, product in Monetization.PRODUCTS do
@@ -418,35 +570,14 @@ local function productRow(kind: string, order: number, title: string)
 		end
 	end
 	if #picks == 0 then
-		return
+		return false
 	end
-	label(list :: ScrollingFrame, { Name = kind .. "Title", LayoutOrder = order, Text = title, FontFace = Skin.FONT_TITLE, MaxText = 18, TextColor3 = C.accent,
-		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -8, 0, 24) })
-	local grid = make("Frame", { Name = kind .. "Grid", LayoutOrder = order + 1, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, PRODUCT_ICON + 136), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-	for i, product in picks do
-		productCard(grid, product, i)
+	local grid = make("Frame", { Name = kind .. "Grid", LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, PRODUCT_ICON + 136), CellPadding = UDim2.fromOffset(8, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for n, product in picks do
+		productCard(grid, product, n)
 	end
-end
-
-local function boostsTab()
-	local hiding = restricted()
-	local intro = card(list :: ScrollingFrame, "BoostIntro", 1, UDim2.new(1, -8, 0, 52), GOLD)
-	label(intro, {
-		Text = if hiding then "⚡ Boosts for your shop. Some items aren't available for your account." else "⚡ Cash, potions and boosts for your shop. Fixed prices, nothing random.",
-		FontFace = Skin.FONT_TEXT, MaxText = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12),
-	})
-	local passes = {}
-	for _, pass in Monetization.PASSES do
-		if pass.hidden ~= true and BOOST_KINDS[pass.kind] and not (hiding and pass.cashLinked and not owns(pass.id)) then
-			table.insert(passes, pass)
-		end
-	end
-	if #passes > 0 then
-		passGrid(passes, 2)
-	end
-	productRow("Cash", 10, "💵 CASH PACKS")
-	productRow("Potion", 20, "🧪 POTIONS")
+	return true
 end
 
 -- ===== Tab: tip jar =====
@@ -501,8 +632,6 @@ function render(toTop: boolean?)
 		passesTab()
 	elseif tab == "Themes" then
 		themesTab()
-	elseif tab == "Boosts" then
-		boostsTab()
 	else
 		tipsTab()
 	end
@@ -548,7 +677,11 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -312, 0, 14), Size = UDim2.fromOffset(254, 22),
 	})
 	for i, t in TABS do
-		local b = make("TextButton", { Name = "Tab" .. t.key, Text = t.label, Position = UDim2.fromOffset(16 + (i - 1) * 108, 50), Size = UDim2.fromOffset(100, 28), ZIndex = 5, AutoButtonColor = false }, w) :: TextButton
+		local x = 16
+		for j = 1, i - 1 do
+			x += (TABS[j].width or 100) + 8
+		end
+		local b = make("TextButton", { Name = "Tab" .. t.key, Text = t.label, Position = UDim2.fromOffset(x, 50), Size = UDim2.fromOffset(t.width or 100, 28), ZIndex = 5, AutoButtonColor = false }, w) :: TextButton
 		WindowKit.Chunky(b, WindowKit.BUTTON.Walnut, 17, 9)
 		b.Activated:Connect(function()
 			if tab ~= t.key then
@@ -591,9 +724,9 @@ function CollectorsCornerController.Init(controllers)
 end
 
 function CollectorsCornerController.Start()
-	-- the server learns the paid random items policy a moment after joining: redraw the Boosts tab when it does
+	-- the server learns the paid random items policy a moment after joining: redraw the Passes tab when it does
 	player:GetAttributeChangedSignal("DF_PaidRandomRestricted"):Connect(function()
-		if gui and gui.Enabled and tab == "Boosts" then
+		if gui and gui.Enabled and tab == "Passes" then
 			render()
 		end
 	end)

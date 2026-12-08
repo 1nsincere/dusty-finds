@@ -337,7 +337,7 @@ function MonetizationService.RedeemVoucher(player: any, skinId: any): (boolean, 
 	if skin == nil then
 		return false, "unknown"
 	end
-	if skin.pass ~= nil or not table.find(Config.VOUCHER_TIERS, skin.rarity) then
+	if skin.pass ~= nil or skin.group or not table.find(Config.VOUCHER_TIERS, skin.rarity) then -- group: the Emerald Vault set
 		return false, "notRedeemable" -- theme / pass skins and the other rarities are not sold with vouchers
 	end
 	local state = voucherState(player)

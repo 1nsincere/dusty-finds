@@ -75,7 +75,8 @@ function PerksPanel.Owned(): { Thing }
 		local count = potionCount(kind)
 		if count > 0 then
 			local potion = Potions.Kinds[kind]
-			table.insert(out, { id = POTION_PREFIX .. kind, name = potion.name, emoji = potion.icon, tag = `POTION x{count}` })
+			-- the potion's own picture (the same art as its Robux product, Monetization.PASS_ICONS "Potion<Kind>"); emoji if none
+			table.insert(out, { id = POTION_PREFIX .. kind, name = potion.name, icon = Monetization.PASS_ICONS["Potion" .. kind], emoji = potion.icon, tag = `POTION x{count}` })
 		end
 	end
 	local function pass(id: string, emoji: string, tag: string?)
@@ -206,7 +207,8 @@ function PerksPanel.Fill(scroll: Instance, thingId: string, others: any, redraw:
 
 	if potion then
 		text(scroll, 2, potion.text .. ".", 30, C.cream)
-		text(scroll, 3, `You have {potionCount(potionKind :: string)}. Another one adds time (up to {Potions.MaxBoostSeconds * (if owns("LongerPotions") then (Monetization.BY_PASS.LongerPotions.potionTimeMult or 1) else 1) // 60} min). It only runs while you play.`, 44, C.textDim)
+		-- one of each at a time (Sean 2026-12-09): the same potion waits until its boost ends; different potions add up
+		text(scroll, 3, `You have {potionCount(potionKind :: string)}. One at a time: drink the next when this one ends. Different potions work together. It only runs while you play.`, 44, C.textDim)
 		local running = {}
 		for _, boostId in potion.boosts do
 			local left = boostLeft(boostId)
@@ -218,10 +220,18 @@ function PerksPanel.Fill(scroll: Instance, thingId: string, others: any, redraw:
 		if #running > 0 then
 			text(scroll, 4, "Running now: " .. table.concat(running, " · "), 30, C.good, Skin.FONT_TITLE, 12)
 		end
-		local b = button(scroll, "DrinkButton", `{potion.icon} DRINK`, WindowKit.BUTTON.Gold, UDim2.new(1, -6, 0, 34), function()
-			Remotes.RequestDrinkPotion:FireServer(potionKind)
-			task.delay(0.4, redraw)
-		end, 16)
+		local ownLeft = 0
+		for _, boostId in potion.boosts do
+			ownLeft = math.max(ownLeft, boostLeft(boostId))
+		end
+		local b = button(scroll, "DrinkButton", if ownLeft > 0 then `⏳ RUNNING · {math.ceil(ownLeft / 60)} MIN LEFT` else `{potion.icon} DRINK`,
+			if ownLeft > 0 then WindowKit.BUTTON.Disabled else WindowKit.BUTTON.Gold, UDim2.new(1, -6, 0, 34), function()
+				if ownLeft > 0 then
+					return -- the server refuses it too ("running")
+				end
+				Remotes.RequestDrinkPotion:FireServer(potionKind)
+				task.delay(0.4, redraw)
+			end, 16)
 		b.LayoutOrder = 5
 	elseif pass and pass.ride then
 		text(scroll, 2, `Speed {pass.ride.speed} (Sprint is 26). Also on the Ride button or Q.`, 30, C.textDim)

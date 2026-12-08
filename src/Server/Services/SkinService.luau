@@ -444,7 +444,7 @@ function SkinService.Start()
 		if not RemoteGuard.allow(player, "RequestBuySkin", 2, valid) then
 			return
 		end
-		if not Hours.marketOpen() then
+		if not Hours.marketOpenFor(player) then
 			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end

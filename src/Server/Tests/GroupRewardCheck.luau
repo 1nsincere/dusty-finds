@@ -28,18 +28,35 @@ function GroupRewardCheck.run()
 	local Stock = require(ReplicatedStorage.Shared.Stock)
 
 	-- ===== Config =====
-	local skin = Skins.BY_ID[GroupReward.SkinId]
-	check("config: the reward skin exists and is group-only", skin ~= nil and skin.group == true)
-	check("config: the reward crate exists", Crates[GroupReward.Crate] ~= nil)
-	check("config: the cash is a whole number above 0", type(GroupReward.Cash) == "number" and GroupReward.Cash > 0 and GroupReward.Cash % 1 == 0)
+	local setOk, kinds = #GroupReward.SkinIds == 3, {}
+	for _, id in GroupReward.SkinIds do
+		local s = Skins.BY_ID[id]
+		setOk = setOk and s ~= nil and s.group == true and s.rarity == "Legendary"
+		if s then
+			kinds[s.kind] = true
+		end
+	end
+	check("config: the Emerald Vault set = 3 group-only Legendary skins, one per kind", setOk and kinds.Pedestal and kinds.Cashier and kinds.Shelf)
+	check("config: the shown skin is in the set", table.find(GroupReward.SkinIds, GroupReward.SkinId) ~= nil)
+	local crate = Crates[GroupReward.Crate]
+	check("config: the Insider Crate is group-only, free to no one (price 0), level 1", crate ~= nil and crate.groupOnly == true and crate.price == 0 and crate.requiredLevel == 1)
+	check("config: the Insider Crate is Rare or better only", crate ~= nil and crate.odds.Common == 0 and crate.odds.Uncommon == 0
+		and crate.odds.Rare + crate.odds.Epic + crate.odds.Legendary == 100)
+	check("config: cash 2,500, top-up 2,000, 3 crates, +10% sales", GroupReward.Cash == 2500 and GroupReward.TopUpCash == 2000
+		and GroupReward.CrateCount == 3 and GroupReward.SaleBonus == 0.10)
 	local inStock = false
 	for i = 1, 3000 do
-		if table.find(Stock.roll(i), GroupReward.SkinId) then
-			inStock = true
+		local rolled = Stock.roll(i)
+		for _, id in GroupReward.SkinIds do
+			if table.find(rolled, id) then
+				inStock = true
+			end
+		end
+		if inStock then
 			break
 		end
 	end
-	check("config: the group skin is never in the skins stall (3000 restocks)", not inStock)
+	check("config: no group skin is ever in the skins stall (3000 restocks)", not inStock)
 
 	-- ===== Claim on a copy with fakes =====
 	local kit = Instance.new("Folder")
@@ -104,22 +121,24 @@ function GroupRewardCheck.run()
 			return members[p] == true
 		end
 
-		store.p = { level = 20, groupRewardClaimed = false }
+		store.p = { level = 20, groupRewardClaimed = false, groupVaultGift = false }
 		check("Claim: not in the group -> refused, nothing given", select(2, Service.Claim("p")) == "notMember" and cash.p == nil and crates.p == nil and store.p.groupRewardClaimed == false)
 		members.p = true
 		boxLimitHit.p = true
 		check("Claim: a full box pile refuses and saves nothing", select(2, Service.Claim("p")) == "tooManyBoxes" and cash.p == nil and store.p.groupRewardClaimed == false)
 		boxLimitHit.p = false
-		local claimed, reason = Service.Claim("p")
-		check("Claim: a member gets the cash, crate and skin once", claimed and cash.p == GroupReward.Cash and crates.p and crates.p[1] == GroupReward.Crate
-			and skins.p and skins.p[1] == GroupReward.SkinId and store.p.groupRewardClaimed == true, reason)
+		local claimed, reason, kind = Service.Claim("p")
+		check("Claim: a member gets $2,500, 3 Insider Crates and the 3-piece set once", claimed and kind == "full" and cash.p == GroupReward.Cash
+			and crates.p and #crates.p == 3 and crates.p[3] == GroupReward.Crate and skins.p and #skins.p == 3
+			and store.p.groupRewardClaimed == true and store.p.groupVaultGift == true, reason)
 		check("Claim: a second claim is refused and pays nothing", select(2, Service.Claim("p")) == "alreadyClaimed" and cash.p == GroupReward.Cash)
 
-		store.low = { level = 1, groupRewardClaimed = false }
-		members.low = true
-		claimed = Service.Claim("low")
-		local got = crates.low and crates.low[1]
-		check("Claim: a level-1 player gets an unlocked crate instead", claimed and got ~= nil and Crates[got].requiredLevel <= 1, got)
+		store.old = { level = 3, groupRewardClaimed = true, groupVaultGift = false }
+		members.old = true
+		claimed, reason, kind = Service.Claim("old")
+		check("Claim: an old-gift claimer gets the top-up ($2,000 + crates + set) once", claimed and kind == "topUp" and cash.old == GroupReward.TopUpCash
+			and #crates.old == 3 and #skins.old == 3 and store.old.groupVaultGift == true, reason)
+		check("Claim: the top-up can't be claimed twice", select(2, Service.Claim("old")) == "alreadyClaimed" and cash.old == GroupReward.TopUpCash)
 
 		check("Claim: a player with no data is refused (notLoaded)", select(2, Service.Claim("nobody")) == "notLoaded")
 	end)

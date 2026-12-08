@@ -268,7 +268,7 @@ end
 -- One title at a time (Sean, 2026-11-29): only the title the player WEARS shows (ProgressionService: DF_LevelTitle text +
 -- DF_LevelTitleId), whatever else they own. Its look comes from the title's style (Shared.Titles.Style):
 --   OneOfOne = the stacked platinum plaque, Founder = a gold plaque with a sweeping shine (+ sparkles, see the Founder aura),
---   VIP = gold text, Insider = the group pink, Level = cream.
+--   VIP = gold text, Insider = the group emerald, Level = cream.
 local PLAQUES = {
 	OneOfOne = {
 		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque, line = ONE_OF_ONE.line,
@@ -305,6 +305,7 @@ local ONE_OF_ONE_RICH = 'ONE <font size="22" color="#B79BDD" face="GothamMedium"
 
 local SIMPLE_COLORS = {
 	VIP = Color3.fromRGB(255, 214, 120),
+	Leader = Color3.fromRGB(120, 224, 255), -- leaderboard titles (Sean 2026-12-09): a bright trophy cyan
 	Level = Color3.fromRGB(255, 241, 214),
 }
 
@@ -1066,13 +1067,9 @@ end
 -- behind walls) and slowly breathes between deep gold and pale champagne; small gold motes of light drift up off the body; a few
 -- bright glints twinkle around the head; a warm gold glow lights the player. Reduce effects removes it all; it also hides beyond
 -- Collector.AuraDrawDistance. Light on phones: 1 Highlight, 1 light, ~4 emitters with a handful of particles each.
--- Royal crown halo (Sean 2026-12-08): plus a glowing gold crown floating and slowly turning above the head, a ring of gold light
--- turning on the floor at the feet (a flat disc with a SurfaceGui, like the Architect's ripple) and a trail of gold sparks while
--- walking. The crown and ring are small anchored parts under the camera: local only, ~12 parts, moved once a frame.
-type FounderAura = {
-	highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model, head: BasePart,
-	crown: { { part: BasePart, offset: CFrame } }, ring: BasePart, trail: ParticleEmitter, groundY: number?, rayAt: number,
-}
+-- Golden glow (Sean 2026-12-08): the whole avatar glows soft gold (the Highlight's fill breathes with the outline) and the warm light
+-- is brighter. (A floating crown + floor ring were tried the same day; Sean preferred just the glow.)
+type FounderAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model }
 local founderState: { [Player]: FounderAura } = {}
 local FOUNDER_GOLD = Color3.fromRGB(255, 205, 90)
 local FOUNDER_DEEP = Color3.fromRGB(196, 136, 30)
@@ -1088,101 +1085,9 @@ local function removeFounderAura(player: Player)
 		for _, e in state.emitters do
 			e:Destroy()
 		end
-		for _, piece in state.crown do
-			piece.part:Destroy()
-		end
-		state.ring:Destroy()
 		founderState[player] = nil
 	end
 end
-
-local function founderPart(name: string, shape: Enum.PartType, size: Vector3, color: Color3): BasePart
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Shape = shape
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.Neon
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Parent = workspace.CurrentCamera
-	return p
-end
-
--- The floating crown: a thin glowing band with five points, each tipped with a pale gem. Offsets are from the crown's centre.
-local CROWN_RADIUS, CROWN_POINTS = 0.55, 5
-local function buildCrown(): { { part: BasePart, offset: CFrame } }
-	local pieces = {}
-	-- the band: a short wide cylinder standing upright (a Cylinder's axis is X, so it is turned onto Y)
-	table.insert(pieces, {
-		part = founderPart("FounderCrownBand", Enum.PartType.Cylinder, Vector3.new(0.18, CROWN_RADIUS * 2, CROWN_RADIUS * 2), FOUNDER_GOLD),
-		offset = CFrame.Angles(0, 0, math.pi / 2),
-	})
-	for i = 1, CROWN_POINTS do
-		local a = (i / CROWN_POINTS) * math.pi * 2
-		local at = Vector3.new(math.cos(a) * CROWN_RADIUS * 0.92, 0, math.sin(a) * CROWN_RADIUS * 0.92)
-		table.insert(pieces, {
-			part = founderPart("FounderCrownPoint", Enum.PartType.Block, Vector3.new(0.1, 0.34, 0.1), FOUNDER_DEEP:Lerp(FOUNDER_GOLD, 0.6)),
-			offset = CFrame.new(at + Vector3.new(0, 0.24, 0)) * CFrame.Angles(0, -a, 0),
-		})
-		table.insert(pieces, {
-			part = founderPart("FounderCrownGem", Enum.PartType.Ball, Vector3.new(0.16, 0.16, 0.16), FOUNDER_PALE),
-			offset = CFrame.new(at + Vector3.new(0, 0.44, 0)),
-		})
-	end
-	return pieces
-end
-
--- The ring of light on the floor: two gold circles and eight bright dots on the rim (they show it turning).
-local FOUNDER_RING_SIZE = 6
-local function buildFounderRing(): BasePart
-	local disc = Instance.new("Part")
-	disc.Name = "FounderRing"
-	disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
-	disc.Transparency = 1
-	disc.Size = Vector3.new(FOUNDER_RING_SIZE, 0.05, FOUNDER_RING_SIZE)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Light"
-	gui.Face = Enum.NormalId.Top
-	gui.CanvasSize = Vector2.new(512, 512)
-	gui.LightInfluence = 0
-	gui.Brightness = 2
-	gui.Adornee = disc
-	gui.Parent = disc
-	for _, spec in { { 14, 8, FOUNDER_GOLD, 0.15 }, { 46, 3, FOUNDER_PALE, 0.45 } } do
-		local frame = Instance.new("Frame")
-		frame.AnchorPoint = Vector2.new(0.5, 0.5)
-		frame.Position = UDim2.fromScale(0.5, 0.5)
-		frame.Size = UDim2.new(1, -spec[1] * 2, 1, -spec[1] * 2)
-		frame.BackgroundTransparency = 1
-		frame.Parent = gui
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = frame
-		local stroke = Instance.new("UIStroke")
-		stroke.Name = "Glow"
-		stroke.Thickness = spec[2]
-		stroke.Color = spec[3]
-		stroke.Transparency = spec[4]
-		stroke.Parent = frame
-	end
-	for i = 1, 8 do
-		local a = (i / 8) * math.pi * 2
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Position = UDim2.fromScale(0.5 + math.cos(a) * 0.4725, 0.5 + math.sin(a) * 0.4725)
-		dot.Size = UDim2.fromOffset(if i % 2 == 0 then 26 else 16, if i % 2 == 0 then 26 else 16)
-		dot.Rotation = 45
-		dot.BackgroundColor3 = FOUNDER_PALE
-		dot.BorderSizePixel = 0
-		dot.Parent = gui
-	end
-	disc.Parent = workspace.CurrentCamera
-	return disc
-end
-
-local founderRayParams = RaycastParams.new()
-founderRayParams.FilterType = Enum.RaycastFilterType.Exclude
-founderRayParams.IgnoreWater = true
 
 local function buildMote(part: BasePart, rate: number, size: number): ParticleEmitter
 	local mote = Instance.new("ParticleEmitter")
@@ -1223,7 +1128,8 @@ local function syncFounderAura(player: Player)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "FounderOutline"
 	highlight.Adornee = character
-	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
+	highlight.FillColor = FOUNDER_GOLD -- the golden glow over the whole avatar (breathes in animateFounder)
+	highlight.FillTransparency = 0.75
 	highlight.OutlineColor = FOUNDER_DEEP
 	highlight.OutlineTransparency = 0.35
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -1253,33 +1159,11 @@ local function syncFounderAura(player: Player)
 	local light = Instance.new("PointLight")
 	light.Name = "FounderGlow"
 	light.Color = FOUNDER_GOLD
-	light.Brightness = 0.5
-	light.Range = 9
+	light.Brightness = 1
+	light.Range = 12
 	light.Shadows = false
 	light.Parent = hrp
-	-- the walking trail: gold sparks left behind while moving (Rate set each frame from the speed)
-	local trail = Instance.new("ParticleEmitter")
-	trail.Name = "FounderTrail"
-	trail.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	trail.Shape = Enum.ParticleEmitterShape.Box
-	trail.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	trail.Rate = 0
-	trail.Lifetime = NumberRange.new(0.8, 1.4)
-	trail.Speed = NumberRange.new(0.2, 0.6)
-	trail.SpreadAngle = Vector2.new(180, 180)
-	trail.Acceleration = Vector3.new(0, -1.2, 0) -- they settle slowly, like gold dust
-	trail.Drag = 1
-	trail.LightEmission = 1
-	trail.LightInfluence = 0
-	trail.Color = ColorSequence.new(FOUNDER_PALE, FOUNDER_GOLD)
-	trail.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
-	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
-	trail.Parent = hrp
-	table.insert(emitters, trail)
-	founderState[player] = {
-		highlight = highlight, emitters = emitters, light = light, character = character :: Model, head = head :: BasePart,
-		crown = buildCrown(), ring = buildFounderRing(), trail = trail, groundY = nil, rayAt = 0,
-	}
+	founderState[player] = { highlight = highlight, emitters = emitters, light = light, character = character :: Model }
 end
 
 -- Every frame: the gold outline breathes (deep gold <-> champagne), the glow follows it, everything hides when far away.
@@ -1299,33 +1183,8 @@ local function animateFounder(now: number)
 		local pulse = 0.5 + 0.5 * math.sin(now * 1.6 + player.UserId % 7)
 		state.highlight.OutlineColor = FOUNDER_DEEP:Lerp(FOUNDER_PALE, pulse * 0.6)
 		state.highlight.OutlineTransparency = 0.1 + 0.25 * (1 - pulse)
-		state.light.Brightness = 0.45 + 0.35 * pulse
-		-- the crown: floats over the head, bobbing gently and turning slowly; the gems twinkle
-		local hidden = not near or state.head.Parent == nil
-		local center = state.head.Position + Vector3.new(0, 1.3 + 0.08 * math.sin(now * 2), 0)
-		local spin = CFrame.new(center) * CFrame.Angles(0, now * 0.8, 0)
-		for i, piece in state.crown do
-			piece.part.CFrame = spin * piece.offset
-			piece.part.Transparency = if hidden then 1 elseif piece.part.Name == "FounderCrownGem" then 0.15 + 0.35 * (0.5 + 0.5 * math.sin(now * 4 + i)) else 0.05
-		end
-		-- the ring of light at the feet: finds the floor a few times a second, turns the other way to the crown
-		if now - state.rayAt > 0.2 then
-			state.rayAt = now
-			founderRayParams.FilterDescendantsInstances = { state.character, workspace.CurrentCamera }
-			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -8, 0), founderRayParams)
-			state.groundY = if hit then hit.Position.Y else nil
-		end
-		local ground = state.groundY or (hrp.Position.Y - 3)
-		local breathe = 1 + 0.04 * math.sin(now * 1.6)
-		state.ring.Size = Vector3.new(FOUNDER_RING_SIZE * breathe, 0.05, FOUNDER_RING_SIZE * breathe)
-		state.ring.CFrame = CFrame.new(hrp.Position.X, ground + 0.06, hrp.Position.Z) * CFrame.Angles(0, -now * 0.6, 0)
-		local gui = state.ring:FindFirstChild("Light")
-		if gui and gui:IsA("SurfaceGui") then
-			gui.Enabled = near and state.groundY ~= nil -- no floor under them (jumping high, falling): no ring in mid-air
-		end
-		-- the trail: only while walking
-		local speed = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude
-		state.trail.Rate = if near and speed > 2 then 16 else 0
+		state.highlight.FillTransparency = 0.82 - 0.14 * pulse -- the glow: a soft gold sheen that swells and fades
+		state.light.Brightness = 0.8 + 0.6 * pulse
 	end
 end
 

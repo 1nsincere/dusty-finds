@@ -586,7 +586,7 @@ function CustomerService.Start()
 				for _, player in Players:GetPlayers() do
 					if Validate.isPlayer(player) and DataService.IsLoaded(player) then
 						-- closing time: nobody new arrives (Shared.Hours.SHOP_CLOSE..SHOP_OPEN); customers already inside finish or time out
-						local ok, err = pcall(if Hours.shopOpen() then CustomerService.Tick else CustomerService.Sweep, player)
+						local ok, err = pcall(if Hours.shopOpenFor(player) then CustomerService.Tick else CustomerService.Sweep, player)
 						if not ok then
 							log.warn("tick failed:", tostring(err))
 						end

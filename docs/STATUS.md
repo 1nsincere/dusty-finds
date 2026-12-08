@@ -62,8 +62,16 @@
 
 ## 2026-12-08 (Ace + Claude): ALAS join logo
 - Look "B · Signature" (Figma): the world goes black and white, the "Alas" signature writes itself, an underline swipes, then "the Architect" and a typed "has joined the game"; film grain, black ink-smoke aura on the character. The old Architect card is skipped for Ace's account.
-- **To do (Ace):** upload `assets/textures/alas/*.png` in Studio and paste the 4 image ids into `Config/Alas.Images`. Until then the logo uses Roblox fonts (the signature looks small and plain) and has no grain.
+- 2026-12-09: the 4 images are uploaded and in `Config/Alas.Images`; all load, and the logo was seen in Play. The signature PNG is cropped at the A's tail, so the controller fades that end (the fade itself is not viewed yet).
 - `AlasArrivalController`, `Config/Alas`, remote `AlasArrived`, small change in `GroupRewardService` (Sean's file). Seen only by players in that server when Ace joins. Sounds not auditioned; phone and 2-player NOT tested.
+
+## 2026-12-09 (Ace + Claude): cinematic intro pass (docs/24)
+- New `Client/IntroCinematic`: one 12 s unbroken shot (banca, your avatar paddling, town's last light dies). Replaces the opening text + boat.
+- New `Client/IntroStage`: no HUD, no people / vehicles until the lantern is placed, night until then, sunrise after. This client only.
+- Lantern restore fix (place only): real dirt / rust textures, spots on the surface, Cage / Bail / Flame click-through. Checked: spots visible, cursor ray hits them. NOT checked: a full wipe / scrape / polish by hand.
+- Real LastLantern model wrapped into `Assets.Items` (**save the place**). Restore minigames on it NOT tried.
+- First-time players get daytime, server clock untouched: `HoursService` sets player attribute `DF_Newcomer` (tutorial not done / not rewarded, max 20 min per visit); `Hours.marketOpenFor/shopOpenFor` let them buy and get customers; new `NewcomerDayController` shows 8 AM, opens shutters, then a timelapse to real time. Checked in Play at a forced 10 PM. NOT checked: buying and customers during that window, the timelapse look, 2 players, HoursCheck.
+- Seen in Play: close-up, town reveal, pier, plaza wave, people returning, sunrise. NOT checked: sound, phone, 2 players, tests, bubble hiding after the last fix.
 
 ## 2026-12-08 (Ace + Claude): new-player intro planned (docs/24, "The Last Lantern")
 - PLAN ONLY, Ace builds it. Ace OK'd: data v20 `intro` field, item `LastLantern` (unsellable), remote `RequestIntroBeat`. Seasonal via `Config/Intro`.

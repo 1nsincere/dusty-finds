@@ -94,6 +94,22 @@ local Crates = {
 			"PixelBrick", "Jukebox", "CrystalMusicBox", "JadeDragonClock", "SunIdol", "Astrolabe", "GoldenCartridge" },
 		-- Rare PocketWatch and Relic GoldenCartridge are the Antique Dealer exclusives
 	},
+	-- Insider Crate (Sean 2026-12-09): the group welcome gift's crate (x3, Config/GroupReward). groupOnly + price 0: never
+	-- in the Supply shop or showroom and can't be bought (ShipmentService refuses price 0). Rare or better only, from the
+	-- tier 1-2 items so any level can open it. No special pulls (not in Economy Relic / Mythic / Secret chances).
+	Insider = {
+		id = "Insider",
+		name = "Insider Crate",
+		boxModel = "CrateEstate",
+		price = 0,
+		requiredLevel = 1,
+		itemCount = 4,
+		tier = 2,
+		groupOnly = true,
+		odds = { Common = 0, Uncommon = 0, Rare = 60, Epic = 30, Legendary = 10, Relic = 0, Mythic = 0, Secret = 0 },
+		pool = { "MusicBox", "InstantCamera", "PocketWatch", "Boombox", "CopperKettle", "TinRobot", "PixelBrick",
+			"Gramophone", "Jukebox" },
+	},
 	EstateSale = {
 		id = "EstateSale",
 		name = "Estate Sale Crate",

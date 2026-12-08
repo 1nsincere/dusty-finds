@@ -30,9 +30,9 @@ Intro.LolaSpot = "LolaSpot"
 -- the town while it is dark (client only): a cold, dim colour grade; the lamps are switched off locally
 Intro.Dark = { Brightness = -0.18, Contrast = 0.1, Saturation = -0.55, TintColor = Color3.fromRGB(150, 170, 220) }
 Intro.DarkAtNightBrightness = 0.08 -- used instead of Dark.Brightness when the game clock is already night
--- beat 1, the sea: the boat glides up the open lane south of the Lagoon pier (water surface y 2) and stops by its end;
--- townGlow = where the town's last light flickers out (above the plaza)
-Intro.Sea = { from = Vector3.new(-10, 2.4, -640), to = Vector3.new(-10, 2.4, -410), seconds = 13, townGlow = Vector3.new(-80, 45, -18) }
+-- beat 1, the opening shot (Client/IntroCinematic): the banca paddles up the open lane south of the Lagoon pier;
+-- townGlow = the town's last light, over the plaza; speed = studs per second
+Intro.Sea = { from = Vector3.new(-10, 2.25, -500), waterY = 2, speed = 4, townGlow = Vector3.new(-80, 66, -18) }
 -- the light wave after the lantern is placed (docs/24 "Wow 2"): how fast it spreads and how long the lamps stay lit
 Intro.Wave = { studsPerSecond = 140, holdSeconds = 6 }
 Intro.SkipStars = 3 -- a skipped intro still gives the lantern, already restored, at this many stars

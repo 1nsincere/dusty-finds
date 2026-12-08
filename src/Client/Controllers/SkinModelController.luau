@@ -805,6 +805,29 @@ local function paint(model: Model, look: any)
 	end
 end
 
+-- A skin that reuses another skin's model in new colours (look.recolor, Sean 2026-12-09: the Emerald Vault set on the
+-- Gilded shapes): { [part name] = { colour, material } }, applied to every part with that name, any template. A part's
+-- SurfaceAppearance (painted texture) would hide the new colour, so a recoloured part drops it and shows the material.
+local function recolor(model: Model, look: any)
+	local map = look and look.recolor
+	if type(map) ~= "table" then
+		return
+	end
+	for _, d in model:GetDescendants() do
+		local p = d:IsA("BasePart") and map[d.Name]
+		if p then
+			local painted = d:FindFirstChildOfClass("SurfaceAppearance")
+			if painted then
+				painted:Destroy()
+			end
+			d.Color = p[1]
+			if p[2] then
+				d.Material = p[2]
+			end
+		end
+	end
+end
+
 -- Effects on or off for one drawn model (see EFFECT_MAX). Emitters / trails / beams / lights the template itself had off stay off.
 local function setFx(model: Model, on: boolean)
 	if fxOn[model] == on then
@@ -850,6 +873,7 @@ local function renderNow(part: BasePart)
 	if template:GetAttribute("Paint") then
 		paint(model, skin.look)
 	end
+	recolor(model, skin.look)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -991,6 +1015,7 @@ function SkinModelController.Preview(skin: any, kind: string): Model?
 		if look and template:GetAttribute("Paint") then
 			paint(model, look)
 		end
+		recolor(model, look)
 		for _, d in model:GetDescendants() do
 			if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Light") or d:IsA("Script") or d:IsA("LocalScript") then
 				d:Destroy()

@@ -106,17 +106,18 @@ Monetization.PASSES = {
 	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 2114362792,
 		ride = { style = "Hover", speed = 41, lift = 1.6, trail = { Color3.fromRGB(145, 104, 255), Color3.fromRGB(120, 240, 255) } },
 		blurb = "Float above the street at 41 speed, the fastest ride, with a glowing violet trail. Tap the Ride button to hop on." },
-	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0,
+	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0, buff = "10% off cash buys",
 		blurb = "10% off everything you buy with cash, plus your own pet, title, aura style and nameplate colour." },
 	-- Boost passes (Sean 2026-12-08, Ace OK; docs/05 K): on the Cash & Boosts tab. Boosts ADD up, they never multiply each other.
-	{ id = "DoubleCash", kind = "Boost", name = "2x Cash", price = 399, passId = 2113790674, cashLinked = true, saleBonus = 1, -- +100% of each sale's price (InventoryService)
+	-- `buff` = the short line in the HUD's My Buffs panel (PotionController, 2026-12-09).
+	{ id = "DoubleCash", kind = "Boost", name = "2x Cash", price = 399, passId = 2113790674, cashLinked = true, saleBonus = 1, buff = "+100% sales", -- +100% of each sale's price (InventoryService)
 		blurb = "Every customer sale pays double, forever. Adds to the Money Potion (2.5x together)." },
-	{ id = "DoubleXp", kind = "Boost", name = "2x XP", price = 249, passId = 2114218667, xpBonus = 1, -- +1x XP (EconomyService.AddXp)
+	{ id = "DoubleXp", kind = "Boost", name = "2x XP", price = 249, passId = 2114218667, xpBonus = 1, buff = "+1x XP", -- +1x XP (EconomyService.AddXp)
 		blurb = "Earn double XP from everything, forever. Adds to the XP Potion (3x together)." },
-	{ id = "LongerPotions", kind = "Boost", name = "Longer Potions", price = 149, passId = 2114152724, cashLinked = true, potionTimeMult = 2, -- PotionService
-		blurb = "Every potion you drink lasts twice as long, and a boost can stack up to 2 hours." },
+	{ id = "LongerPotions", kind = "Boost", name = "Longer Potions", price = 149, passId = 2114152724, cashLinked = true, potionTimeMult = 2, buff = "Potions last 2x", -- PotionService
+		blurb = "Every potion you drink lasts twice as long (20 min, Super 30 min)." },
 	-- Stage B (Sean 2026-12-08, Ace OK)
-	{ id = "BusyShop", kind = "Boost", name = "Busy Shop", price = 249, passId = 2113346705, cashLinked = true, customerRateMult = 1.5, -- CustomerService.SpawnInterval
+	{ id = "BusyShop", kind = "Boost", name = "Busy Shop", price = 249, passId = 2113346705, cashLinked = true, customerRateMult = 1.5, buff = "1.5x customers", -- CustomerService.SpawnInterval
 		blurb = "Customers come to your shop 1.5x as often, forever." },
 	{ id = "FastUnbox", kind = "Convenience", name = "Fast Unbox", price = 79, passId = 2114458693, -- DiscoveryController: the box show always runs quick
 		blurb = "Every box opens with the quick show, so you see your finds sooner." },
@@ -124,13 +125,13 @@ Monetization.PASSES = {
 	-- Swift Hands: Wipe needs less time per spot, Polish less rubbing, Scrape fewer rust layers, and the server's minimum step
 	-- time (Economy.MinStepSeconds) is divided by the same number (RestorationService). Reassemble / Replace / Test are puzzle
 	-- and timing steps: they stay the same.
-	{ id = "SwiftHands", kind = "Boost", name = "Swift Hands", price = 199, passId = 2114236689, cashLinked = true, stepSpeedMult = 1.5,
+	{ id = "SwiftHands", kind = "Boost", name = "Swift Hands", price = 199, passId = 2114236689, cashLinked = true, stepSpeedMult = 1.5, buff = "1.5x faster restoring",
 		blurb = "Wiping, scraping and polishing go 1.5x faster, forever." },
 	-- Offline Earnings: on the next join the shop pays offlineShare (25%) of the normal price for every customer who would have
 	-- come while away (CustomerService.SpawnInterval), from the items on the shelves. Items stay on the shelves. Counts from
 	-- offlineMinSeconds away, up to offlineMaxSeconds (OfflineEarningsService; data lastOnline, v18).
 	{ id = "OfflineEarnings", kind = "Boost", name = "Offline Earnings", price = 349, passId = 2113408715, cashLinked = true,
-		offlineShare = 0.25, offlineMinSeconds = 300, offlineMaxSeconds = 7200,
+		offlineShare = 0.25, offlineMinSeconds = 300, offlineMaxSeconds = 7200, buff = "Earns while you're away",
 		blurb = "Your shop keeps earning while you are away, up to 2 hours. Fill your shelves before you leave!" },
 }
 

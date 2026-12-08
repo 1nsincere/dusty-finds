@@ -158,9 +158,11 @@ function commands.offline(player: Player, minutes: any)
 	return S.OfflineEarningsService.Collect(player), nil
 end
 
--- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
-function commands.groupRewardReset(player: Player)
-	return S.DataService.Set(player, "groupRewardClaimed", false), nil
+-- groupRewardReset(player, "old"?): lets a TEST profile claim the group reward again (the skins it got stay owned).
+-- "old" = act like a player who claimed the OLD gift, so the claim gives the Emerald Vault top-up.
+function commands.groupRewardReset(player: Player, mode: any)
+	local ok = S.DataService.Set(player, "groupRewardClaimed", mode == "old")
+	return ok and S.DataService.Set(player, "groupVaultGift", false), nil
 end
 
 -- introReset(player): a TEST profile sees the new-player intro again on the next join (docs/24). A lantern already in the

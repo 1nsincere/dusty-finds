@@ -23,9 +23,21 @@ Potions.Boosts = {
 		art = "Star",
 		color = Color3.fromRGB(63, 167, 255),
 	},
+	-- Sean 2026-12-09: the Super Potion has its own timer, so it works ON TOP of a Money / XP potion (bonuses add up:
+	-- Money + Super = +100% sales, XP + Super = 3x XP).
+	Super = {
+		id = "Super",
+		cashBonus = 0.5,
+		xpMult = 2,
+		label = "+50% sales & 2x XP",
+		icon = "🌟",
+		art = "Sparkles",
+		color = Color3.fromRGB(196, 120, 255),
+	},
 }
 
--- The potions you can hold. `boosts` = which boost timers drinking one adds `seconds` to.
+-- The potions you can hold. `boosts` = which boost timer drinking one starts. One of each at a time (Sean 2026-12-09): a
+-- potion can't be drunk while its own boost runs; a different potion can.
 Potions.Kinds = {
 	Money = {
 		id = "Money",
@@ -50,7 +62,7 @@ Potions.Kinds = {
 		name = "Super Potion",
 		icon = "🌟",
 		color = Color3.fromRGB(196, 120, 255),
-		boosts = { "Money", "Xp" },
+		boosts = { "Super" },
 		seconds = 900, -- 15 min
 		text = "+50% sales AND 2x XP for 15 min",
 	},
@@ -58,10 +70,10 @@ Potions.Kinds = {
 
 -- Display order (windows, chips).
 Potions.ORDER = { "Money", "Xp", "Super" }
-Potions.BOOST_ORDER = { "Money", "Xp" }
+Potions.BOOST_ORDER = { "Money", "Xp", "Super" }
 
 Potions.MaxHeld = 20 -- per kind: a reward that would go past this is refused ("drink some first")
-Potions.MaxBoostSeconds = 3600 -- drinking again adds time up to this (60 min), never a bigger multiplier
+Potions.MaxBoostSeconds = 3600 -- the most a saved timer can hold when it loads (x2 with Longer Potions); drinks no longer add up
 Potions.SaveEverySeconds = 30 -- the server writes the timers to the save this often (and when you leave)
 
 return Potions

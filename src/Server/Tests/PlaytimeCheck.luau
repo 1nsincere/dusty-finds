@@ -213,18 +213,18 @@ function PlaytimeCheck.run()
 		local drank = Potion.Drink("q", "Money", T0)
 		check("Potion: drinking a Money Potion gives +50% for 10 min", drank and Potion.CashFraction("q", T0 + 10) == 0.5 and Potion.SecondsLeft("q", "Money", T0) == 600
 			and store.q.potions.Money == 2 and Potion.XpMult("q", T0) == 1)
-		Potion.Drink("q", "Money", T0 + 100)
-		check("Potion: a second one adds time (500 + 600)", Potion.SecondsLeft("q", "Money", T0 + 100) == 1100, Potion.SecondsLeft("q", "Money", T0 + 100))
-		check("Potion: the boost ends on time", Potion.CashFraction("q", T0 + 1200) == 0)
-		store.q.potions.Money = 10
-		for _ = 1, 8 do
-			Potion.Drink("q", "Money", T0 + 100)
-		end
-		check("Potion: time stops at the 60 min cap and a full boost refuses (keeps the potion)", Potion.SecondsLeft("q", "Money", T0 + 100) == Potions.MaxBoostSeconds
-			and select(2, Potion.Drink("q", "Money", T0 + 100)) == "full")
-		Potion.Give("q", "Super", 1)
-		Potion.Drink("q", "Super", T0 + 100)
-		check("Potion: a Super Potion switches on XP x2 too", Potion.XpMult("q", T0 + 200) == 2)
+		-- one of each at a time (2026-12-09)
+		check("Potion: the same potion is refused while it runs, and kept", select(2, Potion.Drink("q", "Money", T0 + 100)) == "running"
+			and store.q.potions.Money == 2 and Potion.SecondsLeft("q", "Money", T0 + 100) == 500)
+		Potion.Give("q", "Xp", 2)
+		check("Potion: a different potion works alongside", Potion.Drink("q", "Xp", T0 + 100) == true and Potion.XpMult("q", T0 + 200) == 2
+			and Potion.CashFraction("q", T0 + 200) == 0.5)
+		Potion.Give("q", "Super", 2)
+		check("Potion: a Super Potion stacks on top (Money + Super = +100%, XP + Super = 3x)", Potion.Drink("q", "Super", T0 + 100) == true
+			and Potion.CashFraction("q", T0 + 200) == 1 and Potion.XpMult("q", T0 + 200) == 3 and Potion.SecondsLeft("q", "Super", T0 + 100) == 900)
+		check("Potion: a second Super is refused while one runs", select(2, Potion.Drink("q", "Super", T0 + 300)) == "running" and store.q.potions.Super == 1)
+		check("Potion: after Money ends, Super alone gives +50% / 2x", Potion.CashFraction("q", T0 + 800) == 0.5 and Potion.XpMult("q", T0 + 800) == 2)
+		check("Potion: the boost ends on time and can be drunk again", Potion.CashFraction("q", T0 + 1200) == 0 and Potion.Drink("q", "Money", T0 + 1200) == true)
 		check("Potion: Give refuses past the bag limit", select(2, Potion.Give("q", "Xp", Potions.MaxHeld + 1)) == "bagFull")
 		check("Potion: a BOUGHT potion (paid) goes past the bag limit", Potion.Give("q", "Xp", Potions.MaxHeld + 1, true) == true and store.q.potions.Xp == Potions.MaxHeld + 1)
 		store.q.potions.Xp = 0
@@ -234,19 +234,14 @@ function PlaytimeCheck.run()
 		Potion.Give("lp", "Money", 20)
 		Potion.Drink("lp", "Money", T0)
 		check("Potion: with Longer Potions a Money Potion lasts 20 min", Potion.SecondsLeft("lp", "Money", T0) == 1200, Potion.SecondsLeft("lp", "Money", T0))
-		for _ = 1, 10 do
-			Potion.Drink("lp", "Money", T0)
-		end
-		check("Potion: with Longer Potions the cap is 120 min", Potion.SecondsLeft("lp", "Money", T0) == Potions.MaxBoostSeconds * 2 and Potion.MaxSeconds("lp") == Potions.MaxBoostSeconds * 2
-			and Potion.MaxSeconds("q") == Potions.MaxBoostSeconds, Potion.SecondsLeft("lp", "Money", T0))
-		Potion.Unload("lp", T0)
+		Potion.Unload("lp", T0 + 100)
 		Potion.Give("lp", "Xp", 1)
 		Potion.Drink("lp", "Xp", T0 + DAY)
-		check("Potion: a 120 min boost is not cut down when it loads again", Potion.SecondsLeft("lp", "Money", T0 + DAY) == Potions.MaxBoostSeconds * 2, Potion.SecondsLeft("lp", "Money", T0 + DAY))
+		check("Potion: a Longer Potions boost keeps its time when it loads again", Potion.SecondsLeft("lp", "Money", T0 + DAY) == 1100, Potion.SecondsLeft("lp", "Money", T0 + DAY))
 		-- offline: leaving saves the seconds left; coming back a day later they are all still there
 		Potion.Unload("q", T0 + 200)
 		local savedLeft = store.q.boosts.Money
-		check("Potion: leaving saves the seconds left", savedLeft == Potions.MaxBoostSeconds - 100, savedLeft)
+		check("Potion: leaving saves the seconds left", savedLeft == 400 and store.q.boosts.Super == 700, savedLeft)
 		Potion.Give("q", "Xp", 1)
 		Potion.Drink("q", "Xp", T0 + DAY) -- loads the timers on rejoin
 		check("Potion: after rejoining the Money boost has its saved time", Potion.SecondsLeft("q", "Money", T0 + DAY) == savedLeft, Potion.SecondsLeft("q", "Money", T0 + DAY))

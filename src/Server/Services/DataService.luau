@@ -27,7 +27,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 20, -- 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 23, -- 23 (2026-12-09, Sean, potions one at a time): added `boosts.Super` (the Super Potion's own timer; Reconcile fills 0); 22 (2026-12-09, Sean, Emerald Vault group gift): added `groupVaultGift` (Reconcile fills false, so players who claimed the old group gift can claim the new extras once); 21 (2026-12-08, Sean, admin-given titles): added `titlesGiven` (Reconcile fills it for old saves); 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	favors = { day = 0, done = 0, active = "", house = 0 }, -- v19: neighbour favors (FavorService); day = os.time() // 86400
 	xp = 0,
@@ -77,10 +77,14 @@ local TEMPLATE = {
 	daily = { lastDay = 0, streak = 0 },
 	-- community group reward taken (2026-11-28, Sean; GroupRewardService): once per account. Reconcile gives old saves false.
 	groupRewardClaimed = false,
+	groupVaultGift = false, -- v22: the Emerald Vault gift (or its top-up for old claimers) was given
 	-- Restorer titles (v10, 2026-11-29, Sean, team OK; ProgressionService + Config/Titles): the title id the player picked to
 	-- wear ("" = Auto, the newest one), and the milestone boxes already taken: { ["20"] = true, ... } (string keys).
 	titleChoice = "",
 	milestonesClaimed = {},
+	-- titles an admin gave this player (v21, 2026-12-08, Sean; AdminService /title, Shared/Titles.Owns): { [titleId] = true }.
+	-- They count as owned until an admin takes them back (/untitle). Locked titles (Founder, The Architect) can't be given.
+	titlesGiven = {},
 	-- Bayanihan Drive (v16, 2026-12-08, Ace OK, docs/21 section 3.4; BayanihanService): season = the Config.Bayanihan.SeasonKey these points
 	-- belong to ("" = none yet; a new season starts again at 0), points = given this season, day / today = UTC day number and the points
 	-- counted that day (DailyPointCap), claimed = { [milestoneId] = true }.
@@ -91,7 +95,7 @@ local TEMPLATE = {
 	-- Boost potions (v17; PotionService + Config.Potions): how many of each potion are in the bag (earned only, never Robux)...
 	potions = { Money = 0, Xp = 0, Super = 0 },
 	-- ...and the seconds left on each boost (they only run while the player is online).
-	boosts = { Money = 0, Xp = 0 },
+	boosts = { Money = 0, Xp = 0, Super = 0 },
 	-- v18 (2026-12-08, Sean, Ace OK): the last purchase ids of cash packs and potion products (MonetizationService saves one in the
 	-- same commit as the cash / potions, so a receipt Roblox sends twice never gives twice). Server only, never sent to the client.
 	receipts = {},
@@ -379,7 +383,7 @@ end
 local MAP = {}
 local CLIENT = {
 	cash = true, xp = true, level = true, rating = true,
-	groupRewardClaimed = true, titleChoice = true,
+	groupRewardClaimed = true, groupVaultGift = true, titleChoice = true,
 	inventory = { [MAP] = {
 		uid = true, itemId = true, state = true, golden = true, stars = true, slot = true,
 		stepIndex = true, mutation = true, crateId = true, boxId = true, acquiredAt = true,
@@ -404,10 +408,11 @@ local CLIENT = {
 	vip = { title = true, pet = true, petColor = true, auraStyle = true },
 	shopSounds = { music = true, doorbell = true },
 	layoutSlots = { ['1'] = {}, ['2'] = {}, ['3'] = {}, ['4'] = {} }, decorHidden = { [MAP] = true }, milestonesClaimed = { [MAP] = true },
+	titlesGiven = { [MAP] = true },
 	bayanihan = { season = true, points = true, day = true, today = true, claimed = { [MAP] = true } },
 	playtime = { day = true, seconds = true, claimed = { [MAP] = true } },
 	potions = { Money = true, Xp = true, Super = true },
-	boosts = { Money = true, Xp = true },
+	boosts = { Money = true, Xp = true, Super = true },
 	favors = { day = true, done = true, active = true, house = true },
 }
 local warnedMissingClientRoots = {}
