@@ -52,11 +52,12 @@ local function run(ctx)
 		assert(ctx.model and type(ctx.attachPointer) == "function", "The runner must supply the registered item view")
 		local config = table.clone(ctx.step)
 		if config.type == "Wipe" then
-			config.secondsPerSpot = BASE_SECONDS_PER_SPOT / multiplier("CleaningBrush", "wipeSpeedMult")
+			-- ctx.speedMult: the Swift Hands pass (1.5), on top of the tool upgrade
+			config.secondsPerSpot = BASE_SECONDS_PER_SPOT / multiplier("CleaningBrush", "wipeSpeedMult") / (ctx.speedMult or 1)
 			minigame = SpotClear.new(ctx.model, config, progress, complete)
 		else
 			config.movement = {
-				requiredTravel = BASE_TRAVEL / multiplier("Polisher", "polishSpeedMult"),
+				requiredTravel = BASE_TRAVEL / multiplier("Polisher", "polishSpeedMult") / (ctx.speedMult or 1),
 				minSampleTravel = 0.0005, maxSampleTravel = 0.08, maxCreditPerSample = 0.02,
 			}
 			minigame = Rub.new(ctx.model, config, progress, complete)

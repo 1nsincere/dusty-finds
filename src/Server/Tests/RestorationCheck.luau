@@ -143,6 +143,9 @@ function RestorationCheck.run()
 			S[name] = require(services[name])
 		end
 		S.RestorationService = require(services.RestorationService)
+		-- a fake MonetizationService: the Swift Hands pass for the players in swiftOwners (Sean 2026-12-08)
+		local swiftOwners: { [any]: boolean } = {}
+		S.MonetizationService = { Has = function(player, passId) return passId == "SwiftHands" and swiftOwners[player] == true end }
 		for _, name in { "EconomyService", "InventoryService", "CollectionBookService", "RestorationService" } do
 			S[name].Init(S)
 		end
@@ -211,6 +214,15 @@ function RestorationCheck.run()
 		check("report: Scrape needs 4 s from the previous step", select(2, rep(p, robot, 2, 100, 106.9)) == "tooFast")
 		local _, _, r2 = rep(p, robot, 2, -20, 107)
 		check("report: negative score is clamped to 0", Inv.Get(p, robot).stepScores[2] == 0 and r2.stepIndex == 3)
+
+		-- ===== the Swift Hands pass: the minimum step time is divided by stepSpeedMult (1.5): Wipe 3 s -> 2 s =====
+		local swift = newPlayer()
+		swiftOwners[swift] = true
+		local swiftRobot = Inv.Add(swift, "TinRobot", { state = "Dirty" })
+		Res.StartRestore(swift, swiftRobot, "Bench1", 500)
+		check("swift hands: Wipe in 1.9 s is still too fast", select(2, rep(swift, swiftRobot, 1, 100, 501.9)) == "tooFast")
+		check("swift hands: Wipe in 2 s is accepted", select(1, rep(swift, swiftRobot, 1, 100, 502)) == true and Inv.Get(swift, swiftRobot).stepIndex == 2)
+		Res.ExitRestore(swift, swiftRobot)
 
 		-- ===== exit and resume =====
 		check("exit: wrong uid refused, right uid ends the session", Res.ExitRestore(p, "other") == false and Res.ExitRestore(p, robot) and Res.GetSession(p) == nil)

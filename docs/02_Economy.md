@@ -252,6 +252,8 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
   | **Longer Potions** pass | 149 | every drink lasts 2x, boost cap 120 min |
   | **Busy Shop** pass | 249 | customers arrive 1.5x as often (the wait between arrivals / 1.5; still capped by MaxCustomers) |
   | **Fast Unbox** pass | 79 | every box item uses the quick unbox show (looks only, Passes tab) |
+  | **Swift Hands** pass | 199 | Wipe / Polish need 1.5x less work, Scrape 1.5x fewer rust layers (rounded up), and the server's MinStepSeconds is / 1.5. Reassemble, Replace and Test unchanged |
+  | **Offline Earnings** pass | 349 | on join: 25% of the average shelf price x the customers who would have come while away (away time / SpawnInterval), from 5 min up to 2 h. Items stay on the shelves; no other boosts apply. Level 50 with Busy Shop: about $37k for 1 h |
 
   Boosts **add**, they never multiply each other: 2x Cash + Money Potion = 2.5x a sale's price (plus friend boost, tip, etc.);
   2x XP + XP Potion = 3x XP. Bought potions ignore the 20-per-kind bag limit. 2x Cash does not touch cash packs or rewards.

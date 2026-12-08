@@ -26,7 +26,18 @@
   replace with real art later. **Switch the 5 passes on sale in the Creator Dashboard when this code is published.**
   In Play the owner account automatically owns its own passes (Roblox), so the join check granted all 5 on the DEV profile.
 - **Not done yet:** a confirmed Studio test purchase of a cash pack / potion (Roblox's purchase window can't be clicked over
-  MCP); phone layout not checked. Stage C (Swift Hands, Offline Earnings) still to build.
+  MCP); phone layout not checked.
+- **Stage C (same day, NOT committed yet, built on `sean/corner-ui`):** **Swift Hands** pass (199 R$, 2114236689, cash-linked):
+  `ctx.speedMult` from RestorationController; Wipe secondsPerSpot and Polish requiredTravel / 1.5 (RestorationMinigamesController),
+  Scrape layers / 1.5 rounded up (`Minigames/Scrape`, via RestorationMoreMinigamesController), server `MinStepSeconds` / 1.5
+  (RestorationService) and the client's report wait to match. **Offline Earnings** pass (349 R$, 2113408715, cash-linked): new
+  `OfflineEarningsService` (no remotes): 8 s after the profile loads, pays 25% of the average shelf price x customers who would
+  have come (away / SpawnInterval), 5 min to 2 h; cash and `lastOnline = 0` saved in one CommitReward; "Welcome back" toast, or a
+  "fill your shelves" tip if they were empty. DevTools `offline(player, minutes)` to test. Both passes created on Roblox OFF SALE.
+  Tests: new `OfflineEarningsCheck` (17), RestorationCheck +2 (Swift Hands timing); testAll 1967 / 0 GREEN. Live check: 48/48
+  services, `offline 60` paid $36,853 (level 50, Busy Shop). Not checked yet: a full restore by hand with Swift Hands.
+- **Ride passes created on Roblox (same day, OFF SALE, Ace asked):** Roller Skates 2113438747 (149), Skateboard 2114164724 (199),
+  Hoverboard 2114362792 (299). Ids in `Config/Monetization`; this also shows Ace's favor "See rides" button. Placeholder icons.
 
 ## 2026-12-08 (Sean + Claude): Tier-3 item icons (all 60 items now have an icon)
 - 30 new icons in the flat sticker style of the others: 10 drawn with Figma's Gemini model, 20 by Sean in Gemini

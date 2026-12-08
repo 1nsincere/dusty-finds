@@ -97,13 +97,13 @@ Monetization.PASSES = {
 	-- Rides (Sean, Ace OK 2026-12-05; docs/11 §2 rule 1 exception): faster than Sprint (walk 16, sprint 26), with a trail. Prices are
 	-- PROPOSALS for Ace (faster = pricier). ride = what RideController draws: style ("Skates" | "Board" | "Hover"), speed, trail colours,
 	-- lift (studs the rider is raised to stand on it). The server only checks ownership; speed is client-side like Sprint.
-	{ id = "RollerSkates", kind = "Ride", name = "Roller Skates", price = 149, passId = 0,
+	{ id = "RollerSkates", kind = "Ride", name = "Roller Skates", price = 149, passId = 2113438747,
 		ride = { style = "Skates", speed = 35, lift = 0.35, trail = { Color3.fromRGB(255, 107, 142), Color3.fromRGB(255, 200, 58) } },
 		blurb = "Glide around town at 35 speed (Sprint is 26) with a pink-and-gold trail. Tap the Ride button to put them on." },
-	{ id = "Skateboard", kind = "Ride", name = "Skateboard", price = 199, passId = 0,
+	{ id = "Skateboard", kind = "Ride", name = "Skateboard", price = 199, passId = 2114164724,
 		ride = { style = "Board", speed = 38, lift = 0.55, trail = { Color3.fromRGB(63, 167, 255), Color3.fromRGB(31, 194, 165) } },
 		blurb = "Cruise at 38 speed on a wooden board with a blue-teal trail. Tap the Ride button to hop on." },
-	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 0,
+	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 2114362792,
 		ride = { style = "Hover", speed = 41, lift = 1.6, trail = { Color3.fromRGB(145, 104, 255), Color3.fromRGB(120, 240, 255) } },
 		blurb = "Float above the street at 41 speed, the fastest ride, with a glowing violet trail. Tap the Ride button to hop on." },
 	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0,
@@ -120,6 +120,18 @@ Monetization.PASSES = {
 		blurb = "Customers come to your shop 1.5x as often, forever." },
 	{ id = "FastUnbox", kind = "Convenience", name = "Fast Unbox", price = 79, passId = 2114458693, -- DiscoveryController: the box show always runs quick
 		blurb = "Every box opens with the quick show, so you see your finds sooner." },
+	-- Stage C (Sean 2026-12-08, Ace OK; Dwayne OK for the minigame tuning)
+	-- Swift Hands: Wipe needs less time per spot, Polish less rubbing, Scrape fewer rust layers, and the server's minimum step
+	-- time (Economy.MinStepSeconds) is divided by the same number (RestorationService). Reassemble / Replace / Test are puzzle
+	-- and timing steps: they stay the same.
+	{ id = "SwiftHands", kind = "Boost", name = "Swift Hands", price = 199, passId = 2114236689, cashLinked = true, stepSpeedMult = 1.5,
+		blurb = "Wiping, scraping and polishing go 1.5x faster, forever." },
+	-- Offline Earnings: on the next join the shop pays offlineShare (25%) of the normal price for every customer who would have
+	-- come while away (CustomerService.SpawnInterval), from the items on the shelves. Items stay on the shelves. Counts from
+	-- offlineMinSeconds away, up to offlineMaxSeconds (OfflineEarningsService; data lastOnline, v18).
+	{ id = "OfflineEarnings", kind = "Boost", name = "Offline Earnings", price = 349, passId = 2113408715, cashLinked = true,
+		offlineShare = 0.25, offlineMinSeconds = 300, offlineMaxSeconds = 7200,
+		blurb = "Your shop keeps earning while you are away, up to 2 hours. Fill your shelves before you leave!" },
 }
 
 -- The tip jar (developer products, can be bought again and again): a thank-you toast, never a gameplay effect.

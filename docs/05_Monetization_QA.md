@@ -34,7 +34,7 @@ docs/02 "Robux cash and boosts". How we stay inside Roblox's rules:
   - **Odds are shown on every crate** before buying (already the case).
   - **PolicyService:** `MonetizationService` asks `GetPolicyInfoForPlayerAsync` for every player. If
     `ArePaidRandomItemsRestricted` is true (or Roblox can't answer), everything marked `cashLinked` (cash packs, Money and
-    Super potions, Potion Crate, 2x Cash, Longer Potions, Busy Shop) is hidden in the store and refused by the server. The XP Potion and
+    Super potions, Potion Crate, 2x Cash, Longer Potions, Busy Shop, Swift Hands, Offline Earnings) is hidden in the store and refused by the server. The XP Potion and
     2x XP stay available. Player attribute `DF_PaidRandomRestricted` tells the client.
   - **No trading** of items between players (there is none in the game; keep it that way, or check `IsPaidItemTradingAllowed` first).
 - **Safe receipts:** a cash pack or potion is saved together with its purchase id (data `receipts`) before Roblox is told it

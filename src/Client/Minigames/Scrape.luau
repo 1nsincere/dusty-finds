@@ -2,6 +2,7 @@
 -- Purpose: Scrape step (rust): drag back and forth over a rust spot; every direction reversal scrapes one layer (docs/01 C3).
 -- Owner: Dev 1 (Ace) for Dev 2's restoration. Depends on: model.RustSpots (Folder of spot Parts). Optional per spot: a NumberValue
 -- named Layers (default 3) and a Decal named Rust, whose Transparency is faded as layers go. The score is 100 when finished.
+-- stepConfig.speedMult (the Swift Hands pass, 1.5): each spot needs that many times fewer layers (rounded up, at least 1).
 -- Interface: Scrape.new(model, stepConfig, onProgress, onComplete), :OnPointerDown(hit), :OnDrag(hit, delta, dt), :OnPointerUp(), :Destroy().
 
 local WorkHints = require(script.Parent.WorkHints)
@@ -17,6 +18,7 @@ local STROKE_PIXELS = 14 -- a reversal only counts after this much movement, so 
 function Scrape.new(model: Instance, stepConfig: { [string]: any }, onProgress, onComplete)
 	local folder = model:FindFirstChild("RustSpots")
 	assert(folder and folder:IsA("Folder"), "the item model needs a RustSpots Folder")
+	local speed = math.max(if type(stepConfig.speedMult) == "number" then stepConfig.speedMult else 1, 1)
 	local self = setmetatable({
 		spots = {}, totalLayers = 0, removed = 0, cleared = 0, total = 0,
 		held = false, destroyed = false, completed = false,
@@ -26,6 +28,7 @@ function Scrape.new(model: Instance, stepConfig: { [string]: any }, onProgress, 
 		if part:IsA("BasePart") then
 			local layersValue = part:FindFirstChild("Layers")
 			local layers = if layersValue and layersValue:IsA("NumberValue") then math.max(1, math.floor(layersValue.Value)) else DEFAULT_LAYERS
+			layers = math.max(1, math.ceil(layers / speed))
 			local decal = part:FindFirstChild("Rust")
 			self.spots[part] = {
 				layers = layers, left = layers, decal = if decal and decal:IsA("Decal") then decal else nil,
