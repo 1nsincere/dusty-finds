@@ -38,6 +38,16 @@
   services, `offline 60` paid $36,853 (level 50, Busy Shop). Not checked yet: a full restore by hand with Swift Hands.
 - **Ride passes created on Roblox (same day, OFF SALE, Ace asked):** Roller Skates 2113438747 (149), Skateboard 2114164724 (199),
   Hoverboard 2114362792 (299). Ids in `Config/Monetization`; this also shows Ace's favor "See rides" button. Placeholder icons.
+- **Store icons, new style (same day):** `tools/blender/gamepass_icon_prompts.md` has a Gemini prompt for every pass
+  and cash / potion product (cartoon sticker style like the tier 3 items: no text, rays, sparkles or tiles; the game draws those).
+  `Monetization.STICKERS` (id -> image) draws a sticker on the card's round badge and wins over the old `PASS_ICONS` tile art;
+  cash and potion cards now use the same badge (emoji until their sticker exists). `clean_icons.py` gained
+  `DF_ICONS_KEEP_NAMES=1`. No stickers made yet (Figma AI credits ran out until 2026-12-09).
+  **Later the same day:** Sean made the 7 boost + 8 cash / potion icons himself in the existing tile-art style (like VIP and
+  the themes, not stickers). Gemini WebP originals in `assets/gamepass-icons` ("2x Cash.png"...), real 1024 PNGs named by
+  config id in `assets/gamepass-icons-v2/png`; uploaded and added to `PASS_ICONS` (product ids work there too). Cash / potion
+  cards now show an 80 px picture (cards 216 tall). Checked in Play: all 15 show. The same 15 pictures are now also the
+  icons of the passes / products on Roblox (Open Cloud PATCH); Sean set the 3 ride pass icons on Roblox by hand (their existing art).
 
 ## 2026-12-08 (Sean + Claude): Tier-3 item icons (all 60 items now have an icon)
 - 30 new icons in the flat sticker style of the others: 10 drawn with Figma's Gemini model, 20 by Sean in Gemini

@@ -316,6 +316,27 @@ Monetization.PASS_ICONS = {
 	ThemeSetPerlas = 128925183629626,
 	ThemeSetBakunawa = 86003477539184,
 	-- not made yet: ThemeSetGilded, ThemeSetCelestial, ThemeSetMachuca (they keep the emoji)
+	-- boosts + cash / potion products (Sean 2026-12-08; product ids work here too: they never share an id with a pass)
+	DoubleCash = 129363735208082,
+	DoubleXp = 96478662237761,
+	LongerPotions = 92513599865661,
+	BusyShop = 88072154384280,
+	SwiftHands = 104518473096450,
+	OfflineEarnings = 77706265238876,
+	FastUnbox = 85370495531891,
+	CashPouch = 122487181085902,
+	CashBag = 96992130724506,
+	CashChest = 124653819109264,
+	CashVault = 124543375965719,
+	PotionMoney = 72797485595673,
+	PotionXp = 81084770833409,
+	PotionSuper = 102973335699614,
+	PotionCrate = 72543159596843,
 }
+
+-- Sticker icons (Sean 2026-12-08): transparent cartoon stickers (tools/blender/gamepass_icon_prompts.md), drawn on the card's
+-- round coloured badge, a little bigger than it. Key = a pass OR product id (they never share an id); value = image asset id.
+-- A sticker wins over PASS_ICONS, so the old tile art is replaced one icon at a time as the new ones are uploaded.
+Monetization.STICKERS = {}
 
 return Monetization

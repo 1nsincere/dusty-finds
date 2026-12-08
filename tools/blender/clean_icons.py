@@ -12,6 +12,8 @@ Run:
 Env:
   DF_ICONS_IN   folder with the Gemini files (default assets/item-icons)
   DF_ICONS_OUT  where the clean PNGs go (default assets/models/item-icons)
+  DF_ICONS_KEEP_NAMES=1  keep each file's own name (gamepass / product icons, already named after their config id;
+                         see tools/blender/gamepass_icon_prompts.md)
 """
 
 import os
@@ -229,6 +231,8 @@ def main():
     for name in sorted(os.listdir(src)):
         stem = os.path.splitext(name)[0].lower()
         item_id = NAMES.get(stem)
+        if item_id is None and os.environ.get("DF_ICONS_KEEP_NAMES"):
+            item_id = os.path.splitext(name)[0]  # pass / product icons are already named after their config id
         if item_id is None:
             print(f"SKIP {name}: no item id for it (add it to NAMES)")
             continue
