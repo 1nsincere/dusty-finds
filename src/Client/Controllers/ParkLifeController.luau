@@ -464,13 +464,13 @@ local function setupPond()
 	if type(image) == "string" and image ~= "" and moat and moat:IsA("BasePart") then
 		-- the moat is a cylinder lying on its side: its flat top is the Right or Left face, whichever points up
 		local face = if moat.CFrame.RightVector.Y > 0 then Enum.NormalId.Right else Enum.NormalId.Left
-		for i, tile in { 15, 9.5 } do
+		for i, tile in { 26, 17 } do -- big + faint reads as light on water; small + strong looked like cracked tiles
 			local tex = Instance.new("Texture")
 			tex.Name = "PondRipple" .. i
 			tex.Texture = image
 			tex.Face = face
 			tex.StudsPerTileU, tex.StudsPerTileV = tile, tile
-			tex.Transparency = if i == 1 then 0.55 else 0.72
+			tex.Transparency = if i == 1 then 0.8 else 0.88
 			tex.Parent = moat
 			table.insert(pond.ripples, tex)
 		end

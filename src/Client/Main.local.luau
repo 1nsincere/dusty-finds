@@ -195,7 +195,13 @@ if game:GetService("StarterGui"):FindFirstChild("HUD") and playerGui:FindFirstCh
 end
 
 for _, name in ORDER do
+	local startedAt = os.clock()
 	controllers[name].Start()
+	local took = os.clock() - startedAt
+	if DEBUG and took > 0.25 then
+		-- a Start that yields holds up every controller after it AND the loading screen (it waits for DF_ClientReady)
+		print(("[Main] slow Start: %s took %.2f s"):format(name, took))
+	end
 end
 LocalPlayer:SetAttribute("DF_ClientReady", true)
 

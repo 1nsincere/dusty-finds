@@ -158,7 +158,7 @@ for i = 1, 5 do
 	m.Parent = koiFolder
 end
 
-folder:SetAttribute("RippleImage", "")
+folder:SetAttribute("RippleImage", "rbxassetid://92183615107254") -- assets/textures/pond_ripples.png (decal 123177288489067)
 folder.Parent = art
 game:GetService("ChangeHistoryService"):SetWaypoint("Pond life")
 local n = 0

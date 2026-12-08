@@ -9,7 +9,8 @@
   - The moat glass is now deeper teal over a dark pebble bed (`Park.PondBed`). The old colours are kept as attributes on `Park.Moat`.
   - Lily pad patches with lotus flowers, reed clumps with cattails, mossy stones by the walls.
   - 5 koi that ParkLifeController swims round the moat on the client (server clock, only within 120 studs). Tested: the koi move.
-  - Ripple texture made (`assets/textures/pond_ripples.png`) but NOT uploaded: the Studio MCP may only upload from approved folders. Once approved and uploaded, set `BayanPark.Pond` attribute `RippleImage` = `rbxassetid://<id>` and two copies drift over the water.
+  - Ripples ON: `assets/textures/pond_ripples.png` -> decal 123177288489067 / image 92183615107254, set as the `RippleImage` attribute on `BayanPark.Pond`. Two faint layers (tiles 26 + 17 studs, transparency 0.8 + 0.88) drift opposite ways. Tested in Play: both drift, image loads.
+- **Loading Skip fix (2026-12-08):** MainMenuController.Start called `WaitForChild("PlayerModule", 10)` (this game has no PlayerModule), so Start froze 10 s on every join and the loading screen (which waits for DF_ClientReady / the menu) sat on "Opening the doors..." even after Skip. Now it uses FindFirstChild (and a background late-check). Joins: all steps done ~4-5 s instead of ~13 s; Skip closes the screen in under a second once steps are done. `Main.local.luau` now prints `[Main] slow Start: X took N s` in Studio for any controller Start over 0.25 s.
   - Tried terrain water first: it looked blotchy because the moat sits on the plaza slab (no depth), so it was removed again.
 - **Canal-style park bridges** (`tools/studio/BuildParkBridges.luau`):
   - The 4 flat bridges are now copies of the canal bridge art (`BridgesArt.Bridge7`): stone humpback, rail, lamps, flower boxes. They live in `BayanPark.Bridges`.
