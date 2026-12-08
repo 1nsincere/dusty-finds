@@ -28,18 +28,37 @@ Titles.Level = {
 -- you wear like any other (only the worn one shows, above the head and in the player list). `hidden` = not listed in the Titles
 -- window until owned (nobody can work towards them there). `display` = the exact text shown (else icon + text).
 -- `style` = the look FlairController / PlayerListController give it.
+-- Admin-given titles (Sean 2026-12-08): an admin can give any title to a player (/title, the admin panel's Give tab); it is saved
+-- in `titlesGiven` and counts as owned. `locked` = can never be given (one account only, or earned on the leaderboards). No `attribute` = only an
+-- admin can give it (Content Creator).
 Titles.Special = {
-	{ id = "Founder", text = "Founder", icon = "👑", attribute = "DF_Founder", hidden = true, style = "Founder" }, -- team group role "Founder..." (GroupRewardService)
-	{ id = "OneOfOne", text = "The Architect", display = "THE ARCHITECT", attribute = "DF_OneOfOne", hidden = true, style = "OneOfOne" }, -- MonetizationService
+	-- Founder (Sean 2026-12-08): ONLY Titles.FounderUserId wears it (GroupRewardService), whatever anyone's group role is
+	{ id = "Founder", text = "Founder", icon = "👑", attribute = "DF_Founder", hidden = true, style = "Founder", locked = true },
+	{ id = "OneOfOne", text = "The Architect", display = "THE ARCHITECT", attribute = "DF_OneOfOne", hidden = true, style = "OneOfOne", locked = true }, -- MonetizationService
 	-- 2026-12-04: THE ARCHITECT is Ace's alone (Titles.ArchitectUserId); the other devs in Config/Admins wear Lead Developer
 	-- (a clean steel plaque with a gear, no aura, no join intro)
-	{ id = "Developer", text = "Lead Developer", display = "LEAD DEVELOPER", attribute = "DF_Developer", hidden = true, style = "Developer" }, -- MonetizationService
+	{ id = "Developer", text = "Lead Developer", display = "LEAD DEVELOPER", attribute = "DF_Developer", hidden = true, style = "Developer", locked = true }, -- MonetizationService
+	-- Content Creator (Sean 2026-12-08): for YouTubers / streamers who make videos of the game. Admin-given only (no attribute).
+	{ id = "ContentCreator", text = "Content Creator", display = "CONTENT CREATOR", hidden = true, style = "ContentCreator" },
+	-- Leaderboard titles (Sean 2026-12-09): worn while you are in the top Titles.LeaderTop of that board (`board` = its
+	-- LeaderboardType). LeaderboardService sets the attribute to your PLACE (1-5) every refresh, so it goes away when you drop
+	-- out. Shown with the place: "📖 #1 Collector" (`rankText`); "Top Collector" where the place isn't known. Earned on the
+	-- boards only (`locked`: an admin can't give them).
+	{ id = "TopTycoon", text = "Top Tycoon", rankText = "Tycoon", icon = "💰", attribute = "DF_TopCash", board = "Cash", hidden = true, style = "Leader", locked = true },
+	{ id = "TopTreasure", text = "Top Treasure Keeper", rankText = "Treasure Keeper", icon = "💎", attribute = "DF_TopBestItem", board = "BestItem", hidden = true, style = "Leader", locked = true },
+	{ id = "TopCollector", text = "Top Collector", rankText = "Collector", icon = "📖", attribute = "DF_TopCollectors", board = "Collectors", hidden = true, style = "Leader", locked = true },
+	{ id = "TopRestorer", text = "Top Restorer", rankText = "Restorer", icon = "🧽", attribute = "DF_TopRestorers", board = "Restorers", hidden = true, style = "Leader", locked = true },
 	{ id = "VIP", text = "VIP", icon = "★", attribute = "DF_VIP", hidden = true, style = "VIP" }, -- the VIP pass; a VIP's own title text replaces "VIP"
-	{ id = "Insider", text = "Shop Insider", icon = "🏷️", attribute = "DF_Insider", style = "Insider" }, -- community group (GroupRewardService)
+	{ id = "Insider", text = "Vault Insider", icon = "🏛️", attribute = "DF_Insider", style = "Insider" }, -- (was "Shop Insider" until 2026-12-09) community group (GroupRewardService)
 }
 
 -- The one player who is The Architect (Ace). Other ids in Config/Admins get Lead Developer.
 Titles.ArchitectUserId = 2515374038
+-- How many places on each leaderboard earn its title (the boards show 5 rows).
+Titles.LeaderTop = 5
+
+-- The one player who is the Founder (Sean, iizxeroo, 2026-12-08). Nobody else can wear or be given it.
+Titles.FounderUserId = 852433571
 
 -- Milestone boxes: [level] = { crate, capsule? }. capsule = a Time Capsule inside (2 bonus Rare / Epic / Legendary items).
 Titles.Milestones = {

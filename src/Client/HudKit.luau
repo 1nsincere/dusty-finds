@@ -509,35 +509,117 @@ end
 
 -- A pill with an icon, a small line and a big line. opts: art, sub, title, color (fill), clickable (bool).
 -- Returns the chip (an ImageButton when clickable, else a Frame) and a setter: chip:SetAttribute-free, use .SetTexts.
-function HudKit.Chip(parent: Instance, opts: { [string]: any }): { [string]: any }
-	local chip = make(if opts.clickable then "ImageButton" else "Frame", {
-		Name = opts.name or "Chip", BackgroundColor3 = opts.color or C.walnut, BorderSizePixel = 0,
-		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 40), ZIndex = 2,
-	}, parent)
-	if opts.clickable then
-		chip.AutoButtonColor = false
-		chip.Image = ""
+-- Sean 2026-12-09: compact (34 tall, was 40) so the top row isn't crowded; HudKit.CHIP_H is the row height.
+HudKit.CHIP_H = 34
+
+-- Icon mode (Sean 2026-12-09, phones): every chip shrinks to its round icon (HudKit.SetChipsIconMode, set by
+-- HudLayoutController on narrow screens). A tap still does the chip's own action; a chip with no action shows a little
+-- bubble with its texts instead.
+local iconMode = false
+local allChips: { { [string]: any } } = {}
+local bubble: TextLabel? = nil
+local bubbleToken = 0
+
+local function applyChipMode(rec: { [string]: any })
+	rec.texts.Visible = not iconMode
+	rec.padding.PaddingRight = UDim.new(0, if iconMode then 6 else 11)
+end
+
+-- Shows the chip's texts in a bubble just under it for a few seconds (icon mode, chips without their own action).
+local function showBubble(rec: { [string]: any })
+	local frame: GuiObject = rec.frame
+	local gui = frame:FindFirstAncestorWhichIsA("ScreenGui")
+	if gui == nil then
+		return
 	end
-	corner(chip, 20)
+	if bubble == nil or bubble.Parent ~= gui then
+		if bubble then
+			bubble:Destroy()
+		end
+		bubble = make("TextLabel", {
+			Name = "ChipBubble", BackgroundColor3 = C.walnut, BorderSizePixel = 0, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0),
+			FontFace = Skin.FONT_TEXT, TextSize = 13, TextColor3 = C.cream or Color3.new(1, 1, 1), ZIndex = 30, Visible = false,
+		}, gui) :: TextLabel
+		corner(bubble :: TextLabel, 10)
+		stroke(bubble :: TextLabel, C.ink, 2)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, bubble)
+	end
+	local b = bubble :: TextLabel
+	local scale = gui:FindFirstChildOfClass("UIScale")
+	local s = if scale then math.max(scale.Scale, 0.01) else 1
+	local rel = frame.AbsolutePosition - gui.AbsolutePosition
+	b.Text = rec.sub.Text .. "\n" .. rec.title.Text
+	b.Position = UDim2.fromOffset(rel.X / s, (rel.Y + frame.AbsoluteSize.Y) / s + 6)
+	b.Visible = true
+	bubbleToken += 1
+	local token = bubbleToken
+	task.delay(3, function()
+		if token == bubbleToken and bubble then
+			bubble.Visible = false
+		end
+	end)
+end
+
+function HudKit.SetChipsIconMode(on: boolean)
+	if on == iconMode then
+		return
+	end
+	iconMode = on
+	for _, rec in allChips do
+		applyChipMode(rec)
+	end
+	if bubble then
+		bubble.Visible = false
+	end
+end
+
+function HudKit.ChipsIconMode(): boolean
+	return iconMode
+end
+
+function HudKit.Chip(parent: Instance, opts: { [string]: any }): { [string]: any }
+	-- always a button (icon mode: a chip with no action of its own shows its texts in a bubble when tapped)
+	local chip = make("ImageButton", {
+		Name = opts.name or "Chip", BackgroundColor3 = opts.color or C.walnut, BorderSizePixel = 0,
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, HudKit.CHIP_H), ZIndex = 2,
+		AutoButtonColor = false, Image = "",
+	}, parent)
+	corner(chip, HudKit.CHIP_H // 2)
 	stroke(chip, C.ink, 2.5)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 14) }, chip)
+	local padding = make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 11) }, chip)
 	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7),
+		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, chip)
 	make("ImageLabel", {
-		Name = "Icon", BackgroundTransparency = 1, Image = Skin.Art(opts.art), ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromOffset(26, 26), LayoutOrder = 1, ZIndex = 3,
+		Name = "Icon", BackgroundTransparency = 1, Image = Skin.Art(opts.art), ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromOffset(22, 22), LayoutOrder = 1, ZIndex = 3,
 	}, chip)
 	local texts = make("Frame", { Name = "Texts", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = 2, ZIndex = 3 }, chip)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder }, texts)
 	local sub = HudKit.Label(texts, {
-		Name = "Sub", Text = opts.sub or "", TextSize = 11, TextColor3 = C.gold, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 13),
+		Name = "Sub", Text = opts.sub or "", TextSize = 10, TextColor3 = C.gold, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 12),
 		LayoutOrder = 1, ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local title = HudKit.Label(texts, {
-		Name = "Title", Text = opts.title or "", FontFace = Skin.FONT_NUMBER, TextSize = 15, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 18),
+		Name = "Title", Text = opts.title or "", FontFace = Skin.FONT_NUMBER, TextSize = 13, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 15),
 		LayoutOrder = 2, ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Left,
 	})
+	local rec = { frame = chip, texts = texts, padding = padding, sub = sub, title = title }
+	table.insert(allChips, rec)
+	applyChipMode(rec)
+	if not opts.clickable then
+		chip.Activated:Connect(function()
+			if iconMode then
+				showBubble(rec)
+			end
+		end)
+	end
+	chip.Destroying:Connect(function()
+		local i = table.find(allChips, rec)
+		if i then
+			table.remove(allChips, i)
+		end
+	end)
 	applyReducedToAll()
 	return {
 		Frame = chip,

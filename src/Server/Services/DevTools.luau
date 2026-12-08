@@ -34,6 +34,81 @@ function commands.help()
 	return true, "commands: " .. table.concat(names, ", ")
 end
 
+-- notifytest(player, which?): fires sample notifications at that player so the team can review the whole set (docs/19).
+-- which = a toast kind ("Good", "Danger", ...), a plate theme ("Legendary", "Mythic", "Relic", "Secret", "Critic", "Event"),
+-- "toasts", "plates", "takeovers" or "all" (default). Only this player sees them; nothing is saved or paid.
+local NOTIFY_SAMPLES = {
+	toasts = {
+		{ "Quiet", "Welcome home! The door is always open for you." },
+		{ "Info", "Layout saved in slot 2!" },
+		{ "Sale", "Sold! +$120\nTeacup bought by a Collector" },
+		{ "Good", "Bonk! They dropped your Tin Robot! It's back in your inventory." },
+		{ "Problem", "The Warehouse Market is closed. It opens at 6:00 AM." },
+		{ "Warning", "Your delivery spot is full! Open ALL your boxes, then come back for this one." },
+		{ "Delivery", "Crate delivered!" },
+		{ "LevelUp", "Level 7! New crates unlocked." },
+		{ "Upgrade", "Cleaning Brush upgraded!" },
+		{ "Event", "Rush Hour starts in 1 minute! Stock your shelves." },
+		{ "Skins", "On your wishlist: Ruby Shelf (Shelf) is in stock at the skins stall!" },
+		{ "Visitor", "Ana invited you in! The door is open for 30 more seconds." },
+		{ "Danger", "Your shop's shutter is being pried open!" },
+		{ "Epic", "Mika found an Epic Brass Gramophone!" },
+	},
+	plates = {
+		{ "Legendary", "Ana found a Legendary Sovereign Orrery!", { find = true } },
+		{ "Mythic", "Restock! Kitsune Shrine\nAlso new: Ruby Shelf, Capiz Pedestal.", { stock = true } },
+		{ "Relic", "LOST MASTERPIECE! Sean unearthed the Jade Idol!", { find = true } },
+		{ "Critic", "Don Kritiko gave Ana's shop ★★★★!" },
+		{ "Event", "Last orders: Rush Hour!\nIt ends in 30 seconds. Finish what you are doing." },
+	},
+	takeovers = {
+		{ "Robber", "💜 A sneaky visitor is near your shop! Hurry back, take out your Broom and bonk them 3 times!" },
+		{ "Critic", "🎩 Don Kritiko is at YOUR shop! Go greet him (+20 pts)!" },
+	},
+}
+
+function commands.notifytest(player: Player, which: any)
+	if not Validate.isPlayer(player) then
+		return false, "player?"
+	end
+	local Remotes = require(ReplicatedStorage.Shared.Remotes)
+	local groups = if which == nil or which == "all" then { "toasts", "plates", "takeovers" }
+		elseif NOTIFY_SAMPLES[which] then { which } else {}
+	local count = 0
+	task.spawn(function()
+		for _, group in groups do
+			for _, sample in NOTIFY_SAMPLES[group] do
+				if group == "plates" then
+					local details = sample[3] and table.clone(sample[3]) or {}
+					details.userId = 0 -- someone else's find (so the Rare finds switch applies)
+					Remotes.Announcement:FireClient(player, sample[2], sample[1], details)
+				else
+					Remotes.Notify:FireClient(player, sample[1], sample[2])
+				end
+				task.wait(if group == "toasts" then 1.2 elseif group == "plates" then 6 else 8)
+			end
+		end
+		-- one kind / theme by name
+		if #groups == 0 then
+			for _, group in { "toasts", "plates", "takeovers" } do
+				for _, sample in NOTIFY_SAMPLES[group] do
+					if sample[1] == which then
+						if group == "plates" then
+							Remotes.Announcement:FireClient(player, sample[2], sample[1], sample[3])
+						else
+							Remotes.Notify:FireClient(player, sample[1], sample[2])
+						end
+					end
+				end
+			end
+		end
+	end)
+	for _, group in groups do
+		count += #NOTIFY_SAMPLES[group]
+	end
+	return true, if #groups > 0 then `firing {count} notifications` else `firing "{tostring(which)}"`
+end
+
 -- dailyNextDay(player): makes a TEST profile's last daily claim one day earlier, so the next streak day can be claimed now
 -- (dailyNextDay twice in a row = a missed day: the streak resets). dailyReset(player): back to "never claimed".
 function commands.dailyNextDay(player: Player)
@@ -48,9 +123,83 @@ function commands.dailyReset(player: Player)
 	return S.DataService.Set(player, "daily", { lastDay = 0, streak = 0 }), nil
 end
 
--- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
-function commands.groupRewardReset(player: Player)
-	return S.DataService.Set(player, "groupRewardClaimed", false), nil
+-- playtime(player, minutes): adds played minutes today (Sean 2026-12-08), so playtime rewards can be tested without waiting.
+-- playtimeReset(player): today back to 0 minutes, nothing claimed.
+function commands.playtime(player: Player, minutes: any)
+	local m = tonumber(minutes) or 5
+	return S.PlaytimeService.AddSeconds(player, m * 60), nil
+end
+
+function commands.playtimeReset(player: Player)
+	S.PlaytimeService.Unload(player)
+	return S.DataService.Set(player, "playtime", { day = 0, seconds = 0, claimed = {} }), nil
+end
+
+-- potion(player, kind, count): puts potions in the bag ("Money" | "Xp" | "Super").
+function commands.potion(player: Player, kind: any, count: any)
+	return S.PotionService.Give(player, tostring(kind or "Money"), tonumber(count) or 1)
+end
+
+-- restricted(player, on): pretend Roblox marks this account "paid random items restricted" (true) or not (false), to test that
+-- cash packs, cash potions and the 2x Cash / Longer Potions passes hide and are refused. Studio only, like every command here.
+function commands.restricted(player: Player, on: any)
+	local flag = on == true or on == "on" or on == "true"
+	S.MonetizationService.SetPolicyLookup(function()
+		return { ArePaidRandomItemsRestricted = flag }
+	end)
+	return S.MonetizationService.RefreshPolicy(player) == flag, nil
+end
+
+-- offline(player, minutes): pretend the player left `minutes` ago (default 60) and collect Offline Earnings now (needs the pass:
+-- the game owner has it automatically in Studio; others use givePass). Returns the cash paid.
+function commands.offline(player: Player, minutes: any)
+	local m = tonumber(minutes) or 60
+	S.DataService.Set(player, "lastOnline", os.time() - math.floor(m * 60))
+	return S.OfflineEarningsService.Collect(player), nil
+end
+
+-- groupRewardReset(player, "old"?): lets a TEST profile claim the group reward again (the skins it got stay owned).
+-- "old" = act like a player who claimed the OLD gift, so the claim gives the Emerald Vault top-up.
+function commands.groupRewardReset(player: Player, mode: any)
+	local ok = S.DataService.Set(player, "groupRewardClaimed", mode == "old")
+	return ok and S.DataService.Set(player, "groupVaultGift", false), nil
+end
+
+-- introReset(player): a TEST profile sees the new-player intro again on the next join (docs/24). A lantern already in the
+-- bag is reused (IntroService never gives a second one). Restore it again by setting its state to Dirty with giveItem if needed.
+-- introDone(player): marks the intro as seen right now (to test what comes after it, like the tutorial).
+function commands.introDone(player: Player)
+	local intro = S.DataService.GetValue(player, "intro")
+	local given = type(intro) == "table" and intro.lanternGiven == true
+	return S.DataService.Set(player, "intro", { done = true, beat = 5, lanternGiven = given }), nil
+end
+
+-- tutorialReset(player): the tutorial shows again from the first step not done in this save (no reward again if already paid).
+function commands.tutorialReset(player: Player)
+	local tutorial = S.DataService.GetValue(player, "tutorial")
+	local rewarded = type(tutorial) == "table" and tutorial.rewarded == true
+	return S.DataService.Set(player, "tutorial", { done = false, step = 0, rewarded = rewarded }), nil
+end
+
+-- introReset(player, beat?): beat (0-4, default 0) replays from that point: 0 = the whole intro, 2 = the pier,
+-- 3 = the walk to the plaza (lantern stays restored), 4 = only the ending.
+function commands.introReset(player: Player, beat: any)
+	local from = if type(beat) == "number" then math.clamp(math.floor(beat), 0, 4) else 0
+	local ok = S.DataService.Set(player, "intro", { done = false, beat = from, lanternGiven = from >= 2 })
+	-- the test lantern goes back to dusty (when the restore is still ahead) so the real minigames run again;
+	-- the one above the counter comes down
+	local data = S.DataService.Get(player)
+	for uid, item in (data and data.inventory or {}) do
+		if type(item) == "table" and item.itemId == "LastLantern" and from < 3 then
+			S.InventoryService.Update(player, uid, { state = "Dirty" })
+		end
+	end
+	local plot = S.PlotService.GetPlot(player)
+	local hung = plot and plot:FindFirstChild("KeeperLantern")
+	if hung then
+		hung:Destroy()
+	end
+	return ok, "rejoin (stop + Play) to see the intro"
 end
 
 -- giveCash(player, amount)
@@ -158,7 +307,7 @@ function commands.addXp(player: Player, amount: any)
 	if not Validate.isInteger(amount, 0, 1e9) then
 		return false, "amount must be a whole number 0 - 1,000,000,000"
 	end
-	return S.EconomyService.AddXp(player, amount)
+	return S.EconomyService.AddXp(player, amount, true) -- exact: never boosted by an XP Potion
 end
 
 -- giveItem(player, itemId, state?, stars?, golden?): state defaults to "Dirty"; Restored/Displayed/Exhibited get stars (default 2)
@@ -206,6 +355,10 @@ function commands.autoRestore(player: Player, uid: any, score: any)
 		return false, "score must be a number 0 - 100"
 	end
 	local Res = S.RestorationService
+	local open = Res.GetSession(player)
+	if open then -- a minigame left open (or a test that broke off): close it first
+		Res.ExitRestore(player, open.uid)
+	end
 	local ok, reason, info = Res.StartRestore(player, uid, "Bench1", 0)
 	if not ok then
 		return false, reason
@@ -316,8 +469,11 @@ local ALL_CHECKS = {
 	{ "RestorationCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RestorationCheck") end },
 	{ "SettingsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SettingsCheck") end },
 	{ "TutorialCheck", function() return script.Parent.Parent.Tests:FindFirstChild("TutorialCheck") end },
+	{ "IntroCheck", function() return script.Parent.Parent.Tests:FindFirstChild("IntroCheck") end }, -- Dev 1: intro beats in order, lantern once, pedestal distance (fakes)
 	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
 	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
+	{ "PlaytimeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PlaytimeCheck") end }, -- Dev 3: playtime rewards + potions (fakes)
+	{ "OfflineEarningsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("OfflineEarningsCheck") end }, -- Dev 3: Offline Earnings pass (fakes)
 	{ "MinigamesCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MinigamesCheck") end },
 	{ "CashierCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CashierCheck") end }, -- Dev 3: till speed/mistake rules
 	{ "StorageShelfCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StorageShelfCheck") end }, -- Dev 3: storage room shelf rule
@@ -429,6 +585,19 @@ function commands.event(_player: Player, eventId: any, warningSeconds: any)
 	return S.EventService.StartNow(id, if seconds then math.clamp(seconds, 1, 600) else nil)
 end
 
+-- carolers(player): sends the Pasko carolers to the player's shop NOW (ignores the hour, season and once-a-day; docs/21).
+-- Run: game.ServerStorage.DevTools:Invoke("carolers", player)
+function commands.carolers(player: Player)
+	return S.DoorVisitorService.ForceVisit(player), workspace:GetAttribute("CarolersVisit")
+end
+
+-- bayanihan(player, points): adds Bayanihan points as if they gave to the carolers (daily cap applies). Returns points counted.
+-- Run: game.ServerStorage.DevTools:Invoke("bayanihan", player, 10)
+function commands.bayanihan(player: Player, points: any)
+	local n = tonumber(points) or 5
+	return true, S.BayanihanService.AddPoints(player, math.clamp(math.floor(n), 1, 100), "devtools")
+end
+
 -- Testing: gives 3 restored items and puts them on shelf slots 1-3, plus one on pedestal 1 (whatever slots are unlocked). Returns how many were placed.
 -- Run: game.ServerStorage.DevTools:Invoke("stockShelves", player)
 function commands.stockShelves(player: Player)
@@ -514,8 +683,31 @@ end
 -- Run: game.ServerStorage.DevTools:Invoke("robber") from the command bar while playing (uses the first player).
 function commands.robber(player: Player)
 	local RobberService = require(script.Parent.RobberService)
+	-- like the /robber admin command: a shop with fewer than 2 items out has nothing to steal, so put 4 on display first
+	local out = 0
+	for _, item in S.DataService.GetValue(player, "inventory") or {} do
+		if item.state == "Displayed" or item.state == "Exhibited" then
+			out += 1
+		end
+	end
+	if out < 2 then
+		for i, itemId in { "RubberDuck", "Teacup", "ToyCar", "AlarmClock" } do
+			local uid = S.InventoryService.Add(player, itemId, { state = "Restored" })
+			if uid then
+				S.InventoryService.Update(player, uid, { stars = 3 })
+				if i <= 3 then S.DisplayService.PlaceDisplay(player, uid, i) else S.DisplayService.PlaceExhibit(player, uid, 1) end
+			end
+		end
+	end
 	local visit, reason = RobberService.DebugSpawn(player)
 	return visit ~= nil, reason or "a robber is on the way"
+end
+
+-- Testing: one broom bonk on the player's robber (stand within the broom's reach first): game.ServerStorage.DevTools:Invoke("bonk")
+function commands.bonk(player: Player)
+	local RobberService = require(script.Parent.RobberService)
+	local result = RobberService.DebugBonk(player)
+	return result == "hit", result or "no robber here"
 end
 
 -- Doorbell: lets the player into shop N (another player's shop) as if its owner pressed "Let them in", to test a guest alone.

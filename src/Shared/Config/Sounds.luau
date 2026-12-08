@@ -130,6 +130,29 @@ Sounds.SFX = {
 	eventWarning = { id = 1839901334, volume = 0.7, stopAfter = 3 },
 	-- the Founder joins the server (FounderArrivalController): a short royal fanfare (APM "Four Short Fanfare Bridges 3")
 	founderFanfare = { id = 1838583668, volume = 0.8 },
+	-- the ALAS logo (AlasArrivalController): ids the game already uses, pitched low and cold. Nobody has listened yet.
+	alasSlash = { id = 9125654847, volume = 0.7, pitch = { 1.6, 1.6 } },
+	alasImpact = { id = 9125485591, volume = 0.8, pitch = { 0.45, 0.45 }, stopAfter = 2.5 },
+	alasGlint = { id = 9120217544, volume = 0.5, pitch = { 0.7, 0.7 } },
+	-- notifications (Config/Notifications, docs/19, 2026-12-07). Picked by Claude from ids the game already uses, pitched
+	-- per meaning; nobody has listened yet. Ace / Sean: audition with DevTools notifytest and swap ids freely.
+	-- dev announcements (Sean 2026-12-09): one soft sound per kind (Config/Announce.Styles[...].sound), quieter than eventWarning
+	announceInfo = { id = 9125485591, volume = 0.3, pitch = { 1.1, 1.1 }, stopAfter = 1.5 }, -- the counter bell, one light ring
+	announceUpdate = { id = 77566342592571, volume = 0.3, pitch = { 1.05, 1.05 } }, -- a magic shimmer: something new
+	announceEvent = { id = 1839901334, volume = 0.3, stopAfter = 2.5 }, -- the event horn, softer and shorter
+	announceCelebrate = { id = 9120749869, volume = 0.3, stopAfter = 3 }, -- Pro Sound Effects "Wind Chimes 1": happy glass bells
+	notifyGood = { id = 9120217544, volume = 0.3, pitch = { 1.3, 1.35 } }, -- a small bright chime
+	notifyProblem = { id = 9125654847, volume = 0.4, pitch = { 0.75, 0.8 } }, -- a soft low tick, never scary
+	notifyImportant = { id = 9125485591, volume = 0.45, stopAfter = 1.5 }, -- the counter bell: look at me
+	notifyDanger = { id = 9118113271, volume = 0.5, pitch = { 1.25, 1.3 }, stopAfter = 1 }, -- one short alarm blip
+	notifyEpic = { id = 77566342592571, volume = 0.45, pitch = { 1.15, 1.2 } }, -- shimmer, two notes
+	notifyTick = { id = 9113591001, volume = 0.35, pitch = { 1.6, 1.7 } }, -- last orders countdown tick
+	plateLegendary = { id = 1838583668, volume = 0.6, pitch = { 1.05, 1.1 }, stopAfter = 2.5 }, -- a short fanfare
+	plateMythic = { id = 9114054266, volume = 0.8, pitch = { 0.6, 0.65 } }, -- a deep boom
+	plateRelic = { id = 9120217544, volume = 0.6, pitch = { 0.55, 0.6 } }, -- a low, old ring
+	plateSecret = { id = 77566342592571, volume = 0.55, pitch = { 0.8, 0.85 } }, -- a slow shimmer (the cinematic follows)
+	plateCritic = { id = 1838583668, volume = 0.5, pitch = { 1.2, 1.25 }, stopAfter = 2 }, -- a trumpet sting
+	criticArrive = { id = 9125935023, volume = 0.6, pitch = { 0.9, 0.95 } }, -- the shop door chime: he walks in
 }
 
 -- ===== Shop Music Box + Custom Doorbell passes (Sean, Ace OK 2026-12-05; docs/11 §4.5) =====

@@ -226,6 +226,40 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 - **Level-up reward:** $50 × new level, plus unlock popups ("Flea Market crates unlocked!").
 - **Level cap: 50** (`Economy.MaxLevel`; raised from 15 on 2026-11-20, this doc caught up 2026-11-29).
 - **Likes (social, docs/01 E):** an owner gets **$25 per like**, cash for at most **10 likes per UTC day** (more likes still count, no cash). A visitor can like each shop once per UTC day. Config: `Economy.LikeReward`, `Economy.LikeRewardMaxPerDay`.
+- **Playtime rewards + potions (2026-12-08, Sean, Ace OK; `Config/Playtime`, `Config/Potions`, `PlaytimeService`, `PotionService`):**
+  minutes played **today** (UTC day, like Daily Rewards; counted by the server, saved, so rejoining keeps them) unlock 6
+  rewards, each taken once a day from Menu → Playtime: **5 min** $150 + $60 × level · **10 min** XP Potion · **20 min**
+  Flea Market crate · **30 min** Money Potion · **45 min** Antique Dealer crate + $300 + $120 × level · **60 min** Super
+  Potion. A crate the player's level can't open yet becomes the best unlocked one (`Daily.crateFor`).
+  **Potions** (earned from playtime, and since 2026-12-08 also sold for Robux, see "Robux cash and boosts" below): Money Potion = **+50% of each customer sale's price**
+  for 10 min · XP Potion = **2× XP** for 10 min · Super Potion = both for 15 min. **One of each at a time** (2026-12-09):
+  a potion can't be drunk while its own boost runs (it stays in the bag); a different one can. Super has its own timer,
+  so it adds on top: Money + Super = +100% sales, XP + Super = 3× XP. Longer Potions doubles every potion's time. The
+  bag holds 20 of each. Timers only run while the player is online. Admin / DevTools XP is never
+  boosted. The sale bonus stacks with the friend boost (both are % of the base price, not of each other).
+- **Robux cash and boosts (2026-12-08, Sean, Ace OK; docs/05 K; `Config/Monetization`, `MonetizationService`):** sold on the
+  Collector's Corner **Boosts** tab. Fixed amounts, the same at every level.
+
+  | Product | Robux | Gives |
+  |---|---|---|
+  | Cash Pouch | 49 | $5,000 |
+  | Cash Bag | 129 | $15,000 |
+  | Cash Chest | 299 | $50,000 |
+  | Cash Vault | 599 | $125,000 |
+  | Money / XP Potion | 25 each | 1 potion |
+  | Super Potion | 49 | 1 potion |
+  | Potion Crate | 119 | 3 Super Potions |
+  | **2x Cash** pass | 399 | +100% of each customer sale's price, forever |
+  | **2x XP** pass | 249 | +1x XP, forever (not admin / DevTools XP) |
+  | **Longer Potions** pass | 149 | every drink lasts 2x, boost cap 120 min |
+  | **Busy Shop** pass | 249 | customers arrive 1.5x as often (the wait between arrivals / 1.5; still capped by MaxCustomers) |
+  | **Fast Unbox** pass | 79 | every box item uses the quick unbox show (looks only, Passes tab) |
+  | **Swift Hands** pass | 199 | Wipe / Polish need 1.5x less work, Scrape 1.5x fewer rust layers (rounded up), and the server's MinStepSeconds is / 1.5. Reassemble, Replace and Test unchanged |
+  | **Offline Earnings** pass | 349 | on join: 25% of the average shelf price x the customers who would have come while away (away time / SpawnInterval), from 5 min up to 2 h. Items stay on the shelves; no other boosts apply. Level 50 with Busy Shop: about $37k for 1 h |
+
+  Boosts **add**, they never multiply each other: 2x Cash + Money Potion = 2.5x a sale's price (plus friend boost, tip, etc.);
+  2x XP + XP Potion = 3x XP. Bought potions ignore the 20-per-kind bag limit. 2x Cash does not touch cash packs or rewards.
+  For scale: crates cost $50 to $45,000, so the Vault is about 2.8 top crates.
 - **Friend boost (2026-11-29, Sean):** every Roblox friend in your server adds **+5%** of each customer sale's price as extra cash, up to **+25%** (5 friends). Free, never sold for Robux. Config: `Economy.FriendBoostPerFriend`, `Economy.FriendBoostMax`; server: `FriendBoostService` + `InventoryService.CompleteSale`.
 
 | Level | Unlock |
@@ -246,7 +280,9 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
 | 38 | Tester Kit 5 |
 
 ### 7b. Restorer titles and milestone boxes (2026-11-29, Sean, team OK; `Config/Titles`)
-Titles unlock by level; the player picks which owned title to wear in the **Titles** window (Menu), saved as `titleChoice` ("" = Auto: the newest one; group members' Auto stays "Shop Insider"). Milestone boxes are claimed in the same window and need room at the delivery spot (saved in `milestonesClaimed`).
+Titles unlock by level; the player picks which owned title to wear in the **Titles** window (Menu), saved as `titleChoice` ("" = Auto: the newest one; group members' Auto stays "Vault Insider", the group title, renamed from "Shop Insider" on 2026-12-09). Milestone boxes are claimed in the same window and need room at the delivery spot (saved in `milestonesClaimed`). An admin can also give any title that isn't `locked` (saved in `titlesGiven`, 2026-12-08): that is the only way to get **Content Creator**. **Founder** belongs to one account (`Config/Titles.FounderUserId`). **Leaderboard titles** (2026-12-09): the top 5 of each board (Cash, Best Item, Collectors, Restorers) wear their place in it ("💰 #2 Tycoon", "💎 #1 Treasure Keeper", "📖 #1 Collector", "🧽 #3 Restorer") while they stay in the top 5.
+
+**Community group gift** (2026-12-09, `Config/GroupReward`): once per account, $2,500 + 3 **Insider Crates** (group only, never sold: 4 items each, Rare 60 / Epic 30 / Legendary 10 from the tier 1-2 Rares and up, no special pulls) + the **Emerald Vault** skin set (plinth, counter, showcase; Legendary, group only, never in the stall or for vouchers) + the **Vault Insider** title. Players who claimed the old gift ($500, one crate, the pink Insider's Plinth) get $2,000 + the crates + the set once. **Members earn +10% on every customer sale** while in the group (`GroupReward.SaleBonus`, added like the friend boost; membership checked by the server when they join).
 
 | Level | Title | Milestone box |
 |---|---|---|

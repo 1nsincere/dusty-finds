@@ -3,10 +3,11 @@
 -- developer products (the tip jar). DATA ONLY: prices and ids can be changed without touching code.
 -- Owner: Dev 1 (Ace). Read by: MonetizationService (server: prompt, check, grant), the Collector's Corner window, the effects.
 --
--- RULES THAT NEVER CHANGE (docs/11 section 2 and 11): nothing here gives cash, XP, speed or better odds; nothing is random;
--- every cosmetic can also be earned in the game where one exists (themes are the exception: they are whole-shop looks sold as
--- passes); prices are shown in Robux up front with a Preview. Passes can't be deleted once created on Roblox, so keep them off sale
--- until the Creator Dashboard setup is done.
+-- RULES (docs/05 K, changed 2026-12-08 by the team, Ace OK): nothing sold here is random and nothing changes odds; prices are
+-- shown in Robux up front. Cash packs, potions and boost passes ARE sold (the "Cash & Boosts" tab). Because Robux cash can buy
+-- crates, anything marked `cashLinked = true` is hidden from and refused to players Roblox marks as "paid random items restricted"
+-- (PolicyService, MonetizationService). Every cosmetic can also be earned in the game where one exists (themes are the exception).
+-- Passes can't be deleted once created on Roblox, so keep them off sale until the Creator Dashboard setup is done.
 --
 -- `passId` / `productId` = the Roblox id from the Creator Dashboard. 0 = NOT CREATED YET: the stall shows "Coming soon" and the
 -- server refuses to prompt it. Fill the ids in after the passes exist. `price` is the Robux price shown in the window and must
@@ -96,17 +97,42 @@ Monetization.PASSES = {
 	-- Rides (Sean, Ace OK 2026-12-05; docs/11 §2 rule 1 exception): faster than Sprint (walk 16, sprint 26), with a trail. Prices are
 	-- PROPOSALS for Ace (faster = pricier). ride = what RideController draws: style ("Skates" | "Board" | "Hover"), speed, trail colours,
 	-- lift (studs the rider is raised to stand on it). The server only checks ownership; speed is client-side like Sprint.
-	{ id = "RollerSkates", kind = "Ride", name = "Roller Skates", price = 149, passId = 0,
+	{ id = "RollerSkates", kind = "Ride", name = "Roller Skates", price = 149, passId = 2113438747,
 		ride = { style = "Skates", speed = 35, lift = 0.35, trail = { Color3.fromRGB(255, 107, 142), Color3.fromRGB(255, 200, 58) } },
 		blurb = "Glide around town at 35 speed (Sprint is 26) with a pink-and-gold trail. Tap the Ride button to put them on." },
-	{ id = "Skateboard", kind = "Ride", name = "Skateboard", price = 199, passId = 0,
+	{ id = "Skateboard", kind = "Ride", name = "Skateboard", price = 199, passId = 2114164724,
 		ride = { style = "Board", speed = 38, lift = 0.55, trail = { Color3.fromRGB(63, 167, 255), Color3.fromRGB(31, 194, 165) } },
 		blurb = "Cruise at 38 speed on a wooden board with a blue-teal trail. Tap the Ride button to hop on." },
-	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 0,
+	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 2114362792,
 		ride = { style = "Hover", speed = 41, lift = 1.6, trail = { Color3.fromRGB(145, 104, 255), Color3.fromRGB(120, 240, 255) } },
 		blurb = "Float above the street at 41 speed, the fastest ride, with a glowing violet trail. Tap the Ride button to hop on." },
-	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0,
+	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0, buff = "10% off cash buys",
 		blurb = "10% off everything you buy with cash, plus your own pet, title, aura style and nameplate colour." },
+	-- Boost passes (Sean 2026-12-08, Ace OK; docs/05 K): on the Cash & Boosts tab. Boosts ADD up, they never multiply each other.
+	-- `buff` = the short line in the HUD's My Buffs panel (PotionController, 2026-12-09).
+	{ id = "DoubleCash", kind = "Boost", name = "2x Cash", price = 399, passId = 2113790674, cashLinked = true, saleBonus = 1, buff = "+100% sales", -- +100% of each sale's price (InventoryService)
+		blurb = "Every customer sale pays double, forever. Adds to the Money Potion (2.5x together)." },
+	{ id = "DoubleXp", kind = "Boost", name = "2x XP", price = 249, passId = 2114218667, xpBonus = 1, buff = "+1x XP", -- +1x XP (EconomyService.AddXp)
+		blurb = "Earn double XP from everything, forever. Adds to the XP Potion (3x together)." },
+	{ id = "LongerPotions", kind = "Boost", name = "Longer Potions", price = 149, passId = 2114152724, cashLinked = true, potionTimeMult = 2, buff = "Potions last 2x", -- PotionService
+		blurb = "Every potion you drink lasts twice as long (20 min, Super 30 min)." },
+	-- Stage B (Sean 2026-12-08, Ace OK)
+	{ id = "BusyShop", kind = "Boost", name = "Busy Shop", price = 249, passId = 2113346705, cashLinked = true, customerRateMult = 1.5, buff = "1.5x customers", -- CustomerService.SpawnInterval
+		blurb = "Customers come to your shop 1.5x as often, forever." },
+	{ id = "FastUnbox", kind = "Convenience", name = "Fast Unbox", price = 79, passId = 2114458693, -- DiscoveryController: the box show always runs quick
+		blurb = "Every box opens with the quick show, so you see your finds sooner." },
+	-- Stage C (Sean 2026-12-08, Ace OK; Dwayne OK for the minigame tuning)
+	-- Swift Hands: Wipe needs less time per spot, Polish less rubbing, Scrape fewer rust layers, and the server's minimum step
+	-- time (Economy.MinStepSeconds) is divided by the same number (RestorationService). Reassemble / Replace / Test are puzzle
+	-- and timing steps: they stay the same.
+	{ id = "SwiftHands", kind = "Boost", name = "Swift Hands", price = 199, passId = 2114236689, cashLinked = true, stepSpeedMult = 1.5, buff = "1.5x faster restoring",
+		blurb = "Wiping, scraping and polishing go 1.5x faster, forever." },
+	-- Offline Earnings: on the next join the shop pays offlineShare (25%) of the normal price for every customer who would have
+	-- come while away (CustomerService.SpawnInterval), from the items on the shelves. Items stay on the shelves. Counts from
+	-- offlineMinSeconds away, up to offlineMaxSeconds (OfflineEarningsService; data lastOnline, v18).
+	{ id = "OfflineEarnings", kind = "Boost", name = "Offline Earnings", price = 349, passId = 2113408715, cashLinked = true,
+		offlineShare = 0.25, offlineMinSeconds = 300, offlineMaxSeconds = 7200, buff = "Earns while you're away",
+		blurb = "Your shop keeps earning while you are away, up to 2 hours. Fill your shelves before you leave!" },
 }
 
 -- The tip jar (developer products, can be bought again and again): a thank-you toast, never a gameplay effect.
@@ -150,6 +176,30 @@ for _, set in SigPalettes.SIGNATURE do
 		table.insert(Monetization.PRODUCTS, { id = "Paint" .. paintId, kind = "Paint", name = `{set.name} {kindName}`, price = SigPalettes.SIGNATURE_PART_PRICE, productId = 0, paints = { paintId } })
 	end
 	table.insert(Monetization.PRODUCTS, { id = "Set" .. set.key, kind = "PaintSet", name = set.name .. " Set", price = set.price, productId = 0, blurb = set.blurb, paints = ids })
+end
+
+-- ===== Cash packs and potions (Sean 2026-12-08, Ace OK; docs/05 K): developer products on the Cash & Boosts tab. The receipt handler
+-- saves the cash / potions AND the receipt id together before it confirms, so a repeated receipt never gives twice. Fixed amounts (no
+-- level scaling). Bought potions may go past Potions.MaxHeld (a paid potion is never refused). Created on Roblox 2026-12-08 (Open Cloud,
+-- on sale, placeholder icons from assets/product-icons). The boost passes above were created the same day OFF SALE: switch them on
+-- sale in the Creator Dashboard when this code is published. =====
+for _, pack in {
+	{ id = "CashPouch", name = "Cash Pouch", price = 49, productId = 3741517717, cash = 5000, emoji = "💵" },
+	{ id = "CashBag", name = "Cash Bag", price = 129, productId = 3741517733, cash = 15000, emoji = "💰" },
+	{ id = "CashChest", name = "Cash Chest", price = 299, productId = 3741517748, cash = 50000, emoji = "🧰" },
+	{ id = "CashVault", name = "Cash Vault", price = 599, productId = 3741517831, cash = 125000, emoji = "🏦" },
+} do
+	table.insert(Monetization.PRODUCTS, { id = pack.id, kind = "Cash", name = pack.name, price = pack.price, productId = pack.productId, cash = pack.cash,
+		emoji = pack.emoji, cashLinked = true })
+end
+for _, p in {
+	{ id = "PotionMoney", name = "Money Potion", price = 25, productId = 3741517849, potion = "Money", count = 1, cashLinked = true },
+	{ id = "PotionXp", name = "XP Potion", price = 25, productId = 3741517866, potion = "Xp", count = 1 },
+	{ id = "PotionSuper", name = "Super Potion", price = 49, productId = 3741517926, potion = "Super", count = 1, cashLinked = true },
+	{ id = "PotionCrate", name = "Potion Crate", price = 119, productId = 3741517945, potion = "Super", count = 3, cashLinked = true },
+} do
+	table.insert(Monetization.PRODUCTS, { id = p.id, kind = "Potion", name = p.name, price = p.price, productId = p.productId, potion = p.potion,
+		count = p.count, cashLinked = p.cashLinked })
 end
 
 -- ===== Skin vouchers (Robux, docs/12): "buy it now" for skins instead of waiting for the stock roll. A voucher is a developer product that
@@ -267,6 +317,27 @@ Monetization.PASS_ICONS = {
 	ThemeSetPerlas = 128925183629626,
 	ThemeSetBakunawa = 86003477539184,
 	-- not made yet: ThemeSetGilded, ThemeSetCelestial, ThemeSetMachuca (they keep the emoji)
+	-- boosts + cash / potion products (Sean 2026-12-08; product ids work here too: they never share an id with a pass)
+	DoubleCash = 129363735208082,
+	DoubleXp = 96478662237761,
+	LongerPotions = 92513599865661,
+	BusyShop = 88072154384280,
+	SwiftHands = 104518473096450,
+	OfflineEarnings = 77706265238876,
+	FastUnbox = 85370495531891,
+	CashPouch = 122487181085902,
+	CashBag = 96992130724506,
+	CashChest = 124653819109264,
+	CashVault = 124543375965719,
+	PotionMoney = 72797485595673,
+	PotionXp = 81084770833409,
+	PotionSuper = 102973335699614,
+	PotionCrate = 72543159596843,
 }
+
+-- Sticker icons (Sean 2026-12-08): transparent cartoon stickers (tools/blender/gamepass_icon_prompts.md), drawn on the card's
+-- round coloured badge, a little bigger than it. Key = a pass OR product id (they never share an id); value = image asset id.
+-- A sticker wins over PASS_ICONS, so the old tile art is replaced one icon at a time as the new ones are uploaded.
+Monetization.STICKERS = {}
 
 return Monetization

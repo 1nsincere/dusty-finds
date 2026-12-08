@@ -43,8 +43,10 @@ local TITLE_BADGES = {
 	OneOfOne = { color = Color3.fromRGB(214, 214, 220), emblem = true }, -- monochrome silver, matching the Ink Sovereign title (2026-12-03);
 	-- 2026-12-04: THE ARCHITECT, with Ace's emblem (ArchitectEmblem) in front of the text
 	Developer = { color = Color3.fromRGB(150, 196, 240), prefix = "⚙ " }, -- Lead Developer (2026-12-04): steel blue + gear
+	ContentCreator = { color = Color3.fromRGB(255, 110, 126), prefix = "▶ " }, -- Content Creator (Sean 2026-12-08): video red + play button
+	Leader = { color = Color3.fromRGB(120, 224, 255) }, -- leaderboard titles (Sean 2026-12-09): trophy cyan (the title text has its icon)
 	VIP = { color = Color3.fromRGB(255, 214, 120) },
-	Insider = { color = Color3.fromRGB(255, 150, 190) },
+	Insider = { color = Color3.fromRGB(64, 214, 140) }, -- Vault Insider emerald (Config/GroupReward.TitleColor, 2026-12-09)
 	Level = { color = Color3.fromRGB(255, 214, 120), prefix = "🏅 " },
 }
 

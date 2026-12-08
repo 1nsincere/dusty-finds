@@ -48,8 +48,11 @@ end
 local function attrs(): { [string]: any }
 	local a = {}
 	for _, def in TitleConfig.Special do
-		a[def.attribute] = player:GetAttribute(def.attribute)
+		if def.attribute then -- admin-only titles (Content Creator) have none
+			a[def.attribute] = player:GetAttribute(def.attribute)
+		end
 	end
+	a.given = ClientState.Get("titlesGiven") -- titles an admin gave me
 	-- achievement titles: worked out from my stats + collection (the server checks the same way before I can wear one)
 	a.achievements = Achievements.UnlockedSet({ stats = ClientState.Get("stats"), collection = ClientState.Get("collection") })
 	return a
@@ -149,7 +152,7 @@ local function render()
 		local row = make("Frame", { Name = "Row", LayoutOrder = order, Size = UDim2.new(1, -8, 0, 30), BackgroundColor3 = C.walnut, ZIndex = 4 }, ui.List)
 		WindowKit.Card(row, if isWorn then C.walnutLight else C.walnut, 8)
 		label(row, {
-			Text = if def.auto then def.text else Titles.Display(def), FontFace = Skin.FONT_TEXT, MaxText = 14,
+			Text = if def.auto then def.text else Titles.Display(def, nil, if def.board and def.attribute then player:GetAttribute(def.attribute) else nil), FontFace = Skin.FONT_TEXT, MaxText = 14,
 			TextColor3 = if owned then C.cream else C.textDim, TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -110, 1, -8),
 		})
@@ -301,14 +304,19 @@ function TitlesController.Init(controllers)
 end
 
 function TitlesController.Start()
-	for _, key in { "level", "titleChoice", "milestonesClaimed", "stats", "collection" } do
+	for _, key in { "level", "titleChoice", "milestonesClaimed", "stats", "collection", "titlesGiven" } do
 		ClientState.OnChanged(key, function()
 			updateDots()
 			render()
 		end)
 	end
-	for _, attr in { "DF_Founder", "DF_OneOfOne", "DF_Developer", "DF_VIP", "DF_Insider", "DF_LevelTitle", "DeliveriesLocked" } do
+	for _, attr in { "DF_LevelTitle", "DeliveriesLocked" } do
 		player:GetAttributeChangedSignal(attr):Connect(render)
+	end
+	for _, def in TitleConfig.Special do -- every special title's unlock attribute (leaderboard titles too)
+		if def.attribute then
+			player:GetAttributeChangedSignal(def.attribute):Connect(render)
+		end
 	end
 	task.spawn(addHudButton)
 	log("ready")

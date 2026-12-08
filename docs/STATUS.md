@@ -1,5 +1,147 @@
 # STATUS: what's real right now
 
+## 2026-12-09 (Sean + Claude): top HUD row less crowded
+- **Smaller top chips:** `HudKit.Chip` is 34 tall (was 40; `HudKit.CHIP_H`), smaller icon and text; the bell matches.
+- **The row fits the screen:** `HudLayoutController` (applyScreenShape) gives TopChips a fixed width between the Roblox
+  buttons (130 px) and the player list, centred in that gap; chips that don't fit **wrap onto a second centred line**
+  instead of running under the player list, and the notification toasts start under the row (moves down when it wraps).
+- **Icon mode on phones** (Sean: "packed for mobile"): on touch screens (touch, no mouse), narrow screens, or whenever the
+  full chips would need a second line, every top chip shrinks to its round icon (`HudKit.SetChipsIconMode`, decided in
+  HudLayoutController.applyScreenShape from each chip's text width, re-checked every 2 s). Tapping still does the chip's
+  action (event info, Inventory, My Buffs); the Day clock (no action) shows a small bubble with its text. Desktop keeps the
+  full chips. Every HudKit.Chip is now an ImageButton (non-clickable ones too, for the bubble).
+- Seen in Play: desktop keeps one full row clear of the player list; in the phone emulator all 5 chips are 30 px icons
+  (checked by reading the GUI: the emulator doesn't take mouse clicks, so the in-game screen wasn't seen). **Sean: look at
+  it in the emulator.**
+
+## 2026-12-09 (Sean + Claude): My Buffs + potions one at a time
+- **Potions, one of each at a time:** a potion can't be drunk while its own boost runs (refused with "still running (N min
+  left)", the potion is kept); a different one works alongside. **Super has its own timer now** (`Config/Potions.Boosts.Super`,
+  save **v23** `boosts.Super`, **Ace to OK**), so it stacks: Money + Super = +100% sales, XP + Super = 3x XP
+  (`PotionService.CashFraction` / `XpMult` add up every running boost). Drinks no longer add time. Inventory → Items: the
+  potion's button shows "⏳ RUNNING · N MIN LEFT" while its boost runs.
+- **MY BUFFS chip + panel** (`PotionController`, replaces the per-potion chips): in the HUD's top row while anything boosts
+  you: running potions' icons, "+N" for the rest and the soonest timer. Tap → a list with pictures: potions (countdown),
+  owned boost passes + VIP ("Forever"; short `buff` lines in `Config/Monetization`), Vault Insider +10% ("In the group"),
+  the friend boost. Scrolls past what fits on the screen; MY POTIONS button opens Inventory → Items.
+- **Tests:** PlaytimeCheck 39/0 (potion part rewritten), MonetizationCheck 109/0 (its potion check now asks "does any of its
+  boosts pay cash"), SystemsCheck 166/0, OfflineEarningsCheck 17/0. In Play: Super, Super again (refused, kept), Money
+  (works alongside); timers came back after rejoining; panel seen. **Not checked:** a phone screen.
+
+## 2026-12-09 (Sean + Claude): Emerald Vault group gift
+- **New group welcome gift** (`Config/GroupReward`): $2,500, **3 Insider Crates** (new group-only crate `Insider`: price 0,
+  `groupOnly`, never in the Supply shop / showroom, can't be bought; Rare or better only, tier 1-2 pool), the **Emerald Vault**
+  skin set (`PedestalVault`, `CashierVault`, `ShelfVault`: Legendary, `group = true`) and the title renamed **🏛️ Vault
+  Insider** in emerald (was pink "Shop Insider"; player list, head plate, booth). The old pink Insider's Plinth stays for
+  players who own it but is no longer given.
+- **+10% on every sale** while in the group: `InventoryService` adds `price * GroupReward.SaleBonus` (like the friend boost)
+  when the server's join-time membership check set `DF_Insider`. **Ace: one added line in your InventoryService** (and the
+  payout breakdown now has `group`).
+- **Old claimers get a top-up once** (save **v22**, `groupVaultGift`; **Ace to OK**): $2,000 + the 3 crates + the set.
+  Window button says "CLAIM NEW GIFT" for them.
+- **Skins on the Gilded shapes:** new `look.recolor` (part name → colour, material) in SkinModelController; a recoloured
+  part drops its SurfaceAppearance so the colour shows. Seen in Play: emerald marble plinth with platinum trim on the booth.
+- Group skins can't be taken with a skin voucher (MonetizationService.RedeemVoucher refuses `group`).
+- All 3 crates need room at the delivery spot (max 3 waiting for a new player), otherwise the claim gives nothing and says
+  to open your boxes. DevTools `groupRewardReset` takes `"old"` to test the top-up.
+- **Tests:** GroupRewardCheck 10/0 (rewritten: set, crate, full claim, top-up, no double claim), SkinCheck 37/0,
+  MonetizationCheck 109/0, SystemsCheck 166/0, ProgressionCheck 54/0, ConfigCheck 752/0. In Play: the "needs room for 3
+  crates" refusal works. **Not seen yet:** a real successful claim (Sean's test save has a full inventory, so its waiting
+  boxes can't be opened) and a real sale with the +10%; the counter and showcase skins in a shop; the window on a phone.
+
+## 2026-12-09 (Sean + Claude): potion pictures, announcement sounds, leaderboard titles
+- **Inventory → Items:** potions show their own picture (Money / XP / Super, the same art as their Robux products,
+  `Monetization.PASS_ICONS.Potion<Kind>`) instead of an emoji.
+- **Announcement sounds:** each kind has its own softer sound (`Config/Announce.Styles[..].sound` → `Config/Sounds`):
+  Announcement = a light counter bell, New Update = a magic shimmer, Event = the event horn (softer, shorter), Celebration =
+  wind chimes. All volume 0.3 (was the event horn at 0.7 for everything). All sounds the game already uses. Nobody has
+  listened in-game yet.
+- **Leaderboard titles:** the top 5 of each board get its title while they stay there, **showing their place**: "💰 #2 Tycoon"
+  (Cash), "💎 #1 Treasure Keeper" (Best Item), "📖 #1 Collector" (Collectors), "🧽 #3 Restorer" (Restorers). The number
+  updates when the place changes (`DF_Top<Board>` holds the place 1-5). Cyan text over the head and in the player
+  list, a toast when you get in, gone when you drop out (back to Auto). `Config/Titles.Special` (`board`, `LeaderTop = 5`,
+  `locked`: admins can't give them); `LeaderboardService.updateTitles` sets `DF_Top<Board>` each refresh (20 s). **Ace:**
+  this touches your LeaderboardService (new pure `Ranked` / `TopIds`, the board drawing is unchanged).
+- **Tests:** LeaderboardCheck 16/0 (4 new), ProgressionCheck 54/0 (2 new). Seen: "💰 #2 Tycoon", "📖 #1 Collector". In Play: all 4 attributes on for Sean (Studio records),
+  wearing Top Collector works.
+
+## 2026-12-08 late (Sean + Claude): admin Give tab, admin-given titles, CONTENT CREATOR, Founder locked + glow
+- **Admin panel → 🎁 Give tab:** pick ONE player (face cards), then give / take any **title**, any **gamepass** (or every pass)
+  or an **item** (search, 1-3 ★, golden). Buttons run chat commands on the server (same Admins check, no new remote).
+- **New chat commands:** `/title <who> <titleId|name>` and `/untitle <who> <titleId|name>` (spaces and case ignored).
+- **Save data v21:** `titlesGiven = { [titleId] = true }` (Reconcile fills old saves). A given title counts as owned
+  (`Shared/Titles.Owns`), so it can be worn from the Titles menu and stays after rejoining. **Ace: please OK** (v20 is your intro).
+- **CONTENT CREATOR title:** red plaque with a ▶ on top + red player-list badge; admin-given only (no attribute).
+- **Founder = one account:** `Config/Titles.FounderUserId = 852433571` (Sean). The group role no longer grants it. Founder,
+  The Architect and Lead Developer are `locked`: they can never be given.
+- **Founder aura:** the whole avatar now glows soft gold (Highlight fill breathing with the outline, brighter warm light). A
+  floating crown + floor ring were tried and removed the same day (Sean preferred just the glow).
+- **Legendary plate:** no sound any more (the fanfare matched the Founder arrival). Mythic and up keep theirs.
+- **Tests:** ProgressionCheck 52/0 (11 new), ConfigCheck 752/0, SystemsCheck 166/0, GroupRewardCheck 10/0. Seen while testing,
+  not from this change: SecurityCoverageCheck has no entry for `RequestAdminAction`; DevToolsCheck giveBox / maxUpgrades and
+  EndToEndCheck fail when run on their own; testAll stops printing after SeasonCheck.
+- **Still to check:** the Give tab by hand on a phone (Device Emulator) and with 2 players.
+- **Collector's Corner passes restyle (same day):** the boost passes (2x Cash, 2x XP, Longer Potions, Busy Shop, Fast Unbox,
+  Swift Hands, Offline Earnings) are now on the **Passes** tab with the others; the third tab is **💰 CASH & POTIONS** (cash
+  packs + potions only). Every pass card now matches its icon: tinted in the icon's own colour (`ACCENT`, measured from the art),
+  a thick ink outline with a coloured rim, a ribbon on top (BOOST / RIDE / PET ... or ✓ OWNED, green when owned), a soft glow
+  behind the icon and cream lettering with a dark outline. VIP and the Theme Bundle banners got the same tint + rim. Seen in
+  Play; phone layout not checked yet.
+- **Then: one Passes tab for everything** (tabs now PASSES / THEMES / TIP JAR). From most needed to least: three same-size
+  banners **VIP, 2x Cash, 2x XP**, then dividers ⚡ SHOP BOOSTS (Busy Shop, Swift Hands, Offline Earnings, Big Storage, Longer
+  Potions, Fast Unbox), 🧪 POTIONS, 💵 CASH, 🛹 RIDES (Hoverboard, Skateboard, Roller Skates), ✨ EXTRAS (Companion, Glow
+  Pack, Music Box, Doorbell, + any new pass not placed). Order lives in `FEATURED` / `SECTIONS` at the top of
+  CollectorsCornerController's passes part. Cash and potion cards use the same coloured-card look.
+
+## 2026-12-08 (Sean + Claude, Ace OK): Robux cash, potions and boost passes (Stages A + B of 3)
+- **Rule change:** docs/05 K1/K3/K4 rewritten. Robux may now buy cash packs, potions and boost passes; never better odds or
+  random items. Prices: docs/02 "Robux cash and boosts".
+- **Collector's Corner → 💰 BOOSTS tab:** 2x Cash (399), 2x XP (249), Longer Potions (149) passes; Cash Pouch / Bag / Chest /
+  Vault ($5k / $15k / $50k / $125k for 49 / 129 / 299 / 599 R$); Money / XP / Super Potion (25 / 25 / 49) and Potion Crate
+  (3 Super, 119). All `productId` / `passId` = 0, so every card says COMING SOON until created on Roblox.
+- **Server:** `MonetizationService` saves cash / potions + the purchase id in one commit (`DataService.CommitReward`), so a
+  failed save gives nothing and a repeated receipt never gives twice. PolicyService: players with
+  `ArePaidRandomItemsRestricted` (or unknown) can't see or buy `cashLinked` items (attribute `DF_PaidRandomRestricted`).
+  2x Cash = +100% of the sale price (`InventoryService`, result field `pass`); 2x XP = +1x (`EconomyService.AddXp`);
+  Longer Potions = 2x drink time and cap (`PotionService.MaxSeconds`). Boosts add, never multiply. Bought potions skip
+  the bag limit (`PotionService.Give(..., paid)`).
+- **Data v18:** `receipts` (last 30 purchase ids, server only) and `lastOnline` (set as the session ends; for Offline Earnings).
+- **DevTools:** `restricted(player, true|false)` fakes the policy answer.
+- **Tests:** MonetizationCheck 108, PlaytimeCheck 38, SystemsCheck 166; testAll **1946 passed, 0 failed (GREEN)**.
+  Checked in Play: Boosts tab cards, cash amounts, potion cards, restricted hides everything but 2x XP / XP Potion.
+- **Stage B (same day):** **Busy Shop** pass (249 R$, cash-linked, Boosts tab): customers come 1.5x as often
+  (`CustomerService.SpawnInterval` / `customerRateMult`). **Fast Unbox** pass (79 R$, Passes tab): the unbox show is always
+  the quick one (`DiscoveryController`). Auto Shelf was dropped (Sean: "remove it for now"). testAll **1948 passed, 0 failed**.
+- **Created on Roblox (Open Cloud, same day):** 5 passes **OFF SALE** (2x Cash 2113790674, 2x XP 2114218667, Longer Potions
+  2114152724, Busy Shop 2113346705, Fast Unbox 2114458693) and 8 developer products **on sale** (Cash Pouch 3741517717, Bag
+  3741517733, Chest 3741517748, Vault 3741517831, Money Potion 3741517849, XP Potion 3741517866, Super Potion 3741517926,
+  Potion Crate 3741517945). Ids are in `Config/Monetization`. Icons are placeholders (`assets/product-icons`, drawn badges):
+  replace with real art later. **Switch the 5 passes on sale in the Creator Dashboard when this code is published.**
+  In Play the owner account automatically owns its own passes (Roblox), so the join check granted all 5 on the DEV profile.
+- **Not done yet:** a confirmed Studio test purchase of a cash pack / potion (Roblox's purchase window can't be clicked over
+  MCP); phone layout not checked.
+- **Stage C (same day, NOT committed yet, built on `sean/corner-ui`):** **Swift Hands** pass (199 R$, 2114236689, cash-linked):
+  `ctx.speedMult` from RestorationController; Wipe secondsPerSpot and Polish requiredTravel / 1.5 (RestorationMinigamesController),
+  Scrape layers / 1.5 rounded up (`Minigames/Scrape`, via RestorationMoreMinigamesController), server `MinStepSeconds` / 1.5
+  (RestorationService) and the client's report wait to match. **Offline Earnings** pass (349 R$, 2113408715, cash-linked): new
+  `OfflineEarningsService` (no remotes): 8 s after the profile loads, pays 25% of the average shelf price x customers who would
+  have come (away / SpawnInterval), 5 min to 2 h; cash and `lastOnline = 0` saved in one CommitReward; "Welcome back" toast, or a
+  "fill your shelves" tip if they were empty. DevTools `offline(player, minutes)` to test. Both passes created on Roblox OFF SALE.
+  Tests: new `OfflineEarningsCheck` (17), RestorationCheck +2 (Swift Hands timing); testAll 1967 / 0 GREEN. Live check: 48/48
+  services, `offline 60` paid $36,853 (level 50, Busy Shop). Not checked yet: a full restore by hand with Swift Hands.
+- **Ride passes created on Roblox (same day, OFF SALE, Ace asked):** Roller Skates 2113438747 (149), Skateboard 2114164724 (199),
+  Hoverboard 2114362792 (299). Ids in `Config/Monetization`; this also shows Ace's favor "See rides" button. Placeholder icons.
+- **Store icons, new style (same day):** `tools/blender/gamepass_icon_prompts.md` has a Gemini prompt for every pass
+  and cash / potion product (cartoon sticker style like the tier 3 items: no text, rays, sparkles or tiles; the game draws those).
+  `Monetization.STICKERS` (id -> image) draws a sticker on the card's round badge and wins over the old `PASS_ICONS` tile art;
+  cash and potion cards now use the same badge (emoji until their sticker exists). `clean_icons.py` gained
+  `DF_ICONS_KEEP_NAMES=1`. No stickers made yet (Figma AI credits ran out until 2026-12-09).
+  **Later the same day:** Sean made the 7 boost + 8 cash / potion icons himself in the existing tile-art style (like VIP and
+  the themes, not stickers). Gemini WebP originals in `assets/gamepass-icons` ("2x Cash.png"...), real 1024 PNGs named by
+  config id in `assets/gamepass-icons-v2/png`; uploaded and added to `PASS_ICONS` (product ids work there too). Cash / potion
+  cards now show an 80 px picture (cards 216 tall). Checked in Play: all 15 show. The same 15 pictures are now also the
+  icons of the passes / products on Roblox (Open Cloud PATCH); Sean set the 3 ride pass icons on Roblox by hand (their existing art).
+
 ## 2026-12-08 (Sean + Claude): Tier-3 item icons (all 60 items now have an icon)
 - 30 new icons in the flat sticker style of the others: 10 drawn with Figma's Gemini model, 20 by Sean in Gemini
   (prompts: `tools/blender/tier3_icon_prompts.md`). Raw files in `assets/item-icons`, cleaned ones in `assets/models/item-icons`.
@@ -7,6 +149,39 @@
   (bird belly, seismograph ring, bugle curl, amphora handles, signet ring).
 - Uploaded as Roblox images; ids added to `Config/ItemIcons.luau` (display only). All 30 load in Studio (ContentProvider check).
 - Not yet checked by eye in Play on Inventory / Collection cards.
+
+## 2026-12-08 (Sean + Claude, Ace OK): Playtime rewards + boost potions
+- **Playtime rewards:** the server counts the minutes each player is in the game **today** (UTC day; saved every 30 s
+  and on leaving, so rejoining keeps them). Menu → **Playtime** (the last free Menu slot, clock art, red dot when a
+  reward waits; a toast when one becomes ready) opens the PLAYTIME REWARDS window: today's time, time to the next day,
+  6 cards: 5 min cash · 10 min XP Potion · 20 min Flea Market crate · 30 min Money Potion · 45 min Antique Dealer crate +
+  cash · 60 min Super Potion (gold). Cash scales with level; crates follow `Daily.crateFor`. A full box pile or potion
+  bag refuses the whole reward (it stays claimable).
+- **Potions:** Money = +50% of each sale's price (10 min), XP = 2x XP (10 min), Super = both (15 min). They live in
+  **Inventory → Items** (first cards, "POTION x2"; `PerksPanel`), with what it does, the boost time left and a DRINK
+  button. The Playtime window only has a MY POTIONS button that opens that tab. Drinking more adds time (cap 60 min per
+  boost). Timers only run while online (seconds left are saved). Running boosts show as chips in the HUD top row with a
+  countdown (tap = Inventory → Items).
+  (Earned only at first; since the Robux boosts entry above, also sold for Robux.)
+- **Server:** new `PlaytimeService` (`RequestClaimPlaytimeReward`), `PotionService` (`RequestDrinkPotion`, `CashFraction`,
+  `XpMult`, `Give`); `EconomyService.AddXp(player, amount, noBoost?)` multiplies by the XP boost (Admin + DevTools pass
+  noBoost); `InventoryService.CompleteSale` adds `potion` to the payout. Save **v17**: `playtime`, `potions`, `boosts`
+  (+ client wire schema). Both remotes use RemoteGuard and are in Ace's SecurityCoverageCheck.
+- **Files:** new `Shared/Config/Playtime.luau`, `Shared/Config/Potions.luau`, `Shared/PlaytimeRules.luau`,
+  `Server/Services/PlaytimeService.luau`, `Server/Services/PotionService.luau`, `Server/Tests/PlaytimeCheck.luau`,
+  `Client/Controllers/PlaytimeController.luau`, `Client/Controllers/PotionController.luau`; changed `Remotes.luau`,
+  `DataService.luau`, `EconomyService.luau`, `InventoryService.luau`, `AdminService.luau`, `DevTools.luau` (`playtime`,
+  `playtimeReset`, `potion` commands + test list), `Main.server.luau`, `Main.local.luau`, `HudLayoutController.luau`,
+  `SecurityCoverageCheck.luau`, `PerksPanel.luau` + `InventoryController.luau` (potions in the Items tab); docs 02 §7, 03 §6 + §10.5, 05 K4.
+- **Tested in Play:** PlaytimeCheck 34/34; playtime counts and survives a rejoin; window shows the right level cash,
+  claims (ticks), XP Potion added, Money Potion drunk -> "MONEY BOOST +50% sales 9:59" chip; potions in Inventory → Items, Super drunk there (+15 min Money, XP chip on, card gone); 0 errors. **NOT yet:** a
+  real customer sale with the boost on (expect a bigger payout), XP x2 on a non-max-level player, phone (the top chip row
+  is getting wide with 5 chips), 2 players, crossing 00:00 UTC while playing.
+- **Unrelated test fails seen in the same run** (not from this change): DevToolsCheck (giveBox, maxUpgrades), PlotCheck
+  ("Unable to cast value to Object"), RobberCheck (breach on a closed shop).
+- **Branch note:** committed on `sean/playtime-potions` (0cfd442), which starts from Ace's `Ace_LatestUpdates`
+  (RemoteGuard, DataService.CommitReward, save v15) with main merged in. Merge it to main **after** Ace's branch. Save
+  version 17 skips 16 on purpose: 16 is Ace's Bayanihan (`bayanihan`), not pushed yet; when it lands, keep both fields.
 
 ## 2026-12-08 (Sean + Claude): Group Rewards booth in the Warehouse market hall (replaces the Menu "Group" cell)
 - **Booth:** `Workspace.GroupRewardsBooth`, in the market hall's free floor in front of the stairs, beside the Skins Booth,
@@ -31,7 +206,6 @@
   Menu has no Group cell. **NOT yet:** a player who hasn't claimed (sign on, claim from the booth), daytime look with
   players walking past, phone, 2 players. **Save the place** (the booth is a Studio change). **Ace should OK** the
   HudLayoutController change.
-
 
 ## 2026-12-06 late (Sean + Claude): Admin Panel 2.0 + dev announcements to every server
 - **/admin** opens a new premium panel (walnut + gold, fits any screen) with tabs: 📢 Announce, 🎉 Events, 📦 Items,
@@ -107,6 +281,32 @@
   0 name labels; 0 game errors / warnings. NOT yet: 2 players, phone, a restore ticking the Restorers number up live.
 - **Scope:** roadmap had "global leaderboards (collection %)" in Update 2: brought forward, team to agree.
 - **SAVE the place** (boards, playground and statue are Studio changes).
+
+## 2026-12-06 later (Sean + Claude): storage room rearranged, Stockroom Annex, restore camera focus
+- **Restore camera** (`Client/Minigames/RestorationView.luau`, Dwayne's file: **Dwayne to OK**): the eyes used to sit AT the
+  bench's CameraPoint and the fit only pulled back, so small items looked far away. Now they move in along the same line until
+  the item fills ~half the screen height (`FOCUS_HEIGHT = 0.5`, min 2.5 studs, never past the CameraPoint or a wall; big items
+  still pull back). Plus a light background blur (`RestorationFocusBlur`, a DepthOfFieldEffect on the player's own camera,
+  `FOCUS_BLUR = 0.35`, off with Reduce effects, removed on exit). Tested: Pocket Watch 5.3 studs away (was 6.3), 48% of the screen.
+- **Room rearranged** (Studio, all 6 plots, same plot-local spots): the workbench (`Benches.Bench1` + `ShopProps.Workbench_Bench1`)
+  turned to the RIGHT wall (where the side shelf was), the player faces the wall; the side shelf is now a LOW shelf on the back wall
+  under the pegboard art (Facade, can't move; 2 rows, Slot1-8), "+N more" sign on top of it; front shelf unchanged (Slot9-16).
+- **Stockroom Annex** (opens with the **Back Room** upgrade): `StorageRoom.Annex` (walls to the Back Room ceiling, trim band, arch
+  frame, 2 shelf units, crates, lamp, ANNEX sign) stands in the empty front-right corner of the Back Room (x 11.5..26.6,
+  z 26.3..36; the Gallery rope is at z 45.5). Hidden until owned: StorageShelfService shows it (ShownTransparency / ShownCollide
+  attributes), hides `WallBackGate` (the plug in the new archway; `WallBack` was split into WallBack + WallBackTop + WallBackGate)
+  and uses `StorageShelves` Slot17-32 (attribute `Annex`): **16 -> 32 unrestored items on display**. New `EditZones.KeepClear_StorageAnnex`
+  (Requires = BackRoom). The annex walls / trims / arch pieces take the shop paint (PlotTargets). **Takes ~8% of Ace's Back Room floor: Ace to OK.**
+- **Props moved** (`ServerStorage.StorageRackLevels` Level0-5 rebuilt): mess + metal rack + ladder on the left wall, the level 4
+  pallet + hand truck in the back-right corner (in front of the closed archway) or, with the Back Room, IN the annex
+  (RackModels picks `Level4Annex`), so the room floor stays clear, bins on the front shelf + 2 short bins on the low shelf, STOCKROOM sign above the archway, lamp mid-room.
+- **Backup:** `ServerStorage.StorageRoomBackup_20261206` (per plot: StorageRoom, StorageShelves, Benches, Workbench_Bench1, the 2
+  keep-clear zones; + the old StorageRackLevels). Swap them back in to undo.
+- **Tested in Play (Plot1, owns the Back Room):** StorageShelfCheck 28/28 PASS (new: annex rule, every plot has arch + 16 + 16 slots);
+  annex opened, 32 slots filled (+9 more), Pocket Watch restore started at the moved bench (server bench check OK), blur on and
+  removed on exit, 0 errors; all 6 plots identical in plot-local space; unowned plots keep the annex hidden. NOT yet: a shop
+  WITHOUT the Back Room (archway closed, 16 slots), 2 players, a phone, buying the Back Room live (annex should appear within 0.5 s).
+- **SAVE the place** (the room, bench, annex, slots and props are Studio changes).
 
 ## 2026-12-06 (Sean + Claude): Storage Racks you can see + storage room takes the paint
 - **Why:** Storage Racks (5 levels, up to 80 slots) and the Big Storage Room pass changed nothing you could see: visible progress.

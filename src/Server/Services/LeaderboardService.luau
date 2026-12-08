@@ -8,6 +8,8 @@
 -- Boards are found by the LeaderboardType attribute, so they can be moved or re-decorated freely. A board type with
 -- no model in the place is simply skipped. Since 2026-12-06 all four stand in a row on the museum terrace
 -- (Workspace.MuseumBoards; the old Park Cash / BestItem boards had gone missing from the place and were rebuilt there).
+-- Leaderboard titles (Sean 2026-12-09): the top Config/Titles.LeaderTop of each board get its title (player attribute, see
+-- updateTitles), with a toast when they get in.
 -- Owner: Dev 1 (Ace); museum boards added by Sean (Ace to OK). Depends on: DataService (cash, inventory, collection,
 -- stats), Shared.Formulas (item value), Config.Items (names, tiers).
 
@@ -18,6 +20,8 @@ local RunService = game:GetService("RunService")
 
 local Formulas = require(ReplicatedStorage.Shared:WaitForChild("Formulas"))
 local Items = require(ReplicatedStorage.Shared.Config:WaitForChild("Items"))
+local TitleConfig = require(ReplicatedStorage.Shared.Config:WaitForChild("Titles"))
+local Remotes = require(ReplicatedStorage.Shared:WaitForChild("Remotes"))
 
 local DataService = nil -- set in Init from the services table
 
@@ -340,6 +344,52 @@ local function collectEntries(): { { [string]: any } }
 end
 
 -- Write the top N of a board type's metric into one board's rows (BOARD_TYPES says which field and sub line).
+-- Entries with a value above 0 for `metric`, best first. Pure (tests call it).
+function LeaderboardService.Ranked(entries: { { [string]: any } }, metric: string): { { [string]: any } }
+	local sorted = {}
+	for _, e in entries do
+		if (tonumber(e[metric]) or 0) > 0 then
+			table.insert(sorted, e)
+		end
+	end
+	table.sort(sorted, function(a, b)
+		return a[metric] > b[metric]
+	end)
+	return sorted
+end
+
+-- { [userId] = place } for the first `n` of a ranked list (1 = the best).
+function LeaderboardService.TopIds(sorted: { { [string]: any } }, n: number): { [number]: number }
+	local top = {}
+	for i = 1, math.min(n, #sorted) do
+		top[tonumber(sorted[i].userId) or 0] = i
+	end
+	return top
+end
+
+-- Leaderboard titles (Sean 2026-12-09): every online player in a board's top Titles.LeaderTop gets that board's title
+-- attribute set to their PLACE (1-5; Config/Titles.Special `board`), everyone else loses it; ProgressionService puts the
+-- title on ("📖 #1 Collector"), redraws it when the place changes and takes it off when they drop out.
+-- Worked out from the same all-time records the boards show, even when a board's model isn't in the place.
+local function updateTitles(entries)
+	for _, def in TitleConfig.Special do
+		local boardDef = def.board and BOARD_TYPES[def.board]
+		if boardDef and def.attribute then
+			local top = LeaderboardService.TopIds(LeaderboardService.Ranked(entries, boardDef.metric), TitleConfig.LeaderTop or 5)
+			for _, player in Players:GetPlayers() do
+				local was = player:GetAttribute(def.attribute)
+				local place = top[player.UserId]
+				if place ~= was then
+					player:SetAttribute(def.attribute, place)
+					if place and was == nil then
+						Remotes.Notify:FireClient(player, "Good", `🏆 You're #{place} on a leaderboard! New title: {def.icon or ""} #{place} {def.rankText or def.text}. Wear it from the Titles menu.`)
+					end
+				end
+			end
+		end
+	end
+end
+
 local function updateBoard(board: Model?, entries, boardDef): { any }?
 	if board == nil then
 		return nil
@@ -350,15 +400,7 @@ local function updateBoard(board: Model?, entries, boardDef): { any }?
 		return nil
 	end
 
-	local sorted = {}
-	for _, e in entries do
-		if e[metric] > 0 then
-			table.insert(sorted, e)
-		end
-	end
-	table.sort(sorted, function(a, b)
-		return a[metric] > b[metric]
-	end)
+	local sorted = LeaderboardService.Ranked(entries, metric)
 
 	for i = 1, ROW_COUNT do
 		local row = display:FindFirstChild("Row" .. i)
@@ -550,6 +592,7 @@ function LeaderboardService.Start()
 					lastFoundText = foundText
 					log("boards:", foundText)
 				end
+				updateTitles(entries)
 				for _, boardType in BOARD_ORDER do
 					boards[boardType] = found[boardType]
 					if boards[boardType] then

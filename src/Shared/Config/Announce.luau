@@ -6,12 +6,13 @@
 
 local Announce = {}
 
--- The banner's look per style: icon, the tag text, the accent colour.
+-- The banner's look per style: icon, the tag text, the accent colour, and its own sound (a Config/Sounds SFX key; Sean
+-- 2026-12-09: a different, quieter sound per kind of announcement, all from sounds the game already uses).
 Announce.Styles = {
-	Info = { icon = "📢", label = "ANNOUNCEMENT", color = Color3.fromRGB(77, 163, 255) },
-	Update = { icon = "🛠️", label = "NEW UPDATE", color = Color3.fromRGB(46, 204, 160) },
-	Event = { icon = "🎉", label = "EVENT", color = Color3.fromRGB(255, 122, 77) },
-	Celebrate = { icon = "🏆", label = "CELEBRATION", color = Color3.fromRGB(255, 200, 58) },
+	Info = { icon = "📢", label = "ANNOUNCEMENT", color = Color3.fromRGB(77, 163, 255), sound = "announceInfo" },
+	Update = { icon = "🛠️", label = "NEW UPDATE", color = Color3.fromRGB(46, 204, 160), sound = "announceUpdate" },
+	Event = { icon = "🎉", label = "EVENT", color = Color3.fromRGB(255, 122, 77), sound = "announceEvent" },
+	Celebrate = { icon = "🏆", label = "CELEBRATION", color = Color3.fromRGB(255, 200, 58), sound = "announceCelebrate" },
 }
 Announce.StyleOrder = { "Info", "Update", "Event", "Celebrate" }
 

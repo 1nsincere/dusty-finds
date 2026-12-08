@@ -268,7 +268,7 @@ end
 -- One title at a time (Sean, 2026-11-29): only the title the player WEARS shows (ProgressionService: DF_LevelTitle text +
 -- DF_LevelTitleId), whatever else they own. Its look comes from the title's style (Shared.Titles.Style):
 --   OneOfOne = the stacked platinum plaque, Founder = a gold plaque with a sweeping shine (+ sparkles, see the Founder aura),
---   VIP = gold text, Insider = the group pink, Level = cream.
+--   VIP = gold text, Insider = the group emerald, Level = cream.
 local PLAQUES = {
 	OneOfOne = {
 		ink = ONE_OF_ONE.ink, light = ONE_OF_ONE.light, deep = ONE_OF_ONE.deep, plaque = ONE_OF_ONE.plaque, line = ONE_OF_ONE.line,
@@ -290,6 +290,13 @@ local PLAQUES = {
 		sheenEdge = Color3.fromRGB(214, 160, 52), sheenNear = Color3.fromRGB(240, 196, 92),
 		sub = "", size = Vector2.new(220, 58), clean = true, -- Sean 2026-11-29: "make it look clean": no box, crown + FOUNDER + gold line
 	},
+	-- Content Creator (Sean 2026-12-08): the clean layout in a bright video red with a ▶ play button on top. Admin-given (/title)
+	ContentCreator = {
+		ink = Color3.fromRGB(255, 238, 240), light = Color3.fromRGB(240, 70, 90), deep = Color3.fromRGB(74, 10, 22),
+		plaque = Color3.fromRGB(40, 10, 16), shade = Color3.fromRGB(224, 196, 200), rimMid = Color3.fromRGB(255, 220, 226),
+		sheenEdge = Color3.fromRGB(236, 84, 104), sheenNear = Color3.fromRGB(255, 160, 172),
+		sub = "", size = Vector2.new(250, 58), clean = true, crown = "▶",
+	},
 }
 -- The One of One title (2026-12-02): "THE" small and calligraphic on top, "ONE of ONE" as the big line (the little "of" in italic
 -- purple between two wide Michroma words), and a spaced tagline under it, with HUD-style corner brackets and two turning gems that
@@ -298,6 +305,7 @@ local ONE_OF_ONE_RICH = 'ONE <font size="22" color="#B79BDD" face="GothamMedium"
 
 local SIMPLE_COLORS = {
 	VIP = Color3.fromRGB(255, 214, 120),
+	Leader = Color3.fromRGB(120, 224, 255), -- leaderboard titles (Sean 2026-12-09): a bright trophy cyan
 	Level = Color3.fromRGB(255, 241, 214),
 }
 
@@ -1059,6 +1067,8 @@ end
 -- behind walls) and slowly breathes between deep gold and pale champagne; small gold motes of light drift up off the body; a few
 -- bright glints twinkle around the head; a warm gold glow lights the player. Reduce effects removes it all; it also hides beyond
 -- Collector.AuraDrawDistance. Light on phones: 1 Highlight, 1 light, ~4 emitters with a handful of particles each.
+-- Golden glow (Sean 2026-12-08): the whole avatar glows soft gold (the Highlight's fill breathes with the outline) and the warm light
+-- is brighter. (A floating crown + floor ring were tried the same day; Sean preferred just the glow.)
 type FounderAura = { highlight: Highlight, emitters: { ParticleEmitter }, light: PointLight, character: Model }
 local founderState: { [Player]: FounderAura } = {}
 local FOUNDER_GOLD = Color3.fromRGB(255, 205, 90)
@@ -1118,7 +1128,8 @@ local function syncFounderAura(player: Player)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "FounderOutline"
 	highlight.Adornee = character
-	highlight.FillTransparency = 1 -- outline only: the avatar itself is not tinted
+	highlight.FillColor = FOUNDER_GOLD -- the golden glow over the whole avatar (breathes in animateFounder)
+	highlight.FillTransparency = 0.75
 	highlight.OutlineColor = FOUNDER_DEEP
 	highlight.OutlineTransparency = 0.35
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -1148,8 +1159,8 @@ local function syncFounderAura(player: Player)
 	local light = Instance.new("PointLight")
 	light.Name = "FounderGlow"
 	light.Color = FOUNDER_GOLD
-	light.Brightness = 0.5
-	light.Range = 9
+	light.Brightness = 1
+	light.Range = 12
 	light.Shadows = false
 	light.Parent = hrp
 	founderState[player] = { highlight = highlight, emitters = emitters, light = light, character = character :: Model }
@@ -1171,8 +1182,9 @@ local function animateFounder(now: number)
 		end
 		local pulse = 0.5 + 0.5 * math.sin(now * 1.6 + player.UserId % 7)
 		state.highlight.OutlineColor = FOUNDER_DEEP:Lerp(FOUNDER_PALE, pulse * 0.6)
-		state.highlight.OutlineTransparency = 0.2 + 0.3 * (1 - pulse)
-		state.light.Brightness = 0.35 + 0.3 * pulse
+		state.highlight.OutlineTransparency = 0.1 + 0.25 * (1 - pulse)
+		state.highlight.FillTransparency = 0.82 - 0.14 * pulse -- the glow: a soft gold sheen that swells and fades
+		state.light.Brightness = 0.8 + 0.6 * pulse
 	end
 end
 
