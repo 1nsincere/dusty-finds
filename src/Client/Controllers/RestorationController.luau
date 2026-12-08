@@ -6,7 +6,8 @@
 -- Shared.Config.Economy (MinStepSeconds), ClientState, RestorationUIController (chips, hint, progress bar, finish card).
 --
 -- MINIGAMES PLUG IN HERE (Dwayne): RestorationController.RegisterMinigame(stepType, function(ctx) ... return cleanup end)
---   ctx = { uid, stepIndex, step, seed, sessionId, benchName, bench (Instance), startedAt, setProgress(0..1), complete(score 0-100) }
+--   ctx = { uid, stepIndex, step, seed, sessionId, benchName, bench (Instance), startedAt, speedMult, setProgress(0..1), complete(score 0-100) }
+--   speedMult: 1, or the Swift Hands pass's stepSpeedMult (1.5): a minigame that has an amount of work divides it by this.
 --   complete() is safe to call as fast as the player is: the runner holds the report until the server minimum time has passed.
 --   call ctx.complete(100) once when the step is finished; return a cleanup function that removes your UI / connections.
 -- A step type with no registered minigame uses the PLACEHOLDER below (hold a button until the bar is full).
@@ -19,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
+local Monetization = require(Shared.Config:WaitForChild("Monetization"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local RestorationController = {}
@@ -75,6 +77,20 @@ local function dropView()
 	end
 end
 
+-- the Swift Hands pass (Sean 2026-12-08, Ace OK): the work and the server's minimum step time are both divided by this
+local function speedMult(): number
+	local owned = ClientState.Get("entitlements")
+	if type(owned) == "table" and owned.SwiftHands == true then
+		return math.max(Monetization.BY_PASS.SwiftHands.stepSpeedMult or 1, 1)
+	end
+	return 1
+end
+
+-- the server's minimum time for a step of this type (Economy.MinStepSeconds, shorter with Swift Hands)
+local function minStepSeconds(stepType: string): number
+	return (Economy.MinStepSeconds[stepType] or 0) / speedMult()
+end
+
 local function endSession()
 	stopStep()
 	dropView()
@@ -84,7 +100,7 @@ end
 
 -- ===== Placeholder minigame: hold the button until the bar is full (real minigames replace it per step type) =====
 local function placeholder(ctx): () -> ()
-	local fillSeconds = math.max((Economy.MinStepSeconds[ctx.step.type] or 3) * 1.3, 2.5) -- never faster than the server's minimum
+	local fillSeconds = math.max((Economy.MinStepSeconds[ctx.step.type] or 3) * 1.3 / speedMult(), 2.5 / speedMult()) -- never faster than the server's minimum
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RestorationWork"
 	gui.ResetOnSpawn = false
@@ -187,6 +203,7 @@ local function startStep()
 		benchName = activeBench, -- "Bench1" / "Bench2"; nil if the session was resumed without asking from this client
 		bench = findBench(activeBench), -- the bench Instance in my shop (nil if not found)
 		startedAt = os.clock(),
+		speedMult = speedMult(),
 		setProgress = function(fraction: number)
 			local view = ui()
 			if view and not reported then
@@ -215,7 +232,7 @@ local function startStep()
 			-- now moves on early, see ADVANCE_DELAY). So count from the later of the two, with room for the round trip, or a quick step
 			-- would be refused as "too fast", the session re-sent, and the player made to do the step again.
 			local nowT = os.clock()
-			local wait = (Economy.MinStepSeconds[step.type] or 0) + 0.45 - (nowT - math.max(ctx.startedAt, lastReportAt))
+			local wait = minStepSeconds(step.type) + 0.45 - (nowT - math.max(ctx.startedAt, lastReportAt))
 			lastReportAt = nowT + math.max(wait, 0)
 			local function send()
 				if session ~= current or session == nil or current.cancelPending then

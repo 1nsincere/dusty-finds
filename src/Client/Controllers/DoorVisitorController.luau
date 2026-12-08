@@ -21,6 +21,10 @@ local Remotes = require(ReplicatedStorage.Shared:WaitForChild("Remotes"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local NpcKit = require(script.Parent.Parent:WaitForChild("NpcKit"))
+local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow"))
+local allControllers: any = nil
+local cardWanted = false -- the card should be up, but waits while a window (Skins Stall, Inventory...) is open
+local cardShown = false
 
 local DoorVisitorController = {}
 local DEBUG = RunService:IsStudio()
@@ -342,6 +346,14 @@ local function showCard(on: boolean)
 	if frame == nil then
 		return
 	end
+	cardWanted = on
+	if on and OneWindow.AnyOpen(allControllers) then
+		on = false -- try again when the window closes (the 1 s loop in Start)
+	end
+	if on == cardShown then
+		return
+	end
+	cardShown = on
 	if on then
 		refreshCard()
 		frame.Visible = true
@@ -386,7 +398,9 @@ local function onVisitChanged()
 	end
 end
 
-function DoorVisitorController.Init(_controllers) end
+function DoorVisitorController.Init(controllers)
+	allControllers = controllers
+end
 
 function DoorVisitorController.Start()
 	folder = Instance.new("Folder")
@@ -414,6 +428,10 @@ function DoorVisitorController.Start()
 		task.spawn(function()
 			while true do
 				task.wait(1)
+				-- a window opened over the card, or closed again: move the card out of the way / back
+				if cardWanted ~= cardShown or (cardShown and OneWindow.AnyOpen(allControllers)) then
+					showCard(cardWanted)
+				end
 				local visitId = Workspace:GetAttribute("CarolersVisit")
 				local plotName = Workspace:GetAttribute("CarolersOut")
 				if door == nil and type(plotName) == "string" then

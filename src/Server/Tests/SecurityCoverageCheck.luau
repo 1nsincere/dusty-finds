@@ -13,6 +13,8 @@ local COVERAGE = {
 	RequestPlaceDisplay = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestPlaceExhibit = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestRemoveFromSlot = { handler = "DisplayService", status = "guarded", followup = "6" },
+	RequestDeclineCustomer = { handler = "DisplayService", status = "guarded", followup = "6" },
+	RequestDropFavor = { handler = "FavorService", status = "guarded", followup = "6" },
 	RequestQuickSell = { handler = "InventoryService", status = "guarded", followup = "3" },
 	RequestBuyUpgrade = { handler = "UpgradeService", status = "guarded", followup = "5" },
 	RequestUnequipDecor = { handler = "UpgradeService", status = "guarded", followup = "6" },

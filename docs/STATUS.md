@@ -1,5 +1,30 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Ace + Claude, Sean OK): Shop Looks redesign started
+- Caroler card no longer covers windows: it waits while any window is open (`OneWindow.AnyOpen`, DoorVisitorController). Not checked in Play.
+- NEW `Client/Controllers/ShopLooksController.luau` (lazy, in OneWindow): one "Shop Looks" window, tabs My Looks / Themes / Pieces / Colours.
+  Themes: drawn shop-picture cards grouped Free / Coins / Premium / Collector Sets (21 colour-family mixes folded behind a button), one button
+  per card, big showcase that recolours on tap, Try, confetti when a look goes on. Robux cards use RequestPurchasePass (same as Collector's
+  Corner); coin/free buys only at the Paint Bar (server rule), elsewhere a hint. Pieces / Colours tiles open the old Skins / Paint windows on
+  that tab (`SkinShopController.Open(stall, tab)`, `PaintShopController.Open(tab)`). Both counters (Paint Bar, Skins Booth) now open Shop Looks.
+  Seen in Play: opens at Paint Bar, Themes + Premium cards, showcase, Pieces tile opens owned skins. NOT checked: buying, Skins Booth prompt, phone.
+- Tests: main suite 1948/1948 GREEN. Still failing, not from today: PlotCheck (5 unanchored town benches, then crashes), DevToolsCheck (giveBox, maxUpgrades), SecurityCoverageCheck (no entry for RequestAdminAction).
+
+## 2026-12-08 (Ace + Claude): favors deliver to random houses + ride suggestion
+- Neighbour gives the job; you deliver to a random house (`Config/Favors.Houses`, 📦 pin). First delivery of the day is short; long ones pay 1.6x and show a quiet "See rides" button.
+- Seen in Play: accept, kept after rejoin, knock + hand over at a far house paid $19.
+- Release blocker: the three ride passes have `passId = 0`, so the ride button stays hidden. Not checked: other 12 house spots, ride button, phone.
+
+## 2026-12-08 (Ace + Claude): docs/23 steps 1b, 2, 3 (decline, customer habits, favors)
+- Decline: `Client/DeclineConfirm`, remote `RequestDeclineCustomer`, `CustomerService.Decline`. Habits: `Config/Customers.habit`, `CustomerNpcService`. Favors: `Config/Favors`, `FavorService`, `FavorController`, remote `RequestDropFavor`, **data v19 `favors`**.
+- Seen in Play: neighbour accept + deliver + pay, decline frees the item, a mess spawning by itself, customers complaining at it.
+- NOT checked: the confirm card and favor chip on screen, drop button, daily limit, rejoin, habits other than the mess reaction, neighbour looks, 2 players, phone, automated tests.
+- v1 differences from the plan: no parcel to carry and fast travel stays on; favors start at the neighbour's door only (not at your counter).
+
+## 2026-12-08 (Ace + Claude): shop messes + Spotless bonus (docs/23 step 1)
+- New `Config/Messes`, `Services/MessService`; hooks in CustomerService (dirty shelf cannot sell, tip bonus), RobberService (`ShowSweep`), AdminService (`/mess`), Main.
+- Checked in Play: `/mess` spawns one, 3 sweeps clear it, walis shows. NOT checked: how it looks, sales really blocked, natural spawn, Spotless, 2 players, phone, tests.
+
 ## 2026-12-08 (Ace + Claude): floating sweep + Pasko parol (Studio, save the place!)
 - Big Pasko parol moved back to the upstairs wall on a visible bracket; the tree star seated.
 - The floating circle in every doorway was ChristmasController's wreath: now flat on the wall beside the door; its door string lights now hang on a wire under the sign. (Position checked in Play; not viewed up close. The sweep below does not cover client-built parts.)

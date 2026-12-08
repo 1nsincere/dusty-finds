@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local DeclineConfirm = require(script.Parent.Parent:WaitForChild("DeclineConfirm"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Skins = require(Shared:WaitForChild("Config"):WaitForChild("Skins"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
@@ -1366,7 +1367,7 @@ local function hookSlot(slot: BasePart, plot: Instance, info)
 			-- Take back: the server returns it to my inventory (refused if a customer reserved it or I'm full).
 			removeCooldownUntil[slot] = os.clock() + REMOVE_COOLDOWN
 			refresh()
-			Remotes.RequestRemoveFromSlot:FireServer(info.kind, index)
+			DeclineConfirm.TakeBack(info.kind, index)
 			log("asked to take back", info.kind, index)
 			task.delay(REMOVE_COOLDOWN, refresh)
 		else

@@ -26,6 +26,8 @@ local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
 local Haggling = require(ReplicatedStorage.Shared.Config.CustomerHaggling)
 local Patience = require(ReplicatedStorage.Shared.Config.CustomerPatience)
 local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
+local Items = require(ReplicatedStorage.Shared.Config.Items)
+local RARE = { Legendary = true, Relic = true, Mythic = true, Secret = true } -- these make shoppers clap (docs/23)
 local ChristmasUi = require(ReplicatedStorage.Shared.ChristmasUi)
 
 local CustomerNpcService = {}
@@ -34,6 +36,7 @@ local log = Log.new("CustomerNpcService", DEBUG)
 
 local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
+local MessService = nil
 
 local WALK_TIMEOUT = 6 -- seconds per waypoint
 local CUSTOMER_GROUP = "Customers"
@@ -550,7 +553,8 @@ end
 
 -- A blocked visit leaves through CustomerService and releases its reservation.
 -- A blocked exit ends in place because its customer record is already gone.
-local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath): boolean
+-- optional = a habit detour: if it cannot be reached the customer carries on instead of leaving the shop
+local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath, optional: boolean?): boolean
 	local route = attemptPath or followPathViaStairs
 	for _ = 1, WALK_ATTEMPTS do
 		if npc.gone and not isExit then
@@ -565,7 +569,7 @@ local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath):
 		end
 	end
 	log.info(npc.id, "route blocked after", WALK_ATTEMPTS, "attempts", if isExit then "(exit)" else "(visit)")
-	if not isExit then
+	if not isExit and not optional then
 		CustomerService.Leave(npc.player, npc.id, "pathBlocked")
 	end
 	return false
@@ -819,6 +823,78 @@ local function say(npc: Npc, group: { string }?, seconds: number?)
 	end)
 end
 
+-- ===== Visible habits (Config/Customers.<type>.habit, docs/23 step 2). Looks only: they never change a sale. =====
+local function hop(npc: Npc, times: number)
+	local root = npc.model.PrimaryPart
+	if not (root and root.Anchored) then
+		local humanoid = npc.model:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Jump = true
+		end
+		return
+	end
+	TweenService:Create(root, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, times - 1, true), { CFrame = root.CFrame + Vector3.new(0, 1.2, 0) }):Play()
+end
+
+-- at the shelf, before they decide: react to a mess or a very rare item, else their own habit
+local function shelfHabit(npc: Npc, itemId: string): boolean
+	local habit = Customers[npc.typeId] and Customers[npc.typeId].habit
+	local item = Items[itemId]
+	if MessService and MessService.Count(npc.player) > 0 then
+		say(npc, Lines.mess, 2.2)
+	elseif item and RARE[item.rarity] then
+		say(npc, Lines.wow, 2.2)
+		hop(npc, 2)
+	elseif habit == "hop" then
+		say(npc, Lines.excited, 2.2)
+		hop(npc, 3)
+	elseif habit == "phone" then
+		say(npc, Lines.phone, 2.2)
+	else
+		return true
+	end
+	return waitWhileHere(npc, 2.2)
+end
+
+-- a collector looks at one downstairs exhibit first (if they cannot get there they just carry on)
+local function admireExhibit(npc: Npc, plot: Instance)
+	local slots = plot:FindFirstChild("ExhibitSlots")
+	local door = pathPoint(plot, "Door")
+	local floor = plot:FindFirstChild("Floor")
+	if not (slots and door and floor and floor:IsA("BasePart")) then
+		return
+	end
+	for _, slot in slots:GetChildren() do
+		if slot:IsA("BasePart") and slot:GetAttribute("ItemId") ~= nil and slot.Position.Y - floor.Position.Y < 10 then
+			local toward = Vector3.new(door.X - slot.Position.X, 0, door.Z - slot.Position.Z)
+			if toward.Magnitude > 1 then
+				local spot = Vector3.new(slot.Position.X, door.Y, slot.Position.Z) + toward.Unit * 4.5
+				if walkTo(npc, claimSpot(npc, spot), nil, nil, true) then
+					faceToward(npc, slot.Position)
+					say(npc, Lines.admire, 2.5)
+					waitWhileHere(npc, 2.8)
+				end
+			end
+			return
+		end
+	end
+end
+
+-- grandpa sits down for a moment before joining the line (only when nobody is queueing)
+local function restOnBench(npc: Npc, plot: Instance)
+	local queue = queues[npc.player]
+	local seat = benchSeats(plot)[1]
+	if (queue and #queue > 0) or not seat then
+		return
+	end
+	if walkTo(npc, Vector3.new(seat.Position.X, seat.Position.Y - 1.55, seat.Position.Z), nil, nil, true) then
+		sitDown(npc, seat)
+		say(npc, Lines.rest, 2.8)
+		waitWhileHere(npc, 4)
+		standUp(npc)
+	end
+end
+
 local function randomIn(range: { number }): number
 	return Random.new():NextNumber(range[1], range[2])
 end
@@ -901,6 +977,9 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	local slotPart = slots and slots:FindFirstChild("Slot" .. choice.slot)
 	if slotPart and slotPart:IsA("BasePart") then
 		faceToward(npc, slotPart.Position)
+	end
+	if not shelfHabit(npc, choice.itemId) then
+		return false
 	end
 	say(npc, Lines.look, SHELF_PAUSE)
 	if not waitWhileHere(npc, SHELF_PAUSE + 1) then
@@ -1010,8 +1089,23 @@ local function runVisit(npc: Npc, plot: Instance)
 		end
 	end
 
+	local habit = Customers[npc.typeId] and Customers[npc.typeId].habit
+	if habit == "admire" then
+		admireExhibit(npc, plot)
+		if npc.gone then
+			return
+		end
+	end
+
 	if not shopForItem(npc, plot, false) or npc.gone then
 		return
+	end
+
+	if habit == "rest" then
+		restOnBench(npc, plot)
+		if npc.gone then
+			return
+		end
 	end
 
 	-- Queue at the counter, moving up as the people in front are served.
@@ -1312,6 +1406,9 @@ local function removeNpc(npc: Npc, reason: string, context: ReviewContext?, now:
 		end
 		return
 	end
+	if reason == "declined" then
+		say(npc, { "Sayang naman!", "Ay, akala ko for sale..." }, 3)
+	end
 	walkOut(npc, reason == "pathBlocked")
 end
 
@@ -1355,6 +1452,7 @@ function CustomerNpcService.Init(services)
 	PhysicsService:CollisionGroupSetCollidable(CUSTOMER_GROUP, CUSTOMER_GROUP, false)
 	AccessGroups.passThroughPlayers(CUSTOMER_GROUP) -- and through players (2026-12-04): no more bumping into shoppers
 	CustomerService = services.CustomerService
+	MessService = services.MessService
 	PlotService = services.PlotService
 	CashierService = services.CashierService
 	InventoryService = services.InventoryService

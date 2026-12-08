@@ -697,7 +697,10 @@ local function runWithModel(Game, withRepairFx: boolean?)
 		if withRepairFx then
 			fx, cleanupFx = repairFx(ctx.model)
 		end
-		local ok, game_ = pcall(Game.new, ctx.model, ctx.step, function(fraction)
+		-- the Swift Hands pass: Scrape reads speedMult (fewer rust layers); the other games ignore it
+		local stepConfig = table.clone(ctx.step)
+		stepConfig.speedMult = ctx.speedMult or 1
+		local ok, game_ = pcall(Game.new, ctx.model, stepConfig, function(fraction)
 			ctx.setProgress(fraction)
 		end, function(score)
 			ctx.complete(score)

@@ -1031,7 +1031,8 @@ local function build()
 	gui, window, list = screen, w, scroll
 end
 
-function SkinShopController.Open(stallName: string?)
+-- startTab (optional): open on that tab ("Shelf", "Voucher", "Owned"...), used by the Shop Looks window's Pieces tiles
+function SkinShopController.Open(stallName: string?, startTab: string?)
 	if type(stallName) == "string" then
 		activeStall = stallName
 	end
@@ -1051,6 +1052,11 @@ function SkinShopController.Open(stallName: string?)
 	for _, s in STALLS do
 		if s.model == activeStall then
 			tab = s.startTab -- the stall you walked up to decides the first tab (the centre stall opens on Shelves)
+		end
+	end
+	for _, t in TABS do
+		if t.key == startTab then
+			tab = t.key
 		end
 	end
 	render();
@@ -1159,7 +1165,13 @@ function SkinShopController.Start()
 					end
 					return
 				end
-				SkinShopController.Open(s.model)
+				-- 2026-12-08: the booth opens the Shop Looks window on Pieces; its tiles open this window on a tab
+				local looks = others.ShopLooksController
+				if looks and looks.Open and s.model == "SkinStall" then
+					looks.Open("Pieces", "SkinStall")
+				else
+					SkinShopController.Open(s.model)
+				end
 			end)
 			log("ready: stall prompt hooked: " .. s.model)
 			-- the prompt streams out with the stall: wait for it to go away, then look for the next one

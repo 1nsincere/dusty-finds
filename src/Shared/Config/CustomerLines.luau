@@ -3,6 +3,13 @@
 -- Owner: Dev 1 (Ace). Kept OUT of Config/Customers on purpose: services loop over every entry of that table as a customer type.
 
 return {
+	-- visible habits (docs/23 step 2)
+	excited = { "Wow, laruan!", "Mommy, ang cute nito!", "Yehey!" },
+	rest = { "Upo muna ako, apo.", "Hay, ang sakit ng tuhod ko.", "Pahinga lang saglit." },
+	phone = { "Wait, picture ko lang. 📱", "Send ko sa GC. 📱", "Magkano kaya 'to online? 📱" },
+	admire = { "What a fine exhibit.", "Museum quality, ha.", "Ngayon lang ako nakakita nito." },
+	mess = { "Ang dumi naman!", "Walisin niyo po yan...", "Ay, ang alikabok!" },
+	wow = { "Grabe, ang ganda!", "Legit?! Ang rare niyan!", "Shocks, jackpot shop!" },
 	look = { "Hmm…", "Ooh, what's this?", "Let me see…", "Interesting…" },
 	buy = { "I'll take it!", "Cute! Sold.", "That's the one!", "Perfect!" },
 	think = { "Hmm… let me think about it.", "I'll look around a bit more.", "Not sure yet…" },

@@ -293,8 +293,13 @@ end }
 -- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
 -- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
 COMMANDS.mess = { usage = "/mess [who]  (drops a test mess in front of a stocked shelf)", run = function(admin, a)
-	local n = each(admin, a[1] or "me", function(p) return (S.MessService.Spawn(p)) end)
-	tell(admin, string.format("Mess added for %d player(s)", n))
+	local why = nil
+	local n = each(admin, a[1] or "me", function(p)
+		local ok, reason = S.MessService.Spawn(p)
+		why = reason or why
+		return ok
+	end)
+	tell(admin, string.format("Mess added for %d player(s)%s", n, if why then ` ({why}: noShelf = put an item on a shelf, full = sweep first)` else ""))
 end }
 
 COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)

@@ -37,7 +37,11 @@ local log = Log.new("CustomerService", DEBUG)
 
 local DataService, DisplayService, InventoryService, CollectionBookService = nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): Rush Hour changes arrivals, the cap and wishes. nil in tests.
+local CashierService = nil
+local noTipSales: { [any]: number } = {} -- sales left without tips after declining someone (docs/23). Not saved.
 local MessService = nil -- docs/23: dirty shelves cannot sell; a spotless shop tips better. nil in tests.
+local MonetizationService = nil -- the Busy Shop pass (Sean 2026-12-08, Ace OK). nil in tests.
+local Monetization = require(game:GetService("ReplicatedStorage").Shared.Config.Monetization)
 
 -- Safety net: a customer that nobody finished (NPC destroyed, script error) is removed after this long so it can't
 -- block the shop's customer cap forever. Longer than any normal visit (walk + browse + 8 s checkout).
@@ -117,6 +121,21 @@ local function removeCustomer(player: any, customerId: string, reason: string)
 			end
 		end)
 	end
+end
+
+-- The owner turns away the customer who wants a shelf item (docs/23 step 1b). False if they are being served right now.
+function CustomerService.Decline(player: any, customerId: any): boolean
+	local customer = customers[player] and type(customerId) == "string" and customers[player][customerId]
+	if not customer then
+		return false
+	end
+	if CashierService and CashierService.IsOpenFor(player, customer.id) then
+		return false
+	end
+	noTipSales[player] = Economy.DeclineNoTipSales
+	nextSpawnAt[player] = math.max(nextSpawnAt[player] or 0, os.clock()) + Economy.DeclineDelaySeconds
+	removeCustomer(player, customer.id, "declined")
+	return true
 end
 
 -- Weighted random customer type id (weights from Config/Customers).
@@ -216,7 +235,9 @@ end
 function CustomerService.SpawnInterval(player: any): number
 	local sign = DataService.GetValue(player, "upgrades.ShopSign") or 0
 	local mods = eventMods(player) -- Rush Hour: customers come much faster
-	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1)
+	-- the Busy Shop pass: customers come customerRateMult (1.5) times as often = the wait divided by it
+	local busy = if MonetizationService and MonetizationService.Has(player, "BusyShop") then (Monetization.BY_PASS.BusyShop.customerRateMult or 1) else 1
+	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1) / busy
 end
 
 -- Mini events (EventService): when Rush Hour starts, the next arrival comes within `seconds` instead of after the normal
@@ -450,8 +471,11 @@ function CustomerService.Checkout(player: any, customerId: any, tapped: boolean,
 		random = random,
 		bonusFraction = bonusFraction,
 		priceMult = customer.priceMult,
-		noTip = (tapped ~= true and served ~= true) or customer.noTip == true, -- a declined haggler who stayed never tips
+		noTip = (tapped ~= true and served ~= true) or customer.noTip == true or (noTipSales[player] or 0) > 0, -- a declined haggler who stayed never tips
 	})
+	if ok and (noTipSales[player] or 0) > 0 then
+		noTipSales[player] -= 1
+	end
 	removeCustomer(player, customer.id, if ok then "paid" else "failed") -- also releases the reservation
 	if not ok then
 		return false, reason, nil
@@ -540,7 +564,9 @@ function CustomerService.Init(services)
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
 	MessService = services.MessService
+	CashierService = services.CashierService
 	EventService = services.EventService -- nil in tests that only pass the services they need
+	MonetizationService = services.MonetizationService
 	log.info("Init")
 end
 
@@ -549,6 +575,7 @@ function CustomerService.Start()
 		CustomerService.RemoveAll(player, "playerLeft") -- tells the NPC side so models don't stay behind
 		customers[player] = nil
 		nextSpawnAt[player] = nil
+		noTipSales[player] = nil
 	end)
 
 	-- One tick per second for every player in the game (see Tick). Each step is wrapped so one bad shop can't stop the loop.

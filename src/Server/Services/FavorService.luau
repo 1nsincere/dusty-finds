@@ -1,0 +1,315 @@
+-- FavorService.luau (ServerScriptService.Server.Services.FavorService)
+-- Purpose: neighbour favors (docs/23 step 3). Talk to a neighbour to accept; take a matching restored item to the random
+-- house they name and hand it over there for cash + XP. One active favor, a few per day. Talking uses server ProximityPrompts; only dropping is a remote.
+-- Owner: Dev 1 (Ace). Depends on: Config.Favors, DataService, InventoryService, EconomyService, Shared.Formulas.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Favors = require(Shared.Config.Favors)
+local Items = require(Shared.Config.Items)
+local Formulas = require(Shared.Formulas)
+local Remotes = require(Shared.Remotes)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
+
+local DEBUG = RunService:IsStudio()
+
+local FavorService = {}
+
+local DataService, InventoryService, EconomyService = nil, nil, nil
+local offered: { [Player]: { uid: string, at: number } } = {} -- the item shown to the player, waiting for the second press
+
+local function log(...)
+	if DEBUG then
+		print("[FavorService]", ...)
+	end
+end
+
+local function say(player: Player, text: string, kind: string?)
+	Remotes.Notify:FireClient(player, kind or "Info", text)
+end
+
+local function byId(id: string)
+	for _, def in Favors.Neighbours do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- the saved record with the daily counter reset on a new day
+local function record(player: Player): { day: number, done: number, active: string, house: number }?
+	local saved = DataService.GetValue(player, "favors")
+	if type(saved) ~= "table" then
+		return nil
+	end
+	local copy = table.clone(saved)
+	if copy.day ~= today() then
+		copy.day, copy.done = today(), 0
+	end
+	return copy
+end
+
+local function vector(list): Vector3
+	return Vector3.new(list[1], list[2], list[3])
+end
+
+-- a random delivery address that is not right next to the neighbour who asks
+local function distance(def, house: number): number
+	return (vector(Favors.Houses[house]) - vector(def.spot)).Magnitude
+end
+
+-- the first delivery of the day is always a short one
+local function pickHouse(def, done: number): number
+	local choices = {}
+	for index, spot in Favors.Houses do
+		local far = (vector(spot) - vector(def.spot)).Magnitude
+		if far > 60 and (done > 0 or far < Favors.FarStuds) then
+			table.insert(choices, index)
+		end
+	end
+	return choices[Random.new():NextInteger(1, #choices)]
+end
+
+local function publish(player: Player)
+	local rec = record(player)
+	local def = rec and byId(rec.active)
+	if rec and def and not Favors.Houses[rec.house] then
+		rec.house = pickHouse(def, rec.done)
+		DataService.Set(player, "favors", rec)
+	end
+	player:SetAttribute("DF_FavorFar", if rec and def and distance(def, rec.house) >= Favors.FarStuds then true else nil)
+	player:SetAttribute("DF_FavorHouse", if rec and def then rec.house else nil)
+	player:SetAttribute("DF_Favor", if def then `Deliver {def.want} to the 📦 house, for {def.name}` else nil)
+end
+
+local function matches(def, item): boolean
+	local info = Items[item.itemId]
+	if not info or item.state ~= "Restored" or (item.stars or 0) < def.minStars then
+		return false
+	end
+	if def.category and info.category ~= def.category then
+		return false
+	end
+	return def.rarities == nil or table.find(def.rarities, info.rarity) ~= nil
+end
+
+-- the CHEAPEST matching item, so a favor never takes a treasure by accident
+local function pick(player: Player, def): (string?, any, number)
+	local bestUid, bestItem, bestPrice = nil, nil, math.huge
+	for uid, item in DataService.GetValue(player, "inventory") or {} do
+		if matches(def, item) then
+			local price = Formulas.sellPrice(item.itemId, item.stars, item.golden)
+			if price < bestPrice then
+				bestUid, bestItem, bestPrice = uid, item, price
+			end
+		end
+	end
+	return bestUid, bestItem, bestPrice
+end
+
+function FavorService.Talk(player: Player, id: string)
+	local def = byId(id)
+	local rec = record(player)
+	if not def or not rec then
+		return
+	end
+	if rec.active == "" then
+		local tutorial = DataService.GetValue(player, "tutorial")
+		if not (tutorial and tutorial.done) then
+			say(player, `{def.name}: "Finish learning your shop first, ha."`)
+		elseif rec.done >= Favors.PerDay then
+			say(player, `{def.name}: "You've helped enough today. Balik ka bukas!"`)
+		else
+			rec.active = def.id
+			rec.house = pickHouse(def, rec.done)
+			DataService.Set(player, "favors", rec)
+			publish(player)
+			say(player, `{def.name}: "{def.ask}" Deliver {def.want} to the house marked 📦.`)
+			log(player.Name, "accepted", def.id)
+		end
+		return
+	end
+	local other = byId(rec.active)
+	say(player, if rec.active == def.id
+		then `{def.name}: "Hatid mo sa bahay na may 📦, ha."`
+		else `{def.name}: "Busy ka pa kay {if other then other.name else "someone"}. Mamaya na lang."`)
+end
+
+function FavorService.Deliver(player: Player, house: number)
+	local rec = record(player)
+	local def = rec and byId(rec.active)
+	if not rec or not def or rec.house ~= house then
+		return
+	end
+	local uid, item, price = pick(player, def)
+	if not uid then
+		say(player, `Nothing to deliver yet: restore {def.want} and keep it in your inventory.`)
+		return
+	end
+	local rate = if distance(def, house) >= Favors.FarStuds then Favors.FarPayMultiplier else Favors.PayMultiplier
+	local pay = math.floor(price * rate + 0.5)
+	local shown = offered[player]
+	if not (shown and shown.uid == uid and os.clock() - shown.at < 10) then
+		offered[player] = { uid = uid, at = os.clock() }
+		say(player, `Give your {Items[item.itemId].name or item.itemId} ({item.stars}★) for ${pay}? Knock again to hand it over.`)
+		return
+	end
+	offered[player] = nil
+	if not InventoryService.Remove(player, uid) then
+		return
+	end
+	rec.active = ""
+	rec.done += 1
+	DataService.Set(player, "favors", rec)
+	EconomyService.AddCash(player, pay, "favor")
+	EconomyService.AddXp(player, Favors.Xp)
+	publish(player)
+	say(player, `Delivered! {def.name}: "{def.thanks}" +${pay}`)
+	log(player.Name, "delivered to", def.id, pay)
+end
+
+function FavorService.Drop(player: Player): boolean
+	local rec = record(player)
+	if not rec or rec.active == "" then
+		return false
+	end
+	rec.active = ""
+	DataService.Set(player, "favors", rec)
+	offered[player] = nil
+	publish(player)
+	say(player, "Favor dropped. You can take another one.")
+	return true
+end
+
+local function spawnNeighbour(def, folder: Folder)
+	local template = ServerStorage:FindFirstChild("NPCs") and ServerStorage.NPCs:FindFirstChild(def.model)
+	if not template then
+		warn("[FavorService] no NPC model", def.model)
+		return
+	end
+	local model = template:Clone()
+	model.Name = def.id
+	for _, d in model:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = d.Name == "HumanoidRootPart"
+			d.CanCollide = false
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayName = def.name
+	end
+	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	local box, size = model:GetBoundingBox()
+	local feet = box.Position.Y - size.Y / 2
+	local at = Vector3.new(def.spot[1], def.spot[2] + (root.Position.Y - feet), def.spot[3])
+	model:PivotTo(CFrame.lookAt(at, at + Vector3.new(def.face[1], def.face[2], def.face[3])))
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- so the marker is visible from afar
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "FavorMarker"
+	gui.Size = UDim2.fromOffset(130, 36)
+	gui.StudsOffset = Vector3.new(0, 4.5, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 220
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Text = "❗ " .. def.name
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = 16
+	text.TextColor3 = Color3.fromRGB(255, 226, 120)
+	text.TextStrokeTransparency = 0.2
+	text.Parent = gui
+	gui.Parent = root
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = def.name
+	prompt.ActionText = "Talk"
+	prompt.MaxActivationDistance = Favors.Reach - 3
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = root
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		local body = character and character:FindFirstChild("HumanoidRootPart")
+		if body and (body.Position - root.Position).Magnitude <= Favors.Reach then
+			FavorService.Talk(player, def.id)
+		end
+	end)
+	model.Parent = folder
+end
+
+-- an invisible door marker with a prompt at every delivery address (the client only enables the player's own one)
+local function buildHouses()
+	local model = Instance.new("Model")
+	model.Name = "FavorHouses"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for index, spot in Favors.Houses do
+		local part = Instance.new("Part")
+		part.Name = "House" .. index
+		part.Size = Vector3.new(1, 1, 1)
+		part.Position = vector(spot) + Vector3.new(0, 3, 0)
+		part.Transparency = 1
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ObjectText = "Delivery"
+		prompt.ActionText = "Knock"
+		prompt.MaxActivationDistance = Favors.Reach - 3
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = part
+		prompt.Triggered:Connect(function(player)
+			local character = player.Character
+			local body = character and character:FindFirstChild("HumanoidRootPart")
+			if body and (body.Position - part.Position).Magnitude <= Favors.Reach then
+				FavorService.Deliver(player, index)
+			end
+		end)
+		part.Parent = model
+	end
+	model.Parent = Workspace
+end
+
+function FavorService.Init(services)
+	DataService = services.DataService
+	InventoryService = services.InventoryService
+	EconomyService = services.EconomyService
+end
+
+function FavorService.Start()
+	if not Favors.Enabled then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "FavorNeighbours"
+	folder.Parent = Workspace
+	for _, def in Favors.Neighbours do
+		spawnNeighbour(def, folder)
+	end
+	buildHouses()
+	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
+		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
+			FavorService.Drop(player)
+		end
+	end)
+	DataService.OnPlayerLoaded(publish)
+	Players.PlayerRemoving:Connect(function(player)
+		offered[player] = nil
+	end)
+end
+
+return FavorService

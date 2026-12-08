@@ -627,12 +627,18 @@ local function build()
 	gui, list = screen, scroll
 end
 
-function PaintShopController.Open()
+-- startTab (optional): open on that tab ("Wall", "Premium", "Owned"...), used by the Shop Looks window's Colours tiles
+function PaintShopController.Open(startTab: string?)
 	if gui == nil then
 		build()
 	end
 	OneWindow.CloseOthers(others, PaintShopController) -- one window at a time
 	tab = TABS[1].key
+	for _, t in TABS do
+		if t.key == startTab then
+			tab = t.key
+		end
+	end
 	family = "All"
 	render();
 	(gui :: ScreenGui).Enabled = true
@@ -655,7 +661,15 @@ function PaintShopController.Start()
 				task.wait(5)
 				continue
 			end
-			prompt.Triggered:Connect(PaintShopController.Open)
+			-- 2026-12-08: the counter opens the Shop Looks window (themes first); its Colours tiles open this window on a tab
+			prompt.Triggered:Connect(function()
+				local looks = others.ShopLooksController
+				if looks and looks.Open then
+					looks.Open("Themes", "PaintCounter")
+				else
+					PaintShopController.Open()
+				end
+			end)
 			log("ready: Paint Bar prompt hooked")
 			-- the prompt streams out with the counter: wait for it to go away, then look for the next one
 			prompt.Destroying:Wait()

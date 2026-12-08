@@ -29,6 +29,7 @@ local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- It
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local DeclineConfirm = require(script.Parent.Parent:WaitForChild("DeclineConfirm"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Items = require(Config:WaitForChild("Items"))
 local Mutations = require(Config:WaitForChild("Mutations")) -- Don Kritiko's mutations: the name prefix
@@ -1140,7 +1141,7 @@ local function sendFromDetails(kind: string)
 		if slotKind == nil or type(item.slot) ~= "number" then
 			return
 		end
-		Remotes.RequestRemoveFromSlot:FireServer(slotKind, item.slot)
+		DeclineConfirm.TakeBack(slotKind, item.slot)
 	elseif item.state == "Restored" then
 		local remote = if kind == "Exhibit" then Remotes.RequestPlaceExhibit else Remotes.RequestPlaceDisplay
 		remote:FireServer(selectedUid, nil) -- nil = any free spot

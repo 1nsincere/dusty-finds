@@ -20,6 +20,8 @@ local CLIENT_TO_SERVER = {
 	"RequestPlaceDisplay",
 	"RequestPlaceExhibit",
 	"RequestRemoveFromSlot",
+	"RequestDropFavor", -- () give up my active neighbour favor (FavorService, docs/23)
+	"RequestDeclineCustomer", -- (slotIndex) owner turns away the customer who wants that shelf item, then takes it back (docs/23)
 
 	"RequestQuickSell",
 	"RequestBuyUpgrade",

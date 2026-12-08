@@ -255,6 +255,8 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RequestPlaceDisplay` | `uid, slotIndex?` | Dev 1 (server), Dev 3 (UI) | item mine & `Restored`, slot unlocked & empty; player near the slot OR inside their own shop (plot box + 4 studs). `slotIndex` nil = the server picks the first free unlocked slot (Inventory "Put on shelf", 2026-12-04; needs inside the shop). Rate limit 4/s |
 | `RequestPlaceExhibit` | `uid, slotIndex?` | Dev 1 (server), Dev 3 (UI) | same, exhibit slot (Inventory "Pedestal") |
 | `RequestRemoveFromSlot` | `kind, slotIndex` | Dev 1 (server), Dev 3 (UI) | slot mine, near it OR inside my shop (Inventory "Take back"), not reserved by a customer, capacity (kind is "Display" or "Exhibit") |
+| `RequestDeclineCustomer` | `slotIndex` | Dev 1 | slot index in range, near it or inside my shop, my item there, that customer is not being served at the till; then takes the item back and applies the no-tip / slower-arrival penalty |
+| `RequestDropFavor` | (none) | Dev 1 | rate limit; only clears my own active favor (accept / deliver are server ProximityPrompts) |
 | `RequestCheckout` | — | Dev 3 | a customer waiting at my counter, near counter |
 | `RequestQuickSell` | `uid` | Dev 1 | **Switched off for players (Sean + Ace, 2026-11-25):** restored items sell only on display shelves; a request is refused with an Info toast. `InventoryService.QuickSell` stays for tests / DevTools |
 | `RequestDisposeItems` | `{ uid, ... }` (max `Economy.DisposeMaxPerRequest`) | Dev 1 | each item mine & `Dirty` (never InProgress/Restored); pays `Formulas.disposePrice` = `Economy.DisposeFraction` (40%) of est. value at 2★, min $1; rate-limited; bad uids skipped; one `Notify "Sale"` toast |

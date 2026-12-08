@@ -162,7 +162,9 @@ function CustomerCheck.run()
 			end,
 			RefreshSlots = function() end,
 		}
-		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub }
+		local busyOwners: { [any]: boolean } = {} -- fake MonetizationService: who owns the Busy Shop pass (Sean 2026-12-08)
+		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub,
+			MonetizationService = { Has = function(p, id) return id == "BusyShop" and busyOwners[p] == true end } }
 		local names = { "EconomyService", "InventoryService", "CollectionBookService", "DisplayService" }
 		for _, name in names do
 			S[name] = require(services[name])
@@ -261,6 +263,9 @@ function CustomerCheck.run()
 		fakeDS.Set(p, "upgrades.ShopSign", 2)
 		check("interval: Shop Sign level 2 gives 30 x 0.9^2 = 24.3 s", math.abs(Cust.SpawnInterval(p) - 24.3) < 1e-6, Cust.SpawnInterval(p))
 		fakeDS.Set(p, "upgrades.ShopSign", 0)
+		busyOwners[p] = true
+		check("interval: the Busy Shop pass makes customers come 1.5x as often (30 s -> 20 s)", math.abs(Cust.SpawnInterval(p) - 20) < 1e-6, Cust.SpawnInterval(p))
+		busyOwners[p] = nil
 
 		-- ===== spawning =====
 		local stranger = { UserId = 1, Name = "NoData", DisplayName = "NoData" }

@@ -27,6 +27,7 @@ local ORDER = {
 	"HudController",
 	"InventoryController",
 	"DisplayController",
+	"FavorController", -- Dev 3: my active neighbour favor + drop button (docs/23)
 	"DiscoveryController",
 	"RestorationController",
 	"RestorationUIController", -- Sean: Restoration screen (chips, hint, progress, finish card)
@@ -142,8 +143,8 @@ local LAZY = {
 	{ near = "Environment.Districts.Museum.CollectionPedestal", radius = 150, load = { "MuseumController" } },
 	-- anchor on what you walk up to, not the district model: the Warehouse model centre is ~520 studs from its counter, so the old trigger never fired
 	{ near = "Environment.Districts.Warehouse.SupplyCounter", radius = 150, load = { "WarehouseController", "SupplyShowroomController" } },
-	{ near = "PaintCounter", radius = 100, load = { "PaintShopController" } },
-	{ near = { "SkinStall", "ShelfStall" }, radius = 150, load = { "SkinShopController", "SkinShowroomController" } },
+	{ near = "PaintCounter", radius = 100, load = { "PaintShopController", "ShopLooksController" } },
+	{ near = { "SkinStall", "ShelfStall" }, radius = 150, load = { "SkinShopController", "SkinShowroomController", "ShopLooksController" } },
 	{ near = "CollectorsCorner", radius = 150, load = { "CollectorsCornerController", "CornerKeeperController" } },
 	-- Bayan Life (docs/21): the park's cast only exists for players near the central park
 	{ near = "CanalTownWow.BayanPark.Benches.Bench1", radius = 260, load = { "ParkLifeController", "ChismisBoardController" } },

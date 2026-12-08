@@ -1,0 +1,38 @@
+-- Favors.luau (ReplicatedStorage.Shared.Config.Favors)
+-- Purpose: neighbour side quests (docs/23 step 3). Add a neighbour here to add a favor.
+-- Owner: Dev 1 (Ace) / Dev 3 (Sean). Depends on: category and rarity names from Config/Items.
+
+local Favors = {
+	Enabled = true,
+	PerDay = 3,
+	PayMultiplier = 1.3, -- x the item's shelf price: walking there is worth it
+	FarStuds = 220, -- a house this far from the neighbour counts as a long delivery
+	FarPayMultiplier = 1.6, -- long deliveries pay more (and are where a ride pass is worth having)
+	Xp = 15,
+	Reach = 12,
+
+	-- delivery addresses: the ground in front of real house doors around town. One is picked at random for each favor.
+	Houses = {
+		{ 118, 8.5, 113.9 }, { 38.9, 8.5, 225.5 }, { 150, 8.5, 252.9 }, { 38.9, 8.5, 278.5 }, { -173.5, 8.5, 57.1 },
+		{ -173, 8.5, -36.9 }, { -201, 8.5, 17.1 }, { 26.1, 8.5, -214.5 }, { -121.5, 8.5, 269.1 }, { -174.9, 8.5, 265 },
+		{ -249.5, 8.5, 57.1 }, { -244, 8.5, -36.9 }, { -222.5, 8.5, 220.9 },
+	},
+
+	-- spot = the ground in front of a real house door; face = the direction they look
+	Neighbours = {
+		{ id = "AteJoy", name = "Ate Joy", model = "Teen", spot = { 118, 8.5, 114.3 }, face = { 0, 0, 1 },
+			want = "something for the kitchen (2★ or better)", category = "Kitchen", minStars = 2,
+			ask = "Sira na ang gamit ko sa panaderia. May maayos ka ba?", thanks = "Salamat! Libre pandesal ka bukas." },
+		{ id = "Bunso", name = "Bunso", model = "Kid", spot = { 39.3, 8.5, 225.5 }, face = { 1, 0, 0 },
+			want = "a toy (any condition you restored)", category = "Toys", minStars = 1,
+			ask = "Pwede po ba akong magkaroon ng laruan?", thanks = "Yehey! Thank you po!" },
+		{ id = "LolaNena", name = "Lola Nena", model = "Grandpa", spot = { -173.5, 8.55, 56.7 }, face = { 0, 0, -1 },
+			want = "something old for the home (Decor, 2★ or better)", category = "Decor", minStars = 2,
+			ask = "Apo, hanap ko yung pampaganda ng sala, gaya noong araw.", thanks = "Ay, naalala ko tuloy ang lolo mo." },
+		{ id = "MaamCora", name = "Ma'am Cora", model = "Collector", spot = { 53, 8.5, -174.7 }, face = { 0, 0, 1 },
+			want = "a Rare or better piece (2★ or better)", rarities = { "Rare", "Epic", "Legendary", "Relic", "Mythic", "Secret" }, minStars = 2,
+			ask = "I'm looking for something special for my collection.", thanks = "Exquisite. You have a good eye." },
+	},
+}
+
+return Favors

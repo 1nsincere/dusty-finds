@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up: Shop Looks window</title>
+<style>
+  :root { --walnut:#3a2a20; --walnut2:#4a3628; --cream:#f6ead6; --gold:#e8b848; --free:#3fa56a; --coin:#e0a63a; --robux:#7b4fd6; --ink:#2b1d15; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Trebuchet MS", system-ui, sans-serif; background:#7a5a44 radial-gradient(circle at 30% 20%, #a3806a, #5b4030); min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; color:var(--cream); }
+  .note { max-width:820px; background:#fff8; color:var(--ink); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:14px; }
+  .win { width:100%; max-width:820px; background:var(--walnut); border:3px solid #6b4c36; border-radius:18px; box-shadow:0 10px 30px #0007; overflow:hidden; }
+  .head { display:flex; align-items:center; gap:10px; padding:12px 14px 6px; }
+  .head h1 { margin:0; font-size:24px; letter-spacing:1px; }
+  .head .x { margin-left:auto; width:40px; height:40px; border-radius:10px; background:var(--walnut2); border:2px solid #8a6a50; display:grid; place-items:center; font-weight:bold; font-size:20px; }
+  .tabs { display:flex; gap:8px; padding:6px 14px 10px; }
+  .tab { flex:1; text-align:center; padding:10px 6px; border-radius:12px; background:var(--walnut2); border:2px solid #6b4c36; font-weight:bold; font-size:16px; }
+  .tab.on { background:var(--cream); color:var(--ink); border-color:var(--gold); }
+  .tab span { display:block; font-size:22px; }
+  .body { background:#2f2219; padding:12px 14px 16px; max-height:none; }
+  .group { display:flex; align-items:center; gap:8px; margin:6px 0 8px; font-weight:bold; font-size:17px; }
+  .dot { width:14px; height:14px; border-radius:50%; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
+  .card { background:var(--walnut2); border:2px solid #6b4c36; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+  .card.using { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+  .pic { height:96px; position:relative; }
+  .pic .wall { position:absolute; inset:0 0 34% 0; }
+  .pic .floor { position:absolute; left:0; right:0; bottom:0; height:34%; }
+  .pic .trim { position:absolute; left:0; right:0; bottom:34%; height:7px; }
+  .pic .shelf { position:absolute; bottom:30%; width:26%; height:38%; border-radius:3px 3px 0 0; }
+  .pic .shelf.l { left:10%; } .pic .shelf.r { right:10%; }
+  .pic .counter { position:absolute; left:40%; width:20%; bottom:22%; height:24%; border-radius:3px; }
+  .pic .badge { position:absolute; top:6px; left:6px; background:#000a; padding:2px 7px; border-radius:8px; font-size:11px; font-weight:bold; }
+  .info { padding:8px 10px 4px; }
+  .name { font-weight:bold; font-size:16px; }
+  .sub { font-size:12px; opacity:.8; }
+  .btn { margin:6px 10px 10px; padding:10px; border-radius:10px; text-align:center; font-weight:bold; font-size:16px; color:#fff; }
+  .free { background:var(--free); } .coin { background:var(--coin); color:var(--ink); } .robux { background:var(--robux); } .use { background:var(--cream); color:var(--ink); }
+  .later { opacity:.6; font-size:13px; padding:8px 10px; border:2px dashed #6b4c36; border-radius:12px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; margin:2px 0 10px; opacity:.9; }
+  .legend b { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; }
+  @media (max-width:520px){ .tab{font-size:13px;padding:8px 2px} .tab span{font-size:18px} .grid{grid-template-columns:repeat(2,1fr)} .head h1{font-size:20px} }
+</style>
+</head>
+<body>
+<div class="note"><b>Mock-up only (not in the game yet).</b> One "Shop Looks" window that both warehouse counters open. Themes tab shown. Pictures are placeholders; the real cards will use a screenshot of each theme.</div>
+
+<div class="win">
+  <div class="head"><h1>SHOP LOOKS</h1><div class="x">X</div></div>
+  <div class="tabs">
+    <div class="tab"><span>⭐</span>My Looks</div>
+    <div class="tab on"><span>🏠</span>Themes</div>
+    <div class="tab"><span>🪑</span>Pieces</div>
+    <div class="tab"><span>🎨</span>Colours</div>
+  </div>
+  <div class="body">
+    <div class="legend"><span><b style="background:var(--free)"></b>Free</span><span><b style="background:var(--coin)"></b>Coins</span><span><b style="background:var(--robux)"></b>Robux</span><span><b style="background:var(--gold)"></b>Gold border = using now</span></div>
+
+    <div class="group"><span class="dot" style="background:var(--free)"></span>Free</div>
+    <div class="grid" id="free"></div>
+    <div class="group"><span class="dot" style="background:var(--coin)"></span>Buy with coins</div>
+    <div class="grid" id="coin"></div>
+    <div class="group"><span class="dot" style="background:var(--robux)"></span>Premium</div>
+    <div class="grid" id="robux"></div>
+    <div class="later">🔒 Coming later: collect all 3 pieces of a skin set (Gilded, Sakura, Cosmic…) to unlock its theme. Shown here only once you own a piece.</div>
+  </div>
+</div>
+
+<script>
+const T = [
+  // name, group, wall, floor, trim, shelf, button text, using
+  ["Capiz Cream","free","#efe3cf","#a8774e","#6e4a2e","#8a5a36","Use",true],
+  ["Pandan Leaf","free","#8fbf8a","#c9a46a","#f1e9d6","#d6a64a","Get free"],
+  ["Kalamansi Mist","free","#e9efcf","#b9b9b1","#e88a6e","#d9c23a","Get free"],
+  ["Ube Halaya","coin","#b9a3d8","#c9a46a","#fbf4e6","#7b5aa6","$850"],
+  ["Santan Sunset","coin","#e77d6a","#8a5a36","#f3ecdc","#1f6f74","$940"],
+  ["Barako Roast","coin","#6b4a36","#8a5a36","#efe3cf","#a8483a","$980"],
+  ["Mayon Ash","coin","#8c9097","#b8b8b8","#e7e1d6","#c36a52","$850"],
+  ["Beach House","robux","#f3f0ea","#c8b393","#8a6a4a","#5fb3c3","149 R$"],
+  ["Retro Arcade","robux","#26224a","#3a2f6a","#ff5fa8","#7a3fd6","149 R$"],
+  ["Cozy Cabin","robux","#9a6a3e","#6e4a2e","#e8c27a","#5a3a22","149 R$"],
+  ["Banig Weave","robux","#d9b77a","#a57a46","#6e4a2e","#c99a5a","149 R$"],
+  ["Spooky Parlor","robux","#4a2a4e","#2e1d2e","#f08a2e","#7a3f6e","149 R$"],
+  ["Winter Lodge","robux","#e6eef6","#8a6a4a","#ffffff","#3f6e9a","149 R$"],
+  ["Parol Pasko","robux","#f1e6d2","#7a2a24","#c9a23a","#a8241e","149 R$"],
+];
+for (const [name,g,wall,floor,trim,shelf,btn,using] of T) {
+  const cls = using ? "use" : g==="free" ? "free" : g==="coin" ? "coin" : "robux";
+  document.getElementById(g).insertAdjacentHTML("beforeend", `
+    <div class="card ${using?"using":""}">
+      <div class="pic" style="background:${wall}">
+        <div class="wall" style="background:${wall}"></div><div class="trim" style="background:${trim}"></div>
+        <div class="floor" style="background:${floor}"></div>
+        <div class="shelf l" style="background:${shelf}"></div><div class="shelf r" style="background:${shelf}"></div>
+        <div class="counter" style="background:${trim}"></div>
+        ${using?'<div class="badge">USING</div>':''}
+      </div>
+      <div class="info"><div class="name">${name}</div><div class="sub">${g==="robux"?"Walls, floor, shelves, counter + shop front":"Walls, floor, trim + accent"}</div></div>
+      <div class="btn ${cls}">${btn}</div>
+    </div>`);
+}
+</script>
+</body>
+</html>

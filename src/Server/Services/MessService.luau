@@ -1,7 +1,7 @@
 -- MessService.luau (ServerScriptService.Server.Services.MessService)
 -- Purpose: customers leave messes in front of stocked shelves; that shelf cannot sell until the owner sweeps it. A clean
 -- shop earns the Spotless tip bonus. Nothing is saved. Cleaning is a server ProximityPrompt (no remote).
--- Owner: Dev 1 (Ace). Depends on: Config.Messes, DataService, DisplayService, EconomyService, PlotService, RobberService.
+-- Owner: Dev 1 (Ace). Depends on: Config.Messes, DataService, EconomyService, PlotService, RobberService.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,7 +16,7 @@ local DEBUG = RunService:IsStudio()
 
 local MessService = {}
 
-local DataService, DisplayService, EconomyService, PlotService, RobberService = nil, nil, nil, nil, nil
+local DataService, EconomyService, PlotService, RobberService = nil, nil, nil, nil
 
 type Mess = { shelf: BasePart, model: Model, prompt: ProximityPrompt, left: number, born: number, lastSwing: number }
 type Shop = { list: { Mess }, nextAt: number, cleanSince: number, spotless: boolean, hinted: boolean }
@@ -70,6 +70,11 @@ function MessService.IsBlocked(player: any, slotIndex: number): boolean
 		end
 	end
 	return false
+end
+
+function MessService.Count(player: any): number
+	local shop = shops[player]
+	return if shop then #shop.list else 0
 end
 
 function MessService.TipBonus(player: any): number
@@ -166,10 +171,15 @@ function MessService.Spawn(player: Player, typeId: string?): (boolean, string?)
 		return false, "full"
 	end
 	local choices = {}
-	for _, item in DisplayService.GetAvailable(player) do
-		local shelf = shelfOfSlot(plot, item.slot)
-		if shelf and floorSpot(shelf) and not table.find(choices, shelf) and not MessService.IsBlocked(player, item.slot) then
-			table.insert(choices, shelf)
+	-- any shelf showing an item (DisplayService.SyncSlots sets ItemId), also one a customer is about to buy from
+	local slots = plot:FindFirstChild("DisplaySlots")
+	for _, slot in if slots then slots:GetChildren() else {} do
+		local index = slot:GetAttribute("SlotIndex")
+		if slot:GetAttribute("ItemId") ~= nil and type(index) == "number" then
+			local shelf = shelfOfSlot(plot, index)
+			if shelf and floorSpot(shelf) and not table.find(choices, shelf) and not MessService.IsBlocked(player, index) then
+				table.insert(choices, shelf)
+			end
 		end
 	end
 	if #choices == 0 then
@@ -234,7 +244,6 @@ end
 
 function MessService.Init(services)
 	DataService = services.DataService
-	DisplayService = services.DisplayService
 	EconomyService = services.EconomyService
 	PlotService = services.PlotService
 	RobberService = services.RobberService

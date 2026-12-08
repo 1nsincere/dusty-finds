@@ -24,6 +24,7 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("DisplayService", DEBUG)
 
 local DataService, InventoryService, PlotService = nil, nil, nil
+local CustomerService = nil
 
 -- kind -> where the slots live in the plot, the part name prefix, and the item state used
 local KINDS = {
@@ -90,11 +91,12 @@ function DisplayService.SyncSlots(player: any)
 						log.info(`{kind} slot {index} is closed: item {uid} went back to the inventory`)
 					end
 				end
-				local item = nil
+				local item, uid = nil, nil
 				if type(index) == "number" then
-					local _, found = occupant(player, kind, index)
-					item = found
+					local foundUid, found = occupant(player, kind, index)
+					uid, item = foundUid, found
 				end
+				part:SetAttribute("Reserved", if uid ~= nil and isReserved(player, uid) then true else nil)
 				-- (not `a and b or nil`: that would turn Golden = false into nil)
 				part:SetAttribute("ItemId", if item then item.itemId else nil)
 				part:SetAttribute("Golden", if item then item.golden == true else nil)
@@ -219,6 +221,7 @@ function DisplayService.Reserve(player: any, uid: any, customerId: any): boolean
 	end
 	reservations[player] = reservations[player] or {}
 	reservations[player][uid] = customerId
+	DisplayService.SyncSlots(player) -- the slot's Reserved attribute
 	return true
 end
 
@@ -230,6 +233,7 @@ function DisplayService.Release(player: any, uid: any, customerId: any?)
 	end
 	if customerId == nil or mine[uid] == customerId then
 		mine[uid] = nil
+		DisplayService.SyncSlots(player)
 	end
 end
 
@@ -243,6 +247,7 @@ local MESSAGES = {
 	noFreeSlot = "Every spot is full. Buy more in Upgrades, or take an item back first.",
 	notInShop = "Go inside your shop to do that.",
 	reserved = "A customer is looking at that item right now.",
+	atTill = "You're already serving that customer. Finish the sale first.",
 	full = "Your inventory is full. Sell something first.",
 }
 
@@ -324,6 +329,7 @@ function DisplayService.Init(services)
 	DataService = services.DataService
 	InventoryService = services.InventoryService
 	PlotService = services.PlotService
+	CustomerService = services.CustomerService -- nil in tests that do not need it
 	log.info("Init")
 end
 
@@ -366,6 +372,27 @@ function DisplayService.Start()
 			return
 		end
 		local _, reason = DisplayService.RemoveFromSlot(player, kind, slotIndex)
+		tell(player, reason)
+	end)
+
+	Remotes.RequestDeclineCustomer.OnServerEvent:Connect(function(player, slotIndex, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX)
+		if not RemoteGuard.allow(player, "RequestDeclineCustomer", 2, valid) or not CustomerService then
+			return
+		end
+		if not (nearSlot(player, "Display", slotIndex) or inMyShop(player)) then
+			tell(player, "notInShop")
+			return
+		end
+		local uid = occupant(player, "Display", slotIndex)
+		if uid == nil then
+			return
+		end
+		if isReserved(player, uid) and not CustomerService.Decline(player, reservations[player][uid]) then
+			tell(player, "atTill")
+			return
+		end
+		local _, reason = DisplayService.RemoveFromSlot(player, "Display", slotIndex)
 		tell(player, reason)
 	end)
 

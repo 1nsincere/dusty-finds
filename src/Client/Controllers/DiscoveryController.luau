@@ -481,7 +481,11 @@ local function openBox(boxId: string)
 			local status = Unboxing.Play(
 				{ itemId = info.itemId, name = def and def.name, rarity = def and def.rarity, golden = info.golden },
 				{
-					quick = index > 1,
+					-- quick for every item after the first, or for all of them with the Fast Unbox pass (Sean 2026-12-08, Ace OK)
+					quick = index > 1 or (function()
+						local e = ClientState.Get("entitlements")
+						return type(e) == "table" and e.FastUnbox == true
+					end)(),
 					crate = box.crateId and Crates[box.crateId] and Crates[box.crateId].boxModel or nil, -- the real crate opens (UnboxingKit)
 					reduce = type(settings) == "table" and settings.reduceEffects == true,
 					sfx = function(name)

@@ -97,6 +97,8 @@ local Economy = {
 
 	-- §5 Customer flow
 	CustomerSpawnBaseSeconds = 30,
+	DeclineNoTipSales = 3, -- docs/23 step 1b: declining a customer means no tips on this many sales
+	DeclineDelaySeconds = 60, -- ... and the next customer arrives this much later
 	CustomerSpawnSignFactor = 0.9, -- interval x 0.9^(Shop Sign level)
 	CustomerSpawnRatingMult = { 1.0, 0.9, 0.8, 0.7, 0.6 }, -- index = rating stars (1-5)
 	CustomerSpawnMinSeconds = 10,

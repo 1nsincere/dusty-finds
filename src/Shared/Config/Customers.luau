@@ -11,6 +11,7 @@
 local Customers = {
 	Kid = { -- rushes in, impatient, buys on impulse, never haggles
 		id = "Kid",
+		habit = "hop", -- what you can SEE them do (CustomerNpcService, docs/23 step 2)
 		model = "Kid", -- ServerStorage.NPCs.Kid
 		walkSpeed = 13,
 		tipBonus = 0,
@@ -22,6 +23,7 @@ local Customers = {
 	},
 	Grandpa = { -- slow window shopper, patient, a careful buyer who likes a bargain
 		id = "Grandpa",
+		habit = "rest", -- what you can SEE them do (CustomerNpcService, docs/23 step 2)
 		model = "Grandpa",
 		walkSpeed = 8,
 		tipBonus = 0,
@@ -34,6 +36,7 @@ local Customers = {
 	},
 	Collector = { -- exact example from docs/03 §10.2: knows what it wants, pays well
 		id = "Collector",
+		habit = "admire", -- what you can SEE them do (CustomerNpcService, docs/23 step 2)
 		model = "Collector",
 		walkSpeed = 10,
 		prefersMinRarity = "Rare", -- picks Rare+ items if any are displayed
@@ -47,6 +50,7 @@ local Customers = {
 	},
 	Teen = { -- the haggler
 		id = "Teen",
+		habit = "phone", -- what you can SEE them do (CustomerNpcService, docs/23 step 2)
 		model = "Teen",
 		walkSpeed = 11,
 		tipBonus = 0,

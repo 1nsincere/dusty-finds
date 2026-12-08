@@ -18,6 +18,7 @@ local WINDOWS = {
 	"VisitController",
 	"SkinShopController",
 	"PaintShopController",
+	"ShopLooksController", -- 2026-12-08: the one Shop Looks window both warehouse counters open
 	"CollectorsCornerController",
 	"DailyRewardController",
 	"GroupRewardController",
@@ -51,6 +52,23 @@ function OneWindow.CloseOthers(controllers: { [string]: any }?, keep: any?)
 			end
 		end
 	end
+end
+
+-- Is any window open right now? (pop-up cards such as the carolers wait until it is closed, so they never cover a window.)
+function OneWindow.AnyOpen(controllers: { [string]: any }?): boolean
+	if controllers == nil then
+		return false
+	end
+	for _, name in WINDOWS do
+		local c = controllers[name]
+		if type(c) == "table" and not c.Lazy and type(c.IsOpen) == "function" then
+			local ok, open = pcall(c.IsOpen)
+			if ok and open then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 return OneWindow

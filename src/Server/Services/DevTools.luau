@@ -150,6 +150,14 @@ function commands.restricted(player: Player, on: any)
 	return S.MonetizationService.RefreshPolicy(player) == flag, nil
 end
 
+-- offline(player, minutes): pretend the player left `minutes` ago (default 60) and collect Offline Earnings now (needs the pass:
+-- the game owner has it automatically in Studio; others use givePass). Returns the cash paid.
+function commands.offline(player: Player, minutes: any)
+	local m = tonumber(minutes) or 60
+	S.DataService.Set(player, "lastOnline", os.time() - math.floor(m * 60))
+	return S.OfflineEarningsService.Collect(player), nil
+end
+
 -- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
 function commands.groupRewardReset(player: Player)
 	return S.DataService.Set(player, "groupRewardClaimed", false), nil
@@ -421,6 +429,7 @@ local ALL_CHECKS = {
 	{ "DailyCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DailyCheck") end }, -- Dev 3: daily login rules + claims (fakes)
 	{ "GroupRewardCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GroupRewardCheck") end }, -- Dev 3: group reward claim + group skin (fakes)
 	{ "PlaytimeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PlaytimeCheck") end }, -- Dev 3: playtime rewards + potions (fakes)
+	{ "OfflineEarningsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("OfflineEarningsCheck") end }, -- Dev 3: Offline Earnings pass (fakes)
 	{ "MinigamesCheck", function() return script.Parent.Parent.Tests:FindFirstChild("MinigamesCheck") end },
 	{ "CashierCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CashierCheck") end }, -- Dev 3: till speed/mistake rules
 	{ "StorageShelfCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StorageShelfCheck") end }, -- Dev 3: storage room shelf rule

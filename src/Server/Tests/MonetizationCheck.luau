@@ -150,6 +150,9 @@ function MonetizationCheck.run()
 	check("config: the boost passes exist; 2x Cash and Longer Potions are cash-linked, 2x XP is not", Config.BY_PASS.DoubleCash and Config.BY_PASS.DoubleCash.cashLinked == true
 		and Config.BY_PASS.DoubleCash.saleBonus == 1 and Config.BY_PASS.DoubleXp and Config.BY_PASS.DoubleXp.cashLinked ~= true and Config.BY_PASS.DoubleXp.xpBonus == 1
 		and Config.BY_PASS.LongerPotions and Config.BY_PASS.LongerPotions.cashLinked == true and Config.BY_PASS.LongerPotions.potionTimeMult == 2)
+	check("config: Stage B passes: Busy Shop (cash-linked, 1.5x customers) and Fast Unbox exist; Auto Shelf is not sold", Config.BY_PASS.BusyShop
+		and Config.BY_PASS.BusyShop.cashLinked == true and Config.BY_PASS.BusyShop.customerRateMult == 1.5 and Config.BY_PASS.FastUnbox
+		and Config.BY_PASS.FastUnbox.cashLinked ~= true and Config.BY_PASS.AutoShelf == nil)
 	check("config: VIP choice lists are filled", #Config.VIP.Pets >= 3 and #Config.VIP.AuraStyles >= 3 and #Config.VIP.Titles >= 3 and Config.VIP.TitleMaxLength > 0)
 
 	-- ===== pass-only items stay out of cash shops and stock =====

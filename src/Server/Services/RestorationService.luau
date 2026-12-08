@@ -2,7 +2,7 @@
 -- Purpose: the SERVER rules of restoration (docs/01 B8, docs/03 §5/§7, docs/Restoration_Contract.md): start a session,
 -- check each reported step (session, order, minimum duration, score 0-100), work out quality stars, finish the item.
 -- Owner: Dev 1 (Ace) for these rules (agreed with Dwayne); the minigames and RestorationController are Dev 2 (Dwayne).
--- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas, EventService (Restoration Contest; optional).
+-- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas, EventService (Restoration Contest; optional), MonetizationService (Swift Hands; optional).
 -- Rejections reach the client through `Notify` (Info text) plus a fresh `RestoreSession` (resync). All of it goes through
 -- one function (`reply`), so switching to a dedicated RestoreResult remote later, if the team approves it, is a one-place change.
 
@@ -26,6 +26,8 @@ local log = Log.new("RestorationService", DEBUG)
 
 local DataService, InventoryService, CollectionBookService, EconomyService, PlotService = nil, nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Restoration Contest counts accepted steps. nil in tests.
+local MonetizationService = nil -- the Swift Hands pass (Sean 2026-12-08, Ace OK): shorter minimum step times. nil in tests.
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 -- Studio measurement only. The staged ceiling is printed for comparison and never applied.
 local function logAcceptedStep(recipeId: string, stepName: string, stepIndex: number, elapsed: number, minimum: number, clientScore: number)
@@ -211,6 +213,10 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 	if not Validate.isNumber(minimum) or minimum <= 0 then
 		return false, "tooFast", nil
 	end
+	-- the Swift Hands pass: the minigames need less work, so the minimum time is shorter by the same number
+	if MonetizationService and MonetizationService.Has(player, "SwiftHands") then
+		minimum /= math.max(Monetization.BY_PASS.SwiftHands.stepSpeedMult or 1, 1)
+	end
 	if time - session.stepStartedAt < minimum then
 		log.warn(`{player.Name} reported {step.type} in {string.format("%.1f", time - session.stepStartedAt)}s: too fast`)
 		return false, "tooFast", nil
@@ -301,6 +307,7 @@ function RestorationService.Init(services)
 	EconomyService = services.EconomyService
 	PlotService = services.PlotService
 	EventService = services.EventService -- nil in tests that only pass the services they need
+	MonetizationService = services.MonetizationService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 
