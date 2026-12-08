@@ -158,7 +158,10 @@ function PlaytimeCheck.run()
 		end
 		local Potion = require(services.PotionService)
 		local Play = require(services.PlaytimeService)
-		local all = { DataService = fakeData, EconomyService = fakeEconomy, ShipmentService = fakeShipment, PotionService = Potion, PlaytimeService = Play }
+		local passes: { [any]: { [string]: boolean } } = {} -- the fake MonetizationService: which passes each test player owns
+		local fakeMonetization = { Has = function(p, id) return passes[p] ~= nil and passes[p][id] == true end }
+		local all = { DataService = fakeData, EconomyService = fakeEconomy, ShipmentService = fakeShipment, PotionService = Potion, PlaytimeService = Play,
+			MonetizationService = fakeMonetization }
 		Potion.Init(all)
 		Play.Init(all)
 
@@ -223,6 +226,23 @@ function PlaytimeCheck.run()
 		Potion.Drink("q", "Super", T0 + 100)
 		check("Potion: a Super Potion switches on XP x2 too", Potion.XpMult("q", T0 + 200) == 2)
 		check("Potion: Give refuses past the bag limit", select(2, Potion.Give("q", "Xp", Potions.MaxHeld + 1)) == "bagFull")
+		check("Potion: a BOUGHT potion (paid) goes past the bag limit", Potion.Give("q", "Xp", Potions.MaxHeld + 1, true) == true and store.q.potions.Xp == Potions.MaxHeld + 1)
+		store.q.potions.Xp = 0
+		-- the Longer Potions pass: each drink lasts 2x, and the cap is 2x
+		store.lp = fresh(5)
+		passes.lp = { LongerPotions = true }
+		Potion.Give("lp", "Money", 20)
+		Potion.Drink("lp", "Money", T0)
+		check("Potion: with Longer Potions a Money Potion lasts 20 min", Potion.SecondsLeft("lp", "Money", T0) == 1200, Potion.SecondsLeft("lp", "Money", T0))
+		for _ = 1, 10 do
+			Potion.Drink("lp", "Money", T0)
+		end
+		check("Potion: with Longer Potions the cap is 120 min", Potion.SecondsLeft("lp", "Money", T0) == Potions.MaxBoostSeconds * 2 and Potion.MaxSeconds("lp") == Potions.MaxBoostSeconds * 2
+			and Potion.MaxSeconds("q") == Potions.MaxBoostSeconds, Potion.SecondsLeft("lp", "Money", T0))
+		Potion.Unload("lp", T0)
+		Potion.Give("lp", "Xp", 1)
+		Potion.Drink("lp", "Xp", T0 + DAY)
+		check("Potion: a 120 min boost is not cut down when it loads again", Potion.SecondsLeft("lp", "Money", T0 + DAY) == Potions.MaxBoostSeconds * 2, Potion.SecondsLeft("lp", "Money", T0 + DAY))
 		-- offline: leaving saves the seconds left; coming back a day later they are all still there
 		Potion.Unload("q", T0 + 200)
 		local savedLeft = store.q.boosts.Money

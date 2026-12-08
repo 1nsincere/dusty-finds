@@ -1,5 +1,10 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Ace + Claude): floating sweep + Pasko parol (Studio, save the place!)
+- Big Pasko parol moved back to the upstairs wall on a visible bracket; the tree star seated.
+- The floating circle in every doorway was ChristmasController's wreath: now flat on the wall beside the door; its door string lights now hang on a wire under the sign. (Position checked in Play; not viewed up close. The sweep below does not cover client-built parts.)
+- Automated sweep (shop front, interior polish, storage, every `Decor_*` and `ThemeInterior`) found only the tree star. Limit: merged (union) parts are judged by their bounding box, so one loose piece inside a union can be missed.
+
 ## 2026-12-08 (Ace + Claude): shop sign makeover (Studio, save the place!)
 - Stock: `ShopProps.SignFrame` (wood + brass frame, "DUSTY FINDS" crest), warmer sign wood, cream name. `ShopProps.ChalkBoard` replaces the blank door board. Street stand got legs and a knob (PlotService).
 - Themes: `Facade.Decor_<theme>.SignTrim` (medallions on the columns + bead line), gated like the rest of that theme's decor.

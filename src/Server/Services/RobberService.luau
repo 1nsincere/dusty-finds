@@ -970,6 +970,40 @@ local function findBroom(player: Player): Tool?
 	return nil
 end
 
+-- MessService (docs/23): a walis appears in the hand for one sweep. No BROOM_ATTRIBUTE, so setBroom leaves it alone.
+function RobberService.ShowSweep(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local held = character:FindFirstChild("SweepBroom") :: Tool?
+	if not held then
+		local broom = findBroom(player)
+		if broom and broom.Parent == character then
+			playSwing(broom)
+			return
+		end
+		local fresh = makeBroom(player)
+		fresh.Name = "SweepBroom"
+		fresh:SetAttribute(BROOM_ATTRIBUTE, nil)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:UnequipTools()
+		end
+		fresh.Parent = character
+		held = fresh
+	end
+	local tool = held :: Tool
+	playSwing(tool)
+	local stamp = os.clock()
+	tool:SetAttribute("SweptAt", stamp)
+	task.delay(1.2, function()
+		if tool:GetAttribute("SweptAt") == stamp then
+			tool:Destroy()
+		end
+	end)
+end
+
 -- Gives (or takes away) the broom: wanted on a robber night, or while a robber is at this player's shop (testing at any hour).
 local function setBroom(player: Player, wanted: boolean)
 	local broom = findBroom(player)

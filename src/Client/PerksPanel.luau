@@ -206,7 +206,7 @@ function PerksPanel.Fill(scroll: Instance, thingId: string, others: any, redraw:
 
 	if potion then
 		text(scroll, 2, potion.text .. ".", 30, C.cream)
-		text(scroll, 3, `You have {potionCount(potionKind :: string)}. Another one adds time (up to {Potions.MaxBoostSeconds // 60} min). It only runs while you play.`, 44, C.textDim)
+		text(scroll, 3, `You have {potionCount(potionKind :: string)}. Another one adds time (up to {Potions.MaxBoostSeconds * (if owns("LongerPotions") then (Monetization.BY_PASS.LongerPotions.potionTimeMult or 1) else 1) // 60} min). It only runs while you play.`, 44, C.textDim)
 		local running = {}
 		for _, boostId in potion.boosts do
 			local left = boostLeft(boostId)

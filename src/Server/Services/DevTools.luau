@@ -140,6 +140,16 @@ function commands.potion(player: Player, kind: any, count: any)
 	return S.PotionService.Give(player, tostring(kind or "Money"), tonumber(count) or 1)
 end
 
+-- restricted(player, on): pretend Roblox marks this account "paid random items restricted" (true) or not (false), to test that
+-- cash packs, cash potions and the 2x Cash / Longer Potions passes hide and are refused. Studio only, like every command here.
+function commands.restricted(player: Player, on: any)
+	local flag = on == true or on == "on" or on == "true"
+	S.MonetizationService.SetPolicyLookup(function()
+		return { ArePaidRandomItemsRestricted = flag }
+	end)
+	return S.MonetizationService.RefreshPolicy(player) == flag, nil
+end
+
 -- groupRewardReset(player): lets a TEST profile claim the group reward again (the skin it got stays owned)
 function commands.groupRewardReset(player: Player)
 	return S.DataService.Set(player, "groupRewardClaimed", false), nil

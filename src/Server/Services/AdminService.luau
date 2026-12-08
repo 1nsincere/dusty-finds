@@ -292,6 +292,11 @@ end }
 -- WP8 testing: /robber [who] [night|day]  (who = me | a name | all; sends a test robber to THEIR shop, stocks their shelves if empty)
 -- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
 -- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
+COMMANDS.mess = { usage = "/mess [who]  (drops a test mess in front of a stocked shelf)", run = function(admin, a)
+	local n = each(admin, a[1] or "me", function(p) return (S.MessService.Spawn(p)) end)
+	tell(admin, string.format("Mess added for %d player(s)", n))
+end }
+
 COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)
 	local who, mode = a[1], string.lower(a[2] or "")
 	if who and (string.lower(who) == "night" or string.lower(who) == "day") then
@@ -905,7 +910,7 @@ for cat, names in {
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
-	Events = { "robber", "time" },
+	Events = { "robber", "mess", "time" },
 } do
 	for _, n in names do CATEGORY[n] = cat end
 end

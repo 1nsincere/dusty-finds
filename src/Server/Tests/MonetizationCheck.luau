@@ -111,6 +111,45 @@ function MonetizationCheck.run()
 	check("storage: the Big Storage pass adds 16 slots on top of the racks, nothing else changes it", Formulas.inventoryCapacity(0, { BigStorage = true }) == Economy.StartingInventoryCapacity + 16
 		and Formulas.inventoryCapacity(0) == Economy.StartingInventoryCapacity and Formulas.inventoryCapacity(0, {}) == Economy.StartingInventoryCapacity
 		and Formulas.inventoryCapacity(2, { BigStorage = true }) == Formulas.inventoryCapacity(2) + 16 and Formulas.inventoryCapacity(1, { VIP = true }) == Formulas.inventoryCapacity(1))
+	-- cash packs, potions and boost passes (Sean 2026-12-08, Ace OK; docs/05 K)
+	check("config: 4 cash packs with fixed cash, bigger packs give more cash per Robux, all cash-linked", (function()
+		local packs = {}
+		for _, product in Config.PRODUCTS do
+			if product.kind == "Cash" then
+				if type(product.cash) ~= "number" or product.cash <= 0 or product.cash % 1 ~= 0 or product.cashLinked ~= true then
+					return false
+				end
+				table.insert(packs, product)
+			end
+		end
+		table.sort(packs, function(a, b) return a.price < b.price end)
+		for i = 2, #packs do
+			if packs[i].cash / packs[i].price <= packs[i - 1].cash / packs[i - 1].price then
+				return false
+			end
+		end
+		return #packs == 4
+	end)())
+	local PotionsCfg = require(ReplicatedStorage.Shared.Config.Potions)
+	check("config: potion products name real potions; the ones with a cash boost are cash-linked, the XP one is not", (function()
+		local n = 0
+		for _, product in Config.PRODUCTS do
+			if product.kind == "Potion" then
+				n += 1
+				local potion = PotionsCfg.Kinds[product.potion]
+				if potion == nil or type(product.count) ~= "number" or product.count < 1 then
+					return false
+				end
+				if (table.find(potion.boosts, "Money") ~= nil) ~= (product.cashLinked == true) then
+					return false
+				end
+			end
+		end
+		return n == 4
+	end)())
+	check("config: the boost passes exist; 2x Cash and Longer Potions are cash-linked, 2x XP is not", Config.BY_PASS.DoubleCash and Config.BY_PASS.DoubleCash.cashLinked == true
+		and Config.BY_PASS.DoubleCash.saleBonus == 1 and Config.BY_PASS.DoubleXp and Config.BY_PASS.DoubleXp.cashLinked ~= true and Config.BY_PASS.DoubleXp.xpBonus == 1
+		and Config.BY_PASS.LongerPotions and Config.BY_PASS.LongerPotions.cashLinked == true and Config.BY_PASS.LongerPotions.potionTimeMult == 2)
 	check("config: VIP choice lists are filled", #Config.VIP.Pets >= 3 and #Config.VIP.AuraStyles >= 3 and #Config.VIP.Titles >= 3 and Config.VIP.TitleMaxLength > 0)
 
 	-- ===== pass-only items stay out of cash shops and stock =====
@@ -156,6 +195,7 @@ function MonetizationCheck.run()
 		end
 		local store = {}
 		local failSet = false
+		local failPath: string? = nil -- only this path fails to save (to test a half-done grant rolling back)
 		local fakeDS = {
 			Get = function(p)
 				return store[p]
@@ -171,7 +211,7 @@ function MonetizationCheck.run()
 				return node
 			end,
 			Set = function(p, path, value)
-				if failSet then
+				if failSet or (failPath ~= nil and path == failPath) then
 					return false
 				end
 				local node = store[p]
@@ -196,8 +236,41 @@ function MonetizationCheck.run()
 				table.insert(prompts, "product" .. productId)
 			end,
 		}
+		-- CommitReward: everything in `prepare` is kept, or (refused / error) nothing is
+		local function deepCopy(v)
+			if type(v) ~= "table" then
+				return v
+			end
+			local out = {}
+			for k, x in v do
+				out[k] = deepCopy(x)
+			end
+			return out
+		end
+		fakeDS.CommitReward = function(p, prepare)
+			local before = deepCopy(store[p])
+			local okRun, accepted, reason = pcall(prepare)
+			if not okRun or accepted ~= true then
+				store[p] = before
+				return false, reason
+			end
+			return true, reason
+		end
+		local fakeEconomy = {
+			AddCash = function(p, amount)
+				return fakeDS.Set(p, "cash", store[p].cash + amount)
+			end,
+		}
+		local fakePotion = {
+			Give = function(p, kind, count, paid)
+				if paid ~= true then
+					return false, "bagFull" -- the shop must always give bought potions as paid
+				end
+				return fakeDS.Set(p, "potions." .. kind, store[p].potions[kind] + count)
+			end,
+		}
 		local Service = require(copy)
-		Service.Init({ DataService = fakeDS })
+		Service.Init({ DataService = fakeDS, EconomyService = fakeEconomy, PotionService = fakePotion })
 		local p = { UserId = 555, Name = "PassMock" }
 		local players = { [555] = p }
 		Service.SetMarketplace(fakeMarket, function(id)
@@ -210,9 +283,14 @@ function MonetizationCheck.run()
 				vip = { title = "", pet = "", petColor = "", auraStyle = "" },
 				paints = { owned = {}, wall = "", floor = "" },
 				skins = { owned = {}, shelf = "", pedestal = "", cashier = "" },
+				cash = 100, potions = { Money = 0, Xp = 0, Super = 0 }, receipts = {},
 			}
 		end
 		fresh()
+		Service.SetPolicyLookup(function()
+			return { ArePaidRandomItemsRestricted = false }
+		end)
+		Service.RefreshPolicy(p)
 
 		-- prompts
 		check("prompt: an unknown pass or a non-string key is refused", select(2, Service.PromptPass(p, "NoSuch")) == "unknown" and select(2, Service.PromptPass(p, 5)) == "unknown" and #prompts == 0)
@@ -272,6 +350,57 @@ function MonetizationCheck.run()
 		check("receipt: the same purchase again is still granted, never double-processed", Service.HandleReceipt({ PlayerId = 555, ProductId = Config.BY_PRODUCT.TipMedium.productId, PurchaseId = "a1" }) == decisions.PurchaseGranted)
 		check("receipt: a player who left is retried later", Service.HandleReceipt({ PlayerId = 999, ProductId = Config.BY_PRODUCT.TipMedium.productId, PurchaseId = "a2" }) == decisions.NotProcessedYet)
 		check("receipt: a product that isn't ours is not consumed", Service.HandleReceipt({ PlayerId = 555, ProductId = 12345, PurchaseId = "a3" }) == decisions.NotProcessedYet)
+
+		-- ===== cash packs and potions (Sean 2026-12-08, Ace OK) =====
+		fresh()
+		local pouch, crate = Config.BY_PRODUCT.CashPouch, Config.BY_PRODUCT.PotionCrate
+		check("cash: the product window opens for an allowed player", Service.PromptProduct(p, "CashPouch") == true and prompts[#prompts] == "product" .. pouch.productId)
+		failSet = true
+		check("cash: if saving fails the receipt is NOT confirmed and no cash is given", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c0" }) == decisions.NotProcessedYet
+			and store[p].cash == 100 and #store[p].receipts == 0)
+		failSet = false
+		failPath = "receipts"
+		check("cash: if the receipt id can't be saved the cash is rolled back too", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c0" }) == decisions.NotProcessedYet
+			and store[p].cash == 100, store[p].cash)
+		failPath = nil
+		check("cash: the receipt adds the pack's fixed cash and remembers the purchase", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c1" }) == decisions.PurchaseGranted
+			and store[p].cash == 100 + pouch.cash and store[p].receipts[1] == "c1")
+		check("cash: the same receipt twice gives the cash only ONCE", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c1" }) == decisions.PurchaseGranted
+			and store[p].cash == 100 + pouch.cash)
+		check("cash: a second purchase is second cash", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c2" }) == decisions.PurchaseGranted
+			and store[p].cash == 100 + 2 * pouch.cash)
+		check("cash: a player who left is retried later", Service.HandleReceipt({ PlayerId = 999, ProductId = pouch.productId, PurchaseId = "c3" }) == decisions.NotProcessedYet)
+		check("potion: a Potion Crate puts 3 Super Potions in the bag (as a paid give)", Service.HandleReceipt({ PlayerId = 555, ProductId = crate.productId, PurchaseId = "c4" }) == decisions.PurchaseGranted
+			and store[p].potions.Super == 3)
+		check("potion: the same receipt twice gives the potions only once", Service.HandleReceipt({ PlayerId = 555, ProductId = crate.productId, PurchaseId = "c4" }) == decisions.PurchaseGranted
+			and store[p].potions.Super == 3)
+		check("receipts: only the last 30 purchase ids are kept", (function()
+			for i = 1, 40 do
+				Service.HandleReceipt({ PlayerId = 555, ProductId = Config.BY_PRODUCT.PotionXp.productId, PurchaseId = "x" .. i })
+			end
+			return #store[p].receipts == 30 and store[p].receipts[30] == "x40" and store[p].potions.Xp == 40
+		end)())
+		-- the paid random items policy: cash-linked things are refused to restricted (and not-yet-known) players
+		Service.SetPolicyLookup(function()
+			return { ArePaidRandomItemsRestricted = true }
+		end)
+		check("policy: a restricted player is marked restricted", Service.RefreshPolicy(p) == true and Service.IsRestricted(p) == true)
+		local promptsBefore = #prompts
+		check("policy: cash packs, cash potions, 2x Cash and Longer Potions are refused, no window", select(2, Service.PromptProduct(p, "CashVault")) == "restricted"
+			and select(2, Service.PromptProduct(p, "PotionMoney")) == "restricted" and select(2, Service.PromptProduct(p, "PotionSuper")) == "restricted"
+			and select(2, Service.PromptPass(p, "DoubleCash")) == "restricted" and select(2, Service.PromptPass(p, "LongerPotions")) == "restricted" and #prompts == promptsBefore)
+		check("policy: the XP Potion and 2x XP are still offered", Service.PromptProduct(p, "PotionXp") == true and Service.PromptPass(p, "DoubleXp") == true)
+		Service.SetPolicyLookup(function()
+			error("PolicyService is down")
+		end)
+		local q = { UserId = 556, Name = "PolicyMock" }
+		check("policy: if Roblox can't answer, the player stays restricted (safe side)", Service.RefreshPolicy(q) == true and Service.IsRestricted(q) == true)
+		check("policy: a player never asked is restricted", Service.IsRestricted({}) == true)
+		Service.SetPolicyLookup(function()
+			return { ArePaidRandomItemsRestricted = false }
+		end)
+		Service.RefreshPolicy(p)
+		check("policy: an allowed player can buy cash packs again", Service.IsRestricted(p) == false and Service.PromptProduct(p, "CashVault") == true)
 
 		-- ===== premium paints and sets (Robux Premium tab) =====
 		fresh()

@@ -25,6 +25,7 @@ local ORDER = {
 	"DisplayService",
 	"CustomerService",
 	"CustomerNpcService", -- Sean: customer models/walking/checkout prompt; reacts to CustomerService
+	"MessService", -- Dev 1: shop messes + Spotless tip bonus (docs/23)
 	"UpgradeService",
 	"LayoutService", -- Dev 1: edit mode server side: validates + saves the shop layout, moves shelves / pedestals (after Plot, Display, Upgrade)
 	"ShopSocialService",

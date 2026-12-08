@@ -37,6 +37,7 @@ local log = Log.new("CustomerService", DEBUG)
 
 local DataService, DisplayService, InventoryService, CollectionBookService = nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): Rush Hour changes arrivals, the cap and wishes. nil in tests.
+local MessService = nil -- docs/23: dirty shelves cannot sell; a spotless shop tips better. nil in tests.
 
 -- Safety net: a customer that nobody finished (NPC destroyed, script error) is removed after this long so it can't
 -- block the shop's customer cap forever. Longer than any normal visit (walk + browse + 8 s checkout).
@@ -77,6 +78,21 @@ end
 
 -- The ONE place a customer disappears: releases the reserved item, forgets the record, tells the NPC side (reason, see
 -- the header). The handler runs in its own thread (NPC code may yield) and an error in it can't break the caller.
+-- what a customer can buy: the displayed items, minus shelves with a mess in front of them
+local function forSale(player: any): { { [string]: any } }
+	local list = DisplayService.GetAvailable(player)
+	if not MessService then
+		return list
+	end
+	local clean = {}
+	for _, entry in list do
+		if not MessService.IsBlocked(player, entry.slot) then
+			table.insert(clean, entry)
+		end
+	end
+	return clean
+end
+
 local function removeCustomer(player: any, customerId: string, reason: string)
 	local mine = customers[player]
 	local customer = mine and mine[customerId]
@@ -87,6 +103,9 @@ local function removeCustomer(player: any, customerId: string, reason: string)
 		DisplayService.Release(player, customer.uid, customer.id)
 	end
 	mine[customerId] = nil
+	if MessService and reason ~= "playerLeft" then
+		task.spawn(MessService.OnCustomerLeft, player, customer.typeId)
+	end
 	-- how every customer visit ended (paid / left / impatient / nothing / timeout / ...), by customer type
 	Analytics.Event(player, "CustomerOutcome", 1, customer.typeId, reason)
 	local handler = removedHandler
@@ -123,7 +142,7 @@ function CustomerService.PickType(random: Random?): string
 end
 
 -- A wish category. 70% of the time one of the categories on display right now (so it can be satisfied), otherwise any.
--- `available` is DisplayService.GetAvailable(player). During a mini event with a hot category, `hot` = { category, chance }:
+-- `available` is forSale(player). During a mini event with a hot category, `hot` = { category, chance }:
 -- that share of customers wish for the hot category instead.
 function CustomerService.PickWish(available: { { [string]: any } }, random: Random?, hot: { category: string?, chance: number }?): string
 	local rng = random or Random.new()
@@ -236,7 +255,7 @@ function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (
 	if countCustomers(player) >= CustomerService.MaxCustomers(player) then
 		return nil, "full"
 	end
-	local available = DisplayService.GetAvailable(player)
+	local available = forSale(player)
 	if #available == 0 then
 		return nil, "noItems"
 	end
@@ -266,7 +285,7 @@ function CustomerService.DebugSpawn(player: any): (Customer?, string?)
 	if DataService.GetValue(player, "inventory") == nil then
 		return nil, "noData"
 	end
-	local available = DisplayService.GetAvailable(player)
+	local available = forSale(player)
 	if #available == 0 then
 		return nil, "noItems"
 	end
@@ -311,7 +330,7 @@ function CustomerService.ChooseItem(player: any, customerId: any, random: Random
 		return nil, "alreadyChose"
 	end
 	for _ = 1, PICK_ATTEMPTS do
-		local entry, matched = CustomerService.PickItem(customer.typeId, customer.wish, DisplayService.GetAvailable(player), random)
+		local entry, matched = CustomerService.PickItem(customer.typeId, customer.wish, forSale(player), random)
 		if entry == nil then
 			break
 		end
@@ -427,7 +446,7 @@ function CustomerService.Checkout(player: any, customerId: any, tapped: boolean,
 	local ok, reason, result = InventoryService.CompleteSale(player, customer.uid, {
 		wishMatched = customer.wishMatched,
 		checkout = tapped == true,
-		tipBonus = CustomerTypes[customer.typeId].tipBonus,
+		tipBonus = CustomerTypes[customer.typeId].tipBonus + (if MessService then MessService.TipBonus(player) else 0),
 		random = random,
 		bonusFraction = bonusFraction,
 		priceMult = customer.priceMult,
@@ -520,6 +539,7 @@ function CustomerService.Init(services)
 	DisplayService = services.DisplayService
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
+	MessService = services.MessService
 	EventService = services.EventService -- nil in tests that only pass the services they need
 	log.info("Init")
 end

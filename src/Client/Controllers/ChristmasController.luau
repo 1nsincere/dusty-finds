@@ -207,14 +207,19 @@ local function buildStrings()
 			if out.Magnitude > 0.1 then
 				out = out.Unit
 				local side = Vector3.new(-out.Z, 0, out.X)
-				local height, half, beads = door.Position.Y + 11.5, 7.5, 15
+				-- hung from the bottom of the shop sign's frame, on a visible wire, so nothing floats in the doorway
+				local half, beads, last = 8.6, 15, nil :: Vector3?
 				for k = 0, beads do
 					local f = k / beads
-					local sag = math.sin(f * math.pi) * 1.4
-					local pos = door.Position + out * 1.2 + side * (-half + f * half * 2) + Vector3.new(0, height - door.Position.Y - sag, 0)
+					local sag = math.sin(f * math.pi) * 0.7
+					local pos = door.Position + out * 3.5 + side * (-half + f * half * 2) + Vector3.new(0, 9.95 - sag, 0)
 					local b = part(folder :: Folder, "Bead", Vector3.new(0.5, 0.5, 0.5), WARM[k % #WARM + 1], CFrame.new(pos), true)
 					b.Shape = Enum.PartType.Ball
 					table.insert(stringBeads, { part = b, i = k })
+					if last then
+						part(folder :: Folder, "Wire", Vector3.new(0.08, 0.08, (pos - last).Magnitude), Color3.fromRGB(40, 34, 28), CFrame.lookAt((pos + last) / 2, pos), false)
+					end
+					last = pos
 				end
 			end
 		end
@@ -337,7 +342,9 @@ local function buildExtras()
 			local out = Vector3.new(approach.Position.X - door.Position.X, 0, approach.Position.Z - door.Position.Z)
 			if out.Magnitude > 0.1 then
 				out = out.Unit
-				local center = door.Position + out * 1.3 + Vector3.new(0, 7, 0)
+				-- flat on the wall beside the door (it used to hang in the open doorway)
+				local beside = Vector3.new(-out.Z, 0, out.X) * 9
+				local center = door.Position - out * 0.6 + beside + Vector3.new(0, 7.4, 0)
 				local face = CFrame.lookAt(center, center + out)
 				for k = 0, 11 do
 					local a = k / 12 * math.pi * 2

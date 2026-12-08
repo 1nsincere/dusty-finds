@@ -19,6 +19,8 @@ local log = Log.new("EconomyService", DEBUG)
 
 local DataService = nil
 local PotionService = nil -- optional (tests run without it): the XP Potion boost (Sean 2026-12-08, Ace OK)
+local MonetizationService = nil -- optional (tests run without it): the 2x XP pass (Sean 2026-12-08, Ace OK)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 -- Players can leave mid-action, so only fire to real, present players.
 local function notify(player: any, kind: string, text: string)
@@ -95,14 +97,21 @@ end
 
 -- Adds XP, levels up as often as needed (up to Economy.MaxLevel) and pays $50 x new level for each level.
 -- Returns ok, levelsGained.
--- noBoost = true: exactly `amount` (admin / DevTools). Otherwise a running XP Potion multiplies it (PotionService.XpMult).
+-- noBoost = true: exactly `amount` (admin / DevTools). Otherwise boosts ADD up: XP Potion +1x (PotionService.XpMult) and the
+-- 2x XP pass +1x (Config.Monetization DoubleXp.xpBonus), so both together = 3x, never 4x.
 function EconomyService.AddXp(player: Player, amount: number, noBoost: boolean?): (boolean, number)
 	if not Validate.isInteger(amount, 0) then
 		log.warn("AddXp refused: bad amount", tostring(amount))
 		return false, 0
 	end
-	if noBoost ~= true and PotionService then
-		local mult = PotionService.XpMult(player)
+	if noBoost ~= true then
+		local mult = 1
+		if PotionService then
+			mult += PotionService.XpMult(player) - 1
+		end
+		if MonetizationService and MonetizationService.Has(player, "DoubleXp") then
+			mult += Monetization.BY_PASS.DoubleXp.xpBonus or 0
+		end
 		if mult > 1 then
 			amount = math.floor(amount * mult + 0.5)
 		end
@@ -165,6 +174,7 @@ end
 function EconomyService.Init(services)
 	DataService = services.DataService
 	PotionService = services.PotionService
+	MonetizationService = services.MonetizationService
 	log.info("Init")
 end
 
