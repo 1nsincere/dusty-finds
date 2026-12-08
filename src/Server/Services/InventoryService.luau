@@ -30,6 +30,8 @@ local DataService, EconomyService, PlotService, CollectionBookService = nil, nil
 local DisplayService = nil -- optional: tests may run without it
 local FriendBoostService = nil -- optional: tests may run without it (no boost then)
 local PotionService = nil -- optional: tests may run without it (no Money Potion boost then)
+local MonetizationService = nil -- optional: tests may run without it (no 2x Cash pass bonus then)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 -- uids come from HttpService:GenerateGUID. Only letters, digits and dashes are allowed, because a "." would
 -- change the DataService path ("inventory.<uid>.state").
@@ -265,8 +267,9 @@ end
 -- priceMult (number 0.5-1, optional, server-picked): an accepted haggle; price = round(price x priceMult).
 -- bonusFraction (number, optional, the cashier result from CashierService, Dev 3 2026-11-23): replaces the checkout
 -- bonus with round(price x fraction), clamped to -0.5..0.5; negative = an angry customer pays less. Server-picked only.
--- + the friend boost (FriendBoostService: 5% of the price per friend in the server, max 25%).
--- Returns ok, reason, { price, bonus, tip, friend, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
+-- + the friend boost (FriendBoostService: 5% of the price per friend in the server, max 25%), + the Money Potion (+50%), + the
+-- 2x Cash pass (+100%, Sean 2026-12-08, Ace OK). Boosts all ADD a share of the price; they never multiply each other.
+-- Returns ok, reason, { price, bonus, tip, friend, potion, pass, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
 function InventoryService.CompleteSale(player: Player, uid: string, opts: { [string]: any }?): (boolean, string?, { [string]: number }?)
 	opts = opts or {}
 	local item = InventoryService.Get(player, uid)
@@ -304,7 +307,10 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	-- the Money Potion (Sean 2026-12-08, Ace OK): +50% of the price while the boost runs (PotionService, Config.Potions)
 	local potionFraction = if PotionService then PotionService.CashFraction(player) else 0
 	local potion = if potionFraction > 0 then math.max(1, math.floor(price * potionFraction + 0.5)) else 0
-	local total = price + bonus + tip + friend + potion
+	-- the 2x Cash pass (Sean 2026-12-08, Ace OK): + saleBonus (1 = +100%) of the price, forever (Config.Monetization DoubleCash)
+	local passFraction = if MonetizationService and MonetizationService.Has(player, "DoubleCash") then (Monetization.BY_PASS.DoubleCash.saleBonus or 0) else 0
+	local pass = if passFraction > 0 then math.max(1, math.floor(price * passFraction + 0.5)) else 0
+	local total = price + bonus + tip + friend + potion + pass
 	if not Validate.isInteger(total, 1) then
 		return false, "noPrice", nil
 	end
@@ -323,7 +329,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end
-	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, total = total }
+	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, pass = pass, total = total }
 end
 
 function InventoryService.Init(services)
@@ -334,6 +340,7 @@ function InventoryService.Init(services)
 	DisplayService = services.DisplayService
 	FriendBoostService = services.FriendBoostService
 	PotionService = services.PotionService
+	MonetizationService = services.MonetizationService
 	log.info("Init")
 end
 

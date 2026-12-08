@@ -37,6 +37,8 @@ local log = Log.new("CustomerService", DEBUG)
 
 local DataService, DisplayService, InventoryService, CollectionBookService = nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): Rush Hour changes arrivals, the cap and wishes. nil in tests.
+local MonetizationService = nil -- the Busy Shop pass (Sean 2026-12-08, Ace OK). nil in tests.
+local Monetization = require(game:GetService("ReplicatedStorage").Shared.Config.Monetization)
 
 -- Safety net: a customer that nobody finished (NPC destroyed, script error) is removed after this long so it can't
 -- block the shop's customer cap forever. Longer than any normal visit (walk + browse + 8 s checkout).
@@ -197,7 +199,9 @@ end
 function CustomerService.SpawnInterval(player: any): number
 	local sign = DataService.GetValue(player, "upgrades.ShopSign") or 0
 	local mods = eventMods(player) -- Rush Hour: customers come much faster
-	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1)
+	-- the Busy Shop pass: customers come customerRateMult (1.5) times as often = the wait divided by it
+	local busy = if MonetizationService and MonetizationService.Has(player, "BusyShop") then (Monetization.BY_PASS.BusyShop.customerRateMult or 1) else 1
+	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1) / busy
 end
 
 -- Mini events (EventService): when Rush Hour starts, the next arrival comes within `seconds` instead of after the normal
@@ -521,6 +525,7 @@ function CustomerService.Init(services)
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
 	EventService = services.EventService -- nil in tests that only pass the services they need
+	MonetizationService = services.MonetizationService
 	log.info("Init")
 end
 

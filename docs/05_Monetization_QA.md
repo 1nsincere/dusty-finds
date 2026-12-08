@@ -5,8 +5,10 @@
 ## K. Monetization
 
 ### K1. Principles
-1. **No pay-to-win.** Robux never buys cash, XP, faster income, better odds, or exclusive items that give an advantage.
-2. **No Robux randomness.** Nothing random is sold for Robux, directly or indirectly.
+1. **Boosts are allowed, better odds never** (changed 2026-12-08 by the team, Ace OK): Robux may buy cash packs, potions and
+   boost passes (see K3). Robux never buys better crate odds or a random item.
+2. **No Robux randomness.** Nothing random is sold for Robux directly. Cash bought with Robux can buy crates, so the
+   paid random items rules in K3 apply.
 3. **Cosmetic and self-expression first.** Players pay to make their shop and avatar look like theirs.
 4. **Kind to kids.** No countdown "limited offers", no pop-ups on join, no fake discounts, no purchase prompts during restoration.
 5. Everything purchasable is shown in one **Store** tab with a clear "what you get" description.
@@ -24,16 +26,25 @@
 
 Passive income: Roblox's **Creator Rewards** program (which replaced Premium/engagement-based payouts on July 24, 2025) pays for engagement and bringing in players, so retention matters more than aggressive selling.
 
-### K3. Why we never sell cash packs or Robux crates
-- Roblox's paid random items rules apply to random items bought with Robux **or with in-game currency that was bought with Robux**. That would turn our crates into paid random items, which require odds disclosure, PolicyService checks for ineligible users, and trading restrictions.
-- Selling cash makes the economy pay-to-win and pushes kids to spend.
-- Because crates are bought **only with earned in-game cash**, RE:STORE stays simple and fair. We still show odds on every crate.
+### K3. Cash packs, potions and boost passes (2026-12-08, Sean, Ace OK)
+The team chose to sell cash and boosts (the earlier rule "never sell cash packs" is replaced). What is sold and the prices:
+docs/02 "Robux cash and boosts". How we stay inside Roblox's rules:
+- Roblox's paid random items rules apply to random items bought with Robux **or with in-game currency bought with Robux**.
+  Our crates now count, so:
+  - **Odds are shown on every crate** before buying (already the case).
+  - **PolicyService:** `MonetizationService` asks `GetPolicyInfoForPlayerAsync` for every player. If
+    `ArePaidRandomItemsRestricted` is true (or Roblox can't answer), everything marked `cashLinked` (cash packs, Money and
+    Super potions, Potion Crate, 2x Cash, Longer Potions, Busy Shop) is hidden in the store and refused by the server. The XP Potion and
+    2x XP stay available. Player attribute `DF_PaidRandomRestricted` tells the client.
+  - **No trading** of items between players (there is none in the game; keep it that way, or check `IsPaidItemTradingAllowed` first).
+- **Safe receipts:** a cash pack or potion is saved together with its purchase id (data `receipts`) before Roblox is told it
+  was granted. A failed save gives nothing and Roblox retries; a repeated receipt never gives twice.
+- **Kind to kids still applies** (K1 point 4): no pop-ups, no timers, no "limited" offers, nothing prompted during restoration.
+- Re-check Roblox's paid random items policy page before launch: the rules can change.
 
 ### K4. Avoid list
-Robux loot boxes, cash or XP boosts, "2× money" passes, energy/timer skips, Robux-only items with gameplay effects, limited-time pressure, purchase prompts on spawn, social pressure ("your friend bought…").
-
-**Potions (2026-12-08):** the Money / XP / Super boost potions are **earned only** (playtime rewards). They must never
-be sold for Robux, put in a pass, or given by a developer product: that would be exactly the "cash or XP boosts" above.
+Robux loot boxes, better odds for Robux, limited-time pressure, purchase prompts on spawn, social pressure ("your friend bought…").
+(Cash packs, potions and 2x passes were removed from this list on 2026-12-08: see K3.)
 
 ---
 

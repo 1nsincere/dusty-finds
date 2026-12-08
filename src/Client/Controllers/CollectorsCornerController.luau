@@ -1,7 +1,9 @@
 -- CollectorsCornerController.luau (StarterPlayerScripts.Client.Controllers.CollectorsCornerController)
 -- Purpose: the Collector's Corner window (docs/12 Stage 5): every Robux product in one calm place, price always in plain sight.
 -- Tabs (Sean, Ace OK 2026-12-05): Passes (the VIP banner + every non-theme pass: Glow Pack, Companion, Storage, Music Box,
--- Doorbell ...), Themes (the "best value" bundle banner + the theme packs, "Try" on each), Tip jar (the 3 tips only). Opened from
+-- Doorbell ...), Themes (the "best value" bundle banner + the theme packs, "Try" on each), Boosts (Sean 2026-12-08, Ace OK: the
+-- 2x Cash / 2x XP / Longer Potions passes, cash packs, potions; `cashLinked` ones hidden while the Player attribute
+-- DF_PaidRandomRestricted is true, set by MonetizationService from PolicyService), Tip jar (the 3 tips only). Opened from
 -- the Corner's prompt (Workspace.CollectorsCorner.Counter) or the HUD Passes button. Using what you own (ride, pet, VIP choices,
 -- Music Box, Doorbell) moved to the Inventory's Items tab (PerksPanel, Sean 2026-12-05): this window is only the shop now.
 -- Look (Sean, 2026-12-05): the Figma window style shared with Titles / Daily / Group (WindowKit shell, cards, chunky buttons,
@@ -48,7 +50,10 @@ local KIND = {
 	Sound = { emoji = "🎵", color = Color3.fromRGB(46, 196, 182) },
 	Bell = { emoji = "🔔", color = Color3.fromRGB(255, 196, 61) },
 	Ride = { emoji = "🛹", color = Color3.fromRGB(46, 196, 182) },
+	Boost = { emoji = "⚡", color = Color3.fromRGB(255, 196, 61) },
 }
+-- the passes that live on the Boosts tab (not the Passes tab)
+local BOOST_KINDS = { Boost = true }
 -- the passes that live on the Themes tab; every other (not hidden, not VIP) pass is on the Passes tab
 local THEME_KINDS = { Theme = true, Bundle = true, SetTheme = true }
 local TIP_EMOJI = { "☕", "🍰", "🎉" }
@@ -56,6 +61,7 @@ local TIP_EMOJI = { "☕", "🍰", "🎉" }
 local TABS = {
 	{ key = "Passes", label = "PASSES" },
 	{ key = "Themes", label = "🎨 THEMES" },
+	{ key = "Boosts", label = "💰 BOOSTS" },
 	{ key = "Tips", label = "TIP JAR" },
 }
 local MAX_STUDS = 22
@@ -310,7 +316,7 @@ local function passesTab()
 	vipBanner(Monetization.BY_PASS.VIP, 1)
 	local cards = {}
 	for _, pass in Monetization.PASSES do
-		if pass.id ~= "VIP" and pass.hidden ~= true and not THEME_KINDS[pass.kind] then
+		if pass.id ~= "VIP" and pass.hidden ~= true and not THEME_KINDS[pass.kind] and not BOOST_KINDS[pass.kind] then
 			table.insert(cards, pass)
 		end
 	end
@@ -353,6 +359,79 @@ function vipBanner(pass: any, order: number)
 	end
 	priceBadge(f, pass.price, UDim2.new(1, -74, 0, 14), 21, Vector2.new(0.5, 0))
 	passAction(f, pass, UDim2.new(1, -134, 0, 58), UDim2.fromOffset(120, 38), 21)
+end
+
+-- ===== Tab: boosts (cash packs, potions, boost passes) =====
+
+-- True while Roblox says this account can't be offered paid random items (or before the server knows): cash-linked things hide.
+local function restricted(): boolean
+	return player:GetAttribute("DF_PaidRandomRestricted") ~= false
+end
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local POTION_EMOJI = { Money = "💰", Xp = "⚡", Super = "🌟" }
+
+local function productCard(parent: Instance, product: any, order: number)
+	local f = card(parent, "Product_" .. product.id, order, UDim2.new(), GOLD)
+	local emoji = product.emoji or POTION_EMOJI[product.potion] or "🎁"
+	label(f, { Text = emoji, MaxText = 34, Position = UDim2.new(0, 0, 0, 6), Size = UDim2.new(1, 0, 0, 40) })
+	label(f, { Name = "Name", Text = product.name, FontFace = Skin.FONT_TITLE, MaxText = 19, Position = UDim2.fromOffset(8, 48), Size = UDim2.new(1, -16, 0, 24) })
+	local gives = if product.kind == "Cash" then `+${commas(product.cash)}` else `{product.count}x {product.potion == "Xp" and "XP" or product.potion} Potion`
+	label(f, { Name = "Gives", Text = gives, FontFace = Skin.FONT_TEXT, MaxText = 17, TextColor3 = if product.kind == "Cash" then C.good else C.cream, Position = UDim2.fromOffset(8, 72), Size = UDim2.new(1, -16, 0, 22) })
+	priceBadge(f, product.price, UDim2.new(0.5, 0, 0, 98), 17, Vector2.new(0.5, 0))
+	if product.productId <= 0 then
+		button(f, "Buy", "COMING SOON", WindowKit.BUTTON.Disabled, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), nil, 15)
+	else
+		button(f, "Buy", "BUY", WindowKit.BUTTON.Gold, UDim2.new(0, 10, 1, -42), UDim2.new(1, -20, 0, 32), function()
+			Remotes.RequestPurchaseProduct:FireServer(product.id)
+			log("asked to buy", product.id)
+		end)
+	end
+end
+
+local function productRow(kind: string, order: number, title: string)
+	local hiding = restricted()
+	local picks = {}
+	for _, product in Monetization.PRODUCTS do
+		if product.kind == kind and not (hiding and product.cashLinked) then
+			table.insert(picks, product)
+		end
+	end
+	if #picks == 0 then
+		return
+	end
+	label(list :: ScrollingFrame, { Name = kind .. "Title", LayoutOrder = order, Text = title, FontFace = Skin.FONT_TITLE, MaxText = 18, TextColor3 = C.accent,
+		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -8, 0, 24) })
+	local grid = make("Frame", { Name = kind .. "Grid", LayoutOrder = order + 1, BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3 }, list)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, 176), CellPadding = UDim2.fromOffset(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for i, product in picks do
+		productCard(grid, product, i)
+	end
+end
+
+local function boostsTab()
+	local hiding = restricted()
+	local intro = card(list :: ScrollingFrame, "BoostIntro", 1, UDim2.new(1, -8, 0, 52), GOLD)
+	label(intro, {
+		Text = if hiding then "⚡ Boosts for your shop. Some items aren't available for your account." else "⚡ Cash, potions and boosts for your shop. Fixed prices, nothing random.",
+		FontFace = Skin.FONT_TEXT, MaxText = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12),
+	})
+	local passes = {}
+	for _, pass in Monetization.PASSES do
+		if pass.hidden ~= true and BOOST_KINDS[pass.kind] and not (hiding and pass.cashLinked and not owns(pass.id)) then
+			table.insert(passes, pass)
+		end
+	end
+	if #passes > 0 then
+		passGrid(passes, 2)
+	end
+	productRow("Cash", 10, "💵 CASH PACKS")
+	productRow("Potion", 20, "🧪 POTIONS")
 end
 
 -- ===== Tab: tip jar =====
@@ -407,6 +486,8 @@ function render(toTop: boolean?)
 		passesTab()
 	elseif tab == "Themes" then
 		themesTab()
+	elseif tab == "Boosts" then
+		boostsTab()
 	else
 		tipsTab()
 	end
@@ -448,7 +529,7 @@ local function build()
 	WindowKit.Fit(w, DESIGN.Y)
 	-- the promise, always in sight (docs/11)
 	label(w, {
-		Name = "Hint", Text = "Fixed prices · Nothing random · Looks only", FontFace = Skin.FONT_TEXT, MaxText = 14, TextColor3 = C.textDim,
+		Name = "Hint", Text = "Fixed prices · Nothing random", FontFace = Skin.FONT_TEXT, MaxText = 14, TextColor3 = C.textDim,
 		TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -312, 0, 14), Size = UDim2.fromOffset(254, 22),
 	})
 	for i, t in TABS do
@@ -495,6 +576,12 @@ function CollectorsCornerController.Init(controllers)
 end
 
 function CollectorsCornerController.Start()
+	-- the server learns the paid random items policy a moment after joining: redraw the Boosts tab when it does
+	player:GetAttributeChangedSignal("DF_PaidRandomRestricted"):Connect(function()
+		if gui and gui.Enabled and tab == "Boosts" then
+			render()
+		end
+	end)
 	task.spawn(function()
 		-- Streaming-safe (Phase 2.1): the Corner only exists on the client once it streams in, and it streams
 		-- back out when the player leaves. Keep waiting for each (re)appearance instead of giving up.

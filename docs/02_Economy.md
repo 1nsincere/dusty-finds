@@ -231,10 +231,31 @@ Points = decor + expansions + exhibits. Stars: **1★ 0 · 2★ 8 · 3★ 20 · 
   rewards, each taken once a day from Menu → Playtime: **5 min** $150 + $60 × level · **10 min** XP Potion · **20 min**
   Flea Market crate · **30 min** Money Potion · **45 min** Antique Dealer crate + $300 + $120 × level · **60 min** Super
   Potion. A crate the player's level can't open yet becomes the best unlocked one (`Daily.crateFor`).
-  **Potions** (earned only, **never sold for Robux**, docs/05 K4): Money Potion = **+50% of each customer sale's price**
+  **Potions** (earned from playtime, and since 2026-12-08 also sold for Robux, see "Robux cash and boosts" below): Money Potion = **+50% of each customer sale's price**
   for 10 min · XP Potion = **2× XP** for 10 min · Super Potion = both for 15 min. Drinking another adds time, up to
   60 min per boost; the bag holds 20 of each. Timers only run while the player is online. Admin / DevTools XP is never
   boosted. The sale bonus stacks with the friend boost (both are % of the base price, not of each other).
+- **Robux cash and boosts (2026-12-08, Sean, Ace OK; docs/05 K; `Config/Monetization`, `MonetizationService`):** sold on the
+  Collector's Corner **Boosts** tab. Fixed amounts, the same at every level.
+
+  | Product | Robux | Gives |
+  |---|---|---|
+  | Cash Pouch | 49 | $5,000 |
+  | Cash Bag | 129 | $15,000 |
+  | Cash Chest | 299 | $50,000 |
+  | Cash Vault | 599 | $125,000 |
+  | Money / XP Potion | 25 each | 1 potion |
+  | Super Potion | 49 | 1 potion |
+  | Potion Crate | 119 | 3 Super Potions |
+  | **2x Cash** pass | 399 | +100% of each customer sale's price, forever |
+  | **2x XP** pass | 249 | +1x XP, forever (not admin / DevTools XP) |
+  | **Longer Potions** pass | 149 | every drink lasts 2x, boost cap 120 min |
+  | **Busy Shop** pass | 249 | customers arrive 1.5x as often (the wait between arrivals / 1.5; still capped by MaxCustomers) |
+  | **Fast Unbox** pass | 79 | every box item uses the quick unbox show (looks only, Passes tab) |
+
+  Boosts **add**, they never multiply each other: 2x Cash + Money Potion = 2.5x a sale's price (plus friend boost, tip, etc.);
+  2x XP + XP Potion = 3x XP. Bought potions ignore the 20-per-kind bag limit. 2x Cash does not touch cash packs or rewards.
+  For scale: crates cost $50 to $45,000, so the Vault is about 2.8 top crates.
 - **Friend boost (2026-11-29, Sean):** every Roblox friend in your server adds **+5%** of each customer sale's price as extra cash, up to **+25%** (5 friends). Free, never sold for Robux. Config: `Economy.FriendBoostPerFriend`, `Economy.FriendBoostMax`; server: `FriendBoostService` + `InventoryService.CompleteSale`.
 
 | Level | Unlock |

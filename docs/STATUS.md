@@ -1,5 +1,41 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Sean + Claude, Ace OK): Robux cash, potions and boost passes (Stages A + B of 3)
+- **Rule change:** docs/05 K1/K3/K4 rewritten. Robux may now buy cash packs, potions and boost passes; never better odds or
+  random items. Prices: docs/02 "Robux cash and boosts".
+- **Collector's Corner → 💰 BOOSTS tab:** 2x Cash (399), 2x XP (249), Longer Potions (149) passes; Cash Pouch / Bag / Chest /
+  Vault ($5k / $15k / $50k / $125k for 49 / 129 / 299 / 599 R$); Money / XP / Super Potion (25 / 25 / 49) and Potion Crate
+  (3 Super, 119). All `productId` / `passId` = 0, so every card says COMING SOON until created on Roblox.
+- **Server:** `MonetizationService` saves cash / potions + the purchase id in one commit (`DataService.CommitReward`), so a
+  failed save gives nothing and a repeated receipt never gives twice. PolicyService: players with
+  `ArePaidRandomItemsRestricted` (or unknown) can't see or buy `cashLinked` items (attribute `DF_PaidRandomRestricted`).
+  2x Cash = +100% of the sale price (`InventoryService`, result field `pass`); 2x XP = +1x (`EconomyService.AddXp`);
+  Longer Potions = 2x drink time and cap (`PotionService.MaxSeconds`). Boosts add, never multiply. Bought potions skip
+  the bag limit (`PotionService.Give(..., paid)`).
+- **Data v18:** `receipts` (last 30 purchase ids, server only) and `lastOnline` (set as the session ends; for Offline Earnings).
+- **DevTools:** `restricted(player, true|false)` fakes the policy answer.
+- **Tests:** MonetizationCheck 108, PlaytimeCheck 38, SystemsCheck 166; testAll **1946 passed, 0 failed (GREEN)**.
+  Checked in Play: Boosts tab cards, cash amounts, potion cards, restricted hides everything but 2x XP / XP Potion.
+- **Stage B (same day):** **Busy Shop** pass (249 R$, cash-linked, Boosts tab): customers come 1.5x as often
+  (`CustomerService.SpawnInterval` / `customerRateMult`). **Fast Unbox** pass (79 R$, Passes tab): the unbox show is always
+  the quick one (`DiscoveryController`). Auto Shelf was dropped (Sean: "remove it for now"). testAll **1948 passed, 0 failed**.
+- **Created on Roblox (Open Cloud, same day):** 5 passes **OFF SALE** (2x Cash 2113790674, 2x XP 2114218667, Longer Potions
+  2114152724, Busy Shop 2113346705, Fast Unbox 2114458693) and 8 developer products **on sale** (Cash Pouch 3741517717, Bag
+  3741517733, Chest 3741517748, Vault 3741517831, Money Potion 3741517849, XP Potion 3741517866, Super Potion 3741517926,
+  Potion Crate 3741517945). Ids are in `Config/Monetization`. Icons are placeholders (`assets/product-icons`, drawn badges):
+  replace with real art later. **Switch the 5 passes on sale in the Creator Dashboard when this code is published.**
+  In Play the owner account automatically owns its own passes (Roblox), so the join check granted all 5 on the DEV profile.
+- **Not done yet:** a confirmed Studio test purchase of a cash pack / potion (Roblox's purchase window can't be clicked over
+  MCP); phone layout not checked. Stage C (Swift Hands, Offline Earnings) still to build.
+
+## 2026-12-08 (Sean + Claude): Tier-3 item icons (all 60 items now have an icon)
+- 30 new icons in the flat sticker style of the others: 10 drawn with Figma's Gemini model, 20 by Sean in Gemini
+  (prompts: `tools/blender/tier3_icon_prompts.md`). Raw files in `assets/item-icons`, cleaned ones in `assets/models/item-icons`.
+- `tools/blender/clean_icons.py` gained a white-background mode (soft glows kept) and `WHITE_HOLES` spots for closed gaps
+  (bird belly, seismograph ring, bugle curl, amphora handles, signet ring).
+- Uploaded as Roblox images; ids added to `Config/ItemIcons.luau` (display only). All 30 load in Studio (ContentProvider check).
+- Not yet checked by eye in Play on Inventory / Collection cards.
+
 ## 2026-12-08 (Sean + Claude, Ace OK): Playtime rewards + boost potions
 - **Playtime rewards:** the server counts the minutes each player is in the game **today** (UTC day; saved every 30 s
   and on leaving, so rejoining keeps them). Menu → **Playtime** (the last free Menu slot, clock art, red dot when a
@@ -12,7 +48,7 @@
   button. The Playtime window only has a MY POTIONS button that opens that tab. Drinking more adds time (cap 60 min per
   boost). Timers only run while online (seconds left are saved). Running boosts show as chips in the HUD top row with a
   countdown (tap = Inventory → Items).
-  **Earned only, never Robux** (docs/05 K4 note).
+  (Earned only at first; since the Robux boosts entry above, also sold for Robux.)
 - **Server:** new `PlaytimeService` (`RequestClaimPlaytimeReward`), `PotionService` (`RequestDrinkPotion`, `CashFraction`,
   `XpMult`, `Give`); `EconomyService.AddXp(player, amount, noBoost?)` multiplies by the XP boost (Admin + DevTools pass
   noBoost); `InventoryService.CompleteSale` adds `potion` to the payout. Save **v17**: `playtime`, `potions`, `boosts`

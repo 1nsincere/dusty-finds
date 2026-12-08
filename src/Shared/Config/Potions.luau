@@ -1,6 +1,6 @@
 -- Potions.luau (ReplicatedStorage.Shared.Config.Potions)
--- Purpose: the boost potions (Sean 2026-12-08, Ace OK): what each potion does and for how long. Potions are EARNED only
--- (playtime rewards, later maybe events): never sold for Robux (docs/05: no cash or XP boosts for Robux).
+-- Purpose: the boost potions (Sean 2026-12-08, Ace OK): what each potion does and for how long. Potions are earned (playtime
+-- rewards) and also sold for Robux (Config.Monetization potion products, docs/05 K3).
 -- Owner: Dev 3 (Sean). Depends on: nothing. Used by PotionService (server), PlaytimeController + PotionController (client).
 
 local Potions = {}
