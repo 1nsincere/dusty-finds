@@ -1,5 +1,34 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Ace + Claude): shop sign makeover (Studio, save the place!)
+- Stock: `ShopProps.SignFrame` (wood + brass frame, "DUSTY FINDS" crest), warmer sign wood, cream name. `ShopProps.ChalkBoard` replaces the blank door board. Street stand got legs and a knob (PlotService).
+- Themes: `Facade.Decor_<theme>.SignTrim` (medallions on the columns + bead line), gated like the rest of that theme's decor.
+- WELCOME mat turned to read from the entrance; the empty delivery frame removed.
+- Checked in Edit: stock sign, chalk board, mat, Beach trim. Not checked: the other themes' trim, Shop Sign upgrade effects with the frame, Play, tests.
+
+## 2026-12-08 (Ace + Claude): shop polish round 2 (Studio, save the place!)
+- Storage room: walls raised, plank ceiling (`ShopProps.StorageCeiling`, `StorageRoom.Annex.AnnexCeiling`). Stock upper walls: rail, posts, beams (`ShopProps.UpperBeams`, hidden with the Showroom). Checkout rug, welcome mat, delivery frame. Back Room neon strips -> ceiling domes (template). Softer shop light + `DayNight.INDOOR`.
+- Not done: pedestal / shelf trim (they move and take skins; needs a default skin model). Backup: `ServerStorage.PolishBackup_20261208b`.
+- Not tested in Play; Back Room, Showroom and annex views not checked.
+
+## 2026-12-08 (Ace + Claude): shop polish round 1; decor sets switched off (save the place!)
+- `tools/studio/BuildShopPolish.luau`: brass brackets for the 4 shelf lamps, framed "THE COLLECTION" arches (`ShopProps.VaultDisplay`, hidden with the Back Room), Beach main lamps now wall lanterns (no ceiling in the stock shop).
+- Decor (Cozy / Kitchen) hidden: `Economy.ClosedUpgradeTabs = { Decor = true }`; `DecorSlots` also hidden in Studio. Bought levels stay saved. PlotService now switches a hidden piece's lights off.
+- Not tested in Play; tests not re-run. Open polish list: warmer-but-less-orange lighting, bare upper walls, Storage room, Back Room ceiling light strips, pedestals / shelves, entrance.
+
+## 2026-12-08 (Ace + Claude): theme interiors, pilot = Beach House (save the place!)
+- Decided: Beach House pilot, then the other pass themes; interiors are free with the theme.
+- `Plot<n>.ThemeInterior.Decor_Beach` (built by `tools/studio/BuildBeachInterior.luau`): main shop (rope frieze, rattan lamps, runner, surfboards, palm), Back Room (net valance, buoy, oars, crates, lamps), Showroom (ship's wheel chandelier, sail banners, runner), Upper Back Room (hammock, palms, surfboards, net trophy).
+- `SeasonService` now also draws `ThemeInterior`; a Model with `NeedsRoom = <expansion>` shows only when that room is built.
+- Later the same day: the Upper Back Room lounge moved to the right side and corners (it covered pedestals; net trophy dropped). The jar cabinets (ground nook + upstairs) were removed from all shops; backup `ServerStorage.CabinetAndLoungeBackup_20261208`. PlotCheck updated.
+- Seen in Edit: main shop and Back Room (before the net was reshaped). Not seen: Showroom, Upper Back Room. Not tested: Play, phone. The Paint Bar TRY preview does not show interiors.
+
+## 2026-12-08 (Ace + Claude): theme shop-front decor no longer floats (Studio only, save the place!)
+- Cause: the decor was placed for the older shop front. Hanging pieces were 1-5 studs in the air, street pieces hovered or sank into the porch.
+- `tools/studio/FixDecorPlacement.luau` re-seated all 16 `Facade.Decor_*` folders on all 6 plots (1164 parts); the Cosmic door arch got 2 posts. Old copies: `ServerStorage.DecorBackup_20261208`.
+- If `BuildSetDecor.luau` is re-run, remove the Facade attribute `DecorSeated` and run the fix for the set folders again (it moves every folder, so first restore the non-set ones from the backup).
+- Checked by Edit-mode screenshots on Plot1 (12 of 16; not Gilded, Machuca, Runic, Sakura / Perlas). Not tested: Play, night, phone.
+
 ## 2026-12-08 (Ace + Claude): Bayan Life, part 3: Italian visitors, real pond, canal bridges, plaza details
 - **Italian visitors** (`Config/Cast.luau` Marco = travel vlogger, Giulia = exchange student, `foreigner = true`; `Config/ParkLife` Visitors / Convos):
   - Each beat one visitor chats with a Pinoy at chat spot 1 and the other eats at the karinderya; they swap every beat.

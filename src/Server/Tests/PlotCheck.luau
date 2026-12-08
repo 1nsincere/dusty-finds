@@ -348,11 +348,7 @@ function PlotCheck.run()
 			local e5 = p4.ExhibitSlots:FindFirstChild("Exhibit5")
 			check("Showroom: pedestal 5 (a Showroom one) is shown and solid upstairs", e5 ~= nil and e5:GetAttribute("Enabled") == true and e5.Transparency == 0 and e5.CanCollide == true)
 			local shell = p4:FindFirstChild("Facade") and p4.Facade:FindFirstChild("Shell")
-			local jars = shell and shell:FindFirstChild("Shop_Jars")
-			local nook = shell and shell:FindFirstChild("Shop_NookWood")
-			local jarPart = jars and jars:FindFirstChildWhichIsA("BasePart", true)
-			local nookPart = nook and nook:FindFirstChildWhichIsA("BasePart", true)
-			check("Showroom: the jar shelf where the stairs go is hidden (HideWithExpansion)", jarPart ~= nil and nookPart ~= nil and jarPart.Transparency == 1 and nookPart.Transparency == 1)
+			check("the old jar shelf is gone from the shop (removed 2026-12-08)", shell ~= nil and shell:FindFirstChild("Shop_Jars") == nil and shell:FindFirstChild("Shop_NookWood") == nil)
 			check("both rooms: pedestals 1-4 stay in the Back Room, arches still hidden", pedestalsAt("ExpansionCFrame") and vaultHidden())
 		end
 		check("refreshing again does not duplicate rooms or decor (and no Bench2)", countNamed(p4, "Expansion_BackRoom") == 1 and countNamed(p4, "Bench2") == 0 and countNamed(p4, "FishTank") == 1)
@@ -422,9 +418,6 @@ function PlotCheck.run()
 		do
 			local e5 = p4.ExhibitSlots:FindFirstChild("Exhibit5")
 			check("locked upstairs pedestal is hidden and not solid (no floating pedestal)", e5 ~= nil and e5:GetAttribute("Enabled") == false and e5.Transparency == 1 and e5.CanCollide == false)
-			local nook = p4.Facade.Shell:FindFirstChild("Shop_NookWood")
-			local nookPart = nook and nook:FindFirstChildWhichIsA("BasePart", true)
-			check("without the Showroom the jar shelf is back (original transparency)", nookPart ~= nil and nookPart.Transparency == (nookPart:GetAttribute("ShownTransparency") or 0) and nookPart.Transparency < 1)
 			local allHome = true
 			for i = 1, 4 do
 				local e = p4.ExhibitSlots:FindFirstChild("Exhibit" .. i)

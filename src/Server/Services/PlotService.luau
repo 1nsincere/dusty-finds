@@ -123,6 +123,8 @@ local function setDecorVisible(slot: Instance, visible: boolean)
 				part.Transparency = 1
 				part.CanCollide = false
 			end
+		elseif part:IsA("Light") then
+			part.Enabled = visible -- a hidden piece must not keep glowing
 		end
 	end
 	slot:SetAttribute("Visible", visible)
@@ -578,7 +580,12 @@ local function applySignStand(plot: Model, level: number)
 		local panel = signPart(stand, if i == 1 then "Front" else "Back", Vector3.new(W, H, 0.15), cf, boardColor, if chalk then Enum.Material.Slate else Enum.Material.Wood)
 		signPart(stand, "Rim", Vector3.new(W + 0.2, 0.18, 0.2), cf * CFrame.new(0, H / 2, 0), frameColor, Enum.Material.Wood)
 		panels[i] = panel
+		-- wooden side legs and a brass knob on the ridge, so it reads as a real standing board
+		for _, x in { -1, 1 } do
+			signPart(stand, "Leg", Vector3.new(0.2, H + 0.2, 0.22), cf * CFrame.new(x * (W / 2 + 0.05), -0.05, 0), Color3.fromRGB(110, 64, 36), Enum.Material.Wood)
+		end
 	end
+	signPart(stand, "Knob", Vector3.new(0.5, 0.5, 0.5), base * CFrame.new(0, H * math.cos(tilt) + 0.3, 0), SIGN_GOLD, Enum.Material.Metal)
 	-- writing on both panels: the name and OPEN / CLOSED (or FOR SALE)
 	local texts = {}
 	for i, panel in panels do

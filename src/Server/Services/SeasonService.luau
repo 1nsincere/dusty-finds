@@ -65,23 +65,28 @@ end
 
 -- Draws one shop's seasonal decor for the current date and its owner's passes.
 function SeasonService.Refresh(plot: Instance, active: { [string]: boolean }?)
-	local facade = plot:FindFirstChild("Facade")
-	if facade == nil then
-		return
-	end
 	local on = active or activeSeasons()
-	for seasonId, season in Seasons.LIST do
-		local folder = facade:FindFirstChild("Decor_" .. seasonId)
-		if folder then
-			for _, model in folder:GetChildren() do
-				local required = model:GetAttribute("RequiresPass")
-				local needWall = model:GetAttribute("ShowWithWall")
-				local shown = (on[seasonId] == true or season.always == true) and (required == nil or (type(required) == "string" and ownerHasPass(plot, required)))
-					and (needWall == nil or ownerWallPaint(plot) == needWall)
-				local parts = if model:IsA("BasePart") then { model } else model:GetDescendants()
-				for _, part in parts do
-					if part:IsA("BasePart") then
-						setShown(part, shown)
+	-- Facade = the shop front; ThemeInterior = the theme's indoor decor (same rules, plus NeedsRoom)
+	for _, rootName in { "Facade", "ThemeInterior" } do
+		local root = plot:FindFirstChild(rootName)
+		if root == nil then
+			continue
+		end
+		for seasonId, season in Seasons.LIST do
+			local folder = root:FindFirstChild("Decor_" .. seasonId)
+			if folder then
+				for _, model in folder:GetChildren() do
+					local required = model:GetAttribute("RequiresPass")
+					local needWall = model:GetAttribute("ShowWithWall")
+					local needRoom = model:GetAttribute("NeedsRoom") -- an expansion room the shop must own
+					local shown = (on[seasonId] == true or season.always == true) and (required == nil or (type(required) == "string" and ownerHasPass(plot, required)))
+						and (needWall == nil or ownerWallPaint(plot) == needWall)
+						and (needRoom == nil or plot:FindFirstChild("Expansion_" .. tostring(needRoom)) ~= nil)
+					local parts = if model:IsA("BasePart") then { model } else model:GetDescendants()
+					for _, part in parts do
+						if part:IsA("BasePart") then
+							setShown(part, shown)
+						end
 					end
 				end
 			end
