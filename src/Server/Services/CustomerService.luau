@@ -365,6 +365,11 @@ function CustomerService.ChooseItem(player: any, customerId: any, random: Random
 	return nil, "nothing"
 end
 
+-- What shoppers can look at right now (CustomerNpcService browses only these). Entries: { uid, itemId, slot }.
+function CustomerService.ForSale(player: any): { { [string]: any } }
+	return forSale(player)
+end
+
 -- The customer looks at the item it reserved and decides (2026-11-25). Returns outcome, reason:
 --   "buy"   -> go to the counter and wait for the owner
 --   "think" -> "let me think about it": CustomerService.Reconsider, wander off, maybe come back

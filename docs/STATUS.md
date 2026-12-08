@@ -68,6 +68,9 @@
 ## 2026-12-09 (Ace + Claude): cinematic intro pass (docs/24)
 - New `Client/IntroCinematic`: one 12 s unbroken shot (banca, your avatar paddling, town's last light dies). Replaces the opening text + boat.
 - New `Client/IntroStage`: no HUD, no people / vehicles until the lantern is placed, night until then, sunrise after. This client only.
+- 2026-12-09: customers browse only STOCKED shelves, face each item and comment (rarer items pull harder). Playtested solo in Studio (not with 2 players or a bigger shop).
+- 2026-12-09: fixed: a new player's shop shutter stayed down at night, so customers got "route blocked" and the tutorial sell step stalled.
+- 2026-12-09: no music during intro + tutorial (SoundController, fades back after). Fixed the tutorial highlight sitting 58 px high inside full-screen windows (it pointed at My Shop instead of Warehouse).
 - Lantern restore fix (place only): real dirt / rust textures, spots on the surface, Cage / Bail / Flame click-through. Checked: spots visible, cursor ray hits them. NOT checked: a full wipe / scrape / polish by hand.
 - Real LastLantern model wrapped into `Assets.Items` (**save the place**). Restore minigames on it NOT tried.
 - First-time players get daytime, server clock untouched: `HoursService` sets player attribute `DF_Newcomer` (tutorial not done / not rewarded, max 20 min per visit); `Hours.marketOpenFor/shopOpenFor` let them buy and get customers; new `NewcomerDayController` shows 8 AM, opens shutters, then a timelapse to real time. Checked in Play at a forced 10 PM. NOT checked: buying and customers during that window, the timelapse look, 2 players, HoursCheck.

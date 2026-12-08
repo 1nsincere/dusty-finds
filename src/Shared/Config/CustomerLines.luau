@@ -10,6 +10,8 @@ return {
 	admire = { "What a fine exhibit.", "Museum quality, ha.", "Ngayon lang ako nakakita nito." },
 	mess = { "Ang dumi naman!", "Walisin niyo po yan...", "Ay, ang alikabok!" },
 	wow = { "Grabe, ang ganda!", "Legit?! Ang rare niyan!", "Shocks, jackpot shop!" },
+	-- said while looking at a shelf they pass (not the item they end up buying)
+	inspect = { "Uy, cute nito.", "Hmm, pwede.", "Magkano kaya 'to?", "Ang linis ng pagka-restore ah.", "Meron nito si Lola dati!", "Wait, ang aesthetic.", "Pang-display sa sala 'to." },
 	look = { "Hmm…", "Ooh, what's this?", "Let me see…", "Interesting…" },
 	buy = { "I'll take it!", "Cute! Sold.", "That's the one!", "Perfect!" },
 	think = { "Hmm… let me think about it.", "I'll look around a bit more.", "Not sure yet…" },

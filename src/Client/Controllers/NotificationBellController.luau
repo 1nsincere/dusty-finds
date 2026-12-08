@@ -112,14 +112,14 @@ end
 local function build(hudTop: ScreenGui, chips: Frame)
 	-- the bell: a round tile with a lip, like the HUD's buttons
 	local bell = make("ImageButton", {
-		Name = "BellButton", BackgroundColor3 = C.gold, BorderSizePixel = 0, Size = UDim2.fromOffset(40, 40), LayoutOrder = 0,
+		Name = "BellButton", BackgroundColor3 = C.gold, BorderSizePixel = 0, Size = UDim2.fromOffset(34, 34), LayoutOrder = 0, -- HudKit.CHIP_H
 		AutoButtonColor = false, Image = "", ZIndex = 2,
 	}, chips) :: ImageButton
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, bell)
 	make("UIStroke", { Color = C.ink, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, bell)
 	make("ImageLabel", {
 		Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = Skin.Art("Bell"), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(26, 26), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
+		Size = UDim2.fromOffset(22, 22), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 	}, bell)
 	local count = make("TextLabel", {
 		Name = "Unread", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = CORAL, Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(20, 20),

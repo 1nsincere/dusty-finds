@@ -108,21 +108,6 @@ local function browsePoints(plot: Instance): { Vector3 }
 	return points
 end
 
--- Where customers stand to look at each shelf: the StandSpot attachment on every shelf (it moves with the shelf in edit mode).
--- Shelves not bought yet are invisible (Transparency 1) and skipped: customers browsed them, and the unbought upstairs ones
--- (Shelf13-16) made them give up with "route blocked" (Sean 2026-12-05).
-local function shelfSpots(plot: Instance): { Vector3 }
-	local out = {}
-	local shelves = plot:FindFirstChild("Shelves")
-	for _, shelf in if shelves then shelves:GetChildren() else {} do
-		local spot = shelf:FindFirstChild("StandSpot")
-		if shelf:IsA("BasePart") and shelf.Transparency < 0.99 and spot and spot:IsA("Attachment") then
-			table.insert(out, Vector3.new(spot.WorldPosition.X, shelf.Position.Y - shelf.Size.Y / 2, spot.WorldPosition.Z))
-		end
-	end
-	return out
-end
-
 -- Where to stand to look at a shelf slot: the aisle line through the browse points, level with the slot.
 local function standPointForSlot(plot: Instance, slotIndex: number): Vector3?
 	local slots = plot:FindFirstChild("DisplaySlots")
@@ -947,20 +932,57 @@ function resolveHaggle(owner: Player, front: Npc, quote: HaggleQuote, accept: bo
 	return true
 end
 
+-- Walk to a few DIFFERENT stocked shelves, turn to the item there and react to it. Rarer items pull harder.
+-- Empty shelves are never visited. Returns false if the customer left or got stuck on the way.
+local BROWSE_WEIGHT = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Relic = 6, Mythic = 6, Secret = 6 }
+local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: number, rng: Random): boolean
+	local slots = plot:FindFirstChild("DisplaySlots")
+	local seen = {}
+	for _, entry in CustomerService.ForSale(npc.player) do
+		local part = slots and slots:FindFirstChild("Slot" .. entry.slot)
+		local stand = standPointForSlot(plot, entry.slot)
+		if part and part:IsA("BasePart") and stand then
+			local rarity = Items[entry.itemId] and Items[entry.itemId].rarity
+			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, weight = BROWSE_WEIGHT[rarity] or 1 })
+		end
+	end
+	while stops > 0 and #seen > 0 do
+		local total = 0
+		for _, spot in seen do
+			total += spot.weight
+		end
+		local roll, index = rng:NextNumber() * total, 1
+		while index < #seen and roll > seen[index].weight do
+			roll -= seen[index].weight
+			index += 1
+		end
+		local spot = table.remove(seen, index)
+		if not walkTo(npc, claimSpot(npc, spot.stand)) then
+			return false
+		end
+		faceToward(npc, spot.look)
+		if RARE[spot.rarity] then
+			say(npc, Lines.wow, 2.2)
+			hop(npc, 1)
+		elseif rng:NextNumber() < 0.7 then -- not every stop: a room where everyone talks nonstop reads as scripted
+			say(npc, Lines.inspect, 2)
+		end
+		if not waitWhileHere(npc, pause * (0.8 + rng:NextNumber() * 0.8)) then
+			return false
+		end
+		stops -= 1
+	end
+	return true
+end
+
 -- Browse the shelves, choose an item and decide (buy / think / pass). Returns true when the customer wants to pay.
 local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolean
-	local points = shelfSpots(plot)
-	if #points == 0 then
-		points = browsePoints(plot)
-	end
 	local rng = Random.new()
 	local personality = Customers[npc.typeId] or {}
 	local browseMult = personality.browseMult or 1
 	-- a window shopper looks at more shelves for longer, a kid rushes through
-	for _ = 1, math.min(#points, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2)) do
-		if not walkTo(npc, claimSpot(npc, points[rng:NextInteger(1, #points)])) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
-			return false
-		end
+	if not browseDisplays(npc, plot, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2), BROWSE_PAUSE * browseMult, rng) then
+		return false
 	end
 	-- Pick an item (reserves it). nil = nothing to buy: CustomerService removes it, the removed handler walks it out.
 	local choice = CustomerService.ChooseItem(npc.player, npc.id)
@@ -1003,8 +1025,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 		waitWhileHere(npc, 1.4)
 		npc.model:SetAttribute("ItemId", nil)
 		CustomerService.Reconsider(npc.player, npc.id)
-		local wander = points[rng:NextInteger(1, math.max(1, #points))]
-		if wander and not walkTo(npc, claimSpot(npc, wander)) then
+		if not browseDisplays(npc, plot, 1, BROWSE_PAUSE, rng) then
 			return false
 		end
 		if not waitWhileHere(npc, randomIn(Economy.ThinkAwaySeconds)) then

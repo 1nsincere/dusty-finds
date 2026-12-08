@@ -459,10 +459,13 @@ local function placeSpot()
 	local view = gui.AbsoluteSize
 	local pad = 6
 	-- whole pixels: fractional edges left a thin bright/dark seam between the four dim frames
-	local x0 = math.floor(target.AbsolutePosition.X - pad)
-	local y0 = math.floor(target.AbsolutePosition.Y - pad)
-	local x1 = math.ceil(target.AbsolutePosition.X + target.AbsoluteSize.X + pad)
-	local y1 = math.ceil(target.AbsolutePosition.Y + target.AbsoluteSize.Y + pad)
+	-- AbsolutePosition starts below Roblox's top bar even on a full-screen gui: measure from this overlay's own corner
+	local origin = gui.AbsolutePosition
+	local at = target.AbsolutePosition - origin
+	local x0 = math.floor(at.X - pad)
+	local y0 = math.floor(at.Y - pad)
+	local x1 = math.ceil(at.X + target.AbsoluteSize.X + pad)
+	local y1 = math.ceil(at.Y + target.AbsoluteSize.Y + pad)
 	local rects = {
 		{ 0, 0, view.X, y0 }, { 0, y1, view.X, view.Y - y1 }, { 0, y0, x0, y1 - y0 }, { x1, y0, view.X - x1, y1 - y0 },
 	}
@@ -508,7 +511,7 @@ local function placeSpot()
 		panel = if node and node:IsA("GuiObject") then node else nil
 	end
 	if panel then
-		local px0, py0 = panel.AbsolutePosition.X, panel.AbsolutePosition.Y
+		local px0, py0 = panel.AbsolutePosition.X - origin.X, panel.AbsolutePosition.Y - origin.Y
 		local px1, py1 = px0 + panel.AbsoluteSize.X, py0 + panel.AbsoluteSize.Y
 		local x = math.clamp((px0 + px1) / 2 - w / 2, 8, view.X - w - 8)
 		if py0 - 14 - ch >= 76 then

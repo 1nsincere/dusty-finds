@@ -166,7 +166,7 @@ function PlaytimeCheck.run()
 		Play.Init(all)
 
 		local function fresh(level)
-			return { level = level, playtime = { day = 0, seconds = 0, claimed = {} }, potions = { Money = 0, Xp = 0, Super = 0 }, boosts = { Money = 0, Xp = 0 } }
+			return { level = level, playtime = { day = 0, seconds = 0, claimed = {} }, potions = { Money = 0, Xp = 0, Super = 0 }, boosts = { Money = 0, Xp = 0, Super = 0 } }
 		end
 
 		-- ----- playtime -----
@@ -225,6 +225,7 @@ function PlaytimeCheck.run()
 		check("Potion: a second Super is refused while one runs", select(2, Potion.Drink("q", "Super", T0 + 300)) == "running" and store.q.potions.Super == 1)
 		check("Potion: after Money ends, Super alone gives +50% / 2x", Potion.CashFraction("q", T0 + 800) == 0.5 and Potion.XpMult("q", T0 + 800) == 2)
 		check("Potion: the boost ends on time and can be drunk again", Potion.CashFraction("q", T0 + 1200) == 0 and Potion.Drink("q", "Money", T0 + 1200) == true)
+		store.q.potions.Xp = 0
 		check("Potion: Give refuses past the bag limit", select(2, Potion.Give("q", "Xp", Potions.MaxHeld + 1)) == "bagFull")
 		check("Potion: a BOUGHT potion (paid) goes past the bag limit", Potion.Give("q", "Xp", Potions.MaxHeld + 1, true) == true and store.q.potions.Xp == Potions.MaxHeld + 1)
 		store.q.potions.Xp = 0
@@ -241,7 +242,8 @@ function PlaytimeCheck.run()
 		-- offline: leaving saves the seconds left; coming back a day later they are all still there
 		Potion.Unload("q", T0 + 200)
 		local savedLeft = store.q.boosts.Money
-		check("Potion: leaving saves the seconds left", savedLeft == 400 and store.q.boosts.Super == 700, savedLeft)
+		-- at T0+200: Money was drunk again at T0+1200 (ends T0+1800) and Super ends T0+1000
+		check("Potion: leaving saves the seconds left", savedLeft == 1600 and store.q.boosts.Super == 800, `{savedLeft} / {store.q.boosts.Super}`)
 		Potion.Give("q", "Xp", 1)
 		Potion.Drink("q", "Xp", T0 + DAY) -- loads the timers on rejoin
 		check("Potion: after rejoining the Money boost has its saved time", Potion.SecondsLeft("q", "Money", T0 + DAY) == savedLeft, Potion.SecondsLeft("q", "Money", T0 + DAY))

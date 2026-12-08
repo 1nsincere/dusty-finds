@@ -108,6 +108,9 @@ local menuPanel: Frame? = nil
 local menuOpen = false
 local autoRunPill: GuiButton? = nil
 local chipsFrame: Frame? = nil
+local CHIP_TOP = 8 -- the top chip row's y (HudTop ignores the top bar inset)
+local CHIP_GAP = 6
+local ROBLOX_BUTTONS_PX = 130 -- screen px the Roblox menu / chat buttons take on the left of the top band
 local placeRightRail: () -> () -- defined with the screen-shape code below; placeButton calls it for Travel / Visit
 
 local function log(...)
@@ -332,11 +335,16 @@ local function requestInvite()
 end
 
 local function buildChips(gui: ScreenGui)
+	-- Sean 2026-12-09 (too crowded): a fixed-width row between the Roblox buttons and the player list (fitChipRow sets the
+	-- width and centre); chips that don't fit wrap onto a second line instead of running under the player list.
 	local holder = make("Frame", {
-		Name = "TopChips", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 2,
+		Name = "TopChips", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, CHIP_TOP),
+		Size = UDim2.fromOffset(700, HudKit.CHIP_H), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 2,
 	}, gui)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, holder)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, CHIP_GAP), SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Center, Wraps = true,
+	}, holder)
 	chipsFrame = holder
 
 	local day = HudKit.Chip(holder, { name = "DayChip", art = "Clock", sub = "DAY 1", title = "--:--" })
@@ -485,15 +493,55 @@ local function applyScreenShape()
 		topScale.Scale = scale
 	end
 	local widthRef = camera.ViewportSize.X / scale
+	-- the chip row: between the Roblox buttons (left) and the player list (right), centred in that gap
+	local panel = playerListPanel()
+	local leftPx = ROBLOX_BUTTONS_PX
+	local rightPx = if panel then panel.AbsolutePosition.X - 10 else camera.ViewportSize.X - 90
+	local rowWidth = math.max(200, (rightPx - leftPx) / scale)
+	local chipsBottom = CHIP_TOP + HudKit.CHIP_H
+	-- icon mode (Sean 2026-12-09, "packed on mobile"): touch screens and phones always, and any screen where the full chips would need a
+	-- second line. Measured with the full chips, so a wider window switches back.
+	-- Each chip's full width comes from its texts (TextBounds), not its current size, so it works in either mode.
+	if chipsFrame then
+		local wasIcons = HudKit.ChipsIconMode()
+		local full = 0
+		local shown = 0
+		for _, child in chipsFrame:GetChildren() do
+			if child:IsA("GuiObject") and child.Visible then
+				local texts = child:FindFirstChild("Texts")
+				local sub = texts and texts:FindFirstChild("Sub")
+				local title = texts and texts:FindFirstChild("Title")
+				if sub and title and sub:IsA("TextLabel") and title:IsA("TextLabel") then
+					full += 6 + 22 + 5 + math.max(sub.TextBounds.X, title.TextBounds.X) / scale + 11 -- HudKit.Chip's padding + icon + gap
+				else
+					full += child.AbsoluteSize.X / scale -- the bell
+				end
+				shown += 1
+			end
+		end
+		full += math.max(0, shown - 1) * CHIP_GAP
+		-- touch screens (phones / tablets: touch and no mouse) always use icons, even when the full chips would just fit
+		local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		local icons = touchOnly or widthRef < 800 or full > rowWidth
+		HudKit.SetChipsIconMode(icons)
+		if icons ~= wasIcons then
+			log("top chips:", if icons then "icons" else "full")
+		end
+	end
+	if chipsFrame then
+		chipsFrame.Size = UDim2.fromOffset(rowWidth, HudKit.CHIP_H)
+		chipsFrame.Position = UDim2.fromOffset((leftPx + rightPx) / 2 / scale, CHIP_TOP)
+		chipsBottom = CHIP_TOP + math.max(HudKit.CHIP_H, chipsFrame.AbsoluteSize.Y / scale)
+	end
+	local dockY = math.max(56, chipsBottom + 10) -- toasts start under the chips (a wrapped second row pushes them down)
 	if widthRef < 800 then
 		-- phones: the dock sits between the status plate (ends x 312) and the player list in the top-right corner
-		local panel = playerListPanel()
 		local reserve = if panel then panel.AbsoluteSize.X / scale + 16 else 90
 		local width = math.clamp(widthRef - 318 - reserve, 170, 262)
-		NotificationDock.SetLayout(UDim2.fromOffset(318, 56), Vector2.new(0, 0), width, if width < 200 then 2 else 3)
+		NotificationDock.SetLayout(UDim2.fromOffset(318, dockY), Vector2.new(0, 0), width, if width < 200 then 2 else 3)
 	else
 		-- desktop: centred, toasts hug their text up to 380 px (Figma "Desktop · Notification dock"; >= 300 = Desktop variant)
-		NotificationDock.SetLayout(UDim2.new(0.5, 0, 0, 56), Vector2.new(0.5, 0), 380, 3)
+		NotificationDock.SetLayout(UDim2.new(0.5, 0, 0, dockY), Vector2.new(0.5, 0), 380, 3)
 	end
 	placeRightRail()
 end
@@ -630,6 +678,18 @@ function HudLayoutController.Start()
 		skinned[passes] = true
 
 		buildChips(top)
+		if chipsFrame then -- a chip appearing / disappearing can wrap the row onto two lines: move the toasts with it
+			chipsFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				task.defer(applyScreenShape)
+			end)
+			-- and in icon mode the row's size doesn't change when chips come and go: look again now and then
+			task.spawn(function()
+				while chipsFrame and chipsFrame.Parent do
+					task.wait(2)
+					applyScreenShape()
+				end
+			end)
+		end
 		buildAutoRunPill(top)
 		NotificationDock.Init(top)
 		NotificationDock.OnPriority(function(active)

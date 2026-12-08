@@ -30,14 +30,18 @@ local others: { [string]: any } = {}
 
 local PANEL_W = 300
 local ROW_H = 50
+local ROW_GAP = 6
+local MAX_ROWS = 5 -- more than this scrolls; fewer on a short screen (rowsThatFit), so the panel always fits on a phone
+local PANEL_EXTRA = 150 -- header + hint + My Potions button + padding, reference px
 -- the passes that count as buffs, in the order they're listed (each has a `buff` line in Config.Monetization)
 local PASS_BUFFS = { "DoubleCash", "DoubleXp", "VIP", "BusyShop", "SwiftHands", "OfflineEarnings", "LongerPotions" }
 
 local chip: { [string]: any }? = nil
 local top: ScreenGui? = nil
 local panel: Frame? = nil
-local list: Frame? = nil
+local list: ScrollingFrame? = nil
 local open = false
+local shownKeys = "" -- the buffs the panel's rows were built for: rebuilt only when this changes (keeps the scroll spot)
 
 type Buff = { key: string, name: string, effect: string, time: string, image: number?, emoji: string, color: Color3, left: number? }
 
@@ -113,7 +117,7 @@ end
 
 -- One row in the panel: picture (or emoji), name, what it does, time on the right.
 local function row(parent: Instance, buff: Buff, order: number)
-	local r = make("Frame", { Name = buff.key, LayoutOrder = order, BackgroundColor3 = C.walnutLight or Color3.fromRGB(74, 52, 38), Size = UDim2.new(1, 0, 0, ROW_H), ZIndex = 22 }, parent)
+	local r = make("Frame", { Name = buff.key, LayoutOrder = order, BackgroundColor3 = C.walnutLight or Color3.fromRGB(74, 52, 38), Size = UDim2.new(1, -8, 0, ROW_H), ZIndex = 22 }, parent)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, r)
 	make("UIStroke", { Color = buff.color, Thickness = 1.5, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, r)
 	if buff.image then
@@ -163,8 +167,12 @@ local function buildPanel(gui: ScreenGui)
 	close.Activated:Connect(function()
 		PotionController.SetOpen(false)
 	end)
-	local rows = make("Frame", { Name = "Rows", BackgroundTransparency = 1, LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), ZIndex = 21 }, p)
-	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, rows)
+	local rows = make("ScrollingFrame", {
+		Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, ROW_H), ZIndex = 21,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 5, ScrollBarImageColor3 = C.gold,
+	}, p) :: ScrollingFrame
+	make("UIListLayout", { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder }, rows)
 	HudKit.Label(p, {
 		Name = "Hint", LayoutOrder = 3, Text = "Potions: one of each at a time. Different potions (and Super) work together.",
 		TextSize = 11, TextColor3 = C.textDim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 28), ZIndex = 21,
@@ -182,6 +190,18 @@ local function buildPanel(gui: ScreenGui)
 		end
 	end)
 	panel, list = p, rows
+end
+
+-- How many rows fit between the chip and the bottom of the screen (2 to MAX_ROWS).
+local function rowsThatFit(): number
+	if chip == nil or top == nil then
+		return MAX_ROWS
+	end
+	local frame: any = chip.Frame
+	local scale = top:FindFirstChildOfClass("UIScale")
+	local s = if scale then math.max(scale.Scale, 0.01) else 1
+	local below = (top.AbsoluteSize.Y - (frame.AbsolutePosition.Y - top.AbsolutePosition.Y + frame.AbsoluteSize.Y)) / s
+	return math.clamp(math.floor((below - PANEL_EXTRA - 16 - ROW_H / 2) / (ROW_H + ROW_GAP)), 2, MAX_ROWS) -- room for the half-row peek too
 end
 
 -- Puts the panel just under the chip (both live in HudTop, so they share its UIScale).
@@ -211,29 +231,56 @@ local function update()
 		end
 		return
 	end
-	local icons = {}
-	for i, b in buffs do
-		if i <= 4 then
+	-- the chip: running potions' icons, "+N" for the other buffs, then the soonest potion timer
+	local icons, rest = {}, 0
+	for _, b in buffs do
+		if b.left then
 			table.insert(icons, b.emoji)
+		else
+			rest += 1
 		end
 	end
 	local timer = buffs[1].left
-	chip.SetTexts(nil, table.concat(icons, "") .. (if timer then ` · {clock(timer)}` else ` · {#buffs} active`))
+	local text = table.concat(icons, "")
+	if rest > 0 then
+		text ..= if #icons > 0 then ` +{rest}` else `{rest} active`
+	end
+	chip.SetTexts(nil, text .. (if timer then ` · {clock(timer)}` else ""))
 	if open and list then
-		for _, child in list:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
+		local keys = {}
+		for _, b in buffs do
+			table.insert(keys, b.key)
+		end
+		local keyText = table.concat(keys, ",")
+		if keyText ~= shownKeys then
+			shownKeys = keyText
+			for _, child in list:GetChildren() do
+				if child:IsA("Frame") then
+					child:Destroy()
+				end
+			end
+			for i, b in buffs do
+				row(list, b, i)
+			end
+		else
+			for _, b in buffs do -- same buffs: only the times move
+				local r = list:FindFirstChild(b.key)
+				local t = r and r:FindFirstChild("Time")
+				if t and t:IsA("TextLabel") then
+					t.Text = b.time
+				end
 			end
 		end
-		for i, b in buffs do
-			row(list, b, i)
-		end
+		local fit = rowsThatFit()
+		local shown = math.min(#buffs, fit)
+		list.Size = UDim2.new(1, 0, 0, shown * ROW_H + (shown - 1) * ROW_GAP + (if #buffs > fit then ROW_H // 2 else 0)) -- a half row peeks out: "there's more"
 		placePanel()
 	end
 end
 
 function PotionController.SetOpen(on: boolean)
 	open = on
+	shownKeys = "" -- build the rows fresh each time it opens
 	if panel then
 		panel.Visible = on
 	end

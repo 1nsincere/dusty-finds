@@ -246,6 +246,20 @@ function SoundController.Start()
 		return s
 	end
 	musicA, musicB = musicPlayer("MusicA"), musicPlayer("MusicB")
+	-- no music during the intro and tutorial (DF_Newcomer). A child group, so the Settings music switch still works.
+	local hush = Instance.new("SoundGroup")
+	hush.Name = "DF_music_hush"
+	hush.Parent = groups.music
+	musicA.SoundGroup, musicB.SoundGroup = hush, hush
+	local player = game:GetService("Players").LocalPlayer
+	local function applyHush(seconds: number)
+		local volume = if player:GetAttribute("DF_Newcomer") then 0 else 1
+		game:GetService("TweenService"):Create(hush, TweenInfo.new(seconds), { Volume = volume }):Play()
+	end
+	player:GetAttributeChangedSignal("DF_Newcomer"):Connect(function()
+		applyHush(4) -- fades back in gently when the tutorial ends
+	end)
+	applyHush(0)
 	-- ambience loops
 	local function loop(name: string, id: number, volume: number): Sound
 		local s = Instance.new("Sound")

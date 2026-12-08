@@ -362,6 +362,25 @@ local function refreshNewcomers()
 	end
 end
 
+-- A newcomer's own shutter stays up at night: their customers walk in too (pathfinding is on the server), or the
+-- tutorial's "sell" step could never finish. Put back down once they are no longer new.
+local heldOpen: { [Model]: boolean } = {}
+local function holdNewcomerShutters()
+	for plot, info in shutters do
+		local owner = Players:GetPlayerByUserId(plot:GetAttribute("OwnerUserId") or 0)
+		local hold = shopOpen == false and owner ~= nil and owner:GetAttribute("DF_Newcomer") == true
+		if hold and info.part.CanCollide then
+			heldOpen[plot] = true
+			setShutter(info, false, true)
+		elseif not hold and heldOpen[plot] then
+			heldOpen[plot] = nil
+			if shopOpen == false then
+				setShutter(info, true, false)
+			end
+		end
+	end
+end
+
 function HoursService.Init(services)
 	DataService = services.DataService
 	DoorbellService = services.DoorbellService -- optional: tests may run without it
@@ -386,6 +405,7 @@ function HoursService.Start()
 			task.wait(1)
 			refreshNewcomers()
 			HoursService.Refresh()
+			holdNewcomerShutters()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

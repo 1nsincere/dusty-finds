@@ -140,7 +140,14 @@ function MonetizationCheck.run()
 				if potion == nil or type(product.count) ~= "number" or product.count < 1 then
 					return false
 				end
-				if (table.find(potion.boosts, "Money") ~= nil) ~= (product.cashLinked == true) then
+				local paysCash = false -- any of its boosts adds cash (Money, and Super since it got its own timer 2026-12-09)
+				for _, boostId in potion.boosts do
+					local boost = PotionsCfg.Boosts[boostId]
+					if boost and (boost.cashBonus or 0) > 0 then
+						paysCash = true
+					end
+				end
+				if paysCash ~= (product.cashLinked == true) then
 					return false
 				end
 			end
