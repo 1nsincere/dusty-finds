@@ -1,5 +1,13 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Sean + Claude): Tier-3 item icons (all 60 items now have an icon)
+- 30 new icons in the flat sticker style of the others: 10 drawn with Figma's Gemini model, 20 by Sean in Gemini
+  (prompts: `tools/blender/tier3_icon_prompts.md`). Raw files in `assets/item-icons`, cleaned ones in `assets/models/item-icons`.
+- `tools/blender/clean_icons.py` gained a white-background mode (soft glows kept) and `WHITE_HOLES` spots for closed gaps
+  (bird belly, seismograph ring, bugle curl, amphora handles, signet ring).
+- Uploaded as Roblox images; ids added to `Config/ItemIcons.luau` (display only). All 30 load in Studio (ContentProvider check).
+- Not yet checked by eye in Play on Inventory / Collection cards.
+
 ## 2026-12-08 (Sean + Claude): Group Rewards booth in the Warehouse market hall (replaces the Menu "Group" cell)
 - **Booth:** `Workspace.GroupRewardsBooth`, in the market hall's free floor in front of the stairs, beside the Skins Booth,
   facing into the hall (pivot -89.75, 4.9, 233: moved 3 studs south on 2026-12-08 so the Skins counter keeps an 11.5-stud walkway; ~15 x 15 x 19 studs). Walnut + sapphire + gold, from Sean's reference

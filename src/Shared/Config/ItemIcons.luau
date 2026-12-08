@@ -39,6 +39,43 @@ local ItemIcons = {
 	JadeDragonClock = "rbxassetid://97021873417159",
 	SunIdol = "rbxassetid://107389743616689",
 	Astrolabe = "rbxassetid://134461603192460",
+	-- Tier 3 (2026-12-08, Sean + Claude): 10 drawn with Figma's Gemini image model, 20 by Sean in Gemini, all on a white
+	-- background, cleaned by clean_icons.py's white mode (glows kept soft). Prompts: tools/blender/tier3_icon_prompts.md
+	-- Clockwork
+	BrassPocketSeismograph = "rbxassetid://96147338881862",
+	ClockworkNightingale = "rbxassetid://113339268843925",
+	GrandfatherOfTime = "rbxassetid://125866751034251",
+	PerpetualChronosphere = "rbxassetid://79037936110497",
+	GrandAutomatonScribe = "rbxassetid://120038182805650",
+	ToymakersBrassHeart = "rbxassetid://98346182136522",
+	-- Royal
+	CrownTopSwaggerCane = "rbxassetid://121352639324520",
+	RoyalHeraldsBugle = "rbxassetid://106572529462300",
+	CoronationChalice = "rbxassetid://91864328902501",
+	CrownOfTheFirstKing = "rbxassetid://114566026963330",
+	ImperialFabergeCarriageEgg = "rbxassetid://138051182739290",
+	LostSignetOfTheUsurper = "rbxassetid://110096581953097",
+	-- Porcelain & silk
+	CeladonIncenseCenser = "rbxassetid://102296862428945",
+	LacqueredKotoZither = "rbxassetid://101034842187773",
+	KintsugiMoonJar = "rbxassetid://122458317511138",
+	VaseOfAThousandKoi = "rbxassetid://134317227845581",
+	CelestialDragonClepsydra = "rbxassetid://78646569323587",
+	ImperialJadeCicada = "rbxassetid://92311922904106",
+	-- Ancient museum pieces
+	ScarabSunDial = "rbxassetid://130206190968123",
+	AthenianOwlAmphora = "rbxassetid://97543666954636",
+	AntikytheraFragment = "rbxassetid://84149424113851",
+	PharaohsSingingScarabMask = "rbxassetid://101139968360890",
+	ArkOfTheStarKeepers = "rbxassetid://108327518562924",
+	WhisperingObsidianSkull = "rbxassetid://74684119143047",
+	-- Special editions
+	PlatinumRubberDuck = "rbxassetid://79526908053776",
+	SirClankGildedEdition = "rbxassetid://128063957233664",
+	DiamondNeedleGramophone = "rbxassetid://125136376646881",
+	RestorersMiniatureShop = "rbxassetid://135778734961835",
+	SovereignsCrownOrrery = "rbxassetid://96719052565718",
+	HourglassOfInfiniteDust = "rbxassetid://127437959594524",
 	-- shown for an item that has no icon and no model yet
 	Unknown = "rbxassetid://113841312165127",
 }

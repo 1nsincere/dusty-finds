@@ -6,6 +6,9 @@ Gemini often saves WebP files with a .png name AND paints a grey checkerboard wh
      touch the border; the icons' brown ink outline stops the fill, so grey parts inside an item stay),
   3. shrinks to 512 x 512 and saves a real PNG named after the item's config id (Items.luau),
   4. trims every PNG in the output folder (also the ones exported from Figma) to the same framing (MARGIN).
+White backgrounds (the tier 3 icons, made 2026-12-08 with Figma's Gemini image model): when the image border is plain
+white, step 2 instead flood-fills the light pixels outside the brown outline and UN-MIXES the white from them, so a soft
+glow (Legendary / Secret auras) fades to transparent instead of leaving a white halo on the dark Inventory cards.
 
 Run:
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --python tools/blender/clean_icons.py
@@ -68,6 +71,37 @@ NAMES = {
     "mystery-item": "Unknown",
     "silver-tongue-gramaphone": "Gramophone",
     "silver-tongue-gramophone": "Gramophone",
+    # tier 3 (2026-12-08, Figma generate_image with gemini-3.1-flash-image, white background)
+    "brass-pocket-seismograph": "BrassPocketSeismograph",
+    "clockwork-nightingale": "ClockworkNightingale",
+    "grandfather-of-time": "GrandfatherOfTime",
+    "perpetual-chronosphere": "PerpetualChronosphere",
+    "toymakers-brass-heart": "ToymakersBrassHeart",
+    "grand-automaton-scribe": "GrandAutomatonScribe",
+    "crown-top-swagger-cane": "CrownTopSwaggerCane",
+    "royal-heralds-bugle": "RoyalHeraldsBugle",
+    "coronation-chalice": "CoronationChalice",
+    "crown-of-the-first-king": "CrownOfTheFirstKing",
+    "lost-signet-of-the-usurper": "LostSignetOfTheUsurper",
+    "imperial-faberge-carriage-egg": "ImperialFabergeCarriageEgg",
+    "celadon-incense-censer": "CeladonIncenseCenser",
+    "lacquered-koto-zither": "LacqueredKotoZither",
+    "kintsugi-moon-jar": "KintsugiMoonJar",
+    "vase-of-a-thousand-koi": "VaseOfAThousandKoi",
+    "imperial-jade-cicada": "ImperialJadeCicada",
+    "celestial-dragon-clepsydra": "CelestialDragonClepsydra",
+    "scarab-sun-dial": "ScarabSunDial",
+    "athenian-owl-amphora": "AthenianOwlAmphora",
+    "antikythera-fragment": "AntikytheraFragment",
+    "pharaohs-singing-scarab-mask": "PharaohsSingingScarabMask",
+    "whispering-obsidian-skull": "WhisperingObsidianSkull",
+    "ark-of-the-star-keepers": "ArkOfTheStarKeepers",
+    "platinum-rubber-duck": "PlatinumRubberDuck",
+    "sir-clank-gilded-edition": "SirClankGildedEdition",
+    "diamond-needle-gramophone": "DiamondNeedleGramophone",
+    "restorers-miniature-shop": "RestorersMiniatureShop",
+    "hourglass-of-infinite-dust": "HourglassOfInfiniteDust",
+    "sovereigns-crown-orrery": "SovereignsCrownOrrery",
 }
 
 SIZE = 512
@@ -100,11 +134,97 @@ def measure(px, h, w):
     return square, first_dark, dark, light
 
 
+WHITE_BORDER = 0.93  # a border this light (mean of R, G, B) and this plain = a white-background icon
+LIGHT = 0.55  # white mode: the fill walks over pixels at least this light; the brown ink outline (~0.2) stops it
+WHITE_NOISE = 0.04  # white mode: "white" this close to pure white is background (image noise)
+# White mode, per icon (opt-in, so a white key, a shine or a porcelain jar never gets a hole): background seen THROUGH a
+# gap the outline closes (between a bird's belly and its twig). Each entry is a spot (x, y from the top, as fractions of
+# the image). If the spot sits on light pixels (white, or a pale glow seen through a ring), that light area becomes
+# background; otherwise the closed white patch nearest the spot does. Look at the raw image to find the spot.
+WHITE_HOLES = {
+    "ClockworkNightingale": [(0.53, 0.72)],  # the gap between its belly and the twig
+    "BrassPocketSeismograph": [(0.74, 0.21)],  # the hole in its hanging ring
+    "RoyalHeraldsBugle": [(0.48, 0.53)],  # the gap inside the horn's curl
+    "AthenianOwlAmphora": [(0.33, 0.35), (0.67, 0.35)],  # the holes inside its two handles
+    "LostSignetOfTheUsurper": [(0.5, 0.6)],  # the glow seen through the ring
+}
+HOLE_WHITE = 0.95  # every channel at least this light
+HOLE_MIN = 100  # px: smaller white specks are never holes
+
+
+def flood(h, w, starts, allowed):
+    got = np.zeros((h, w), dtype=bool)
+    q = deque()
+    for y, x in starts:
+        if allowed[y, x] and not got[y, x]:
+            got[y, x] = True
+            q.append((y, x))
+    while q:
+        y, x = q.popleft()
+        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= ny < h and 0 <= nx < w and allowed[ny, nx] and not got[ny, nx]:
+                got[ny, nx] = True
+                q.append((ny, nx))
+    return got
+
+
+def is_white_background(rgb) -> bool:
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    spread = border.max(axis=1) - border.min(axis=1)
+    return float(border.mean()) > WHITE_BORDER and float(np.median(spread)) < 0.05
+
+
+def clean_white(px, h, w, holes=None) -> float:
+    """White background: everything light that the fill reaches from the border without crossing the ink outline is
+    outside the item. There each pixel is un-mixed from white (pixel = a * colour + (1 - a) * white), so pure white
+    goes fully transparent and a pale glow keeps its colour with a soft alpha. Returns the share of fully clear pixels."""
+    rgb = px[:, :, :3]
+    light = rgb.mean(axis=2) >= LIGHT
+    border = [(y, x) for x in range(w) for y in (0, h - 1)] + [(y, x) for y in range(h) for x in (0, w - 1)]
+    outside = flood(h, w, border, light)
+    if holes:
+        white = rgb.min(axis=2) >= HOLE_WHITE
+        seen = outside.copy()
+        patches = []  # (centre x, centre y from the top, mask)
+        for sy, sx in zip(*np.nonzero(white & ~outside)):
+            if seen[sy, sx]:
+                continue
+            patch = flood(h, w, [(sy, sx)], white & ~seen)
+            seen |= patch
+            if int(patch.sum()) >= HOLE_MIN:
+                ys, xs = np.nonzero(patch)
+                patches.append((xs.mean() / w, (h - 1 - ys.mean()) / h, patch))
+        for fx, fy in holes:
+            sx, sy = min(w - 1, int(fx * w)), min(h - 1, int((1 - fy) * h))
+            if light[sy, sx] and not outside[sy, sx]:
+                outside |= flood(h, w, [(sy, sx)], light & ~outside)
+                continue
+            if not patches:
+                continue
+            best = min(patches, key=lambda p: (p[0] - fx) ** 2 + (p[1] - fy) ** 2)
+            # the patch and the soft edge around it (light pixels touching it), like the outside fill
+            outside |= flood(h, w, [(int(y), int(x)) for y, x in zip(*np.nonzero(best[2]))], light & ~outside)
+    a = np.clip(((1.0 - rgb).max(axis=2) - WHITE_NOISE) / (1.0 - WHITE_NOISE), 0.0, 1.0)
+    a = np.where(outside, a, 1.0).astype(np.float32)
+    safe = np.maximum(a, 1e-3)[:, :, None]
+    colour = np.clip((rgb - (1.0 - safe)) / safe, 0.0, 1.0)
+    px[:, :, :3] = np.where(outside[:, :, None], colour, rgb)
+    clear = a < 0.02
+    px[clear, :3] = 0.17  # dark ink under the transparent part, like the checker icons (no light halo when shrinking)
+    px[:, :, 3] = a
+    return float(clear.mean())
+
+
 def clean(path_in: str, path_out: str) -> float:
     img = bpy.data.images.load(path_in)
     w, h = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
     rgb = px[:, :, :3]
+    if is_white_background(rgb):
+        removed = clean_white(px, h, w, WHITE_HOLES.get(os.path.splitext(os.path.basename(path_out))[0]))
+        save_scaled(px, w, h, path_out)
+        bpy.data.images.remove(img)
+        return removed
     square, first_dark, dark, light = measure(px, h, w)
 
     # the checker colour expected at every pixel (top-left square = dark when first_dark)
@@ -177,15 +297,19 @@ def clean(path_in: str, path_out: str) -> float:
     alpha = np.where(bg, 0.0, np.where(edge & neutral, 0.5, 1.0)).astype(np.float32)
     px[:, :, 3] = alpha
     px[bg, :3] = 0.17  # dark ink under the transparent part, so shrinking never leaves a light halo
+    save_scaled(px, w, h, path_out)
+    bpy.data.images.remove(img)
+    return float(bg.mean())
+
+
+def save_scaled(px, w, h, path_out: str):
     out = bpy.data.images.new(os.path.basename(path_out), w, h, alpha=True)
     out.pixels[:] = px.reshape(-1)
     out.scale(SIZE, SIZE)
     out.filepath_raw = path_out
     out.file_format = "PNG"
     out.save()
-    bpy.data.images.remove(img)
     bpy.data.images.remove(out)
-    return float(bg.mean())
 
 
 MARGIN = 0.05  # empty border kept around every icon after trimming (fraction of the side)
@@ -197,21 +321,26 @@ def fit(path: str):
     img = bpy.data.images.load(path)
     w, h = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    # solid pixels only, and ignore rows / columns with just a few stray specks left from the background
-    solid = px[:, :, 3] > 0.9
+    # visible pixels (a soft glow counts, so it isn't clipped), ignoring rows / columns with just a few stray specks
+    solid = px[:, :, 3] > 0.15
     need = max(3, int(min(w, h) * 0.01))
     rows = np.nonzero(solid.sum(axis=1) >= need)[0]
     cols = np.nonzero(solid.sum(axis=0) >= need)[0]
     if len(rows) == 0:
         bpy.data.images.remove(img)
         return
-    crop = px[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
-    ch, cw = crop.shape[:2]
+    ch, cw = rows[-1] - rows[0] + 1, cols[-1] - cols[0] + 1
     side = int(max(ch, cw) / (1 - 2 * MARGIN))
     canvas = np.zeros((side, side, 4), dtype=np.float32)
     canvas[:, :, :3] = 0.17
-    oy, ox = (side - ch) // 2, (side - cw) // 2
-    canvas[oy : oy + ch, ox : ox + cw] = crop
+    # copy the whole square window around the item (not just its box), so the faint tail of a glow that lies in the
+    # margin is kept instead of being cut off in a straight line
+    y0 = rows[0] - (side - ch) // 2
+    x0 = cols[0] - (side - cw) // 2
+    sy0, sx0 = max(0, y0), max(0, x0)
+    sy1, sx1 = min(h, y0 + side), min(w, x0 + side)
+    if sy1 > sy0 and sx1 > sx0:
+        canvas[sy0 - y0 : sy1 - y0, sx0 - x0 : sx1 - x0] = px[sy0:sy1, sx0:sx1]
     out = bpy.data.images.new(os.path.basename(path), side, side, alpha=True)
     out.pixels[:] = canvas.reshape(-1)
     out.scale(SIZE, SIZE)
