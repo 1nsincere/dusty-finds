@@ -52,6 +52,7 @@ export type PlayerData = {
 	groupRewardClaimed: boolean, -- community group reward taken (GroupRewardService); once per account
 	titleChoice: string, -- the Restorer title worn (Config/Titles id; "" = Auto: the newest one)
 	milestonesClaimed: { [string]: boolean }, -- milestone boxes taken: { ["20"] = true } (ProgressionService)
+	bayanihan: { season: string, points: number, day: number, today: number, claimed: { [string]: boolean } }, -- v16 Bayanihan Drive (BayanihanService, docs/21)
 }
 
 -- §10.1: one step of an item's restoration recipe

@@ -10,7 +10,7 @@
 -- Look (Sean, 2026-11-25): the Figma "Window · Inventory" (applyFigmaLayout + buildCard): capacity pill, gold tabs with counts,
 -- cards with the item's cartoon icon (Config/ItemIcons) and a DIRTY tag / stars / progress bar, a details panel with a
 -- rarity-glow art plaque showing the real 3D model.
--- Items tab (Sean, 2026-12-05): what you own from passes (rides, pet, VIP aura / title, Music Box, Doorbell, Glow Pack, Big
+-- Items tab (Sean, 2026-12-05; boost potions added 2026-12-08): what you own from passes (rides, pet, VIP aura / title, Music Box, Doorbell, Glow Pack, Big
 -- Storage) as icon cards; the right panel (PerksPanel) lets you ride, pick, or shows it's on. Replaced the Corner's My Perks.
 -- Owner: Dev 3 (Sean). Depends on: ClientState, PerksPanel, UiTheme, WindowKit, UnboxingKit (ItemViewport), Shared.Remotes, Shared.Formulas,
 -- Shared.Config (Items, Rarities, Economy, UiSkin), StarterGui.Inventory,
@@ -866,7 +866,7 @@ renderItems = function()
 			end
 			new("TextLabel", {
 				Name = "Hint", BackgroundTransparency = 1, Size = UDim2.new(1, -6, 0, 90), TextWrapped = true, FontFace = FONT_BODY, TextSize = 14, TextColor3 = CREAM,
-				Text = "Rides, pets and shop sounds you get from Passes show up here. Tap \"Get more\" to see them.", ZIndex = 6,
+				Text = "Potions from Playtime rewards, and rides, pets and shop sounds from Passes show up here. Tap \"Get more\" for passes.", ZIndex = 6,
 			}, scroll)
 		end
 	end
@@ -1325,7 +1325,7 @@ function InventoryController.Start()
 		end)
 		ClientState.OnChanged("upgrades", updateCapacity)
 		-- the Items tab follows what I own and what I picked
-		for _, key in { "entitlements", "vip", "shopSounds" } do
+		for _, key in { "entitlements", "vip", "shopSounds", "potions" } do -- potions: Sean 2026-12-08 (Items tab cards)
 			ClientState.OnChanged(key, function()
 				if InventoryController.IsOpen() and currentFilter == ITEMS then
 					renderItems()

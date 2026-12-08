@@ -4,6 +4,8 @@
 --   * the town-square tree twinkles in waves of warm colours and gets a golden topper,
 --   * a ring of parol lamp-poles around the tree that sway and glow,
 --   * string lights over every shop door.
+-- With the Bayan Life park (docs/21; Workspace.CanalTownWow.BayanPark) the real parols, gift pile and lamps are in the map, so the
+-- client poles and fake gifts are skipped (10 fewer lights). Tree bulbs are picked up as they stream in.
 -- Everything is built on THIS client only (nothing is saved or sent); Reduce effects trims it. Free for everyone and kept subtle.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Shared.ChristmasUi (the season rule + colours), ClientState (settings.reduceEffects).
 
@@ -85,6 +87,11 @@ local function roofed(origin: Vector3): boolean
 	return workspace:Raycast(origin, Vector3.new(0, 90, 0), params) ~= nil
 end
 
+local function bayanPark(): boolean
+	local town = workspace:FindFirstChild("CanalTownWow")
+	return town ~= nil and town:FindFirstChild("BayanPark") ~= nil
+end
+
 -- ===== The tree =====
 local function buildTree()
 	local town = workspace:FindFirstChild("CanalTownWow")
@@ -94,13 +101,24 @@ local function buildTree()
 	end
 	local cf, size = tree:GetBoundingBox()
 	treeCenter = cf.Position
+	if tree:GetAttribute("Season") ~= nil then
+		-- the Bayan park tree: its pivot is the bottom centre and its height is known even before every part has streamed in
+		local pivot = tree:GetPivot().Position
+		size = Vector3.new(size.X, 31 * tree:GetScale(), size.Z)
+		cf = CFrame.new(pivot + Vector3.new(0, size.Y / 2, 0))
+		treeCenter = cf.Position
+	end
 	local n = 0
-	for _, d in tree:GetDescendants() do
+	local function addBulb(d: Instance)
 		if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
 			n += 1
 			table.insert(treeBulbs, { part = d, base = d.Color, i = n })
 		end
 	end
+	for _, d in tree:GetDescendants() do
+		addBulb(d)
+	end
+	tree.DescendantAdded:Connect(addBulb) -- streaming: bulbs arrive when the player comes near
 	-- a golden topper: soft glow + slow star glints at the tip
 	local top = cf.Position + Vector3.new(0, size.Y / 2 - 1, 0)
 	local topper = part(folder :: Folder, "TreeTopper", Vector3.new(1, 1, 1), Color3.new(1, 1, 1), CFrame.new(top), false)
@@ -156,7 +174,7 @@ local function groundY(x: number, z: number, from: number): number
 end
 
 local function buildPoles()
-	if treeCenter == nil then
+	if treeCenter == nil or bayanPark() then
 		return
 	end
 	local count = if lowPower() then 6 else 10
@@ -283,7 +301,7 @@ end
 
 -- ===== Extras: gifts + glow under the tree, wreaths on the shop doors, a warm colour grade =====
 local function buildExtras()
-	if treeCenter then
+	if treeCenter and not bayanPark() then
 		local base = Vector3.new(treeCenter.X, groundY(treeCenter.X, treeCenter.Z, treeCenter.Y - 22), treeCenter.Z)
 		local boxColors = { Color3.fromRGB(214, 72, 64), Color3.fromRGB(86, 150, 98), Color3.fromRGB(255, 206, 110), Color3.fromRGB(240, 240, 235) }
 		local rng = Random.new(7)

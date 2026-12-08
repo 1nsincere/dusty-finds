@@ -11,6 +11,7 @@ local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
@@ -234,6 +235,7 @@ local function releaseFind(player: any, uid: string)
 	held[uid] = nil
 	local userId = if Validate.isPlayer(player) then player.UserId else 0
 	Remotes.Announcement:FireAllClients(find.text, find.rarity, { find = true, userId = userId, itemId = find.itemId })
+	TownNews.Post(find.text, "find")
 	return true
 end
 
@@ -540,6 +542,7 @@ function ShipmentService.OpenBox(player: Player, uid: string): (boolean, string?
 	elseif def.rarity == "Legendary" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
 		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity, { find = true, userId = player.UserId, itemId = item.itemId }) -- find: the plate says "LEGENDARY FIND" (no beam: FindBeamController skips Legendary)
+		TownNews.Post(`{name} found a Legendary {def.name}!`, "find")
 	end
 	return true, nil, { itemId = item.itemId, golden = item.golden, isNew = isNew, bonus = bonus, autoSold = autoSold }
 end

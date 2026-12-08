@@ -46,10 +46,13 @@ local COVERAGE = {
 	RequestKickVisitor = { handler = "DoorbellService", status = "guarded", followup = "6" },
 	RequestClaimDaily = { handler = "DailyRewardService", status = "guarded", followup = "5" },
 	RequestClaimGroupReward = { handler = "GroupRewardService", status = "guarded", followup = "5" },
+	RequestClaimPlaytimeReward = { handler = "PlaytimeService", status = "guarded", followup = "5" },
+	RequestDrinkPotion = { handler = "PotionService", status = "guarded", followup = "6" },
 	RequestGuessPrice = { handler = "EventService", status = "guarded", followup = "5" },
 	RequestSetTitle = { handler = "ProgressionService", status = "guarded", followup = "6" },
 	RequestClaimMilestone = { handler = "ProgressionService", status = "guarded", followup = "5" },
 	RequestAnnounceFind = { handler = "ShipmentService", status = "guarded", followup = "6" },
+	RequestDoorVisitorChoice = { handler = "DoorVisitorService", status = "guarded", followup = "6" },
 	GetInitialState = { handler = "DataService", status = "guarded-with-existing-checks", followup = "existing", reason = "DataService limits requests, allows one in-flight call per player, and projects the caller's state. No payload is consumed." },
 }
 local STATUS = { guarded = true, ["guarded-with-existing-checks"] = true, exempt = true }

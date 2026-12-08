@@ -3,7 +3,7 @@
 --   * status plate (cash, level, stars, XP) replaces MoneyPill / RatingPill / XPBar (those stay, hidden, so nothing breaks)
 --   * left rail: Inventory + Menu, Upgrades under Inventory (Sean, 2026-11-28); right side, under the player list (top-right corner, PlayerListController), a
 --     "reverse L": Passes + Travel in a row, Visit under Travel; Sprint on phones (layout by Sean, 2026-11-25)
---   * Menu flyout (opens to the right of the Menu tile): Auto Run (a real on/off switch), Collection, Group, Settings, Daily
+--   * Menu flyout (opens to the right of the Menu tile): Auto Run (a real on/off switch), Collection, Settings, Daily
 --   * top-center chips: Day / time and Invite a Friend; green "AUTO RUN" pill while Auto Run is on
 --   * the notification dock (NotificationDock) in a second ScreenGui "HudTop"
 -- Existing HUD buttons keep their parent and their click handlers (other controllers connect to them); this controller
@@ -77,16 +77,18 @@ local CELLS = {
 	Collection = { slot = Vector2.new(1, 0), label = "Collection", art = "Collection", color = Color3.fromRGB(31, 194, 165) },
 	-- HUD.TopRight.Settings stays in TopRight (SettingsController hooks it there); it is only drawn as a Menu cell
 	Settings = { slot = Vector2.new(0, 1), label = "Settings", art = "Settings", color = Color3.fromRGB(134, 163, 181) },
-	-- HUD.LeftButtons.Daily / .Group are made by DailyRewardController / GroupRewardController (Sean, 2026-11-28). Slot (2, 1)
-	-- is free: Edit Mode (turned off) can go there if it comes back.
+	-- HUD.LeftButtons.Daily is made by DailyRewardController (Sean, 2026-11-28). The Group cell left the Menu (2026-12-08):
+	-- group rewards are claimed at the Group Rewards booth in the Warehouse market hall (GroupRewardController).
 	Daily = { slot = Vector2.new(1, 1), label = "Daily", art = "Crate", color = Color3.fromRGB(255, 92, 140) },
-	Group = { slot = Vector2.new(2, 0), label = "Group", art = "Visit", color = Color3.fromRGB(145, 104, 255) },
 	-- HUD.LeftButtons.Titles is made by TitlesController (Sean, 2026-11-29): Restorer titles + milestone boxes
 	Titles = { slot = Vector2.new(2, 1), label = "Titles", art = "Star", color = Color3.fromRGB(255, 200, 58) },
 	-- My Skins (2026-12-04, Ace): use your owned shelf / pedestal / cashier skins without walking to the Skins Booth
 	MySkins = { slot = Vector2.new(3, 0), label = "My Skins", art = "Sparkles", color = Color3.fromRGB(236, 120, 60) },
-	-- HUD.LeftButtons.Achievements is made by AchievementsController (Sean, 2026-12-05): the last free slot
-	Achievements = { slot = Vector2.new(3, 1), label = "Achievements", art = "Museum", color = Color3.fromRGB(255, 112, 92) },
+	-- HUD.LeftButtons.Achievements is made by AchievementsController (Sean, 2026-12-05); moved into the Group cell's old slot
+	-- (2026-12-08), so the free slot is the last one again, (3, 1)
+	Achievements = { slot = Vector2.new(2, 0), label = "Achievements", art = "Museum", color = Color3.fromRGB(255, 112, 92) },
+	-- HUD.LeftButtons.Playtime is made by PlaytimeController (Sean 2026-12-08): playtime rewards + potions. The grid is full now
+	Playtime = { slot = Vector2.new(3, 1), label = "Playtime", art = "Clock", color = Color3.fromRGB(46, 196, 120) },
 }
 -- Old buttons that now live elsewhere (Travel window: Warehouse + My Shop). Hidden, never destroyed.
 local HIDDEN = { Supply = true, MyShop = true }

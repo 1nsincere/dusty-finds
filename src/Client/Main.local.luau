@@ -56,6 +56,8 @@ local ORDER = {
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
 	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
 	"AchievementsController", -- Sean 2026-12-05: Achievements Menu cell + window (progress, wear the title); before HudLayoutController too
+	"PlaytimeController", -- Sean 2026-12-08: Playtime Menu cell + window (6 rewards, MY POTIONS button); before HudLayoutController too
+	"PotionController", -- Sean 2026-12-08: boost timer chips in the HUD top row (DF_Boost*Ends); tap opens Inventory -> Items
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController
@@ -69,6 +71,7 @@ local ORDER = {
 	"AlertController", -- Ace 2026-12-07: takeover cards (robber Tanod notice, Don Kritiko invitation), last-orders plate + tick; docs/19
 	"NotificationBellController", -- Ace 2026-12-07: the bell + ledger (last 30 notifications); docs/19
 	"ArchitectArrivalController", -- Ace: the dev title's entrance when THE ARCHITECT joins (B&W world, ink slash, emblem stamp, strike); attributes only
+	"DoorVisitorController", -- Bayan Life (docs/21): carolers at shop doors (Workspace Carolers* attributes) + the owner's choice card
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights
 	"CriticController", -- Sean: Don Kritiko's verdict card (CriticVerdict) + mutation effects on the slots
 	"MainMenuController", -- Sean: title menu after the loading screen (PLAY / Settings / Updates / Credits); last: hides the HUD until PLAY
@@ -142,6 +145,8 @@ local LAZY = {
 	{ near = "PaintCounter", radius = 100, load = { "PaintShopController" } },
 	{ near = { "SkinStall", "ShelfStall" }, radius = 150, load = { "SkinShopController", "SkinShowroomController" } },
 	{ near = "CollectorsCorner", radius = 150, load = { "CollectorsCornerController", "CornerKeeperController" } },
+	-- Bayan Life (docs/21): the park's cast only exists for players near the central park
+	{ near = "CanalTownWow.BayanPark.Benches.Bench1", radius = 260, load = { "ParkLifeController", "ChismisBoardController" } },
 	-- the shop plots: shelf skins + storage items draw when the player is near any plot (their own shop included)
 	{ near = "Plots", each = true, radius = 250, load = { "SkinModelController", "StorageShelfController" } },
 	-- mini events: the banner only matters while an event phase is running

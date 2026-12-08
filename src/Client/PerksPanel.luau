@@ -5,7 +5,9 @@
 -- Collector's Corner "My Perks" tab, so there is one copy of these pickers).
 -- Choices go through the same remotes as before (RequestSetVip, RequestSetShopSound, RideController -> RequestSetRide); the
 -- server checks ownership and values. Nothing here decides what you own: it only reads ClientState.entitlements.
--- Owner: Dev 3 (Sean). Depends on: ClientState, WindowKit, HudKit, Shared.Config (Monetization, Sounds, UiSkin), Shared.Remotes,
+-- Boost potions (Sean 2026-12-08): every potion you hold is a card too ("Potion_Money", ...), with a DRINK button
+-- (RequestDrinkPotion; the server checks you own one). Potions come from playtime rewards, never Robux.
+-- Owner: Dev 3 (Sean). Depends on: ClientState, WindowKit, HudKit, Shared.Config (Monetization, Sounds, UiSkin, Potions), Shared.Remotes,
 -- RideController + SoundController + CollectorsCornerController (passed in as `others`).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local Sounds = require(Shared:WaitForChild("Config"):WaitForChild("Sounds"))
+local Potions = require(Shared:WaitForChild("Config"):WaitForChild("Potions"))
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local WindowKit = require(script.Parent:WaitForChild("WindowKit"))
@@ -25,6 +28,7 @@ local C = Skin.COLORS
 local make = HudKit.make
 local GOLD = C.gold
 local RIDE_ORDER = { "RollerSkates", "Skateboard", "Hoverboard" } -- slowest first, like the Ride button
+local POTION_PREFIX = "Potion_" -- Thing ids of potions: "Potion_Money", "Potion_Xp", "Potion_Super"
 
 export type Thing = { id: string, name: string, icon: number?, emoji: string, tag: string? }
 
@@ -53,8 +57,27 @@ local function nameOf(list: { any }, id: string): string?
 end
 
 -- Everything I own that the Items tab shows, in a fixed order. `id` is the pass id, or Pet / Aura / Title for the VIP choices.
+local function potionCount(kind: string): number
+	local bag = ClientState.Get("potions")
+	return if type(bag) == "table" then tonumber(bag[kind]) or 0 else 0
+end
+
+-- Seconds left on a boost: the server publishes when it ends (DF_Boost<Money|Xp>Ends, os.time()).
+local function boostLeft(boostId: string): number
+	local ends = game:GetService("Players").LocalPlayer:GetAttribute("DF_Boost" .. boostId .. "Ends")
+	return if type(ends) == "number" then math.max(0, ends - workspace:GetServerTimeNow()) else 0
+end
+
 function PerksPanel.Owned(): { Thing }
 	local out: { Thing } = {}
+	-- potions first: the things you use up
+	for _, kind in Potions.ORDER do
+		local count = potionCount(kind)
+		if count > 0 then
+			local potion = Potions.Kinds[kind]
+			table.insert(out, { id = POTION_PREFIX .. kind, name = potion.name, emoji = potion.icon, tag = `POTION x{count}` })
+		end
+	end
 	local function pass(id: string, emoji: string, tag: string?)
 		local p = Monetization.BY_PASS[id]
 		if p and owns(id) then
@@ -178,8 +201,29 @@ function PerksPanel.Fill(scroll: Instance, thingId: string, others: any, redraw:
 	text(scroll, 1, thing.name, 22, C.cream, Skin.FONT_TITLE, 17)
 	local pass = Monetization.BY_PASS[thingId]
 	local rides = others and others.RideController
+	local potionKind = if string.sub(thingId, 1, #POTION_PREFIX) == POTION_PREFIX then string.sub(thingId, #POTION_PREFIX + 1) else nil
+	local potion = potionKind and Potions.Kinds[potionKind]
 
-	if pass and pass.ride then
+	if potion then
+		text(scroll, 2, potion.text .. ".", 30, C.cream)
+		text(scroll, 3, `You have {potionCount(potionKind :: string)}. Another one adds time (up to {Potions.MaxBoostSeconds // 60} min). It only runs while you play.`, 44, C.textDim)
+		local running = {}
+		for _, boostId in potion.boosts do
+			local left = boostLeft(boostId)
+			if left > 0 then
+				local boost = Potions.Boosts[boostId]
+				table.insert(running, `{boost.icon} {boost.label}: {math.ceil(left / 60)} min left`)
+			end
+		end
+		if #running > 0 then
+			text(scroll, 4, "Running now: " .. table.concat(running, " · "), 30, C.good, Skin.FONT_TITLE, 12)
+		end
+		local b = button(scroll, "DrinkButton", `{potion.icon} DRINK`, WindowKit.BUTTON.Gold, UDim2.new(1, -6, 0, 34), function()
+			Remotes.RequestDrinkPotion:FireServer(potionKind)
+			task.delay(0.4, redraw)
+		end, 16)
+		b.LayoutOrder = 5
+	elseif pass and pass.ride then
 		text(scroll, 2, `Speed {pass.ride.speed} (Sprint is 26). Also on the Ride button or Q.`, 30, C.textDim)
 		local riding = rides ~= nil and rides.Current() == thingId
 		local b = button(scroll, "RideButton", if riding then "PUT AWAY" else "🛹 RIDE", if riding then WindowKit.BUTTON.Walnut else WindowKit.BUTTON.Primary,

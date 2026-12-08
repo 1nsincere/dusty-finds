@@ -1,5 +1,74 @@
 # STATUS: what's real right now
 
+## 2026-12-08 (Ace + Claude): Bayan Life, part 3: Italian visitors, real pond, canal bridges, plaza details
+- **Italian visitors** (`Config/Cast.luau` Marco = travel vlogger, Giulia = exchange student, `foreigner = true`; `Config/ParkLife` Visitors / Convos):
+  - Each beat one visitor chats with a Pinoy at chat spot 1 and the other eats at the karinderya; they swap every beat.
+  - Their chats play scripted two-way `Convos`, the old-school "foreigner meets Pinoy" vibe: "Ciao! Excuse me, the museum?" -> "Ah... straight, then... left? Nosebleed!", "How are you?" -> "I'm fine, thank you, and you?", sweet spaghetti with hotdog.
+  - Tested: Marco "Filipinos are so friendly!" -> "Kain ka muna? Eat first, sir!".
+- **Pond (Studio only, save the place!)**: `tools/blender/pond_life.py` -> asset 84631889387125 -> `tools/studio/BuildPondLife.luau` -> `BayanPark.Pond`:
+  - The moat glass is now deeper teal over a dark pebble bed (`Park.PondBed`). The old colours are kept as attributes on `Park.Moat`.
+  - Lily pad patches with lotus flowers, reed clumps with cattails, mossy stones by the walls.
+  - 5 koi that ParkLifeController swims round the moat on the client (server clock, only within 120 studs). Tested: the koi move.
+  - Ripple texture made (`assets/textures/pond_ripples.png`) but NOT uploaded: the Studio MCP may only upload from approved folders. Once approved and uploaded, set `BayanPark.Pond` attribute `RippleImage` = `rbxassetid://<id>` and two copies drift over the water.
+  - Tried terrain water first: it looked blotchy because the moat sits on the plaza slab (no depth), so it was removed again.
+- **Canal-style park bridges** (`tools/studio/BuildParkBridges.luau`):
+  - The 4 flat bridges are now copies of the canal bridge art (`BridgesArt.Bridge7`): stone humpback, rail, lamps, flower boxes. They live in `BayanPark.Bridges`.
+  - Invisible arch-shaped walk planks + side walls in `Park.BridgeWalk`.
+  - The old deck / ramp / parapet parts were MOVED to `ServerStorage.ParkBridgesBackup_20261208`.
+  - ParkLife NPC paths now have 2 points down each arch, so they walk over the hump; the kids' tag path takes the last point instead of a fixed 3-point path.
+  - Tested: the player walks over (Y 20.8 -> 25.4 -> 21.1), and NPCs measured on the deck at Y 25.9.
+- **Plaza details** (`tools/blender/plaza_details.py` -> asset 114900803720193 -> `tools/studio/BuildPlazaDetails.luau` -> `CanalTownAssembly.PlazaDetails`, 22 parts, no lights / particles / textures):
+  - 2 barangay tarpaulins: Kap Luz's "Maligayang Pasko at Manigong Bagong Taon!" (change the text after Jan 6) and Tanod Berto's park rules.
+  - A chalk piko on the ground (1 part + SurfaceGui), softdrink crates, a sleeping aspin, a curled cat, an old bike with a basket.
+- **Not tested yet**: phone / reduced mode for parts 2-3, 2-player, night look.
+
+## 2026-12-08 (Ace + Claude, Sean agreed): Bayan Life, part 2: plaza food carts, plaza life, organic park layout
+- **Food carts redone in Blender (Studio only, save the place!)**: `tools/blender/food_carts.py` -> asset 116763500123508 -> `tools/studio/BuildFoodCarts.luau`. Six one-of-a-kind carts replace the template carts, with the same model names in `Workspace.CanalTownAssembly.FoodCarts.<Name>Cart`, so TownTalk's cart vendors keep working (`FoodSign` SurfaceGui faces the customers):
+  - Fishball: steel kariton, wok, sauces, LPG tank, beach umbrella, steam.
+  - Taho: buckets on a pingga, steam.
+  - Halo-halo: glass case, ice shaver.
+  - Banana cue: nipa roof, caramel pan, ember glow.
+  - Ihaw-ihaw: grill, smoke, tin roof.
+  - Pandesal: bread bike with a horn and a basket of turon.
+  - Each cart has an invisible hitbox. The old carts and their `_Food` props were MOVED to `ServerStorage.FoodCartsBackup_20261208` (not deleted).
+- **New cart layout (no more mirrored ring)**:
+  - A hawker nook of Ihaw-ihaw, Banana cue and Fishball in the south-east, all facing one spot.
+  - Pandesal by the museum path, Halo-halo on the west side, Taho by the north entrance.
+  - `Config/TownPoints.luau` cart positions updated to match.
+- **Plaza life props** (`tools/blender/plaza_life.py` -> asset 102698919842403 -> `tools/studio/BuildPlazaLife.luau` -> `CanalTownAssembly.PlazaLife`):
+  - Karinderya: 2 tables between the nook carts with 6 monobloc chairs (real Seats `EatSeat1..6`).
+  - Banderitas strings on bamboo poles over the nook, the north entrance and the west side. The lowest flag is 8.7 studs up, so tall avatars clear it.
+  - 6 clay plant pots.
+- **Park island layout made organic** (`tools/studio/LayoutBayanPark.luau` updated; the live park was moved to match, nothing rebuilt):
+  - Benches in pairs and singles, two facing the water.
+  - Shade trees at different sizes (0.88-1.18) and spacing.
+  - Kiosks turned 7-12 degrees.
+- **Plaza NPCs** (ParkLifeController + `Config/ParkLife`):
+  - One buyer at each food cart (market hours).
+  - Up to 6 diners who walk the ring path past a cart and sit and eat at the tables (new `eat` lines).
+  - Reduced mode / phones: 3 cart buyers and 3 diners.
+  - Each slot now talks at its own moment (diners were all saying the same line at once).
+- **Bug fixed in `NpcKit`**: animations were loaded before the body was in the world, so every park NPC (part 1 too) was stiff (track Length 0). Tracks now load on the first Play after parenting. Tested: 31/32 tracks playing, 9 people sitting.
+- **Sizes for every avatar**: cart counters about 3.2 studs, chair seat 1.55, table 2.6, flags 8.7+ above the ground.
+- **Tested in Play**: carts and signs, nook, diners sitting at the tables, cast names and bubbles, banderitas, no errors in Output.
+- **NPC lines rewritten (team ask)**: `Config/Cast.luau` + `Config/ParkLife.Lines` now talk like real Pinoys (Taglish): teens use Gen Z slang (et = te/sis, paldo, sana all, awit, omsim, charot, lods, G), Tita Baby asks "kailan ka mag-aasawa?", Lola Nena says "kumain ka na ba, iho?", Kuya Jun "barya lang po sa umaga". Carol lyrics unchanged.
+- **Seat fix**: when a player sits on a bench or karinderya chair, the NPC for that seat stands beside it (idle) instead of sitting inside the player, and says "Ay, may nakaupo na pala." (ParkLifeController `seat` / `aside`). Tested on EatSeat1: diner stood 2.7 studs aside with the line. Benches use the same code but were not tested by hand.
+- **testAll**: TownGraphCheck 32/0 (all 6 new cart stops within reach) and every other check shown 0 failed.
+- **Not tested**: phone / reduced mode, 2-player, night look of the cart glow / steam.
+
+## 2026-12-08 (Ace + Claude): Bayan Life, part 1 (docs/21): new park, park cast, carolers, Bayanihan Drive
+- **Park redesign (Studio only, save the place!)**: `Workspace.CanalTownWow.BayanPark` built from the Blender kit (`tools/blender/pasko_park.py` -> `ServerStorage.BayanParkKit`, `tools/studio/BuildPaskoParkKit.luau`, `tools/studio/LayoutBayanPark.luau`): 8 benches, 4 lamps, 4 arches with parols, 3 kiosks (Bibingka, Puto & Tsokolate, Pamasko), 4 shade trees, the Chismis Board, poinsettias, a 3-stage gift pile, and a new layered tree (1.25x) + parol. Pasko pieces carry `Season = "Pasko"`: `SeasonService.RefreshWorld` moves them to `ServerStorage.SeasonDressing` out of season. Backup of the old park: `ServerStorage.ParkBackup_20261208`. ChristmasController skips its old poles / gifts when the new park exists.
+- **Park life**: new `Config/Cast.luau` (12 named townspeople with friends, looks, lines) + `Config/ParkLife.luau`; new `Client/NpcKit.luau` (shared light rigs, bubbles, name tags) and `ParkLifeController` (lazy: loads near the park). Deterministic from the server clock (80 s beats, nothing networked): people walk in through the arches, sit, chat with friends, buy at the kiosks (vendors behind the counters in market hours), pose for photos, read the board, kids play tag. Bodies only within 230 studs, animation within 120, bubbles within 45; phones / Reduce effects get about half.
+- **Carolers**: new `DoorVisitorService` + `DoorVisitorController`. In the Pasko season, game hours 14-19, the kids sing at one shop at a time (owner must be near the door, once per shop per game day). Owner card: give a little ($20 + $10 x level), give pamasko (x3), give a dusty Common / Uncommon find (server picks the cheapest), or "Pasensya na po" (no penalty). **New remote `RequestDoorVisitorChoice`** (docs/03 §6, SecurityCoverageCheck). Workspace attributes `CarolersOut / CarolersVisit / CarolersOwner / CarolersAnswer`.
+- **Bayanihan Drive**: new `BayanihanService` + `Config/Bayanihan.luau`. Points per gift (1 / 4 cash, 3 / 6 item), cap 30 a day each, personal milestones (5 / 20 / 50: **placeholder** toasts until the Blender cosmetics exist). Server gift pile: stage 2 at 1/3, stage 3 at 2/3 of the goal (40, x1.5 after each); full = **Noche Buena** (announcement, +50 XP to everyone online, `Workspace.NocheBuena` for 60 s).
+- **Data change (Ace OK)**: template v16 adds `bayanihan` (DataService, client snapshot, Types, docs/03).
+- **DevTools**: `Invoke("carolers", player)` sends the carolers now; `Invoke("bayanihan", player, n)` adds points.
+- Tested in Play 2026-12-08: park cast walks in and acts (9 people at once), carolers walk up and sing, card shows the right amounts, "Give a little" took $70 and gave +1 point, the pile stages showed at 15 and 27 points, the daily cap stopped at 30, the visit ended by itself; no errors.
+- **Not tested yet**: Noche Buena (needs 2+ players because of the daily cap), the item gift (the test save had no Dirty Common / Uncommon), 2-player Start Server (the second player seeing the carolers), phone layout of the card, Low graphics tier fps, out-of-season (SeasonOverride) check.
+- **Chismis Board (added)**: `Server/Lib/TownNews.luau` keeps the last 6 headlines in the Workspace attribute `ChismisNews` (JSON, memory only). Posts from ShipmentService (Relic/Mythic/Secret + Legendary finds), CriticService (Critic's Choice, Sean's file: one line), RobberService (robber bonked away), BayanihanService (Noche Buena), DoorVisitorService (carolers got a pamasko). `ChismisBoardController` (lazy, with ParkLife) draws a SurfaceGui on `ChismisBoard.Face` only within 120 studs: header, town gift pile bar, 4 pinned notes; empty slots get cast gossip from `Config.ParkLife.Board.Filler` (rotates every 10 min, same for everyone). Tested in Play: board shows, bar 5/40, two posts + two gossip notes, no errors. Not tested: top donors (left out on purpose, needs an opt-out setting).
+- **Still to do (docs/21)**: the New Year pack (by Dec 30), cast names on shop customers, real milestone rewards (Blender), the base (non-Pasko) park landmark after Jan 6. Plaza carts + plaza life done in part 2.
+
+
 ## 2026-12-07 (Ace + Claude): notifications overhaul (docs/19), all 6 phases
 - **New `Shared/Config/Notifications.luau`**: every Notify kind has a tier (T0 quiet 3 s, T1 4 s, T2 8 s + tap to close, T3 plate, T4 takeover), a look (colour, lip, icon), a sound and a Settings switch. Plate themes per rarity + `Critic` + `Event`. Two fonts only: Nunito (text) + Merriweather (plate / card titles).
 - **`NotificationDock` rewritten**: toasts by tier; plates (Legendary brass + glint, Mythic red lacquer + embers, Relic bronze + dust wipe, Secret black lacquer + pearl band, Don Kritiko, Event), queued by rank (a rich restock never loses its best); a history of the last 30; T0 / T1 wait while restoring (`DF_Restoring`).

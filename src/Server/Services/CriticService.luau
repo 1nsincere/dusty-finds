@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Critic = require(ReplicatedStorage.Shared.Config.Critic)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
@@ -679,6 +680,7 @@ function CriticService.TourEnded(winnerUserId: number?)
 		gui.Parent = anchor
 	end
 	Remotes.Announcement:FireAllClients(`⭐ {winner.DisplayName}'s shop is {Critic.Name}'s CHOICE!`, "Critic")
+	TownNews.Post(`{winner.DisplayName}'s shop got {Critic.Name}'s Choice!`, "critic")
 	log.info(winner.Name, "is Critic's Choice")
 end
 

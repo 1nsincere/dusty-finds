@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -816,6 +817,7 @@ local function hitRobber(visit: Visit, tapper: Player): string?
 		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!", "Good")
 	end
 	log.info(tapper.Name, "bonked the robber away", visit.stolenUid and "(item returned)" or "(nothing taken)")
+	TownNews.Post(`{tapper.DisplayName} bonked a sneaky visitor out of the shop!`, "robber")
 	task.spawn(function()
 		-- a quick, silly dash to the canal (or the street) from WHERE IT STANDS (only a robber still inside leaves through the door),
 		-- then gone: a splash into the canal, or smoke if the escape gets stuck

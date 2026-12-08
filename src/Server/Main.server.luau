@@ -34,6 +34,8 @@ local ORDER = {
 	"TutorialService", -- Sean: saves tutorial.step/done (RequestTutorialStep), checked against Shared.Tutorial
 	"DailyRewardService", -- Sean: daily login rewards (RequestClaimDaily; Shared.Daily rules, Config.DailyRewards); after Economy + Shipment
 	"GroupRewardService", -- Sean: community group reward + "Shop Insider" title (RequestClaimGroupReward, DF_Insider); uses SkinService.Grant at claim time
+	"PotionService", -- Sean 2026-12-08: boost potions: bag, RequestDrinkPotion, timers; Economy.AddXp + Inventory.CompleteSale ask it
+	"PlaytimeService", -- Sean 2026-12-08: playtime rewards (minutes played today, RequestClaimPlaytimeReward); gives potions via PotionService
 	"StorageShelfService", -- Sean: storage room shelves show each owner's unrestored items (slot attributes, no remotes)
 	"SkinService", -- Sean: shelf / pedestal skins: buy at the stall (RequestBuySkin), use (RequestApplySkin), draw on every shop
 	"MonetizationService", -- Dev 1: Robux: passes + tip jar (prompt, ownership check, entitlements, theme grants), VIP choices, public cosmetics attributes
@@ -43,6 +45,8 @@ local ORDER = {
 	"VipLoungeService", -- Dev 1: the VIP Lounge gate in the market: only VIP owners walk through (collision groups); looks only
 	"GFHouseService", -- Dev 1: ShinShin's House near the playground: door opens only for its owner (UserId lock) or her invited guests
 	"SeasonService", -- Dev 1: seasonal shop decor (Pasko): shown in season, the special pieces only for owners of the pass
+	"BayanihanService", -- Dev 1: Bayanihan Drive (docs/21): points for giving, the park gift pile, Noche Buena; others call AddPoints
+	"DoorVisitorService", -- Dev 1: Pasko carolers at shop doors (docs/21): one shop at a time, RequestDoorVisitorChoice; after BayanihanService
 	"CashierService", -- Dev 1: the till at the counter (count out the change; RequestGiveChange / CashierUpdate)
 	"EventService", -- Sean: mini events (Rush Hour): once a day, warning -> rush -> last orders -> Top 3 card (EventEnded); CustomerService reads it
 	"CriticService", -- Sean: Don Kritiko's visit (the tour, scores, pedestal mutations, Critic's Choice); EventService runs the event
