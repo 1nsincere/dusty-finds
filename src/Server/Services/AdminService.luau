@@ -7,10 +7,12 @@
 -- Targets: me | all | others | a name (start of username or display name, case-insensitive) | #userId (exactly one player).
 -- Admin panel buttons (Sean 2026-12-06): RequestAdminAction runs the same COMMANDS (no second money / item system), starts or
 -- ends a mini event (EventService) and sends dev announcements (AnnounceService). Same Admins check as the chat commands.
+-- /npcoutfit (Ace 2026-12-09): customer outfits on every server (NpcOutfitService); the panel's NPCs tab uses it.
 -- /title and /untitle (Sean 2026-12-08): give / take a saved title (`titlesGiven`; locked titles never), used by the panel's Give tab.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
@@ -457,23 +459,26 @@ COMMANDS.kick = { usage = "/kick <who> [reason]", run = function(admin, a)
 	tell(admin, string.format("Kicked %d player(s)", n))
 end }
 
-COMMANDS.reset = { usage = "/reset <who>  (wipes progress: cash, level, XP, items, upgrades, collection, stats)", run = function(admin, a)
-	-- Fresh-start defaults from DataService's template. Keeps `version` and `settings` (music/sfx are
-	-- preferences, not progress). Each Set pushes the change to the player's client, so their HUD updates live.
-	local template = S.DataService.GetTemplate()
+COMMANDS.reset = { usage = "/reset <who>  (fresh start: progress wiped; settings and Robux purchases kept)", run = function(admin, a)
 	local n = each(admin, a[1], function(p)
-		for field, value in template do
-			if field ~= "version" and field ~= "settings" then
-				if not S.DataService.Set(p, field, value) then
-					return false
-			end
-			end
-		end
-		S.PlotService.RefreshSlots(p)
-		Remotes.Notify:FireClient(p, "Info", "Your progress was reset by an admin.")
-		return true
+		return S.DataService.ResetProgress(p)
 	end)
 	tell(admin, string.format("Reset progress for %d player(s)", n))
+end }
+
+local OWNER_ID = 2515374038 -- Ace (Shared.Config.Admins): the only one who can reset everyone in the live game
+COMMANDS.resetall = { usage = "/resetall CONFIRM  (EVERY player, every server, offline ones on their next join. Owner only)", run = function(admin, a)
+	if admin.UserId ~= OWNER_ID and not RunService:IsStudio() then
+		tell(admin, "Only the game owner can reset everyone.")
+		return
+	end
+	if a[1] ~= "CONFIRM" then
+		tell(admin, "This wipes EVERY player's progress and can't be undone. Type /resetall CONFIRM to do it.")
+		return
+	end
+	tell(admin, "Resetting everyone...")
+	local ok, result = S.DataService.ResetEveryone()
+	tell(admin, if ok then `Done: fresh start #{result}. Online players reset now, everyone else when they join.` else "Could not save the reset: " .. tostring(result))
 end }
 
 -- ===== Looks: skins, paints, themes, passes (2026-12-05: piece-by-piece control so every unlock state can be tested) =====
@@ -955,14 +960,25 @@ COMMANDS.crates = { usage = "/crates  (list every crate id with its price and un
 	for _, r in rows do tell(admin, string.format("%s  $%d  (Lv %d)", r.id, r.price, r.level)) end
 end }
 
+COMMANDS.npcoutfit = { usage = "/npcoutfit <add|replace|remove|list> <Kid|Teen|Grandpa|Collector|Town+look> [number] [username]  (customer and townsfolk outfits on every server; townsfolk: /npcoutfit add TownVendor, remove TownVendor 1)", run = function(admin, a)
+	if S.NpcOutfitService == nil then
+		return tell(admin, "Customer outfits are not available.")
+	end
+	local message = S.NpcOutfitService.Command(admin, a)
+	if message then
+		tell(admin, message)
+	end
+end }
+
 -- which tab of the panel a command lives in
 local CATEGORY: { [string]: string } = {}
 for cat, names in {
-	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset" },
+	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset", "resetall" },
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
 	Events = { "robber", "mess", "time" },
+	NPCs = { "npcoutfit" },
 } do
 	for _, n in names do CATEGORY[n] = cat end
 end
@@ -1091,6 +1107,10 @@ local function welcomeAdmin(player: Player)
 end
 
 function AdminService.Start()
+	S.DataService.OnReset(function(p)
+		S.PlotService.RefreshSlots(p)
+		Remotes.Notify:FireClient(p, "Info", "✨ Your progress was reset. Fresh start!")
+	end)
 	-- Admins get a welcome notification when they join.
 	Players.PlayerAdded:Connect(welcomeAdmin)
 	for _, player in Players:GetPlayers() do

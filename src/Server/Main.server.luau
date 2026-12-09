@@ -24,6 +24,7 @@ local ORDER = {
 	"RestorationService",
 	"DisplayService",
 	"CustomerService",
+	"NpcOutfitService", -- Dev 1: customer outfits (starter looks + live admin edits on every server)
 	"CustomerNpcService", -- Sean: customer models/walking/checkout prompt; reacts to CustomerService
 	"MessService", -- Dev 1: shop messes + Spotless tip bonus (docs/23)
 	"FavorService", -- Dev 1: neighbour favors (docs/23)

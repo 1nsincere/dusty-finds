@@ -37,6 +37,7 @@ local log = Log.new("CustomerNpcService", DEBUG)
 local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
 local MessService = nil
+local NpcOutfitService = nil
 
 local WALK_TIMEOUT = 6 -- seconds per waypoint
 local CUSTOMER_GROUP = "Customers"
@@ -843,7 +844,7 @@ local function shelfHabit(npc: Npc, itemId: string): boolean
 	return waitWhileHere(npc, 2.2)
 end
 
--- a collector looks at one downstairs exhibit first (if they cannot get there they just carry on)
+-- a collector looks at downstairs exhibits first (if they cannot get there they just carry on)
 local function admireExhibit(npc: Npc, plot: Instance)
 	local slots = plot:FindFirstChild("ExhibitSlots")
 	local door = pathPoint(plot, "Door")
@@ -851,7 +852,11 @@ local function admireExhibit(npc: Npc, plot: Instance)
 	if not (slots and door and floor and floor:IsA("BasePart")) then
 		return
 	end
+	local stops = (Customers[npc.typeId] and Customers[npc.typeId].exhibitStops) or 1
 	for _, slot in slots:GetChildren() do
+		if npc.gone or stops <= 0 then
+			return
+		end
 		if slot:IsA("BasePart") and slot:GetAttribute("ItemId") ~= nil and slot.Position.Y - floor.Position.Y < 10 then
 			local toward = Vector3.new(door.X - slot.Position.X, 0, door.Z - slot.Position.Z)
 			if toward.Magnitude > 1 then
@@ -861,8 +866,8 @@ local function admireExhibit(npc: Npc, plot: Instance)
 					say(npc, Lines.admire, 2.5)
 					waitWhileHere(npc, 2.8)
 				end
+				stops -= 1
 			end
-			return
 		end
 	end
 end
@@ -1012,17 +1017,30 @@ local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: nu
 		local stand = standPointForSlot(plot, entry.slot)
 		if part and part:IsA("BasePart") and stand then
 			local rarity = Items[entry.itemId] and Items[entry.itemId].rarity
-			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, weight = BROWSE_WEIGHT_BY_RARITY[rarity] or 1 })
+			local category = Items[entry.itemId] and Items[entry.itemId].category
+			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, category = category, weight = BROWSE_WEIGHT_BY_RARITY[rarity] or 1 })
 		end
 	end
+	local favourite = Customers[npc.typeId] and Customers[npc.typeId].prefersCategory
 	while stops > 0 and #seen > 0 do
+		-- a shelf of their favourite category wins while one is left; then rarity decides as usual
+		local function weightOf(spot): number
+			if favourite then
+				for _, other in seen do
+					if other.category == favourite then
+						return if spot.category == favourite then spot.weight else 0
+					end
+				end
+			end
+			return spot.weight
+		end
 		local total = 0
 		for _, spot in seen do
-			total += spot.weight
+			total += weightOf(spot)
 		end
 		local roll, index = rng:NextNumber() * total, 1
-		while index < #seen and roll > seen[index].weight do
-			roll -= seen[index].weight
+		while index < #seen and (weightOf(seen[index]) == 0 or roll > weightOf(seen[index])) do
+			roll -= weightOf(seen[index])
 			index += 1
 		end
 		local spot = table.remove(seen, index)
@@ -1134,6 +1152,9 @@ function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: 
 	end
 	-- the Comfy Waiting Bench upgrade stretches every customer's patience (CustomerService.PatienceMult)
 	local limit = (Patience.Seconds[npc.typeId] or Patience.DefaultSeconds) * CustomerService.PatienceMult(npc.player)
+	if waiting and CustomerService.OwnerBusy and CustomerService.OwnerBusy(npc.player) then
+		waiting = false -- the owner is restoring: no impatience
+	end
 	local elapsed = (npc.waitedForService or 0) + (if waiting then seconds else 0)
 	npc.waitedForService = elapsed
 	if elapsed >= limit then
@@ -1382,6 +1403,9 @@ local function onSpawn(player: Player, customer)
 		end
 	end
 	model.Parent = folder
+	if NpcOutfitService then
+		NpcOutfitService.Dress(model, customer.typeId) -- before the fade, so the new clothes fade in too
+	end
 	if street then
 		fade(model, true)
 	end
@@ -1550,6 +1574,7 @@ function CustomerNpcService.Init(services)
 	AccessGroups.passThroughPlayers(CUSTOMER_GROUP) -- and through players (2026-12-04): no more bumping into shoppers
 	CustomerService = services.CustomerService
 	MessService = services.MessService
+	NpcOutfitService = services.NpcOutfitService
 	PlotService = services.PlotService
 	CashierService = services.CashierService
 	InventoryService = services.InventoryService

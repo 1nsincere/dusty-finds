@@ -1,5 +1,27 @@
 # STATUS: what's real right now
 
+## 2026-12-09: fresh starts (Ace)
+- `/reset <who>` (one player) and `/resetall CONFIRM` (everyone: all servers now, offline players on their next join). Owner only (UserId 2515374038) in the live game. Admin panel: Progress tab, "Reset EVERYONE".
+- Kept: settings, entitlements (passes + the paints/skins they include), vouchers, VIP, shop sounds, receipts, admin titles, group gift flags, potions, boosts. Everything else back to the template.
+- Data v24: `resetEpoch`. Reset number in DataStore `GameReset_v1` (Studio: `GameReset_DEV`), MessagingService topic `DF_GameReset`.
+- Tested in Studio: reset one, reset all (live), rejoin without reset keeps progress, rejoin after a reset wipes it + message. testAll 2025 passed, 1 old failure.
+
+## 2026-12-09: calmer customers, Keep, shop sign, extra walkers (Ace)
+
+- Shelf items: **Keep** prompt (F) = shown off, never sold (new item field `keep`; new remote `RequestSetKeep`).
+- Slower customers by level, no star speed-up, patient while you restore (`docs/02_Economy.md` §5).
+- Settings: **Close my shop** (new setting `shopClosed`).
+- /admin NPCs, townsfolk: More / Fewer extra walkers per look (max 5, saved for all servers). "Add NPC" is greyed out.
+- testAll 2025 passed, 1 failed (old ProgressionCheck titles). Untested: phone, 2 players, cross-server, the F key by hand.
+
+## 2026-12-09: townsfolk outfits (Ace)
+
+Written; the NPCs tab and extra walkers were seen in Play, changing a town outfit was not. See `docs/26_NPC_Handoff.md`.
+
+## 2026-12-09: customer outfits + /admin NPCs tab (Ace)
+
+Built and tested solo in Studio; see `docs/26_NPC_Handoff.md`. CustomerQueueCheck 22/22; testAll 2016 passed, 1 failed (ProgressionCheck "titles: the display adds the icon", not from this work). Untested: cross-server, phone, 2 players.
+
 ## 2026-12-08 (Ace + Claude, Sean OK): Shop Looks redesign started
 - Caroler card no longer covers windows: it waits while any window is open (`OneWindow.AnyOpen`, DoorVisitorController). Not checked in Play.
 - NEW `Client/Controllers/ShopLooksController.luau` (lazy, in OneWindow): one "Shop Looks" window, tabs My Looks / Themes / Pieces / Colours.

@@ -3,6 +3,7 @@
 > Written 2026-12-09 (Ace + Claude). Progress first, then the prompt to paste into Roblox Studio's assistant.
 
 ## Built already (do not rebuild)
+
 - Customers visit only shelves with items for sale; rarer items pull harder (`CustomerNpcService.browseDisplays`).
 - They face each item and sometimes comment (`CustomerLines.inspect`).
 - Point at rare items, chat in pairs (`remark` / `reply`), cheer an Epic+ sale (`cheer`). One chat per shop, 30 s cooldown.
@@ -11,13 +12,23 @@
 
 Not verified yet: chat and cheer in a busy shop, 2 players, phone.
 
+## Built 2026-12-09 (Claude Code; the Studio assistant hit its limit before changing anything)
+
+- `Config.CustomerOutfits` (starter looks) + `NpcOutfitService` (dressing, /npcoutfit, DataStore `NpcOutfits_v1` / `NpcOutfits_DEV`, topic `DF_NpcOutfits`).
+- /admin > NPCs tab: add my look, fetch a username, replace, remove.
+- `Config.Customers`: Collector `exhibitStops = 2`, Kid `prefersCategory = "Toys"`.
+
+- Townsfolk looks (street walkers + park extras): `/npcoutfit add TownVendor [username]`, NPCs tab > Townsfolk. New `TownOutfitController`; `Assets.TownsfolkOriginal` is made at runtime for named characters. **Written, not yet tested in Play.**
+
+Not verified: cross-server update (needs a published game with two servers), phone, 2 players, Kid and Collector walking order seen in play.
+
 ## To do
-1. Curated outfits per personality.
-2. Collectors visit pedestals / exhibits first; kids head for toys.
-3. NPCs tab in the /admin panel: add / replace outfits live on all servers (Ace, 2026-12-09).
-4. Later: Turista and Bargain Hunter.
+
+1. Later: Turista and Bargain Hunter.
 
 Decided against for now: developer patrons paying 5x to 15x.
+
+The prompt below is kept for reference; do not run it again.
 
 ## Prompt for Roblox Studio's assistant
 
@@ -41,7 +52,7 @@ TASK 1: curated outfits
   Collector, built from free Roblox catalog item ids (shirts, pants, hair, hats, glasses). These starter outfits use no player
   usernames or user ids.
 - Styles: Kid = bright casual; Teen = streetwear; Grandpa = muted and plain; Collector = vest or blazer, glasses.
-- When a customer spawns, pick one outfit of its personality and apply it to the cloned rig inside pcall.
+- When a customer spawns, pick one outfit ofts personality and apply it to the cloned rig inside pcall.
   If it fails, keep the rig's normal look. Re-apply the rig's body scale afterwards (Kid must stay small).
 - Load each outfit once and cache it. DonKritiko is never changed.
 
@@ -96,4 +107,9 @@ Cross-server updates can only be confirmed in a published game with two servers;
 ```
 
 ## After it finishes
+
 Ask Claude Code to review the changes, then update this file's "Built already" list.
+
+- 2026-12-09: townsfolk page has More / Fewer extra walkers (template attribute `ExtraWalkers`, saved in the outfits key as `Extra`, max 5 per look). "Add NPC" (brand new people, e.g. jeepney stops) is a greyed-out button, not built.
+
+- 2026-12-09: each townsfolk type holds up to 6 custom looks, each with its own walker count (0-5, `walkers` on the saved outfit). The server builds `Assets.TownsfolkVariants`; a type with custom looks walks exactly those instead of its share of the normal crowd (phones: 1 per look, 30 custom walkers max). Command: `/npcoutfit more|fewer TownJogger <number>`. Replaces the single "wearing now" look.

@@ -25,6 +25,7 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local TOGGLES = {
 	{ key = "music", icon = "🎵", title = "Music", desc = "Background tunes in the shop and town", color = Color3.fromRGB(145, 104, 255), section = "SOUND" },
 	{ key = "sfx", icon = "🔊", title = "Sound effects", desc = "Clicks, coins and restoring sounds", color = Color3.fromRGB(63, 167, 255), section = "SOUND" },
+	{ key = "shopClosed", icon = "🚪", title = "Close my shop", desc = "No new customers while this is on", color = Color3.fromRGB(224, 82, 77), section = "COMFORT" },
 	{ key = "reduceEffects", icon = "✨", title = "Reduce effects", desc = "Calmer visuals, fewer sparkles", color = Color3.fromRGB(255, 138, 61), section = "COMFORT" },
 	{ key = "announcements", icon = "🔔", title = "Announcements", desc = "Pop-ups for new stock and events", color = Color3.fromRGB(255, 107, 142), section = "COMFORT" },
 	-- notification switches (Ace 2026-12-07, docs/19): robber alerts, Don Kritiko and an event starting always show
@@ -47,7 +48,7 @@ end
 for _, chip in AUTO_SELL do
 	table.insert(ALL_KEYS, chip.key)
 end
-local DEFAULT_OFF = { reduceEffects = true }
+local DEFAULT_OFF = { reduceEffects = true, shopClosed = true }
 for _, chip in AUTO_SELL do
 	DEFAULT_OFF[chip.key] = true
 end

@@ -5,6 +5,7 @@
 -- 💰 Progress and 📜 Commands (the full list + a Run box). 🎁 Give (Sean 2026-12-08): pick ONE player (their face), then give or
 -- take a title (/title, /untitle), a gamepass (/pass, /unpass) or an item (/give with stars + golden). Every button fires RequestAdminAction; the SERVER checks the
 -- sender is an admin and runs the same chat commands, so nothing here is trusted. Running /admin again closes it.
+-- 🧑 NPCs (Ace 2026-12-09): customer outfits (/npcoutfit); previews come from PlayerGui.AdminNpcData (NpcOutfitService).
 -- Owner: Dev 1 (Ace) (panel 2.0: Sean). Depends on: Shared.Remotes (AdminPanel, RequestAdminAction), Shared.Config (Announce,
 -- Events, Items, Crates, UiSkin), HudKit, UiTheme, DevAnnouncementController (Preview).
 
@@ -20,6 +21,7 @@ local Events = require(Config:WaitForChild("Events"))
 local Items = require(Config:WaitForChild("Items"))
 local Crates = require(Config:WaitForChild("Crates"))
 local Monetization = require(Config:WaitForChild("Monetization"))
+local Outfits = require(Config:WaitForChild("CustomerOutfits"))
 local TitleConfig = require(Config:WaitForChild("Titles"))
 local Titles = require(Shared:WaitForChild("Titles"))
 local Skin = require(Config:WaitForChild("UiSkin"))
@@ -46,6 +48,7 @@ local TABS = {
 	{ id = "Players", icon = "👤", label = "Players" },
 	{ id = "Give", icon = "🎁", label = "Give" },
 	{ id = "Progress", icon = "💰", label = "Progress" },
+	{ id = "NPCs", icon = "🧑", label = "NPCs" },
 	{ id = "Commands", icon = "📜", label = "Commands" },
 }
 
@@ -73,6 +76,9 @@ local ui = {
 	giveGolden = false,
 	commandSearch = "",
 	runText = "",
+	npcType = "Kid", -- NPCs tab
+	npcGroup = "Customers", -- or "Town"
+	npcName = "",
 }
 
 -- "/cash <who> <amount>  (negative takes money)" -> syntax + description (some commands have no description part)
@@ -625,7 +631,11 @@ local function pageProgress(root: Frame)
 	button(bigRow, "🔓 Unlock everything", C.gold, nil, function() cmd("unlockall", ui.target) end, { order = 2, confirm = true })
 	button(bigRow, "🔒 Remove all looks", C.cream, nil, function() cmd("lockall", ui.target) end, { order = 3, confirm = true })
 	button(bigRow, "🧹 Empty inventory", DANGER, nil, function() cmd("clearitems", ui.target) end, { order = 4, confirm = true })
-	button(bigRow, "💣 Reset progress", DANGER, nil, function() cmd("reset", ui.target) end, { order = 5, confirm = true })
+		button(bigRow, "💣 Reset progress", DANGER, nil, function() cmd("reset", ui.target) end, { order = 5, confirm = true })
+	local all = section(root, 6, "☢️ RESET EVERYONE (owner only)")
+	label(all, "Every player on every server starts again; offline players when they next join. Settings and Robux purchases are kept. Can't be undone.", { LayoutOrder = 1, TextSize = 13, TextColor3 = C.textDim })
+	local allRow = flow(all, 2)
+	button(allRow, "☢️ Reset EVERYONE", DANGER, nil, function() cmd("resetall", "CONFIRM") end, { order = 1, confirm = true })
 end
 
 local function pageCommands(root: Frame)
@@ -899,7 +909,180 @@ local function pageGive(root: Frame)
 	fill()
 end
 
+-- 🧑 NPCs: the server builds the preview models into PlayerGui.AdminNpcData and bumps its Revision; this only draws them.
+local npcWatch: RBXScriptConnection? = nil
+
+local function outfitView(parent: Instance, model: Instance)
+	local view = make("ViewportFrame", {
+		Size = UDim2.new(1, -12, 0, 150), Position = UDim2.fromOffset(6, 24), BackgroundColor3 = Color3.fromRGB(28, 18, 12),
+		BorderSizePixel = 0, Ambient = Color3.fromRGB(180, 180, 180), LightColor = WHITE,
+	}, parent) :: ViewportFrame
+	corner(view, 9)
+	local world = make("WorldModel", {}, view) -- layered clothing only draws inside a WorldModel
+	model:Clone().Parent = world
+	local camera = make("Camera", { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 0.4, -9), Vector3.new(0, -0.1, 0)) }, view) :: Camera
+	view.CurrentCamera = camera
+end
+
+local function outfitCard(parent: Instance, order: number, title: string, model: Instance?): Frame
+	local card = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, BorderSizePixel = 0, LayoutOrder = order }, parent) :: Frame
+	corner(card, 12)
+	HudKit.Label(card, { Text = title, FontFace = Skin.FONT_TITLE, TextSize = 14, TextColor3 = C.gold, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+	if model then
+		outfitView(card, model)
+	end
+	return card
+end
+
+local function cardButton(card: Frame, y: number, text: string, color: Color3, onClick: () -> (), confirm: boolean?)
+	local holder = make("Frame", { Position = UDim2.fromOffset(6, y), Size = UDim2.new(1, -12, 0, 36), BackgroundTransparency = 1 }, card)
+	button(holder, text, color, 172, onClick, { height = 36, textSize = 14, confirm = confirm })
+end
+
+local function pageNpcs(root: Frame)
+	local playerGui = player:WaitForChild("PlayerGui")
+	local data = playerGui:FindFirstChild("AdminNpcData")
+	if npcWatch then
+		npcWatch:Disconnect()
+		npcWatch = nil
+	end
+	local function onData(box: Instance)
+		npcWatch = box:GetAttributeChangedSignal("Revision"):Connect(function()
+			if panel and ui.tab == "NPCs" then
+				render()
+			end
+		end)
+	end
+	if data then
+		onData(data)
+	else
+		npcWatch = playerGui.ChildAdded:Connect(function(child)
+			if child.Name == "AdminNpcData" then
+				task.defer(function()
+					if panel and ui.tab == "NPCs" then
+						render()
+					end
+				end)
+			end
+		end)
+	end
+
+	local town = ui.npcGroup == "Town"
+	local groupBox = section(root, 0, "👥 WHO TO DRESS")
+	local groupRow = flow(groupBox, 1)
+	for i, group in { { "Customers", "🛒 Shop customers" }, { "Town", "🚶 Townsfolk (street + park)" } } do
+		chip(groupRow, group[2], ui.npcGroup == group[1], BLUE, function()
+			ui.npcGroup = group[1]
+			ui.npcType = if group[1] == "Town" then "Town" .. Outfits.TownLooks[1] else Outfits.Types[1]
+			render()
+		end, i)
+	end
+
+	local typeBox = section(root, 1, if town then "🚶 TOWNSFOLK LOOK" else "🧑 CUSTOMER TYPE")
+	local typeRow = flow(typeBox, 1)
+	for i, name in if town then Outfits.TownLooks else Outfits.Types do
+		local id = if town then "Town" .. name else name
+		chip(typeRow, name, ui.npcType == id, C.gold, function()
+			ui.npcType = id
+			render()
+		end, i)
+	end
+	local status = data and data:GetAttribute("Status")
+	label(typeBox, if status and status ~= "" then status else if town then "Every walker and park extra with this look changes at once, on every server. Named characters keep theirs." else "Changes reach every server. Customers already in a shop keep their clothes.", {
+		LayoutOrder = 2, TextSize = 13, TextColor3 = if status and status ~= "" then GOOD else C.textDim,
+	})
+
+	local ready = data ~= nil and data:GetAttribute("Type") == ui.npcType
+
+	local addBox = section(root, 2, "➕ ADD A LOOK")
+	local addRow = flow(addBox, 1, 10)
+	button(addRow, "🙋 Add my look", C.gold, nil, function() cmd("npcoutfit", "add", ui.npcType) end, { order = 1 })
+	local nameBox = input(addRow, "Roblox username", ui.npcName, 200)
+	nameBox.LayoutOrder = 2
+	nameBox:GetPropertyChangedSignal("Text"):Connect(function()
+		ui.npcName = nameBox.Text
+	end)
+	button(addRow, "🔎 Fetch", BLUE, nil, function()
+		if ui.npcName ~= "" then
+			cmd("npcoutfit", "preview", ui.npcType, ui.npcName)
+		end
+	end, { order = 3 })
+
+	if not ready then
+		label(addBox, "Loading outfits...", { LayoutOrder = 2, TextSize = 13, TextColor3 = C.textDim })
+		cmd("npcoutfit", "show", ui.npcType)
+		return
+	end
+	local box = data :: Instance
+	local fetchedName = box:GetAttribute("FetchedName")
+	local fetchedModel = box:FindFirstChild("Fetched")
+	if fetchedName and fetchedModel then
+		local holder = make("Frame", { Size = UDim2.new(1, 0, 0, 262), BackgroundTransparency = 1, LayoutOrder = 3 }, addBox)
+		local card = outfitCard(holder, 1, "@" .. fetchedName, fetchedModel)
+		card.Size = UDim2.fromOffset(184, 262)
+		cardButton(card, 180, "➕ Add this look", C.gold, function() cmd("npcoutfit", "add", ui.npcType, fetchedName) end)
+		cardButton(card, 220, "✖ Discard", C.cream, function() cmd("npcoutfit", "clear", ui.npcType) end)
+	end
+
+	local count = box:GetAttribute("Count") or 0
+	if town then
+		local nowBox = section(root, 3, `👕 LOOKS AND HOW MANY WALK ({count} / {Outfits.MaxTownLooks})`)
+		local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1 }, nowBox)
+		make("UIGridLayout", { CellSize = UDim2.fromOffset(184, 302), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+		local function stepper(card: Frame, text: string, less: () -> (), more: () -> ())
+			local row = make("Frame", { Position = UDim2.fromOffset(6, 180), Size = UDim2.new(1, -12, 0, 36), BackgroundTransparency = 1 }, card)
+			local left = make("Frame", { Size = UDim2.fromOffset(40, 36), BackgroundTransparency = 1 }, row)
+			button(left, "➖", C.cream, 40, less, { height = 36, textSize = 14 })
+			local right = make("Frame", { Position = UDim2.new(1, -40, 0, 0), Size = UDim2.fromOffset(40, 36), BackgroundTransparency = 1 }, row)
+			button(right, "➕", GOOD, 40, more, { height = 36, textSize = 14 })
+			HudKit.Label(row, { Text = text, FontFace = Skin.FONT_TITLE, TextSize = 13, TextColor3 = C.gold, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -88, 1, 0) })
+		end
+		if count == 0 then
+			local card = outfitCard(grid, 1, "Original", box:FindFirstChild("Original"))
+			stepper(card, `+{box:GetAttribute("Extra") or 0} extra`, function() cmd("npcoutfit", "fewer", ui.npcType) end, function() cmd("npcoutfit", "more", ui.npcType) end)
+		end
+		for i = 1, count do
+			local n = tostring(i)
+			local card = outfitCard(grid, i, "#" .. i, box:FindFirstChild("Saved" .. i))
+			stepper(card, `{box:GetAttribute("Walkers" .. i) or 1} walking`, function() cmd("npcoutfit", "fewer", ui.npcType, n) end, function() cmd("npcoutfit", "more", ui.npcType, n) end)
+			cardButton(card, 220, if fetchedName then "🔁 Use fetched look" else "🔁 Use my look", BLUE, function()
+				if fetchedName then
+					cmd("npcoutfit", "replace", ui.npcType, n, fetchedName)
+				else
+					cmd("npcoutfit", "replace", ui.npcType, n)
+				end
+			end, true)
+			cardButton(card, 260, "🗑 Remove", DANGER, function() cmd("npcoutfit", "remove", ui.npcType, n) end, true)
+		end
+		label(nowBox, if count == 0 then "Normal crowd. Add a look to choose exactly how many walk." else "Only these walk as this type. Remove them all to get the normal crowd back.", { LayoutOrder = 2, TextSize = 13, TextColor3 = C.textDim })
+		local newBox = section(root, 4, "🆕 BRAND NEW NPC")
+		local newRow = flow(newBox, 1)
+		local soon = button(newRow, "➕ Add NPC (coming soon)", Color3.fromRGB(120, 110, 100), nil, function() end, { order = 1 })
+		soon.Active = false
+		label(newBox, "Later: a new person you place yourself, for example waiting at a jeepney stop.", { LayoutOrder = 2, TextSize = 13, TextColor3 = C.textDim })
+		return
+	end
+	local listBox = section(root, 3, `👕 {string.upper(ui.npcType)} OUTFITS ({count} / {Outfits.MaxPerType})`)
+	local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1 }, listBox)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(184, 262), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for i = 1, count do
+		local card = outfitCard(grid, i, "#" .. i, box:FindFirstChild("Saved" .. i))
+		cardButton(card, 180, if fetchedName then "🔁 Use fetched look" else "🔁 Use my look", BLUE, function()
+			if fetchedName then
+				cmd("npcoutfit", "replace", ui.npcType, tostring(i), fetchedName)
+			else
+				cmd("npcoutfit", "replace", ui.npcType, tostring(i))
+			end
+		end, true)
+		cardButton(card, 220, "🗑 Remove", DANGER, function() cmd("npcoutfit", "remove", ui.npcType, tostring(i)) end, true)
+	end
+	if count == 0 then
+		label(listBox, "No outfits: this type wears its normal look.", { LayoutOrder = 2, TextSize = 13, TextColor3 = C.textDim })
+	end
+end
+
 local PAGES = {
+	NPCs = pageNpcs,
 	Announce = pageAnnounce,
 	Events = pageEvents,
 	Items = pageItems,

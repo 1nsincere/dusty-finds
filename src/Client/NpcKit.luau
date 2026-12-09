@@ -31,6 +31,13 @@ export type Body = { model: Model, person: Person, rootOffset: number, tracks: {
 	bubble: BillboardGui?, tag: BillboardGui?, shown: boolean, lastUpdate: number, animator: Animator, loaded: boolean }
 
 local looks: { [string]: Model } = {}
+-- the looks before any admin outfit (NpcOutfitService): named characters are always built from these
+local function original(name: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("TownsfolkOriginal")
+	local model = folder and folder:FindFirstChild(name)
+	return if model then model :: Model else looks[name]
+end
 
 -- Loads the looks once (waits up to 10 s for the Assets folder). Returns false if there are none.
 function NpcKit.LoadLooks(): boolean
@@ -112,13 +119,13 @@ local function dress(model: Model, person: Person)
 		pants.Color3 = person.pants
 	end
 	local from = person.hairFrom
-	if from and from ~= "" and looks[from] then
+	if from and from ~= "" and original(from) then
 		for _, acc in model:GetChildren() do
 			if acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair then
 				acc:Destroy()
 			end
 		end
-		for _, acc in looks[from]:GetChildren() do
+		for _, acc in (original(from) :: Model):GetChildren() do
 			if acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair then
 				humanoid:AddAccessory(acc:Clone())
 			end
@@ -128,7 +135,8 @@ end
 
 -- A new body (not parented). nil if the look is missing.
 function NpcKit.MakeBody(person: Person): Body?
-	local template = looks[person.look]
+	local extra = string.sub(person.key or "", 1, 6) == "extra:"
+	local template = if extra then looks[person.look] else original(person.look)
 	if template == nil then
 		return nil
 	end
@@ -139,7 +147,9 @@ function NpcKit.MakeBody(person: Person): Body?
 		model:Destroy()
 		return nil
 	end
-	dress(model, person)
+	if not (extra and model:GetAttribute("Custom")) then
+		dress(model, person) -- an admin's outfit keeps its own colours, so no random tint over it
+	end
 	if person.scale ~= 1 then
 		model:ScaleTo(person.scale)
 	end

@@ -183,9 +183,21 @@ function Formulas.testGreenBonus(kitLevel: number?): number
 end
 
 -- Most customers inside a shop at once: 3 (5 with the Showroom), +1 with Shop Sign level 3.
-function Formulas.maxCustomers(hasShowroom: boolean, signLevel: number?): number
+function Formulas.maxCustomers(hasShowroom: boolean, signLevel: number?, shopLevel: number?): number
 	local base = if hasShowroom then Economy.MaxCustomersShowroom else Economy.MaxCustomers
-	return base + (effectAt("ShopSign", "extraCustomers", signLevel) or 0)
+	local pace = if shopLevel then Formulas.customerPace(shopLevel) else nil
+	return base + (effectAt("ShopSign", "extraCustomers", signLevel) or 0) + (if pace then pace.maxChange else 0)
+end
+
+-- The Economy.CustomerPace row for this shop level.
+function Formulas.customerPace(shopLevel: number?): { level: number, seconds: number, maxChange: number, patience: number }
+	local row = Economy.CustomerPace[1]
+	for _, entry in Economy.CustomerPace do
+		if (shopLevel or 1) >= entry.level then
+			row = entry
+		end
+	end
+	return row
 end
 
 -- Chance (0-1) that a customer tips: 5% + 5% x rating stars (docs/02 §5), plus the customer type's own bonus.
@@ -218,10 +230,11 @@ end
 
 -- Seconds between customer arrivals: 30 s x 0.9^(Shop Sign level) x rating multiplier, never below the minimum.
 -- Sign level below 0 counts as 0; rating stars are clamped to 1-5.
-function Formulas.customerSpawnInterval(signLevel: number, ratingStars: number): number
+function Formulas.customerSpawnInterval(signLevel: number, ratingStars: number, shopLevel: number?): number
 	local sign = math.max(0, math.floor(cleanNumber(signLevel, 0)))
 	local stars = math.clamp(math.floor(cleanNumber(ratingStars, 1)), 1, #Economy.CustomerSpawnRatingMult)
-	local seconds = Economy.CustomerSpawnBaseSeconds * Economy.CustomerSpawnSignFactor ^ sign * Economy.CustomerSpawnRatingMult[stars]
+	local base = if shopLevel then Formulas.customerPace(shopLevel).seconds else Economy.CustomerSpawnBaseSeconds
+	local seconds = base * Economy.CustomerSpawnSignFactor ^ sign * Economy.CustomerSpawnRatingMult[stars]
 	return math.max(Economy.CustomerSpawnMinSeconds, seconds)
 end
 

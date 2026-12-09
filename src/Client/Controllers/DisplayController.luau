@@ -1310,6 +1310,20 @@ local function renderSlot(slot: BasePart)
 	-- (hover with the mouse, tap on a phone: see Item details below).
 	local def = Items[itemId]
 	buildTag(anchorPart or visual, tagOffsetY, def, itemId, slot, golden)
+	if slot:GetAttribute("Keep") then
+		local lock = Instance.new("BillboardGui") -- visitors see it too
+		lock.Name = "KeepMark"
+		lock.Size = UDim2.fromOffset(22, 22)
+		lock.StudsOffsetWorldSpace = Vector3.new(0, tagOffsetY + 0.9, 0)
+		lock.MaxDistance = 30
+		local icon = Instance.new("TextLabel")
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.BackgroundTransparency = 1
+		icon.TextScaled = true
+		icon.Text = "🔒"
+		icon.Parent = lock
+		lock.Parent = anchorPart or visual -- destroyed with the item's visual
+	end
 	infoSpots[slot] = { centre = boxCFrame.Position, radius = math.max(boxSize.X, boxSize.Y, boxSize.Z) / 2 + 0.3 }
 
 	visual.Name = "Item_" .. slot.Name
@@ -1358,6 +1372,35 @@ local function hookSlot(slot: BasePart, plot: Instance, info)
 	end
 	refresh()
 
+	-- Keep / For sale on my full shelf slots: its own key (F), so it never steals the E meant for an empty slot
+	if info.kind == "Display" then
+		local keep = Instance.new("ProximityPrompt")
+		keep.Name = "KeepPrompt"
+		keep.HoldDuration = 0.3
+		keep.MaxActivationDistance = 6
+		keep.RequiresLineOfSight = false
+		keep.KeyboardKeyCode = Enum.KeyCode.F
+		keep.GamepadKeyCode = Enum.KeyCode.ButtonY
+		keep.Parent = slot
+		local function refreshKeep()
+			local occupied = type(slot:GetAttribute("ItemId")) == "string"
+			keep.ObjectText = if slot:GetAttribute("Keep") then "Not for sale" else "For sale"
+			keep.ActionText = if slot:GetAttribute("Keep") then "Sell it" else "Keep"
+			keep.Enabled = isMine(plot) and occupied and slot:GetAttribute("Reserved") ~= true
+		end
+		refreshKeep()
+		for _, attribute in { "ItemId", "Keep", "Reserved" } do
+			slot:GetAttributeChangedSignal(attribute):Connect(refreshKeep)
+		end
+		plot:GetAttributeChangedSignal("OwnerUserId"):Connect(refreshKeep)
+		keep.Triggered:Connect(function()
+			local index = slot:GetAttribute("SlotIndex")
+			if isMine(plot) and type(index) == "number" then
+				Remotes.RequestSetKeep:FireServer(index, slot:GetAttribute("Keep") ~= true)
+			end
+		end)
+	end
+
 	prompt.Triggered:Connect(function()
 		local index = slot:GetAttribute("SlotIndex")
 		if not isMine(plot) or type(index) ~= "number" then
@@ -1378,7 +1421,7 @@ local function hookSlot(slot: BasePart, plot: Instance, info)
 		end
 	end)
 
-	for _, attribute in { "ItemId", "Golden", "Stars", "Mutation" } do
+	for _, attribute in { "ItemId", "Golden", "Stars", "Mutation", "Keep" } do
 		slot:GetAttributeChangedSignal(attribute):Connect(function()
 			renderSlot(slot)
 			refresh()

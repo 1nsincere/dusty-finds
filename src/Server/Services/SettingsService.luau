@@ -18,6 +18,7 @@ local log = Log.new("SettingsService", DEBUG)
 -- The keys a client may change (they match `settings` in the data template). Add a key here AND in the template.
 local KNOWN_KEYS = {
 	music = true, sfx = true, reduceEffects = true, announcements = true,
+	shopClosed = true, -- the Open / Closed sign (Ace 2026-12-09)
 	notifyRare = true, notifyEvents = true, notifyChatter = true, -- notification switches (docs/19, Ace OK 2026-12-07)
 }
 -- auto sell: one key per allowed rarity, built from config so the list lives in one place (Economy.AutoSellRarities)

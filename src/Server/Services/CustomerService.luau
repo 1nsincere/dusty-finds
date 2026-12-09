@@ -67,6 +67,7 @@ local function eventMods(player: any)
 end
 
 local customers: { [any]: { [string]: Customer } } = {} -- [Player][customerId] = Customer
+local RestorationService = nil
 local nextSpawnAt: { [any]: number } = {} -- [Player] = clock time of the next allowed arrival
 local counter = 0
 local spawnHandler: ((Player, Customer) -> ())? = nil
@@ -221,14 +222,14 @@ end
 function CustomerService.MaxCustomers(player: any): number
 	local hasShowroom = (DataService.GetValue(player, "upgrades.Showroom") or 0) > 0
 	local mods = eventMods(player) -- Rush Hour lets a few more in
-	local total = Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign")) + (if mods then mods.extraCustomers else 0)
+	local total = Formulas.maxCustomers(hasShowroom, DataService.GetValue(player, "upgrades.ShopSign"), DataService.GetValue(player, "level") or 1) + (if mods then mods.extraCustomers else 0)
 	return math.min(total, Economy.MaxCustomersHardCap or total)
 end
 
 -- How much longer this shop's customers wait at the till (Comfy Waiting Bench; 1 = normal). CustomerNpcService multiplies
 -- the Config/CustomerPatience budget by it.
 function CustomerService.PatienceMult(player: any): number
-	return Formulas.patienceMult(DataService.GetValue(player, "upgrades.WaitingBench"))
+	return Formulas.patienceMult(DataService.GetValue(player, "upgrades.WaitingBench")) * Formulas.customerPace(DataService.GetValue(player, "level")).patience
 end
 
 -- Seconds between arrivals for this shop (Shop Sign level and rating stars).
@@ -237,7 +238,7 @@ function CustomerService.SpawnInterval(player: any): number
 	local mods = eventMods(player) -- Rush Hour: customers come much faster
 	-- the Busy Shop pass: customers come customerRateMult (1.5) times as often = the wait divided by it
 	local busy = if MonetizationService and MonetizationService.Has(player, "BusyShop") then (Monetization.BY_PASS.BusyShop.customerRateMult or 1) else 1
-	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player)) * (if mods then mods.spawnMult else 1) / busy
+	return Formulas.customerSpawnInterval(sign, CollectionBookService.GetRatingStars(player), DataService.GetValue(player, "level") or 1) * (if mods then mods.spawnMult else 1) / busy
 end
 
 -- Mini events (EventService): when Rush Hour starts, the next arrival comes within `seconds` instead of after the normal
@@ -263,15 +264,35 @@ local function wishAndRun(player: any, available, rng: Random): (string, number?
 	return CustomerService.PickWish(available, rng, hot), if mods then mods.runId else nil
 end
 
--- Lets a customer in if: the shop has something for sale, there is room, and the arrival timer has elapsed.
+-- Is the owner at the workbench right now (for at most RestorePauseSeconds per restore)? Customers wait politely.
+local restoring: { [any]: { since: number, arrived: boolean } } = {}
+function CustomerService.OwnerBusy(player: any, now: number?): boolean
+	local session = RestorationService and RestorationService.GetSession(player)
+	if not session then
+		restoring[player] = nil
+		return false
+	end
+	local time = now or os.clock()
+	restoring[player] = restoring[player] or { since = time, arrived = false }
+	return time - restoring[player].since < Economy.RestorePauseSeconds
+end
+
+-- Lets a customer in if: the shop is open, it has something for sale, there is room, and the arrival timer has elapsed.
 -- Returns the new customer record, or nil + reason (noData, tooSoon, full, noItems).
 function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (Customer?, string?)
 	local time = now or os.clock()
 	if DataService.GetValue(player, "inventory") == nil then
 		return nil, "noData"
 	end
+	if DataService.GetValue(player, "settings.shopClosed") == true then
+		return nil, "closed"
+	end
 	if nextSpawnAt[player] and time < nextSpawnAt[player] then
 		return nil, "tooSoon"
+	end
+	local busy = CustomerService.OwnerBusy(player, time)
+	if busy and restoring[player].arrived then
+		return nil, "ownerBusy"
 	end
 	if countCustomers(player) >= CustomerService.MaxCustomers(player) then
 		return nil, "full"
@@ -295,6 +316,9 @@ function CustomerService.TrySpawn(player: any, now: number?, random: Random?): (
 	}
 	customers[player] = customers[player] or {}
 	customers[player][customer.id] = customer
+	if busy then
+		restoring[player].arrived = true
+	end
 	nextSpawnAt[player] = time + CustomerService.SpawnInterval(player)
 	log.info(`{customer.typeId} ({customer.wish}) arrives at {player.Name}'s shop`)
 	return customer, nil
@@ -367,7 +391,13 @@ end
 
 -- What shoppers can look at right now (CustomerNpcService browses only these). Entries: { uid, itemId, slot }.
 function CustomerService.ForSale(player: any): { { [string]: any } }
-	return forSale(player)
+	local list = forSale(player)
+	if DisplayService.GetKept then -- kept items are admired too, never picked
+		for _, entry in DisplayService.GetKept(player) do
+			table.insert(list, entry)
+		end
+	end
+	return list
 end
 
 -- The customer looks at the item it reserved and decides (2026-11-25). Returns outcome, reason:
@@ -566,6 +596,7 @@ end
 function CustomerService.Init(services)
 	DataService = services.DataService
 	DisplayService = services.DisplayService
+	RestorationService = services.RestorationService
 	InventoryService = services.InventoryService
 	CollectionBookService = services.CollectionBookService
 	MessService = services.MessService
@@ -580,6 +611,7 @@ function CustomerService.Start()
 		CustomerService.RemoveAll(player, "playerLeft") -- tells the NPC side so models don't stay behind
 		customers[player] = nil
 		nextSpawnAt[player] = nil
+		restoring[player] = nil
 		noTipSales[player] = nil
 	end)
 

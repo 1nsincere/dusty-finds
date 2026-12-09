@@ -8,6 +8,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+local MessagingService = game:GetService("MessagingService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.Packages.ProfileStore)
@@ -27,7 +29,7 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 23, -- 23 (2026-12-09, Sean, potions one at a time): added `boosts.Super` (the Super Potion's own timer; Reconcile fills 0); 22 (2026-12-09, Sean, Emerald Vault group gift): added `groupVaultGift` (Reconcile fills false, so players who claimed the old group gift can claim the new extras once); 21 (2026-12-08, Sean, admin-given titles): added `titlesGiven` (Reconcile fills it for old saves); 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 24, -- 24 (2026-12-09, Ace OK, fresh starts): added `resetEpoch` (Reconcile fills 0); 23 (2026-12-09, Sean, potions one at a time): added `boosts.Super` (the Super Potion's own timer; Reconcile fills 0); 22 (2026-12-09, Sean, Emerald Vault group gift): added `groupVaultGift` (Reconcile fills false, so players who claimed the old group gift can claim the new extras once); 21 (2026-12-08, Sean, admin-given titles): added `titlesGiven` (Reconcile fills it for old saves); 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
 	favors = { day = 0, done = 0, active = "", house = 0 }, -- v19: neighbour favors (FavorService); day = os.time() // 86400
 	xp = 0,
@@ -45,6 +47,7 @@ local TEMPLATE = {
 	-- autoSell<Rarity> (Sean, Ace OK 2026-11-25): Config.Economy.AutoSellRarities, all OFF; Reconcile adds them to old saves.
 	settings = {
 		music = true, sfx = true, reduceEffects = false, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
+		shopClosed = false, -- Ace 2026-12-09: true = no new customers
 		autoSellCommon = false, autoSellUncommon = false, autoSellRare = false, autoSellEpic = false,
 	},
 	-- shelf / pedestal skins (Sean, Ace OK 2026-11-24; SkinService): owned = { [skinId] = true }; shelf / pedestal =
@@ -101,6 +104,7 @@ local TEMPLATE = {
 	receipts = {},
 	-- v18: os.time() when the player last left (set as the session ends). Offline Earnings (Stage C) reads it on the next join.
 	lastOnline = 0,
+	resetEpoch = 0, -- v24: the game-wide fresh start this save has had (DataService.ResetEveryone)
 }
 
 local store = nil
@@ -200,6 +204,43 @@ local function migrate(data)
 end
 
 -- Run every callback in a list. One broken service must not stop the others, so each runs inside pcall.
+-- ===== fresh starts (Ace 2026-12-09): /reset one player, /resetall everyone (also offline, on their next join) =====
+-- Kept: settings and everything bought with Robux or given by an admin. The group gift is not given twice.
+local KEEP = { "settings", "entitlements", "vouchers", "vip", "shopSounds", "receipts", "titlesGiven", "groupRewardClaimed",
+	"groupVaultGift", "potions", "boosts" }
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+local RESET_STORE = if RunService:IsStudio() then "GameReset_DEV" else "GameReset_v1"
+local RESET_TOPIC = "DF_GameReset"
+local globalEpoch: number? = nil -- nil = not read yet, -1 = could not read (no reset this session)
+local resetCallbacks = {}
+
+local function freshData(old: any, epoch: number): any
+	local fresh = deepCopy(TEMPLATE)
+	for _, key in KEEP do
+		if old[key] ~= nil then
+			fresh[key] = deepCopy(old[key])
+		end
+	end
+	-- a theme pass keeps the paints and skins it includes
+	for passId, owned in fresh.entitlements do
+		local pass = Monetization.BY_PASS[passId]
+		if owned == true and pass and pass.grants then
+			for _, id in pass.grants.paints or {} do
+				fresh.paints.owned[id] = true
+			end
+			for _, id in pass.grants.skins or {} do
+				fresh.skins.owned[id] = true
+			end
+		end
+	end
+	fresh.resetEpoch = epoch
+	return fresh
+end
+
+local function hadProgress(data: any): boolean
+	return (tonumber(data.level) or 1) > 1 or (type(data.stats) == "table" and (tonumber(data.stats.restored) or 0) > 0)
+end
+
 local function fire(callbacks: { (Player) -> () }, player: Player)
 	for _, callback in callbacks do
 		local ok, err = pcall(callback, player)
@@ -272,6 +313,22 @@ local function loadPlayer(player: Player)
 
 	profile:Reconcile() -- fill in any fields added to the template since this player last played
 	migrate(profile.Data)
+	local waited = os.clock()
+	while globalEpoch == nil and os.clock() - waited < 15 do
+		task.wait(0.2)
+	end
+	local freshStart = false
+	if globalEpoch and globalEpoch > (tonumber(profile.Data.resetEpoch) or 0) then
+		freshStart = hadProgress(profile.Data)
+		local fresh = freshData(profile.Data, globalEpoch)
+		for key in profile.Data do
+			profile.Data[key] = nil
+		end
+		for key, value in fresh do
+			profile.Data[key] = value
+		end
+		log(`fresh start for {player.Name} (reset {globalEpoch})`)
+	end
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
@@ -289,6 +346,13 @@ local function loadPlayer(player: Player)
 	profiles[player] = profile
 	log(`profile loaded for {player.Name}: cash={profile.Data.cash} level={profile.Data.level}`)
 	fire(loadedCallbacks, player)
+	if freshStart then
+		task.delay(6, function()
+			if player.Parent == Players then
+				Remotes.Notify:FireClient(player, "Good", "✨ The shop has had a fresh start! Everyone begins again. Your Robux purchases are safe.")
+			end
+		end)
+	end
 end
 
 local function onPlayerAdded(player: Player)
@@ -652,6 +716,55 @@ function DataService.AddSnapshotExtra(key: string, fn: (Player) -> any)
 end
 
 -- A fresh copy of the default player data. Only DevTools uses it (to reset a Studio test profile).
+-- Resets one loaded player's progress live (each field is pushed to their client). Then runs the OnReset callbacks.
+function DataService.ResetProgress(player: Player): boolean
+	local profile = activeProfile(player)
+	if profile == nil then
+		return false
+	end
+	local fresh = freshData(profile.Data, math.max(globalEpoch or 0, tonumber(profile.Data.resetEpoch) or 0))
+	for field, value in fresh do
+		if field ~= "version" and not DataService.Set(player, field, value) then
+			return false
+		end
+	end
+	fire(resetCallbacks, player)
+	return true
+end
+
+-- callback(player) after a live reset (PlotService refresh, a message): registered by AdminService.
+function DataService.OnReset(callback: (Player) -> ())
+	table.insert(resetCallbacks, callback)
+end
+
+local function adoptEpoch(epoch: number)
+	if globalEpoch ~= nil and globalEpoch >= epoch then
+		return
+	end
+	globalEpoch = epoch
+	for player, profile in profiles do
+		if (tonumber(profile.Data.resetEpoch) or 0) < epoch then
+			DataService.ResetProgress(player)
+		end
+	end
+end
+
+-- Everyone starts again: saves a new reset number, tells every server. Offline players reset when they next join.
+-- Yields. Returns ok, the new reset number or an error text.
+function DataService.ResetEveryone(): (boolean, any)
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(RESET_STORE):UpdateAsync("epoch", function(old)
+			return (tonumber(old) or 0) + 1
+		end)
+	end)
+	if not ok or type(result) ~= "number" then
+		return false, tostring(result)
+	end
+	adoptEpoch(result)
+	pcall(MessagingService.PublishAsync, MessagingService, RESET_TOPIC, result)
+	return true, result
+end
+
 function DataService.GetTemplate()
 	return deepCopy(TEMPLATE)
 end
@@ -678,6 +791,26 @@ function DataService.Init(_services)
 end
 
 function DataService.Start()
+	task.spawn(function()
+		local ok, value = pcall(function()
+			return DataStoreService:GetDataStore(RESET_STORE):GetAsync("epoch")
+		end)
+		if ok then
+			globalEpoch = tonumber(value) or 0
+		else
+			globalEpoch = -1
+			warn("[DataService] could not read the fresh-start number; no reset this session:", tostring(value))
+		end
+	end)
+	task.spawn(function()
+		pcall(function()
+			MessagingService:SubscribeAsync(RESET_TOPIC, function(message)
+				if type(message.Data) == "number" then
+					adoptEpoch(message.Data)
+				end
+			end)
+		end)
+	end)
 	-- ProfileStore reports problems through these signals. Saving keeps retrying by itself; we just make it visible.
 	ProfileStore.OnError:Connect(function(message, storeName, profileKey)
 		warn("[DataService] ProfileStore operation failed")

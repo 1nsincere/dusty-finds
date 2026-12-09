@@ -100,8 +100,18 @@ local Economy = {
 	DeclineNoTipSales = 3, -- docs/23 step 1b: declining a customer means no tips on this many sales
 	DeclineDelaySeconds = 60, -- ... and the next customer arrives this much later
 	CustomerSpawnSignFactor = 0.9, -- interval x 0.9^(Shop Sign level)
-	CustomerSpawnRatingMult = { 1.0, 0.9, 0.8, 0.7, 0.6 }, -- index = rating stars (1-5)
-	CustomerSpawnMinSeconds = 10,
+	-- Ace 2026-12-09: stars no longer speed customers up (showing off on pedestals must not mean being chased)
+	CustomerSpawnRatingMult = { 1.0, 1.0, 1.0, 1.0, 1.0 }, -- index = rating stars (1-5)
+	CustomerSpawnMinSeconds = 15,
+	-- by shop level (highest row whose level you reached): seconds between arrivals (before Shop Sign / events / passes),
+	-- change to the max inside, and a patience multiplier
+	CustomerPace = {
+		{ level = 1, seconds = 45, maxChange = -1, patience = 1.5 },
+		{ level = 4, seconds = 40, maxChange = 0, patience = 1.25 },
+		{ level = 10, seconds = 36, maxChange = 0, patience = 1 },
+		{ level = 20, seconds = 32, maxChange = 0, patience = 1 },
+	},
+	RestorePauseSeconds = 180, -- while the owner restores, queued customers stay patient (and 1 more may come), up to this long
 	MaxCustomers = 3,
 	MaxCustomersShowroom = 5,
 	MaxCustomersHardCap = 6, -- 2026-12-02: never more than this inside at once, whatever the upgrades / Rush Hour add (crowds hid the Checkout / Accept prompts)

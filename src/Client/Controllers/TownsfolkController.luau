@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Townsfolk = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Townsfolk"))
+local CustomerOutfits = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("CustomerOutfits"))
 local TownPoints = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("TownPoints"))
 local Hours = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hours"))
 local TownGraph = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownGraph"))
@@ -386,10 +387,10 @@ local function spawnWalkers()
 	folder.Parent = workspace
 
 	local count = if reducedCount() then Townsfolk.CountReduced else Townsfolk.Count
-	local now = workspace:GetServerTimeNow()
-	for i = 1, count do
+	local function addWalker(i: number, forced: number?, variant: Instance?): Walker?
+		local now = workspace:GetServerTimeNow()
 		local look, speed, side, legs, cycle, offset = planWalker(i, routes, #templates, graph, stops)
-		local model, rootOffset = makeBody(templates[look])
+		local model, rootOffset = makeBody((variant or templates[forced or look]) :: Model)
 		if model and cycle > 0 then
 			model.Name = "Townsperson" .. i
 			local walker: Walker = {
@@ -411,8 +412,86 @@ local function spawnWalkers()
 			model.Parent = folder
 			startAnimations(walker)
 			table.insert(walkers, walker)
+			return walker
+		end
+		return nil
+	end
+	-- The crowd, rebuilt whenever an admin changes looks or numbers (NpcOutfitService). A type with custom looks
+	-- (Assets.TownsfolkVariants) walks exactly those numbers instead of its share of the normal crowd.
+	local variants = assets and assets:FindFirstChild("TownsfolkVariants")
+	local queued = false
+	local function rebuild()
+		queued = false
+		for _, walker in walkers do
+			walker.model:Destroy()
+		end
+		table.clear(walkers)
+		local custom = if variants then variants:GetChildren() else {}
+		table.sort(custom, function(a, b)
+			return a.Name < b.Name
+		end)
+		local replaced = {}
+		for _, model in custom do
+			replaced[model:GetAttribute("Look")] = true
+		end
+		for i = 1, count do
+			local look = planWalker(i, routes, #templates, graph, stops)
+			if not replaced[templates[look].Name] then
+				addWalker(i)
+			end
+		end
+		for index, template in templates do
+			if not replaced[template.Name] then
+				for k = 1, math.clamp(math.floor(tonumber(template:GetAttribute("ExtraWalkers")) or 0), 0, 5) do
+					addWalker(1000 + index * 10 + k, index) -- same seed = same walker on every client
+				end
+			end
+		end
+		local total = 0
+		for _, model in custom do
+			local index = 0
+			for t, template in templates do
+				if template.Name == model:GetAttribute("Look") then
+					index = t
+				end
+			end
+			local wanted = model:GetAttribute("Walkers") or 0
+			if reducedCount() then
+				wanted = math.min(wanted, 1)
+			end
+			for k = 1, wanted do
+				if index == 0 or total >= CustomerOutfits.MaxDedicatedWalkers then
+					break
+				end
+				total += 1
+				addWalker(2000 + index * 100 + (model:GetAttribute("Index") or 1) * 10 + k, index, model)
+			end
 		end
 	end
+	local function queueRebuild()
+		if not queued then
+			queued = true
+			task.delay(0.5, rebuild) -- let the new models arrive first
+		end
+	end
+	for _, template in templates do
+		template:GetAttributeChangedSignal("ExtraWalkers"):Connect(queueRebuild)
+	end
+	local function watch(newFolder: Instance)
+		variants = newFolder
+		newFolder:GetAttributeChangedSignal("Revision"):Connect(queueRebuild)
+		queueRebuild()
+	end
+	if variants then
+		watch(variants)
+	elseif assets then
+		assets.ChildAdded:Connect(function(child)
+			if child.Name == "TownsfolkVariants" then
+				watch(child)
+			end
+		end)
+	end
+	rebuild()
 	bubblesEnabled = bubblesOn
 
 	-- WP6: one vendor per cart that has a stop (the vendor stands on the far side from where customers stop, facing them).
@@ -534,7 +613,7 @@ function TownsfolkController.Init(_others) end
 function TownsfolkController.Start()
 	task.spawn(function()
 		spawnWalkers()
-		if #walkers > 0 then
+		if folder then
 			RunService.Heartbeat:Connect(update)
 		end
 	end)

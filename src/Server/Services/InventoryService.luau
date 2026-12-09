@@ -183,6 +183,9 @@ function InventoryService.Update(player: Player, uid: string, changes: { [string
 			return false, "saveFailed"
 		end
 	end
+	if changes.state ~= nil and item.keep ~= nil then
+		DataService.Set(player, itemPath(uid) .. ".keep", nil) -- moving an item puts it back to "for sale"
+	end
 	if changes.state ~= nil or item.state == "Exhibited" then
 		CollectionBookService.RefreshRating(player) -- exhibits give rating points
 	end

@@ -45,6 +45,7 @@ local ORDER = {
 	"CameraWallController", -- Dev 1: keeps the third-person camera inside the shop walls (no seeing through them)
 	"AdminController", -- Dev 1: Studio-only dev commands (/fly, /tp, /noclip ...); does nothing on the live game
 	"AdminPanelController", -- Dev 1: the /admin card (AdminPanel remote shows every command + what it does)
+	"TownOutfitController", -- Dev 1: re-clothes town NPCs when an admin changes a townsfolk look
 	"RestorationMoreMinigamesController", -- Dev 1: Test, Scrape, Reassemble, Replace minigames (Dwayne registers Wipe/Polish in his own controller)
 	"MyShopController", -- Dev 1 (Sean approved): 🏠 My Shop HUD button, teleports you back to your own shop (RequestVisit)
 	"LightingController", -- Dev 1: day/night cycle, night lamps and window glow (Config.DayNight)
