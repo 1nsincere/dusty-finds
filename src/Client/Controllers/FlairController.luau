@@ -305,6 +305,7 @@ local ONE_OF_ONE_RICH = 'ONE <font size="22" color="#B79BDD" face="GothamMedium"
 
 local SIMPLE_COLORS = {
 	VIP = Color3.fromRGB(255, 214, 120),
+	OG = Color3.fromRGB(240, 150, 90), -- OG (Sean 2026-12-09): VIP's plain style in old copper ("◆ OG")
 	Leader = Color3.fromRGB(120, 224, 255), -- leaderboard titles (Sean 2026-12-09): a bright trophy cyan
 	Level = Color3.fromRGB(255, 241, 214),
 }

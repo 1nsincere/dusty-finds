@@ -1,5 +1,13 @@
 # STATUS: what's real right now
 
+## 2026-12-09 (Sean + Claude): OG title
+- **OG** (`Config/Titles` Special, id `OG`, icon ◆, style `OG`): admin-given only, like Content Creator: the admin
+  panel's Give tab (copper chip after CONTENT CREATOR) or `/title <who> OG`; `/untitle` takes it back. Saved in
+  `titlesGiven` (no data change). Drawn like VIP (plain text, no plaque): "◆ OG" in old copper over the head
+  (FlairController SIMPLE_COLORS) and in the player list.
+- ProgressionCheck 55/0 (new OG check; the Insider display check now expects "🏛️ Vault Insider"). Seen in Play: Give
+  tab lists OG, worn title shows over the head and in the player list.
+
 ## 2026-12-09 (Sean + Claude): top HUD row less crowded
 - **Smaller top chips:** `HudKit.Chip` is 34 tall (was 40; `HudKit.CHIP_H`), smaller icon and text; the bell matches.
 - **The row fits the screen:** `HudLayoutController` (applyScreenShape) gives TopChips a fixed width between the Roblox

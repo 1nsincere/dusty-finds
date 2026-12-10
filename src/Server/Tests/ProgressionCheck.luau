@@ -67,7 +67,7 @@ function ProgressionCheck.run()
 		check("titles: a picked title you don't own falls back to Auto", Titles.Resolve("LivingLegend", 22, none).id == "Journeyman")
 		check("titles: an unknown pick falls back to Auto", Titles.Resolve("Hacker", 22, none).id == "Journeyman")
 		check("titles: Insider can't be worn without the group", Titles.Resolve("Insider", 22, none).id == "Journeyman")
-		check("titles: the display adds the icon", Titles.Display(Titles.Find("Insider")) == "🏷️ Shop Insider" and Titles.Display(Titles.Find("Master")) == "Master Restorer")
+		check("titles: the display adds the icon", Titles.Display(Titles.Find("Insider")) == "🏛️ Vault Insider" and Titles.Display(Titles.Find("Master")) == "Master Restorer")
 		-- one title at a time (2026-11-29): Founder / One of One / VIP are special titles; Auto = the first one owned, in that order
 		local founder = { DF_Founder = true, DF_OneOfOne = true, DF_VIP = true, DF_Insider = true }
 		check("titles: Auto picks Founder above One of One, VIP and Insider", Titles.Auto(22, founder).id == "Founder")
@@ -85,6 +85,8 @@ function ProgressionCheck.run()
 		local givenCC = { given = { ContentCreator = true } }
 		check("given: an admin-given title is owned and can be worn", Titles.Resolve("ContentCreator", 22, givenCC).id == "ContentCreator")
 		check("given: Content Creator can't be worn without being given", Titles.Resolve("ContentCreator", 22, none).id == "Journeyman")
+		check("OG: admin-giveable, not worn until given, then worn", Titles.Giveable(Titles.Find("OG")) and Titles.Find("OG").attribute == nil
+			and Titles.Resolve("OG", 22, none).id == "Journeyman" and Titles.Resolve("OG", 22, { given = { OG = true } }).id == "OG")
 		check("given: a given level title is owned below its level", Titles.Owns(Titles.Find("LivingLegend"), 3, { given = { LivingLegend = true } }))
 		check("given: Founder, The Architect and Lead Developer can never be given",
 			not Titles.Owns(Titles.Find("Founder"), 50, { given = { Founder = true } })
