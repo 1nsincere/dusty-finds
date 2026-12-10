@@ -1,0 +1,62 @@
+{
+  "name": "DessertPayload",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 396,
+  "budget": 1800,
+  "meshGroups": 3,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 120,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Lilac",
+      "triangles": 240,
+      "hex": "B7ACCC",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Silver",
+      "triangles": 36,
+      "hex": "A6B2B8",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -1.7000000476837158,
+    -0.6499999761581421,
+    0.0
+  ],
+  "boundsMax": [
+    1.7000000476837158,
+    0.6499999761581421,
+    1.3299999237060547
+  ],
+  "dimensionsBlenderXYZ": [
+    3.4000000953674316,
+    1.2999999523162842,
+    1.3299999237060547
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Shared halo-halo/merienda display payload; add original world signs later."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\DessertPayload.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\DessertPayload.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

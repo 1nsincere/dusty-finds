@@ -1,0 +1,55 @@
+{
+  "name": "CanalEdge",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 140,
+  "budget": 1200,
+  "meshGroups": 2,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 44,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Metal",
+      "triangles": 96,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -4.0,
+    -0.6000000238418579,
+    0.0
+  ],
+  "boundsMax": [
+    4.0,
+    0.6000000238418579,
+    2.625
+  ],
+  "dimensionsBlenderXYZ": [
+    8.0,
+    1.2000000476837158,
+    2.625
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Repeat only after bank clearances; never seal existing access routes."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r1\\CanalEdge.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r1\\CanalEdge.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

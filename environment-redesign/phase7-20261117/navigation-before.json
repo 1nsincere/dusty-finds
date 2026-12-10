@@ -1,0 +1,471 @@
+{
+  "interactions": [
+    {
+      "anchor": "Workspace.Environment.Districts.Museum.CollectionPedestal.PromptAnchor",
+      "candidates": [],
+      "to": "-44.5, 5.25, 205",
+      "from": "-44.5, 5.25, 193"
+    },
+    {
+      "anchor": "Workspace.Environment.Districts.Warehouse.SupplyCounter",
+      "candidates": [
+        "Workspace.CanalTownAssembly.Landmarks.WarehouseTrim.Metal"
+      ],
+      "to": "-33, 6, -221",
+      "from": "-33, 6, -209"
+    }
+  ],
+  "proposedPlanters": [
+    {
+      "name": "SupermartWestPlanter",
+      "candidates": []
+    },
+    {
+      "name": "SupermartEastPlanter",
+      "candidates": []
+    },
+    {
+      "name": "KainanWestPlanter",
+      "candidates": []
+    },
+    {
+      "name": "KainanEastPlanter",
+      "candidates": []
+    }
+  ],
+  "method": "Conservative visual bounding-box checks, not collision/pathfinding or NPC traversal tests",
+  "plots": [
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot2",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot2.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            -0.2500014007091522
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            0.24999861419200897
+          ]
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot1",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot1.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            47.75
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            48.25
+          ]
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot3",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot3.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            -48.25
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -148.25,
+            6.924999713897705,
+            -47.75
+          ]
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot4",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot4.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            48.25
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            47.75
+          ]
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot5",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot5.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            0.24999861419200897
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            -0.2500014007091522
+          ]
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "candidates": [],
+          "to": "Door",
+          "from": "Exit"
+        },
+        {
+          "candidates": [],
+          "to": "Browse1",
+          "from": "Door"
+        },
+        {
+          "candidates": [],
+          "to": "Browse2",
+          "from": "Browse1"
+        },
+        {
+          "candidates": [],
+          "to": "Browse3",
+          "from": "Browse2"
+        },
+        {
+          "candidates": [],
+          "to": "CounterSpot",
+          "from": "Browse3"
+        },
+        {
+          "candidates": [],
+          "to": "Exit",
+          "from": "CounterSpot"
+        }
+      ],
+      "doorSightline": [],
+      "plot": "Plot6",
+      "benches": [
+        {
+          "candidates": [],
+          "path": "Workspace.Plots.Plot6.Benches.Bench1"
+        }
+      ],
+      "expansions": [
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "BackRoom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            -47.75
+          ]
+        },
+        {
+          "candidates": [],
+          "size": [
+            40.5,
+            13.84999942779541,
+            25.5
+          ],
+          "template": "Showroom",
+          "worldCenter": [
+            -11.75,
+            6.924999713897705,
+            -48.25
+          ]
+        }
+      ]
+    }
+  ]
+}

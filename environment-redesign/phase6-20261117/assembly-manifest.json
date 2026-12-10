@@ -1,0 +1,1208 @@
+{
+  "originalClockTowerChanged": false,
+  "auditedAt": "2026-11-17T12:35:51Z",
+  "phase": 6,
+  "pending": [
+    {
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "ResidentialHome",
+      "name": "WestHomeSouth",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "ResidentialHome",
+      "name": "WestHomeNorth",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "ResidentialHome",
+      "name": "EastHomeSouth",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "ResidentialHome",
+      "name": "EastHomeNorth",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -160,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "PandesalBakery",
+      "name": "PandesalBakery",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -2,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "SariSariStore",
+      "name": "SariSariStore",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "FastFoodBrandInspired",
+      "name": "Kainan",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "SupermarketBrandInspired",
+      "name": "Supermart",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "CanalBridge",
+      "name": "WestGardenBridge",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        21,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "CanalBridge",
+      "name": "EastNeighborhoodBridge",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "CanalBridge",
+      "name": "WestArrivalBridge",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        21,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "CanalBridge",
+      "name": "EastArrivalBridge",
+      "reason": "Draft visibility approval and additive fit review"
+    },
+    {
+      "pivot": [
+        -80,
+        44.79999923706055,
+        232,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "source": "ClockTowerCrownKit",
+      "name": "ClockCrown",
+      "reason": "Rejected additive fit: crown appears stacked above protected existing green roof. Keep original clock tower unchanged."
+    }
+  ],
+  "workspaceParts": 3256,
+  "draftVisibilityChanged": false,
+  "status": "Partial assembly; draft visibility permission pending",
+  "originalIntegrity": {
+    "scope": "Selected readable properties, parents, attributes and tags on protected roots; not a runtime gameplay test",
+    "changes": [],
+    "propertyComparisons": 76412,
+    "instances": 5974
+  },
+  "phase6RuntimeTested": false,
+  "assembly": {
+    "models": [
+      {
+        "name": "Plot1_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          -163.8000030517578,
+          0.44999998807907104,
+          48,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "Plot2_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          -163.8000030517578,
+          0.44999998807907104,
+          0,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "Plot3_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          -163.8000030517578,
+          0.44999998807907104,
+          -48,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "Plot4_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          3.5,
+          0.44999998807907104,
+          48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "Plot5_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          3.5,
+          0.44999998807907104,
+          0,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "Plot6_GardenFrame",
+        "group": "ShopDressing",
+        "source": "ShopGardenFrame",
+        "pivot": [
+          3.5,
+          0.44999998807907104,
+          -48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          3.578131675720215,
+          7.22499942779541,
+          1.200000286102295
+        ]
+      },
+      {
+        "name": "TahoCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -160,
+          0.44999998807907104,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "TahoCart_Food",
+        "group": "FoodCarts",
+        "source": "TahoPayload",
+        "pivot": [
+          -160,
+          3.959998607635498,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          2.7700002193450928,
+          1.5399997234344482,
+          1.3200000524520874
+        ]
+      },
+      {
+        "name": "PandesalCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -152,
+          0.44999998807907104,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "PandesalCart_Food",
+        "group": "FoodCarts",
+        "source": "BreadTrayPayload",
+        "pivot": [
+          -152,
+          3.9600024223327637,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          4.400000095367432,
+          0.5700008869171143,
+          2.700000524520874
+        ]
+      },
+      {
+        "name": "HaloHaloCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -10,
+          0.44999998807907104,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "HaloHaloCart_Food",
+        "group": "FoodCarts",
+        "source": "DessertPayload",
+        "pivot": [
+          -10,
+          3.960003137588501,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.4000000953674316,
+          1.3300018310546875,
+          1.3000001907348633
+        ]
+      },
+      {
+        "name": "BananaCueCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -2,
+          0.44999998807907104,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "BananaCueCart_Food",
+        "group": "FoodCarts",
+        "source": "BananaCuePayload",
+        "pivot": [
+          -2,
+          3.9599969387054443,
+          137,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.7992560863494873,
+          0.5799984931945801,
+          2.4995110034942627
+        ]
+      },
+      {
+        "name": "BarbecueCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -158,
+          0.44999998807907104,
+          186,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "BarbecueCart_Food",
+        "group": "FoodCarts",
+        "source": "GrillPayload",
+        "pivot": [
+          -158,
+          3.8599984645843506,
+          186,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.000000238418579,
+          0.9200000166893005,
+          1.8000001907348633
+        ]
+      },
+      {
+        "name": "FishballCart",
+        "group": "FoodCarts",
+        "source": "VendorCart",
+        "pivot": [
+          -7,
+          0.44999998807907104,
+          166,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6,
+          6.630001544952393,
+          4.02500057220459
+        ]
+      },
+      {
+        "name": "FishballCart_Food",
+        "group": "FoodCarts",
+        "source": "FishballPayload",
+        "pivot": [
+          -7,
+          3.9600017070770264,
+          166,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.500000238418579,
+          0.7499654293060303,
+          2.469804525375366
+        ]
+      },
+      {
+        "name": "DepotJeepney",
+        "group": "Transport",
+        "source": "StaticJeepney",
+        "pivot": [
+          18,
+          0.05000000074505806,
+          -204,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          8.5,
+          8.449999809265137,
+          21.22498893737793
+        ]
+      },
+      {
+        "name": "DepotTricycle",
+        "group": "Transport",
+        "source": "StaticTricycle",
+        "pivot": [
+          11,
+          0.05000000074505806,
+          -188,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          6.099903583526611,
+          5.599999904632568,
+          6
+        ]
+      },
+      {
+        "name": "BakeryPalm",
+        "group": "Planting",
+        "source": "PalmTree",
+        "pivot": [
+          -171,
+          0.44999998807907104,
+          148,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          8.399999618530273,
+          10.449997901916504,
+          8.39979362487793
+        ]
+      },
+      {
+        "name": "SariSariPalm",
+        "group": "Planting",
+        "source": "PalmTree",
+        "pivot": [
+          0,
+          0.44999998807907104,
+          148,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          8.399999618530273,
+          10.449997901916504,
+          8.39979362487793
+        ]
+      },
+      {
+        "name": "Planter1",
+        "group": "Planting",
+        "source": "BougainvilleaPlanter",
+        "pivot": [
+          -170,
+          0.44999998807907104,
+          109,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.0799999237060547,
+          1.8700025081634521,
+          1.3997260332107544
+        ]
+      },
+      {
+        "name": "Planter2",
+        "group": "Planting",
+        "source": "BougainvilleaPlanter",
+        "pivot": [
+          -146,
+          0.44999998807907104,
+          109,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.0799999237060547,
+          1.8700025081634521,
+          1.3997260332107544
+        ]
+      },
+      {
+        "name": "Planter3",
+        "group": "Planting",
+        "source": "BougainvilleaPlanter",
+        "pivot": [
+          -12,
+          0.44999998807907104,
+          109,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.0799999237060547,
+          1.8700025081634521,
+          1.3997260332107544
+        ]
+      },
+      {
+        "name": "Planter4",
+        "group": "Planting",
+        "source": "BougainvilleaPlanter",
+        "pivot": [
+          8,
+          0.44999998807907104,
+          109,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "size": [
+          3.0799999237060547,
+          1.8700025081634521,
+          1.3997260332107544
+        ]
+      },
+      {
+        "name": "WestRail1",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          -177,
+          1.4700000286102295,
+          -96,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "WestRail2",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          -177,
+          1.4700000286102295,
+          -48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "WestRail3",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          -177,
+          1.4700000286102295,
+          0,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "WestRail4",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          -177,
+          1.4700000286102295,
+          48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "WestRail5",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          -177,
+          1.4700000286102295,
+          96,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "EastRail1",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          15,
+          1.4700000286102295,
+          -96,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "EastRail2",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          15,
+          1.4700000286102295,
+          -48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "EastRail3",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          15,
+          1.4700000286102295,
+          0,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "EastRail4",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          15,
+          1.4700000286102295,
+          48,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "EastRail5",
+        "group": "CanalRails",
+        "source": "CanalEdge",
+        "pivot": [
+          15,
+          1.4700000286102295,
+          96,
+          -4.371138828673793e-8,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          8,
+          2.6249656677246094,
+          1.2000007629394531
+        ]
+      },
+      {
+        "name": "MuseumPortico",
+        "group": "Landmarks",
+        "source": "MuseumPorticoKit",
+        "pivot": [
+          -39.79999923706055,
+          1.0499999523162842,
+          205,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          48,
+          24.10000991821289,
+          4.000004291534424
+        ]
+      },
+      {
+        "name": "DepotCanopy",
+        "group": "Landmarks",
+        "source": "DepotCanopyKit",
+        "pivot": [
+          -96,
+          1,
+          -205,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          62,
+          23.399993896484375,
+          7.998439788818359
+        ]
+      },
+      {
+        "name": "WarehouseTrim",
+        "group": "Landmarks",
+        "source": "WarehouseLoadingTrim",
+        "pivot": [
+          -30.399999618530273,
+          2.6500000953674316,
+          -200,
+          -4.371138828673793e-8,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          -4.371138828673793e-8
+        ],
+        "size": [
+          51,
+          14.600000381469727,
+          4.000002861022949
+        ]
+      }
+    ],
+    "root": "Workspace.CanalTownAssembly",
+    "unsafe": [],
+    "newScripts": 0,
+    "parts": 142
+  }
+}

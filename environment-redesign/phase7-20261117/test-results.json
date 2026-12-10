@@ -1,0 +1,941 @@
+{
+  "desktop": {
+    "walkShopRoutes1": [
+      {
+        "elapsed": 0.7810229000006075,
+        "reached": true,
+        "goal": "Plot1 exit",
+        "position": [
+          -90.49607849121094,
+          5.376076698303223,
+          48
+        ]
+      },
+      {
+        "elapsed": 0.6325305999998818,
+        "reached": true,
+        "goal": "Central avenue north",
+        "position": [
+          -80.29623413085938,
+          4.384708404541016,
+          48
+        ]
+      },
+      {
+        "elapsed": 1.0001130000000558,
+        "reached": true,
+        "goal": "Plot4 doorway",
+        "position": [
+          -65.02978515625,
+          5.727582931518555,
+          48
+        ]
+      },
+      {
+        "elapsed": 0.8662819000001036,
+        "reached": true,
+        "goal": "Avenue return",
+        "position": [
+          -78.29293060302734,
+          4.347804069519043,
+          47.99928665161133
+        ]
+      },
+      {
+        "elapsed": 2.9169512999997096,
+        "reached": true,
+        "goal": "Central avenue middle",
+        "position": [
+          -79.95109558105469,
+          4.340893745422363,
+          1.492247223854065
+        ]
+      },
+      {
+        "elapsed": 0.966547800000626,
+        "reached": true,
+        "goal": "Plot5 doorway",
+        "position": [
+          -65.47685241699219,
+          5.763486862182617,
+          0.0860043540596962
+        ]
+      }
+    ],
+    "walkShopRoutes2": [
+      {
+        "elapsed": 0.8991536999983509,
+        "reached": true,
+        "goal": "Avenue middle",
+        "position": [
+          -79.08795166015625,
+          4.340893745422363,
+          0.003378315595909953
+        ]
+      },
+      {
+        "elapsed": 0.9836008000002039,
+        "reached": true,
+        "goal": "Plot2 doorway",
+        "position": [
+          -94.02335357666016,
+          5.43077278137207,
+          0.0003018428978975862
+        ]
+      },
+      {
+        "elapsed": 0.8828744000002189,
+        "reached": true,
+        "goal": "Avenue middle return",
+        "position": [
+          -80.47334289550781,
+          4.340893745422363,
+          0.0002122021105606109
+        ]
+      },
+      {
+        "elapsed": 2.965620499999204,
+        "reached": true,
+        "goal": "Avenue south",
+        "position": [
+          -80.00469970703125,
+          4.69089412689209,
+          -47.32825469970703
+        ]
+      },
+      {
+        "elapsed": 0.9839370000008785,
+        "reached": true,
+        "goal": "Plot3 doorway",
+        "position": [
+          -94.99269104003906,
+          5.397215843200684,
+          -47.9822883605957
+        ]
+      },
+      {
+        "elapsed": 0.8995477000007668,
+        "reached": true,
+        "goal": "Avenue south return",
+        "position": [
+          -80.7569580078125,
+          4.69089412689209,
+          -47.998985290527344
+        ]
+      },
+      {
+        "elapsed": 0.9999499999994441,
+        "reached": true,
+        "goal": "Plot6 doorway",
+        "position": [
+          -65.42243194580078,
+          5.54931640625,
+          -47.999916076660156
+        ]
+      }
+    ],
+    "museumFirstAttempt": [
+      {
+        "elapsed": 0.8856131000011374,
+        "reached": true,
+        "goal": "Avenue",
+        "position": [
+          -79.19100952148438,
+          4.69089412689209,
+          -47.99986267089844
+        ]
+      },
+      {
+        "elapsed": 7.8994444999989355,
+        "reached": true,
+        "goal": "North avenue",
+        "position": [
+          -79.99019622802734,
+          4.3958940505981445,
+          78.4490737915039
+        ]
+      },
+      {
+        "elapsed": 11.050347099999271,
+        "reached": false,
+        "goal": "Plaza east approach",
+        "position": [
+          -64.1134033203125,
+          4.440893173217773,
+          79.91397857666016
+        ]
+      }
+    ],
+    "museumSecondAttempt": [
+      {
+        "elapsed": 0.8814392000003863,
+        "reached": true,
+        "goal": "Return avenue",
+        "position": [
+          -78.38387298583984,
+          4.347804069519043,
+          79.9910888671875
+        ]
+      },
+      {
+        "elapsed": 2.4667777000013302,
+        "reached": true,
+        "goal": "Plaza junction",
+        "position": [
+          -79.96900939941406,
+          4.340893745422363,
+          119.16410064697266
+        ]
+      },
+      {
+        "elapsed": 8.098922900000616,
+        "reached": false,
+        "goal": "East plaza lane",
+        "position": [
+          -64.11145782470703,
+          4.4401631355285645,
+          119.92447662353516
+        ]
+      }
+    ],
+    "museumAvenueApproach": [
+      {
+        "elapsed": 0.9663534999999683,
+        "reached": true,
+        "goal": "Return avenue",
+        "position": [
+          -79.319580078125,
+          4.340893745422363,
+          119.99642944335938
+        ]
+      },
+      {
+        "elapsed": 6.099133300000176,
+        "reached": true,
+        "goal": "Museum avenue junction",
+        "position": [
+          -79.43885040283203,
+          5.99086856842041,
+          192.4840850830078
+        ]
+      },
+      {
+        "elapsed": 2.216348399999333,
+        "reached": true,
+        "goal": "Museum pedestal approach",
+        "position": [
+          -45.201934814453125,
+          4.332481861114502,
+          198.86904907226562
+        ]
+      }
+    ],
+    "warehouseAvenueWalk": [
+      {
+        "elapsed": 2.166165999999066,
+        "reached": true,
+        "goal": "Avenue at museum",
+        "position": [
+          -79.27513885498047,
+          5.990894317626953,
+          193.12222290039062
+        ]
+      },
+      {
+        "elapsed": 7.5160510999994585,
+        "reached": true,
+        "goal": "Avenue north",
+        "position": [
+          -79.9794921875,
+          4.367962837219238,
+          80.74723052978516
+        ]
+      },
+      {
+        "elapsed": 4.981938299999456,
+        "reached": true,
+        "goal": "Avenue middle",
+        "position": [
+          -79.99972534179688,
+          4.340893745422363,
+          1.096817135810852
+        ]
+      },
+      {
+        "elapsed": 6.86729860000014,
+        "reached": true,
+        "goal": "Avenue south",
+        "position": [
+          -79.99996185302734,
+          4.3958940505981445,
+          -108.76956939697266
+        ]
+      }
+    ],
+    "warehouseFinalAttempt": [
+      {
+        "elapsed": 8.048472200000106,
+        "reached": false,
+        "goal": "Warehouse avenue junction",
+        "position": [
+          -80.02202606201172,
+          4.336647033691406,
+          -174.38595581054688
+        ]
+      }
+    ],
+    "museumOpened": true,
+    "warehouseOpened": false,
+    "initialPostPolishSample": {
+      "GetTriangleCompositionAsync": {
+        "ok": true,
+        "result": {
+          "Children": [
+            {
+              "Name": "Opaque",
+              "Sizes": {
+                "Drawcalls": 22,
+                "Triangles": 15512
+              }
+            },
+            {
+              "Name": "Transparent",
+              "Sizes": {
+                "Drawcalls": 1,
+                "Triangles": 1
+              }
+            },
+            {
+              "Name": "UI",
+              "Sizes": {
+                "Drawcalls": 6,
+                "Triangles": 86
+              }
+            },
+            {
+              "Name": "Cloud",
+              "Sizes": {
+                "Drawcalls": 3,
+                "Triangles": 3
+              }
+            }
+          ],
+          "Name": "TriangleComposition",
+          "Sizes": {
+            "Drawcalls": 32,
+            "Triangles": 15602
+          }
+        }
+      },
+      "GetInstanceCompositionAsync": {
+        "ok": true,
+        "result": {
+          "Children": [
+            {
+              "Children": [
+                {
+                  "Name": "Camera",
+                  "Size": 1
+                },
+                {
+                  "Name": "Model",
+                  "Size": 428
+                },
+                {
+                  "Name": "MeshPart",
+                  "Size": 377
+                },
+                {
+                  "Name": "Part",
+                  "Size": 3263
+                },
+                {
+                  "Name": "WedgePart",
+                  "Size": 12
+                },
+                {
+                  "Name": "Terrain",
+                  "Size": 1
+                },
+                {
+                  "Name": "Status",
+                  "Size": 1
+                },
+                {
+                  "Name": "SpawnLocation",
+                  "Size": 1
+                }
+              ],
+              "Name": "3D Objects",
+              "Size": 4084
+            },
+            {
+              "Children": [
+                {
+                  "Name": "Motor6D",
+                  "Size": 14
+                },
+                {
+                  "Name": "RigidConstraint",
+                  "Size": 5
+                },
+                {
+                  "Name": "Attachment",
+                  "Size": 58
+                },
+                {
+                  "Name": "NoCollisionConstraint",
+                  "Size": 19
+                },
+                {
+                  "Name": "AnimationConstraint",
+                  "Size": 15
+                },
+                {
+                  "Name": "BallSocketConstraint",
+                  "Size": 14
+                }
+              ],
+              "Name": "Physics",
+              "Size": 125
+            },
+            {
+              "Children": [
+                {
+                  "Name": "ProximityPrompt",
+                  "Size": 129
+                },
+                {
+                  "Name": "SurfaceGui",
+                  "Size": 39
+                },
+                {
+                  "Name": "TextLabel",
+                  "Size": 218
+                },
+                {
+                  "Name": "UIPadding",
+                  "Size": 50
+                },
+                {
+                  "Name": "BillboardGui",
+                  "Size": 23
+                },
+                {
+                  "Name": "UICorner",
+                  "Size": 162
+                },
+                {
+                  "Name": "PlayerGui",
+                  "Size": 1
+                },
+                {
+                  "Name": "ScreenGui",
+                  "Size": 24
+                },
+                {
+                  "Name": "UIScale",
+                  "Size": 6
+                },
+                {
+                  "Name": "Frame",
+                  "Size": 100
+                },
+                {
+                  "Name": "UIStroke",
+                  "Size": 62
+                },
+                {
+                  "Name": "UITextSizeConstraint",
+                  "Size": 186
+                },
+                {
+                  "Name": "UIListLayout",
+                  "Size": 30
+                },
+                {
+                  "Name": "ImageButton",
+                  "Size": 12
+                },
+                {
+                  "Name": "UIGradient",
+                  "Size": 25
+                },
+                {
+                  "Name": "TextButton",
+                  "Size": 64
+                },
+                {
+                  "Name": "ScrollingFrame",
+                  "Size": 8
+                },
+                {
+                  "Name": "UIGridLayout",
+                  "Size": 4
+                },
+                {
+                  "Name": "ChatInputBarConfiguration",
+                  "Size": 1
+                },
+                {
+                  "Name": "BubbleChatConfiguration",
+                  "Size": 1
+                },
+                {
+                  "Name": "ImageLabel",
+                  "Size": 1
+                },
+                {
+                  "Name": "ChatWindowConfiguration",
+                  "Size": 1
+                },
+                {
+                  "Name": "ChannelTabsConfiguration",
+                  "Size": 1
+                },
+                {
+                  "Name": "TextChannel",
+                  "Size": 2
+                },
+                {
+                  "Name": "TextSource",
+                  "Size": 2
+                },
+                {
+                  "Name": "TextChatCommand",
+                  "Size": 18
+                }
+              ],
+              "Name": "UI",
+              "Size": 1170
+            },
+            {
+              "Children": [
+                {
+                  "Name": "PointLight",
+                  "Size": 28
+                }
+              ],
+              "Name": "Lights",
+              "Size": 28
+            },
+            {
+              "Children": [
+                {
+                  "Name": "Clouds",
+                  "Size": 1
+                },
+                {
+                  "Name": "DepthOfFieldEffect",
+                  "Size": 1
+                },
+                {
+                  "Name": "Atmosphere",
+                  "Size": 1
+                },
+                {
+                  "Name": "ColorCorrectionEffect",
+                  "Size": 1
+                },
+                {
+                  "Name": "BloomEffect",
+                  "Size": 1
+                },
+                {
+                  "Name": "Sky",
+                  "Size": 1
+                },
+                {
+                  "Name": "SunRaysEffect",
+                  "Size": 1
+                }
+              ],
+              "Name": "PostProcessing",
+              "Size": 7
+            },
+            {
+              "Children": [
+                {
+                  "Name": "Script",
+                  "Size": 5
+                },
+                {
+                  "Name": "LocalScript",
+                  "Size": 6
+                },
+                {
+                  "Name": "BindableFunction",
+                  "Size": 1
+                },
+                {
+                  "Name": "ModuleScript",
+                  "Size": 122
+                },
+                {
+                  "Name": "RemoteEvent",
+                  "Size": 23
+                },
+                {
+                  "Name": "RemoteFunction",
+                  "Size": 1
+                }
+              ],
+              "Name": "Scripts",
+              "Size": 158
+            },
+            {
+              "Children": [
+                {
+                  "Name": "AudioListener",
+                  "Size": 1
+                },
+                {
+                  "Name": "Wire",
+                  "Size": 2
+                },
+                {
+                  "Name": "Sound",
+                  "Size": 9
+                },
+                {
+                  "Name": "AudioEmitter",
+                  "Size": 1
+                },
+                {
+                  "Name": "AudioDeviceOutput",
+                  "Size": 1
+                }
+              ],
+              "Name": "Audio",
+              "Size": 14
+            },
+            {
+              "Children": [
+                {
+                  "Name": "AnimationController",
+                  "Size": 2
+                },
+                {
+                  "Name": "Animator",
+                  "Size": 1
+                },
+                {
+                  "Name": "Animation",
+                  "Size": 27
+                }
+              ],
+              "Name": "Animation",
+              "Size": 30
+            },
+            {
+              "Children": [
+                {
+                  "Name": "CFrameValue",
+                  "Size": 84
+                },
+                {
+                  "Name": "NumberValue",
+                  "Size": 57
+                },
+                {
+                  "Name": "StringValue",
+                  "Size": 36
+                },
+                {
+                  "Name": "Vector3Value",
+                  "Size": 75
+                }
+              ],
+              "Name": "Values",
+              "Size": 252
+            },
+            {
+              "Children": [
+                {
+                  "Name": "Shirt",
+                  "Size": 1
+                },
+                {
+                  "Name": "Humanoid",
+                  "Size": 1
+                },
+                {
+                  "Name": "HumanoidDescription",
+                  "Size": 1
+                },
+                {
+                  "Name": "BodyPartDescription",
+                  "Size": 6
+                },
+                {
+                  "Name": "AccessoryDescription",
+                  "Size": 5
+                },
+                {
+                  "Name": "Pants",
+                  "Size": 1
+                },
+                {
+                  "Name": "BodyColors",
+                  "Size": 1
+                },
+                {
+                  "Name": "Accessory",
+                  "Size": 5
+                },
+                {
+                  "Name": "WrapLayer",
+                  "Size": 4
+                },
+                {
+                  "Name": "WrapTarget",
+                  "Size": 15
+                },
+                {
+                  "Name": "FaceControls",
+                  "Size": 1
+                }
+              ],
+              "Name": "Character",
+              "Size": 41
+            },
+            {
+              "Children": [
+                {
+                  "Name": "SurfaceAppearance",
+                  "Size": 4
+                },
+                {
+                  "Name": "Decal",
+                  "Size": 97
+                },
+                {
+                  "Name": "Texture",
+                  "Size": 1
+                }
+              ],
+              "Name": "Textures",
+              "Size": 102
+            },
+            {
+              "Children": [
+                {
+                  "Name": "Folder",
+                  "Size": 233
+                },
+                {
+                  "Name": "Player",
+                  "Size": 1
+                }
+              ],
+              "Name": "Services & Storage",
+              "Size": 234
+            },
+            {
+              "Children": [
+                {
+                  "Name": "PlayerScripts",
+                  "Size": 1
+                },
+                {
+                  "Name": "StarterGear",
+                  "Size": 1
+                },
+                {
+                  "Name": "Backpack",
+                  "Size": 1
+                },
+                {
+                  "Name": "StarterCharacterScripts",
+                  "Size": 1
+                },
+                {
+                  "Name": "StarterPlayerScripts",
+                  "Size": 1
+                }
+              ],
+              "Name": "Misc",
+              "Size": 5
+            },
+            {
+              "Children": [
+                {
+                  "Name": "AudioDeviceInput",
+                  "Size": 1
+                },
+                {
+                  "Name": "InputContext",
+                  "Size": 6
+                },
+                {
+                  "Name": "InputAction",
+                  "Size": 40
+                },
+                {
+                  "Name": "InputBinding",
+                  "Size": 95
+                }
+              ],
+              "Name": "Unclassified",
+              "Size": 142
+            }
+          ],
+          "Name": "InstanceComposition",
+          "Size": 6392
+        }
+      },
+      "timing": {
+        "maxMs": 73.4587013721466,
+        "cpuP95Ms": 6.524300202727318,
+        "duration": 8.011508800000229,
+        "frames": 120,
+        "p95Ms": 67.8372010588646,
+        "camera": "-76.3882523, 10.6835594, 1.23642623, 0.104279481, 0.340242803, -0.934537649, 0, 0.939660668, 0.342107981, 0.994548023, -0.0356748439, 0.097987324",
+        "gpuTimeSeconds": 0,
+        "viewport": "767, 389",
+        "p50Ms": 66.69329851865768,
+        "cpuP50Ms": 5.297400057315826,
+        "meanMs": 66.66703273852666
+      }
+    },
+    "townSample": {
+      "meshMemoryMb": 11.4857177734375,
+      "viewport": "767, 389",
+      "memoryMb": 1910.55078125,
+      "timing": {
+        "p95Ms": 68.60920041799545,
+        "maxMs": 69.65979933738708,
+        "frames": 75,
+        "meanMs": 66.66959504286449
+      },
+      "triangles": {
+        "ok": true,
+        "result": {
+          "Children": [
+            {
+              "Name": "Opaque",
+              "Sizes": {
+                "Drawcalls": 125,
+                "Triangles": 88530
+              }
+            },
+            {
+              "Name": "Transparent",
+              "Sizes": {
+                "Drawcalls": 1,
+                "Triangles": 1
+              }
+            },
+            {
+              "Name": "UI",
+              "Sizes": {
+                "Drawcalls": 24,
+                "Triangles": 616
+              }
+            },
+            {
+              "Name": "Cloud",
+              "Sizes": {
+                "Drawcalls": 3,
+                "Triangles": 3
+              }
+            }
+          ],
+          "Name": "TriangleComposition",
+          "Sizes": {
+            "Drawcalls": 153,
+            "Triangles": 89150
+          }
+        }
+      }
+    }
+  },
+  "phone": {
+    "device": "iphone_17_pro",
+    "orientation": "LandscapeLeft",
+    "touchEnabled": true,
+    "runtimeViewport": [
+      750,
+      381
+    ],
+    "supplyPromptOpened": true,
+    "purchasePerformed": false,
+    "warehouseNavigation": "Reached via character_navigation; measured distance 6.3143 studs",
+    "neighborhoodNavigation": "Path Blocked; stopped at (-3.3605,3.5924,-133.6872)",
+    "townSample": {
+      "meshMemoryMb": 7.90533447265625,
+      "viewport": "750, 381",
+      "memoryMb": 2003.1953125,
+      "timing": {
+        "p95Ms": 67.74289906024933,
+        "maxMs": 68.14119964838028,
+        "frames": 75,
+        "meanMs": 66.64840936660767
+      },
+      "triangles": {
+        "ok": true,
+        "result": {
+          "Children": [
+            {
+              "Name": "Opaque",
+              "Sizes": {
+                "Drawcalls": 157,
+                "Triangles": 131228
+              }
+            },
+            {
+              "Name": "Transparent",
+              "Sizes": {
+                "Drawcalls": 1,
+                "Triangles": 1
+              }
+            },
+            {
+              "Name": "UI",
+              "Sizes": {
+                "Drawcalls": 28,
+                "Triangles": 670
+              }
+            },
+            {
+              "Name": "Cloud",
+              "Sizes": {
+                "Drawcalls": 5,
+                "Triangles": 5
+              }
+            },
+            {
+              "Name": "Shadows",
+              "Sizes": {
+                "Drawcalls": 374,
+                "Triangles": 331304
+              }
+            }
+          ],
+          "Name": "TriangleComposition",
+          "Sizes": {
+            "Drawcalls": 565,
+            "Triangles": 463208
+          }
+        }
+      }
+    }
+  },
+  "multiplayer": {
+    "performed": false,
+    "reason": "Connected MCP exposes single-client start/stop only; no multi-client launch capability"
+  },
+  "untested": [
+    "Real mobile hardware",
+    "Manual touch joystick traversal",
+    "Live NPC customer routes (zero spawned)",
+    "Purchases, progression and restoration",
+    "Full navigation sweep",
+    "Long-session performance, GPU profiling, thermal/memory limits"
+  ],
+  "restored": {
+    "mode": "Edit",
+    "simulatorDevice": "default",
+    "orientation": "LandscapeLeft"
+  }
+}

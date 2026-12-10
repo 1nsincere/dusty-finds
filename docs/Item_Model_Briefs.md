@@ -9,34 +9,42 @@ Style target: smooth, soft bevels, clean silhouette, 3,000 to 5,000 triangles, a
 |---|---|---|---|---|---|
 | RubberDuck | Rubber Duck (C) | by hand | Body, Head, Beak, Eyes, Tail | Wipe, Polish | DONE (Dwayne) |
 | Teacup | Floral Teacup (C) | lathe + tube | Body, Saucer, Handle, Rim, Trim, Flower, Leaf | Wipe, Polish | DONE |
-| ToyCar | Toy Race Car (C) | box + lathe wheels | Body (rounded), Cabin, Wheel x4 (one is the Replace part), Stripe, Spoiler | Reassemble `Wheel` | TODO |
-| SpinningTop | Spinning Top (C) | lathe | Body, Cap, Stem, Tip | Wipe, Polish, Test | TODO |
-| SlimeJar | Slime Jar (C) | lathe | Jar (glass), Slime (green, wobbly top), Lid | Wipe, Polish, Test | TODO |
-| StickerAlbum | Sticker Album (C) | box | Cover, Spine, Pages, 3 Stickers | Wipe, Polish | TODO |
-| AlarmClock | Alarm Clock (U) | lathe + torus | Body (round), Face, Hands, Bell x2, Feet | Reassemble `Bell` | TODO |
-| SnowGlobe | Snow Globe (U) | lathe + sphere | Globe (glass sphere), Base (lathe), Snowflakes, tiny tree | Wipe, Polish, Test | TODO |
-| PlushBunny | Plush Bunny (U) | spheres + tube | Body, Head, Ears, Tail, Eyes | Replace `Eye` | HARD (soft shape): try spheres with subsurf, or ask |
-| PocketCompass | Pocket Compass (U) | lathe | Case, Ring, Face, Needle, Lid hinge | Wipe, Polish, Test | TODO |
-| MusicBox | Music Box (R) | box + lathe | Box (rounded), Lid, Dancer figurine, Key, Comb | Reassemble `Dancer` | TODO |
-| InstantCamera | Instant Camera (R) | box + lathe | Body, Top, Lens (lathe), Flash, Viewfinder, Stripe | Replace `Lens` | TODO |
-| TinRobot | Sir Clank, the Tin Robot (E) | box + lathe | Head, Body, Arms, Legs, Antenna, Eyes, Key | Reassemble `LeftArm` | TODO |
+| ToyCar | Toy Race Car (C) | box + lathe wheels | Body (rounded), Cabin, Wheel x4 (one is the Replace part), Stripe, Spoiler | Reassemble `Wheel` | PILOT: three Blender passes visually inspected; 4,924 triangles; separate GLB/previews verified. Headlights moved onto bumper surface; Wheel stays separate from three fixed wheels. Studio import, wrapping and gameplay pending. |
+| SpinningTop | Spinning Top (C) | lathe | Body, Cap, Stem, Tip | Wipe, Polish, Test | PILOT: Blender 5.3 verified; two build/preview iterations inspected; 4,464 triangles, four closed meshes; assets/models/SpinningTop.glb; previews SpinningTop.png and SpinningTop_side.png. Studio import/wrapping and full recipe checks pending. |
+| SlimeJar | Slime Jar (C) | lathe | Jar (glass), Slime (green, wobbly top), Lid | Wipe, Polish, Test | PILOT: two Blender passes visually inspected; 4,960 triangles; GLB/previews exported. Glass materials, Studio wrapping and gameplay pending. |
+| StickerAlbum | Sticker Album (C) | box | Cover, Spine, Pages, 3 Stickers | Wipe, Polish | PILOT: two Blender passes visually inspected; 3,828 triangles; separate GLB/previews verified. Plain geometric sticker motifs; no printed artwork. Studio import, wrapping and gameplay pending. |
+| AlarmClock | Alarm Clock (U) | lathe + torus | Body (round), Face, Hands, Bell x2, Feet | Reassemble `Bell` | PILOT: four Blender passes visually inspected; 4,744 triangles; separate GLB/previews verified. One removable Bell; second bell stays fixed as BellFixed. Studio import, wrapping and gameplay pending. |
+| SnowGlobe | Snow Globe (U) | lathe + sphere | Globe (glass sphere), Base (lathe), Snowflakes, tiny tree | Wipe, Polish, Test | PILOT: two Blender passes inspected; 4,704 triangles; separate GLB/previews verified. Glass and Base-name handling require manual Studio review; import/wrapping/gameplay pending. |
+| PlushBunny | Plush Bunny (U) | spheres + tube | Body, Head, Ears, Tail, Eyes | Replace `Eye` | Needs review: two Blender passes visually inspected; 4,872 triangles; separate GLB/previews verified. visible primitive joins and faceted paws; sculpted plush finish below the quality bar. 3.17-stud height needs review. Studio import, wrapping and gameplay pending. |
+| PocketCompass | Pocket Compass (U) | lathe | Case, Ring, Face, Needle, Lid hinge | Wipe, Polish, Test | PILOT: three Blender passes visually inspected; 4,082 triangles; separate GLB/previews verified. Compass marker origins corrected; no text decals. Studio import, wrapping and gameplay pending. |
+| MusicBox | Music Box (R) | box + lathe | Box (rounded), Lid, Dancer figurine, Key, Comb | Reassemble `Dancer` | PILOT: three Blender passes visually inspected; 3,360 triangles; separate GLB/previews verified. Stylised figurine and static open-lid display pose; hidden feet removed. Studio import, wrapping and gameplay pending. |
+| InstantCamera | Instant Camera (R) | box + lathe | Body, Top, Lens (lathe), Flash, Viewfinder, Stripe | Replace `Lens` | PILOT: three Blender passes visually inspected; 3,892 triangles; separate GLB/previews verified. Opaque stylised lens; full lens mesh preserved without overall decimation. Studio import, wrapping and gameplay pending. |
+| TinRobot | Sir Clank, the Tin Robot (E) | box + lathe | Head, Body, Arms, Legs, Antenna, Eyes, Key | Reassemble `LeftArm` | PILOT: two Blender passes visually inspected; 4,580 triangles; separate GLB/previews verified. Rear Key inspected; LeftArm separate. 2.97-stud height needs bench/shelf clearance check. Studio import, wrapping and gameplay pending. |
 | CopperKettle | The Brass Baron Kettle (E) | lathe + tube | Body, Lid, Knob, Bands, Spout, Handle, Rivets | Reassemble `Lid` | DONE (`kettle_hq.py`, imported and wrapped, place v130) |
-| Gramophone | The Silver-Tongue Gramophone (L) | box + lathe + tube | Base box, Turntable, Horn (big flared lathe), Arm, Crank | Replace `Horn` | HARD |
+| Gramophone | The Silver-Tongue Gramophone (L) | box + lathe + tube | Base box, Turntable, Horn (big flared lathe), Arm, Crank | Replace `Horn` | PILOT: two Blender passes visually inspected; 4,944 triangles; separate GLB/previews verified. Horn remains a separate hollow mesh; Base name needs manual wrapper-plate handling. Studio import, wrapping and gameplay pending. |
 
 ## Tier 2 (Flea Market crate)
 | Id | Name (rarity) | Method | Parts | Restore parts | Status |
 |---|---|---|---|---|---|
-| VinylRecord | Vinyl Record (C) | lathe | Disc (grooves via rings), Label, Sleeve | Wipe, Polish | TODO |
-| EnamelMug | Camp Mug (C) | lathe + tube | Body, Rim, Handle | Scrape, Polish | TODO |
-| LunchBox | Lunch Box (C) | box | Box, Lid, Handle, Latch, Sticker | Scrape, Polish | TODO |
-| RotaryPhone | Rotary Phone (U) | box + lathe + tube | Body, Handset, Dial (ring with holes), Cord | Reassemble `Handset` | TODO |
-| LavaLamp | Lava Lamp (U) | lathe | Foot, Glass, Cap, Blobs | Replace `Bulb` | TODO |
-| PocketWatch | Pocket Watch (R) | lathe + torus | Case, Face, Hands, Crown, Chain | Replace `Gear` | TODO |
-| Boombox | Boombox (R) | box + lathe | Body, Speakers x2, Tape window, Handle, Dials | Replace `Dial` | TODO |
-| PixelBrick | The Pixel Brick (E) | box | Body, Screen, D-pad, Buttons, Speaker grill | Reassemble `Button` | TODO |
-| Jukebox | The Midnight Neon Jukebox (L) | box + tube + lathe | Cabinet, Arch top, Glass, Record, Speaker, Neon tubes | Replace `Record` | HARD |
-| StarlightOrrery | Starlight Orrery (Relic) | lathe + torus | Base, Arms, Sun, Planets, Rings | Reassemble `Ring` | TODO |
-| GoldenCartridge | The Golden Cartridge (Relic) | box | Body, Label, Grip ridges, Pins | Replace `Chip` | TODO |
+| VinylRecord | Vinyl Record (C) | lathe | Disc (grooves via rings), Label, Sleeve | Wipe, Polish | PILOT: two Blender passes visually inspected; 4,332 triangles; separate GLB/previews verified. Grooves and spindle hole inspected. Studio import, wrapping and gameplay pending. |
+| EnamelMug | Camp Mug (C) | lathe + tube | Body, Rim, Handle | Scrape, Polish | PILOT: two Blender passes visually inspected; 4,684 triangles; separate GLB/previews verified. Hollow interior and +X handle inspected. Studio import, wrapping and gameplay pending. |
+| LunchBox | Lunch Box (C) | box | Box, Lid, Handle, Latch, Sticker | Scrape, Polish | PILOT: two Blender passes visually inspected; 4,088 triangles; separate GLB/previews verified. Plain sticker panel; no printed artwork. Studio import, wrapping and gameplay pending. |
+| RotaryPhone | Rotary Phone (U) | box + lathe + tube | Body, Handset, Dial (ring with holes), Cord | Reassemble `Handset` | PILOT: two Blender passes visually inspected; 4,556 triangles; separate GLB/previews verified. Ten actual dial holes; supported Handset remains separate. No dial animation. Studio import, wrapping and gameplay pending. |
+| LavaLamp | Lava Lamp (U) | lathe | Foot, Glass, Cap, Blobs | Replace `Bulb` | PILOT: two Blender passes visually inspected; 4,696 triangles; separate GLB/previews verified. Glass/material transfer and 3.47-stud height need Studio review; Bulb sits inside the foot. Studio import, wrapping and gameplay pending. |
+| PocketWatch | Pocket Watch (R) | lathe + torus | Case, Face, Hands, Crown, Chain | Replace `Gear` | PILOT: two Blender passes visually inspected; 4,696 triangles; separate GLB/previews verified. Stylised linked chain; exposed Gear is separate for the recipe. Studio import, wrapping and gameplay pending. |
+| Boombox | Boombox (R) | box + lathe | Body, Speakers x2, Tape window, Handle, Dials | Replace `Dial` | PILOT: two Blender passes visually inspected; 4,928 triangles; separate GLB/previews verified. Static cassette and speakers; Dial remains the separate recipe part. Studio import, wrapping and gameplay pending. |
+| PixelBrick | The Pixel Brick (E) | box | Body, Screen, D-pad, Buttons, Speaker grill | Reassemble `Button` | PILOT: three Blender passes visually inspected; 3,080 triangles; separate GLB/previews verified. Geometric pixel display; Button kept separate from fixed Buttons. Studio import, wrapping and gameplay pending. |
+| Jukebox | The Midnight Neon Jukebox (L) | box + tube + lathe | Cabinet, Arch top, Glass, Record, Speaker, Neon tubes | Replace `Record` | PILOT: three Blender passes visually inspected; 4,216 triangles; separate GLB/previews verified. Opaque display window and Blender emission; Studio Neon/material setup and 2.51-stud height need review. Studio import, wrapping and gameplay pending. |
+| StarlightOrrery | Starlight Orrery (Relic) | lathe + torus | Base, Arms, Sun, Planets, Rings | Reassemble `Ring` | PILOT: two Blender passes visually inspected; 4,952 triangles; separate GLB/previews verified. Static mechanism; Base name conflicts with wrapper plate and requires manual handling. Studio import, wrapping and gameplay pending. |
+| GoldenCartridge | The Golden Cartridge (Relic) | box | Body, Label, Grip ridges, Pins | Replace `Chip` | PILOT: two Blender passes visually inspected; 4,384 triangles; separate GLB/previews verified. Muted brass appearance; metallic material transfer needs review. Studio import, wrapping and gameplay pending. |
+
+## Mythic static redesign review
+
+| ID | Model and recipe | Review result |
+|---|---|---|
+| CrystalMusicBox | The Aurora Crystal Music Box (Mythic). Wipe, Reassemble `Crystal`, Polish, Test Wind. | Static Blender candidate only. Scalloped walnut fan, seven recessed capiz panels and three brass claws. Final candidate has 4,004 triangles across eight meshes and assembled mesh bounds of 1.900 × 1.185 × 1.921 studs (W × H × D). The existing model and its `Crystal1` pairing remain in Studio. [Effects-off comparison](../crystal-music-box-static-review/review/static-comparison.png). |
+
+The redesign reuses the original seat and crystal transforms. The two early fan shapes were rendered and exceeded budget. The final pass reduces rim subdivisions and capiz bevels. The 640 × 381 assembled and 750 × 381 empty-seat renders are Blender framing checks. Roblox pointer rays, shelf/Inventory/Discovery rendering and a completed recipe remain unverified for the candidate. The static treatment is pending review. Animation and integration with Sean's display or Ace's preview code are separate.
 
 ## Finishing an item (see `docs/Blender_Pipeline.md`)
 1. Script + run + LOOK at the preview, iterate. 2. Import the `.glb` (Home > Import 3D). 3. Edit `CONFIG` in `tools/studio/WrapImportedItem.luau` (item id, colours by part name, polish parts, spots, sockets) and run it in the Command Bar. 4. Save, Play, restore it. 5. Tick the status in this file.

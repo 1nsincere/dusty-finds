@@ -1,0 +1,245 @@
+{
+  "phase": 7,
+  "status": "Polish and supported checks recorded; awaiting review before Phase 8",
+  "scope": "New environment only",
+  "changes": {
+    "properties": 148,
+    "color": 134,
+    "transparency": 7,
+    "reflectance": 7,
+    "fullReversibleList": "polish-before-and-plan.json",
+    "actualValues": "polish-applied.json",
+    "newPlanterFinalAdjustment": "planter-seating-correction.json"
+  },
+  "newAssets": [
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter",
+      "source": "ServerStorage.CanalTownAssetLibrary.Templates.BougainvilleaPlanter",
+      "sourcePhase": 5,
+      "position": [
+        -162,
+        1.42,
+        -78
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter",
+      "source": "ServerStorage.CanalTownAssetLibrary.Templates.BougainvilleaPlanter",
+      "sourcePhase": 5,
+      "position": [
+        -142,
+        1.42,
+        -78
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter",
+      "source": "ServerStorage.CanalTownAssetLibrary.Templates.BougainvilleaPlanter",
+      "sourcePhase": 5,
+      "position": [
+        -18,
+        1.42,
+        -78
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter",
+      "source": "ServerStorage.CanalTownAssetLibrary.Templates.BougainvilleaPlanter",
+      "sourcePhase": 5,
+      "position": [
+        2,
+        1.42,
+        -78
+      ],
+      "yaw": 0,
+      "scale": 1
+    }
+  ],
+  "newDecorativeParts": [
+    {
+      "transparency": 0.5,
+      "name": "WestRipple1",
+      "position": [
+        -183,
+        1.477,
+        -86
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple1"
+    },
+    {
+      "transparency": 0.5,
+      "name": "WestRipple2",
+      "position": [
+        -183,
+        1.477,
+        -18
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple2"
+    },
+    {
+      "transparency": 0.5,
+      "name": "WestRipple3",
+      "position": [
+        -183,
+        1.477,
+        74
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple3"
+    },
+    {
+      "transparency": 0.5,
+      "name": "WestRipple4",
+      "position": [
+        -183,
+        1.477,
+        164
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple4"
+    },
+    {
+      "transparency": 0.5,
+      "name": "EastRipple1",
+      "position": [
+        21,
+        1.477,
+        -86
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple1"
+    },
+    {
+      "transparency": 0.5,
+      "name": "EastRipple2",
+      "position": [
+        21,
+        1.477,
+        -18
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple2"
+    },
+    {
+      "transparency": 0.5,
+      "name": "EastRipple3",
+      "position": [
+        21,
+        1.477,
+        74
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple3"
+    },
+    {
+      "transparency": 0.5,
+      "name": "EastRipple4",
+      "position": [
+        21,
+        1.477,
+        164
+      ],
+      "color": [
+        122,
+        196,
+        192
+      ],
+      "size": [
+        3,
+        0.012,
+        0.07
+      ],
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple4"
+    }
+  ],
+  "totals": {
+    "newFolders": 1,
+    "newModels": 4,
+    "newMeshParts": 12,
+    "newParts": 8,
+    "newScripts": 0,
+    "assemblyBaseParts": 221,
+    "workspaceBaseParts": 3335
+  },
+  "reusedSourceFiles": "../phase5-20261117/asset-manifest.json",
+  "exportsCreated": [],
+  "importsPerformed": [],
+  "deleted": [],
+  "renamed": [],
+  "existingModelsMoved": [],
+  "review": "PHASE7-REVIEW.md",
+  "audit": "preservation-audit.json",
+  "tests": "test-results.json",
+  "clockCrown": "Still staged; unchanged"
+}

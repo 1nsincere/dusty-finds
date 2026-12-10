@@ -1,0 +1,62 @@
+{
+  "name": "BananaCuePayload",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 528,
+  "budget": 1800,
+  "meshGroups": 3,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 12,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Wood",
+      "triangles": 36,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 480,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -1.899999976158142,
+    -1.2877963781356812,
+    0.0
+  ],
+  "boundsMax": [
+    1.899999976158142,
+    1.25,
+    0.5800000429153442
+  ],
+  "dimensionsBlenderXYZ": [
+    3.799999952316284,
+    2.537796378135681,
+    0.5800000429153442
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Distinct banana-cue skewers and tray for shared cart."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\BananaCuePayload.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\BananaCuePayload.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

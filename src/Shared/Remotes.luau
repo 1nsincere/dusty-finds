@@ -13,6 +13,9 @@ local DEBUG = true
 local CLIENT_TO_SERVER = {
 	"RequestOpenBox",
 	"RequestBuyCrate",
+	"RequestFoodQuote",
+	"RequestBuyFood",
+	"RequestEatFood",
 	"RequestClaimFreeDelivery",
 	"RequestStartRestore",
 	"ReportStepComplete",
@@ -34,6 +37,7 @@ local SERVER_TO_CLIENT = {
 	"StateChanged",
 	"Notify",
 	"BoxOpened",
+	"FoodVendorResult",
 	"RestoreSession",
 	"ItemRestored",
 	"SaleMade",

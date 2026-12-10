@@ -1,0 +1,76 @@
+{
+  "name": "WarehouseLoadingTrim",
+  "batch": "landmarks",
+  "status": "Exported; visual review pending",
+  "triangles": 912,
+  "budget": 4500,
+  "meshGroups": 4,
+  "materials": [
+    {
+      "name": "Metal",
+      "triangles": 92,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Teal",
+      "triangles": 12,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Cream",
+      "triangles": 736,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 72,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -25.5,
+    -2.0,
+    0.0
+  ],
+  "boundsMax": [
+    25.5,
+    2.0,
+    14.600000381469727
+  ],
+  "dimensionsBlenderXYZ": [
+    51.0,
+    4.0,
+    14.600000381469727
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "existingTarget": "Workspace.Environment.Districts.Warehouse",
+    "candidateAnchor": [
+      -30.4,
+      2.65,
+      -200
+    ],
+    "candidateYaw": -90,
+    "placement": "Loading-front trim; leave SupplyCounter at (-33,6,-221) and its full approach unobstructed."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\WarehouseLoadingTrim.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\WarehouseLoadingTrim.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

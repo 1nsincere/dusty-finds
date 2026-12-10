@@ -17,6 +17,8 @@ ClientState.Load()
 
 local ORDER = {
 	"HudController",
+	"FoodVendorController",
+	"FoodPresentationController",
 	"InventoryController",
 	"DisplayController",
 	"DiscoveryController",

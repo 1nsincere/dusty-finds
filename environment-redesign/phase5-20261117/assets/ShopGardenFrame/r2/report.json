@@ -1,0 +1,77 @@
+{
+  "name": "ShopGardenFrame",
+  "batch": "neighborhoods",
+  "status": "Exported; visual review pending",
+  "triangles": 1288,
+  "budget": 3000,
+  "meshGroups": 4,
+  "materials": [
+    {
+      "name": "Wood",
+      "triangles": 96,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Cream",
+      "triangles": 88,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Leaf",
+      "triangles": 624,
+      "hex": "50864F",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Flower",
+      "triangles": 480,
+      "hex": "CF5795",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -1.878130316734314,
+    -0.6000000238418579,
+    0.0
+  ],
+  "boundsMax": [
+    1.7000000476837158,
+    0.6000000238418579,
+    7.224999904632568
+  ],
+  "dimensionsBlenderXYZ": [
+    3.57813036441803,
+    1.2000000476837158,
+    7.224999904632568
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "One reusable frame for six plot identities. Exact positions deferred; never inside plot expansion space, doors, deliveries, customer paths or roof-camera sightlines.",
+    "instanceLabels": [
+      "Bougainvillea Court",
+      "Barangay Walk",
+      "Workshop Corner",
+      "Canal Garden",
+      "Fiesta Walk",
+      "South Gate Corner"
+    ]
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\ShopGardenFrame.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\ShopGardenFrame.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

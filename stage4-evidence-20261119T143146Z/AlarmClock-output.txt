@@ -1,0 +1,38 @@
+[RestorationService] Init
+[RestorationService] Start
+[ProfileStore]: Roblox API services available - data will be saved
+[RestorationController] Init
+[RestorationUIController] Init
+[RestorationMinigamesController] registered Wipe and Polish
+[RestorationController] Start
+[RestorationUIController] Start
+[RestorationUIController] ready
+[RestorationMinigamesController] Start
+[RestorationMoreMinigames] registered Test, Scrape, Reassemble, Replace
+[ProfileStore]: Roblox API services available - data will be saved
+[RestorationController] asked to restore bbfe8e68-689b-47d5-bcc4-78d332b88b1e at Bench1
+[RestorationUIController] session 1: Alarm Clock step 1/3
+[Scrape] ready: 3 spots, 9 layers
+[PointerInput] attached
+[RestorationController] step 1/3: Scrape
+[RestorationController] reported bbfe8e68-689b-47d5-bcc4-78d332b88b1e step 1 (Scrape) score 100
+[PointerInput] detached
+[Socket] ready: 1 sockets, 0 decoys
+[PointerInput] attached
+[RestorationController] step 2/3: Reassemble
+[RestorationUIController] step 2 of 3
+[PointerInput] detached
+[RestorationUIController] exit bbfe8e68-689b-47d5-bcc4-78d332b88b1e
+[RestorationController] asked to restore bbfe8e68-689b-47d5-bcc4-78d332b88b1e at Bench1
+[RestorationUIController] session 2: Alarm Clock step 2/3
+[Socket] ready: 1 sockets, 0 decoys
+[PointerInput] attached
+[RestorationController] step 2/3: Reassemble
+[RestorationController] reported bbfe8e68-689b-47d5-bcc4-78d332b88b1e step 2 (Reassemble) score 100
+[PointerInput] detached
+[RestorationController] step 3/3: Test
+[RestorationUIController] step 3 of 3
+[RestorationController] reported bbfe8e68-689b-47d5-bcc4-78d332b88b1e step 3 (Test) score 75
+[EconomyService] level up -> 2
+[RestorationUIController] restored bbfe8e68-689b-47d5-bcc4-78d332b88b1e 3 stars 42
+[Roblox][sabuiltin_Assistant.rbxm.Assistant.Packages._Index.AssistantUI.AssistantUI.Actions.ExecuteLuauActions] The execute_luau changed camera type. Resetting from Enum.CameraType.Custom back to Enum.CameraType.Scriptable

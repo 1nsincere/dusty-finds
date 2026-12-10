@@ -1,0 +1,57 @@
+[
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "086C1DFAE18607069A00623D1100AF506FB66E2F625F81A03D7E586B421338EA",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Formulas.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "25636EC5E2A1A9DEDD8B825F3A03EE43445297FFE4AE9035AF8B9B173E37E532",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Remotes.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "8F867A4CF8A2D787D742F9F80579FDD940DD648D4E0754E5C22314C7CC3D759A",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Types.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "52BC2118085F390383E10E60BCAA72B4FF0EA1B2FE695E080F7A63D3E33AB509",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Crates.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "F53C6E3D2D337DC5E13CDB2D1AA747CE0FDFBFCA16CF164D83ABFBAAABD9E53E",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Customers.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "D75CC5A3FBC920D9C7AF987373FE7E28589515D0C0415E22AEEBE0A9EF71ABCA",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Economy.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "45CD0425EAE497A497BF3BECEAE673D91E1C3BC7722CE95581BE89D691583528",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Items.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "7A756DFB32C8EFB1C0173824C19924AB312AF50453078EDFC706018B50A1C500",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Rarities.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "91580AD3883010BE412ED46A4B030D4C5EBA7605F6847DB4A7599385A77D8CE0",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Config\\Upgrades.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "657B806841F59D26F7911FF2E436849BEE29FA11811EDB56CC6FAC90728B6CCC",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Tests\\ConfigCheck.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "A7F73136B3A67555F43B78537E4253867F5E761192E184899DF01DD4A1F67083",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\Shared\\Tests\\FormulasCheck.luau"
+    }
+]

@@ -1,0 +1,82 @@
+[Remotes] server created 23 events + 1 function
+[DataService] Init, store = PlayerData_DEV
+[PlotService] Init
+[EconomyService] Init
+[InventoryService] Init
+[CollectionBookService] Init
+[ShipmentService] Init
+[RestorationService] Init
+[DisplayService] Init
+[CustomerService] Init
+[CustomerNpcService] Init
+[UpgradeService] Init
+[ShopSocialService] Init
+[SettingsService] Init
+[TutorialService] Init
+[DataService] Start, DataStoreState = NotReady
+[PlotService] Start, 6 plots found
+[EconomyService] Start (no remotes: other services call this one)
+[InventoryService] Start
+[CollectionBookService] Start (no remotes: other services call this one)
+[ShipmentService] Start
+[RestorationService] Start
+[DisplayService] Start
+[CustomerService] Start
+[CustomerNpcService] Start: customers can walk in
+[UpgradeService] Start
+[ShopSocialService] Start
+[SettingsService] Start
+[TutorialService] Start
+[DevTools] Studio only: ServerStorage.DevTools ready. Try: game.ServerStorage.DevTools:Invoke('help')
+[Main] server ready, 15/15 services started
+[Remotes] client found all remotes
+[ProfileStore]: Roblox API services available - data will be saved
+[DataService] profile loaded for dwayne_xbvuvu: cash=153 level=1
+[PlotService] dwayne_xbvuvu -> Plot1
+[ClientState] loaded: cash=153 level=1 xp=10
+[HudController] Init
+[InventoryController] Init
+[DisplayController] Init
+[DiscoveryController] Init
+[RestorationController] Init
+[RestorationUIController] Init
+[RestorationMinigamesController] registered Wipe and Polish
+[ShopController] Init
+[CollectionController] Init
+[SettingsController] Init
+[VisitController] Init
+[TutorialController] Init
+[RoofController] Init
+[HudController] Start
+[HudController] viewport 750x381, scale 0.90
+[HudController] Lv 1, xp 10/40
+[HudController] rating 1★
+[InventoryController] Start
+[InventoryController] ready Plot1
+[DisplayController] Start
+[DisplayController] ready: 6 plots hooked
+[DiscoveryController] Start
+[DiscoveryController] ready at Plot1, 0 box(es) waiting
+[RestorationController] Start
+[RestorationUIController] Start
+[RestorationUIController] ready
+[RestorationMinigamesController] Start
+[ShopController] Start
+[ShopController] Supply ready: 2 crates
+[CollectionController] Start
+[CollectionController] ready: 3 pages
+[SettingsController] Start
+[SettingsController] ready: 4 switches
+[VisitController] Start
+[VisitController] ready
+[TutorialController] Start
+[TutorialController] ready, step 5
+[RoofController] Start: 6 plots tracked
+[AdminController] Studio only: type /cmds in chat
+[RestorationMoreMinigames] registered Test, Scrape, Reassemble, Replace
+[MuseumController] ready: Collection pedestal at the museum
+[WarehouseController] ready: supply counter at the warehouse
+[Main] client ready, 18 controllers started
+[Roblox][sabuiltin_Assistant.rbxm.Assistant.Packages._Index.AssistantUI.AssistantUI.Actions.ExecuteLuauActions] The execute_luau changed camera type. Resetting from Enum.CameraType.Scriptable back to Enum.CameraType.Custom
+[Roblox][sabuiltin_Assistant.rbxm.Assistant.Packages._Index.AssistantUI.AssistantUI.Actions.ExecuteLuauActions] The execute_luau changed camera type. Resetting from Enum.CameraType.Scriptable back to Enum.CameraType.Custom
+[ShopController] Supply opened

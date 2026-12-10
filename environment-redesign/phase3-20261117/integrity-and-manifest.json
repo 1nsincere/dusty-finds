@@ -1,0 +1,1168 @@
+{
+  "newDescendants": 125,
+  "additionsOutsideBlockout": [],
+  "auditedAt": "2026-11-17T11:27:28Z",
+  "existingInstances": 8193,
+  "propertyComparisons": 80969,
+  "newParts": 64,
+  "placeVersion": 137,
+  "scope": "Selected readable properties, parents, attributes and tags on existing instances; excludes current camera and CoreGui. Not a gameplay test.",
+  "manifest": [
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.WestCanal",
+      "name": "WestCanal",
+      "position": [
+        -183,
+        1.4500000476837158,
+        52
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        10,
+        0.03999999910593033,
+        384
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.EastCanal",
+      "name": "EastCanal",
+      "position": [
+        21,
+        1.4500000476837158,
+        52
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        10,
+        0.03999999910593033,
+        384
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestBend",
+      "name": "NorthwestBend",
+      "position": [
+        -174,
+        1.4500000476837158,
+        242
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        28,
+        0.03999999910593033,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestRiser",
+      "name": "NorthwestRiser",
+      "position": [
+        -165,
+        1.4500000476837158,
+        256
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        10,
+        0.03999999910593033,
+        36
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastBend",
+      "name": "NortheastBend",
+      "position": [
+        13,
+        1.4500000476837158,
+        242
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        26,
+        0.03999999910593033,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastRiser",
+      "name": "NortheastRiser",
+      "position": [
+        5,
+        1.4500000476837158,
+        256
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        10,
+        0.03999999910593033,
+        36
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Canals.NorthernConnection",
+      "name": "NorthernConnection",
+      "position": [
+        -80,
+        1.4500000476837158,
+        271
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        180,
+        0.03999999910593033,
+        6
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.Deck_VisualOnly",
+      "name": "Deck_VisualOnly",
+      "position": [
+        -183,
+        2.3499999046325684,
+        118
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.RailNorth",
+      "name": "RailNorth",
+      "position": [
+        -183,
+        3.5999999046325684,
+        121.875
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.RailSouth",
+      "name": "RailSouth",
+      "position": [
+        -183,
+        3.5999999046325684,
+        114.125
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.BridgeLabel_Anchor",
+      "name": "BridgeLabel_Anchor",
+      "position": [
+        -183,
+        5.050000190734863,
+        118
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.Deck_VisualOnly",
+      "name": "Deck_VisualOnly",
+      "position": [
+        21,
+        2.3499999046325684,
+        118
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.RailNorth",
+      "name": "RailNorth",
+      "position": [
+        21,
+        3.5999999046325684,
+        121.875
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.RailSouth",
+      "name": "RailSouth",
+      "position": [
+        21,
+        3.5999999046325684,
+        114.125
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.BridgeLabel_Anchor",
+      "name": "BridgeLabel_Anchor",
+      "position": [
+        21,
+        5.050000190734863,
+        118
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.Deck_VisualOnly",
+      "name": "Deck_VisualOnly",
+      "position": [
+        -183,
+        2.3499999046325684,
+        -122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.RailNorth",
+      "name": "RailNorth",
+      "position": [
+        -183,
+        3.5999999046325684,
+        -118.125
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.RailSouth",
+      "name": "RailSouth",
+      "position": [
+        -183,
+        3.5999999046325684,
+        -125.875
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.BridgeLabel_Anchor",
+      "name": "BridgeLabel_Anchor",
+      "position": [
+        -183,
+        5.050000190734863,
+        -122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.Deck_VisualOnly",
+      "name": "Deck_VisualOnly",
+      "position": [
+        21,
+        2.3499999046325684,
+        -122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.RailNorth",
+      "name": "RailNorth",
+      "position": [
+        21,
+        3.5999999046325684,
+        -118.125
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.RailSouth",
+      "name": "RailSouth",
+      "position": [
+        21,
+        3.5999999046325684,
+        -125.875
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.BridgeLabel_Anchor",
+      "name": "BridgeLabel_Anchor",
+      "position": [
+        21,
+        5.050000190734863,
+        -122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -152,
+        9.5,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        18,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -152,
+        18.850000381469727,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -152,
+        20.049999237060547,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -152,
+        11,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        21,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -152,
+        21.850000381469727,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -152,
+        23.049999237060547,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -8,
+        9.5,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        18,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -8,
+        18.850000381469727,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -8,
+        20.049999237060547,
+        88
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -8,
+        11,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        21,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -8,
+        21.850000381469727,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -8,
+        23.049999237060547,
+        100
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -160,
+        7,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        24,
+        13,
+        20
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -160,
+        13.850000381469727,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        24,
+        0.699999988079071,
+        20
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -160,
+        15.050000190734863,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -2,
+        6.5,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        24,
+        12,
+        20
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -2,
+        12.850000381469727,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        24,
+        0.699999988079071,
+        20
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -2,
+        14.050000190734863,
+        122
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -152,
+        7.5,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        14,
+        24
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -152,
+        14.850000381469727,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        16,
+        0.699999988079071,
+        24
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -152,
+        16.049999237060547,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.BuildingMass",
+      "name": "BuildingMass",
+      "position": [
+        -8,
+        7.5,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        14,
+        24
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.RoofMass",
+      "name": "RoofMass",
+      "position": [
+        -8,
+        14.850000381469727,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        20,
+        0.699999988079071,
+        24
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.Label_Anchor",
+      "name": "Label_Anchor",
+      "position": [
+        -8,
+        16.049999237060547,
+        -94
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.HalfCourt_VisualOnly",
+      "name": "HalfCourt_VisualOnly",
+      "position": [
+        -158,
+        1.5,
+        -126
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        28,
+        0.03999999910593033,
+        36
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.CourtLabel_Anchor",
+      "name": "CourtLabel_Anchor",
+      "position": [
+        -158,
+        3.049999952316284,
+        -126
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.WestCanalWalk",
+      "name": "WestCanalWalk",
+      "position": [
+        -171,
+        1.502500057220459,
+        0
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        10,
+        0.02500000037252903,
+        280
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.EastCanalWalk",
+      "name": "EastCanalWalk",
+      "position": [
+        10,
+        1.502500057220459,
+        10
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        8,
+        0.02500000037252903,
+        300
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.NorthwestConnection",
+      "name": "NorthwestConnection",
+      "position": [
+        -135,
+        1.502500057220459,
+        178
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        82,
+        0.02500000037252903,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.NortheastConnection",
+      "name": "NortheastConnection",
+      "position": [
+        -26,
+        1.502500057220459,
+        174
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        80,
+        0.02500000037252903,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.SouthwestConnection",
+      "name": "SouthwestConnection",
+      "position": [
+        -135,
+        1.502500057220459,
+        -163
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        82,
+        0.02500000037252903,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.RouteMarkers.SoutheastConnection",
+      "name": "SoutheastConnection",
+      "position": [
+        -26,
+        1.502500057220459,
+        -163
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        80,
+        0.02500000037252903,
+        8
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.WestWaterLabel_Anchor",
+      "name": "WestWaterLabel_Anchor",
+      "position": [
+        -183,
+        4.050000190734863,
+        166
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.EastWaterLabel_Anchor",
+      "name": "EastWaterLabel_Anchor",
+      "position": [
+        21,
+        4.050000190734863,
+        166
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P1_BougainvilleaCourt_Anchor",
+      "name": "P1_BougainvilleaCourt_Anchor",
+      "position": [
+        -171,
+        4.050000190734863,
+        48
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P2_BarangayWalk_Anchor",
+      "name": "P2_BarangayWalk_Anchor",
+      "position": [
+        -171,
+        4.050000190734863,
+        0
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P3_WorkshopCorner_Anchor",
+      "name": "P3_WorkshopCorner_Anchor",
+      "position": [
+        -171,
+        4.050000190734863,
+        -48
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P4_CanalGarden_Anchor",
+      "name": "P4_CanalGarden_Anchor",
+      "position": [
+        10,
+        4.050000190734863,
+        48
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P5_FiestaWalk_Anchor",
+      "name": "P5_FiestaWalk_Anchor",
+      "position": [
+        10,
+        4.050000190734863,
+        0
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.P6_SouthGateCorner_Anchor",
+      "name": "P6_SouthGateCorner_Anchor",
+      "position": [
+        10,
+        4.050000190734863,
+        -48
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "canQuery": false,
+      "path": "Workspace.CanalTownRedesign.Annotations.ApprovalNotice_Anchor",
+      "name": "ApprovalNotice_Anchor",
+      "position": [
+        -80,
+        5.050000190734863,
+        -161
+      ],
+      "canCollide": false,
+      "anchored": true,
+      "canTouch": false,
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    }
+  ],
+  "changes": [],
+  "unsafeNewParts": [],
+  "capturedAt": "2026-11-17T11:23:46Z",
+  "newScripts": 0
+}

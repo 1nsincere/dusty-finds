@@ -1,0 +1,1522 @@
+{
+  "scope": "Only the 12 named Phase 3 draft models and their own labels; anchors already transparent are recorded but unchanged.",
+  "placeId": 113871213495650,
+  "placements": [
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.WestHomeSouth",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South",
+      "scale": 0.9980000257492065,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.WestHomeSouth",
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.WestHomeNorth",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North",
+      "scale": 0.9980000257492065,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.WestHomeNorth",
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.EastHomeSouth",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South",
+      "scale": 0.9980000257492065,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.EastHomeSouth",
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.EastHomeNorth",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North",
+      "scale": 0.9980000257492065,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.EastHomeNorth",
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.PandesalBakery",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery",
+      "scale": 1,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.PandesalBakery",
+      "pivot": [
+        -160,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.SariSariStore",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore",
+      "scale": 1,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.SariSariStore",
+      "pivot": [
+        -2,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.Kainan",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept",
+      "scale": 1,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.Kainan",
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.Supermart",
+      "afterParent": "Workspace.CanalTownAssembly.Buildings",
+      "draft": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept",
+      "scale": 1,
+      "afterPath": "Workspace.CanalTownAssembly.Buildings.Supermart",
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.WestGardenBridge",
+      "afterParent": "Workspace.CanalTownAssembly.Bridges",
+      "draft": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge",
+      "scale": 0.9874326586723328,
+      "afterPath": "Workspace.CanalTownAssembly.Bridges.WestGardenBridge",
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.EastNeighborhoodBridge",
+      "afterParent": "Workspace.CanalTownAssembly.Bridges",
+      "draft": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge",
+      "scale": 0.9874326586723328,
+      "afterPath": "Workspace.CanalTownAssembly.Bridges.EastNeighborhoodBridge",
+      "pivot": [
+        21,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.WestArrivalBridge",
+      "afterParent": "Workspace.CanalTownAssembly.Bridges",
+      "draft": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge",
+      "scale": 0.9874326586723328,
+      "afterPath": "Workspace.CanalTownAssembly.Bridges.WestArrivalBridge",
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    },
+    {
+      "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.EastArrivalBridge",
+      "afterParent": "Workspace.CanalTownAssembly.Bridges",
+      "draft": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge",
+      "scale": 0.9874326586723328,
+      "afterPath": "Workspace.CanalTownAssembly.Bridges.EastArrivalBridge",
+      "pivot": [
+        21,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "beforeParent": "ServerStorage.CanalTownAssetLibrary.PendingAssembly"
+    }
+  ],
+  "placeVersion": 137,
+  "restoreInstructions": "Resolve each exact visibility path and assign property=before. Do not move, rename or delete any draft. To undo placements separately, reparent the same 12 models to each beforeParent while preserving recorded pivot/scale.",
+  "visibility": [
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        9.5,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        18,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        18.850000381469727,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        20.049999237060547,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_South.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        11,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        21,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        21.850000381469727,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        23.049999237060547,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.WestHomes_North.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        9.5,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        18,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        18.850000381469727,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        20.049999237060547,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_South.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        11,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        21,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        21.850000381469727,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        0.699999988079071,
+        12
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        23.049999237060547,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.EastHomes_North.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -160,
+        7,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24,
+        13,
+        20
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -160,
+        13.850000381469727,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24,
+        0.699999988079071,
+        20
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -160,
+        15.050000190734863,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.PandesalBakery.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -2,
+        6.5,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24,
+        12,
+        20
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -2,
+        12.850000381469727,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24,
+        0.699999988079071,
+        20
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -2,
+        14.050000190734863,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SariSariStore.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        7.5,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        14,
+        24
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        14.850000381469727,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        20,
+        0.699999988079071,
+        24
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -8,
+        16.049999237060547,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.FastFoodConcept.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.BuildingMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        7.5,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        14,
+        24
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.RoofMass",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        14.850000381469727,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        16,
+        0.699999988079071,
+        24
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.Label_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -152,
+        16.049999237060547,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.Label_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Neighborhoods.SupermarketConcept.Label_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.Deck_VisualOnly",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        2.3499999046325684,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.RailNorth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        3.5999999046325684,
+        121.875,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.RailSouth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        3.5999999046325684,
+        114.125,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.BridgeLabel_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        5.050000190734863,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.BridgeLabel_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestGardenBridge.BridgeLabel_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.Deck_VisualOnly",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        2.3499999046325684,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.RailNorth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        3.5999999046325684,
+        121.875,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.RailSouth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        3.5999999046325684,
+        114.125,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.BridgeLabel_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        5.050000190734863,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.BridgeLabel_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastNeighborhoodBridge.BridgeLabel_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.Deck_VisualOnly",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        2.3499999046325684,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.RailNorth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        3.5999999046325684,
+        -118.125,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.RailSouth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        3.5999999046325684,
+        -125.875,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.BridgeLabel_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        -183,
+        5.050000190734863,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.BridgeLabel_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Bridges.WestArrivalBridge.BridgeLabel_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.Deck_VisualOnly",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        2.3499999046325684,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        0.5,
+        8
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.RailNorth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        3.5999999046325684,
+        -118.125,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.RailSouth",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge",
+      "class": "Part",
+      "before": 0,
+      "changeNeeded": true,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        3.5999999046325684,
+        -125.875,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        2,
+        0.25
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.BridgeLabel_Anchor",
+      "after": 1,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge",
+      "class": "Part",
+      "before": 1,
+      "changeNeeded": false,
+      "property": "Transparency",
+      "cframe": [
+        21,
+        5.050000190734863,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612
+      ]
+    },
+    {
+      "before": true,
+      "path": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.BridgeLabel_Anchor.BlockoutLabel",
+      "after": false,
+      "parent": "Workspace.CanalTownRedesign.Bridges.EastArrivalBridge.BridgeLabel_Anchor",
+      "class": "BillboardGui",
+      "property": "Enabled",
+      "changeNeeded": true
+    }
+  ],
+  "status": "Recorded before any visibility or placement changes",
+  "baselineInstances": 6671,
+  "capturedAt": "2026-11-17T12:51:04Z",
+  "clockCrown": {
+    "pivot": [
+      -80,
+      44.79999923706055,
+      232,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "path": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.ClockCrown"
+  }
+}

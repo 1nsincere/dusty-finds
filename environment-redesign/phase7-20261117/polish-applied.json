@@ -1,0 +1,1936 @@
+{
+  "appliedAt": "2026-11-17T13:01:56Z",
+  "originalsModified": 0,
+  "existingCollisionChanged": 0,
+  "existingTransformsChanged": 0,
+  "changes": [
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot5_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot5_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter3.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.BakeryPalm.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail4.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail2.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail4.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeNorth.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot6_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BarbecueCart_Food.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeNorth.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeNorth.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BananaCueCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter1.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BarbecueCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail3.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail5.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.FishballCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot3_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.SariSariStore.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot2_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.FishballCart_Food.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.HaloHaloCart_Food.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.HaloHaloCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Kainan.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BananaCueCart_Food.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeSouth.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter4.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Transport.DepotJeepney.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.DepotCanopy.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter1.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeSouth.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail1.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeSouth.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.PandesalBakery.WoodFrames.Cube.012",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthernConnection",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthernConnection",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthernConnection",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot1_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestBankRiser",
+      "after": {
+        "values": [
+          0.9058823585510254,
+          0.8549019694328308,
+          0.7686274647712708
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.WarehouseTrim.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter2.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.WarehouseTrim.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.PandesalBakery.RoofTiles.RoofMesh",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Bridges.EastArrivalBridge.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail5.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Transport.DepotTricycle.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail1.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BananaCueCart_Food.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.SariSariPalm.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.SariSariStore.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.SariSariStore.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail2.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot3_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.TahoCart_Food.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastBankRiser",
+      "after": {
+        "values": [
+          0.9058823585510254,
+          0.8549019694328308,
+          0.7686274647712708
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.DepotCanopy.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter3.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot4_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail1.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastBend",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastBend",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastBend",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Kainan.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail3.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail1.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot6_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.SariSariPalm.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot2_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Bridges.WestArrivalBridge.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter4.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter3.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot4_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.DepotCanopy.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter1.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.EastCanal",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.EastCanal",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.EastCanal",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter2.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail2.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.MuseumPortico.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.MuseumPortico.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail3.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.PandesalBakery.CreamTrim.Cube",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeNorth.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.TahoCart_Food.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter4.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.BakeryPalm.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.TahoCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastRiser",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastRiser",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NortheastRiser",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestRiser",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestRiser",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestRiser",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestBend",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestBend",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.NorthwestBend",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot1_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.WestCanal",
+      "after": {
+        "values": [
+          0.1725490242242813,
+          0.5960784554481506,
+          0.6392157077789307
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.WestCanal",
+      "after": 0,
+      "property": "Transparency"
+    },
+    {
+      "path": "Workspace.CanalTownRedesign.Canals.WestCanal",
+      "after": 0.07999999821186066,
+      "property": "Reflectance"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot1_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Bridges.EastNeighborhoodBridge.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot6_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeSouth.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Bridges.WestGardenBridge.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BananaCueCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.TahoCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.FishballCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeSouth.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail5.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeNorth.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.PandesalCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot2_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.HaloHaloCart.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.WestRail5.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot1_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BarbecueCart_Food.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Transport.DepotJeepney.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Landmarks.MuseumPortico.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot6_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.PandesalCart_Food.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.Kainan.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot4_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot4_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot2_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot3_GardenFrame.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail3.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail2.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot5_GardenFrame.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail4.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Planting.Planter2.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.PandesalBakery.DarkMetal.Cube.038",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeSouth.Wood",
+      "after": {
+        "values": [
+          0.6078431606292725,
+          0.4431372582912445,
+          0.3019607961177826
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot3_GardenFrame.Flower",
+      "after": {
+        "values": [
+          0.8705882430076599,
+          0.3960784375667572,
+          0.6196078658103943
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeNorth.Terracotta",
+      "after": {
+        "values": [
+          0.8392156958580017,
+          0.5176470875740051,
+          0.3764705955982208
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.CanalRails.EastRail4.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.FishballCart_Food.Cream",
+      "after": {
+        "values": [
+          0.9607843160629272,
+          0.9058823585510254,
+          0.8117647171020508
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.PandesalCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.Transport.DepotTricycle.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.ShopDressing.Plot5_GardenFrame.Leaf",
+      "after": {
+        "values": [
+          0.2980392277240753,
+          0.5803921818733215,
+          0.364705890417099
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.FoodCarts.BarbecueCart.Metal",
+      "after": {
+        "values": [
+          0.21568627655506134,
+          0.3019607961177826,
+          0.2980392277240753
+        ],
+        "type": "Color3"
+      },
+      "property": "Color"
+    }
+  ],
+  "added": [
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter",
+      "asset": "BougainvilleaPlanter",
+      "pivot": [
+        -162,
+        0.44999998807907104,
+        -78,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter",
+      "asset": "BougainvilleaPlanter",
+      "pivot": [
+        -142,
+        0.44999998807907104,
+        -78,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter",
+      "asset": "BougainvilleaPlanter",
+      "pivot": [
+        -18,
+        0.44999998807907104,
+        -78,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter",
+      "asset": "BougainvilleaPlanter",
+      "pivot": [
+        2,
+        0.44999998807907104,
+        -78,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple1",
+      "cframe": [
+        -183,
+        1.4769999980926514,
+        -86,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple2",
+      "cframe": [
+        -183,
+        1.4769999980926514,
+        -18,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple3",
+      "cframe": [
+        -183,
+        1.4769999980926514,
+        74,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple4",
+      "cframe": [
+        -183,
+        1.4769999980926514,
+        164,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple1",
+      "cframe": [
+        21,
+        1.4769999980926514,
+        -86,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple2",
+      "cframe": [
+        21,
+        1.4769999980926514,
+        -18,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple3",
+      "cframe": [
+        21,
+        1.4769999980926514,
+        74,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    },
+    {
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple4",
+      "cframe": [
+        21,
+        1.4769999980926514,
+        164,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3,
+        0.012000000104308128,
+        0.07000000029802322
+      ]
+    }
+  ]
+}

@@ -1,0 +1,343 @@
+{
+  "clockCrownUnchanged": true,
+  "visibilityErrors": [],
+  "assemblyScripts": 0,
+  "assemblyParts": 201,
+  "workspaceParts": 3315,
+  "placements": [
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeSouth",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        15.964877128601074,
+        20.159597396850586,
+        11.985980987548828
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.WestHomeNorth",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        15.964877128601074,
+        20.159597396850586,
+        11.985980987548828
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeSouth",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        88,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        15.964877128601074,
+        20.159597396850586,
+        11.985980987548828
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.EastHomeNorth",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        100,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        15.964877128601074,
+        20.159597396850586,
+        11.985980987548828
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.PandesalBakery",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -160,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24.000001907348633,
+        13.000000953674316,
+        19.9960880279541
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.SariSariStore",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -2,
+        0.44999998807907104,
+        122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        24.000001907348633,
+        13.199626922607422,
+        19.9960880279541
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.Kainan",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -8,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        19.9960880279541,
+        12.44974422454834,
+        24.000001907348633
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Buildings.Supermart",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -152,
+        0.44999998807907104,
+        -94,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        15.996870040893555,
+        12.050003051757812,
+        24.000001907348633
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Bridges.WestGardenBridge",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        5.443009853363037,
+        7.899463176727295
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Bridges.EastNeighborhoodBridge",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        21,
+        1.4700000286102295,
+        118,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        5.443009853363037,
+        7.899463176727295
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Bridges.WestArrivalBridge",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        -183,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        5.443009853363037,
+        7.899463176727295
+      ]
+    },
+    {
+      "pathCorrect": true,
+      "path": "Workspace.CanalTownAssembly.Bridges.EastArrivalBridge",
+      "scaleUnchanged": true,
+      "pivotUnchanged": true,
+      "approvedFootprintFit": true,
+      "pivot": [
+        21,
+        1.4700000286102295,
+        -122,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        22,
+        5.443009853363037,
+        7.899463176727295
+      ]
+    }
+  ],
+  "checkedAt": "2026-11-17T12:56:26Z",
+  "assemblyModels": 63,
+  "checkpoint": {
+    "allowedReparents": 12,
+    "unexpected": [],
+    "allowedVisibilityChanges": 40,
+    "propertyComparisons": 86615,
+    "instances": 6671
+  },
+  "safetyErrors": [],
+  "newInstances": [
+    "Workspace.CanalTownAssembly.Buildings [Folder]",
+    "Workspace.CanalTownAssembly.Bridges [Folder]"
+  ],
+  "clockCrownPath": "ServerStorage.CanalTownAssetLibrary.PendingAssembly.ClockCrown",
+  "original": {
+    "allowedReparents": 0,
+    "unexpected": [],
+    "allowedVisibilityChanges": 0,
+    "propertyComparisons": 76412,
+    "instances": 5974
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "PalmTree",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 180,
+  "budget": 1500,
+  "meshGroups": 2,
+  "materials": [
+    {
+      "name": "Wood",
+      "triangles": 36,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Leaf",
+      "triangles": 144,
+      "hex": "50864F",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -4.199999809265137,
+    -4.199999809265137,
+    0.0
+  ],
+  "boundsMax": [
+    4.199999809265137,
+    4.199999809265137,
+    10.449999809265137
+  ],
+  "dimensionsBlenderXYZ": [
+    8.399999618530273,
+    8.399999618530273,
+    10.449999809265137
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Add tropical accent trees only where approved footprint/sightlines allow; no existing tree removal."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\PalmTree.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\PalmTree.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

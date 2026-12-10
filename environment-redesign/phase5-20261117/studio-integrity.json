@@ -1,0 +1,9 @@
+{
+  "phase": 5,
+  "checkedExistingInstances": 5974,
+  "propertyComparisons": 76412,
+  "changes": [],
+  "phase5StudioImports": 0,
+  "phase5StudioMutationsPerformed": 0,
+  "scope": "Selected readable properties, parents and attributes on existing Workspace, Lighting, StarterGui, StarterPlayer, ReplicatedStorage, ServerScriptService, ServerStorage, MaterialService and SoundService content. Not a gameplay test."
+}

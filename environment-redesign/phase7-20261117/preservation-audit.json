@@ -1,0 +1,127 @@
+{
+  "clockCrownUnchanged": true,
+  "assembly": {
+    "models": 67,
+    "scripts": 0,
+    "parts": 221
+  },
+  "workspaceParts": 3335,
+  "checkedAt": "2026-11-17T13:10:45Z",
+  "completedPlacementErrors": [],
+  "draftVisibilityErrors": [],
+  "safetyErrors": [],
+  "original": {
+    "unexpected": [],
+    "allowedChanges": 0,
+    "propertyComparisons": 76412,
+    "instances": 5974
+  },
+  "newInstances": [
+    {
+      "class": "Folder",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7"
+    },
+    {
+      "class": "Model",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter.Cream"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter.Flower"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter.Leaf"
+    },
+    {
+      "class": "Model",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter.Cream"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter.Flower"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter.Leaf"
+    },
+    {
+      "class": "Model",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter.Cream"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter.Flower"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter.Leaf"
+    },
+    {
+      "class": "Model",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter.Cream"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter.Flower"
+    },
+    {
+      "class": "MeshPart",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter.Leaf"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple1"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple2"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple3"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.WestRipple4"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple1"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple2"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple3"
+    },
+    {
+      "class": "Part",
+      "path": "Workspace.CanalTownAssembly.PolishPhase7.EastRipple4"
+    }
+  ],
+  "phase7": {
+    "unexpected": [],
+    "allowedChanges": 148,
+    "propertyComparisons": 86619,
+    "instances": 6673
+  }
+}

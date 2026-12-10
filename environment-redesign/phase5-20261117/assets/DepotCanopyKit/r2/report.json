@@ -1,0 +1,76 @@
+{
+  "name": "DepotCanopyKit",
+  "batch": "landmarks",
+  "status": "Exported; visual review pending",
+  "triangles": 1418,
+  "budget": 5000,
+  "meshGroups": 4,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 1046,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Wood",
+      "triangles": 352,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    },
+    {
+      "name": "Teal",
+      "triangles": 12,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -31.0,
+    -4.0,
+    0.0
+  ],
+  "boundsMax": [
+    31.0,
+    4.0,
+    23.399999618530273
+  ],
+  "dimensionsBlenderXYZ": [
+    62.0,
+    8.0,
+    23.399999618530273
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "existingTarget": "Workspace.Environment.Landmarks.Depot",
+    "candidateAnchor": [
+      -96,
+      1,
+      -205
+    ],
+    "candidateYaw": -90,
+    "placement": "Open canopy candidate; preserve existing depot/truck and forecourt access."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r2\\DepotCanopyKit.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r2\\DepotCanopyKit.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

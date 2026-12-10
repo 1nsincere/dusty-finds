@@ -1,0 +1,130 @@
+[
+  {
+    "before": [
+      -162,
+      0.44999998807907104,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartWestPlanter",
+    "after": [
+      -162,
+      1.4200000762939453,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "reason": "Measured original Street top y=1.4; planter base y=1.42"
+  },
+  {
+    "before": [
+      -142,
+      0.44999998807907104,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "path": "Workspace.CanalTownAssembly.PolishPhase7.SupermartEastPlanter",
+    "after": [
+      -142,
+      1.4200000762939453,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "reason": "Measured original Street top y=1.4; planter base y=1.42"
+  },
+  {
+    "before": [
+      -18,
+      0.44999998807907104,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanWestPlanter",
+    "after": [
+      -18,
+      1.4200000762939453,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "reason": "Measured original Street top y=1.4; planter base y=1.42"
+  },
+  {
+    "before": [
+      2,
+      0.44999998807907104,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "path": "Workspace.CanalTownAssembly.PolishPhase7.KainanEastPlanter",
+    "after": [
+      2,
+      1.4200000762939453,
+      -78,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "reason": "Measured original Street top y=1.4; planter base y=1.42"
+  }
+]

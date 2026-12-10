@@ -1,0 +1,319 @@
+{
+  "sourceManifest": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\asset-manifest.json",
+  "assetModels": 22,
+  "meshParts": 91,
+  "assets": [
+    {
+      "asset": "BananaCuePayload",
+      "meshes": [
+        "BananaCuePayload__Wood",
+        "BananaCuePayload__Orange",
+        "BananaCuePayload__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "BougainvilleaPlanter",
+      "meshes": [
+        "BougainvilleaPlanter__Leaf",
+        "BougainvilleaPlanter__Flower",
+        "BougainvilleaPlanter__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "BreadTrayPayload",
+      "meshes": [
+        "BreadTrayPayload__Orange",
+        "BreadTrayPayload__Cream",
+        "BreadTrayPayload__Bread"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "CanalBridge",
+      "meshes": [
+        "CanalBridge__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "CanalEdge",
+      "meshes": [
+        "CanalEdge__Metal",
+        "CanalEdge__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "ClockTowerCrownKit",
+      "meshes": [
+        "ClockTowerCrownKit__Wood",
+        "ClockTowerCrownKit__Terracotta",
+        "ClockTowerCrownKit__Metal",
+        "ClockTowerCrownKit__Cream",
+        "ClockTowerCrownKit__Bread"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "DepotCanopyKit",
+      "meshes": [
+        "DepotCanopyKit__Wood",
+        "DepotCanopyKit__Terracotta",
+        "DepotCanopyKit__Teal",
+        "DepotCanopyKit__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "DessertPayload",
+      "meshes": [
+        "DessertPayload__Silver",
+        "DessertPayload__Lilac",
+        "DessertPayload__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "FastFoodBrandInspired",
+      "meshes": [
+        "FastFoodBrandInspired__Terracotta",
+        "FastFoodBrandInspired__RestaurantRed",
+        "FastFoodBrandInspired__Metal",
+        "FastFoodBrandInspired__Glass",
+        "FastFoodBrandInspired__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "FishballPayload",
+      "meshes": [
+        "FishballPayload__Metal",
+        "FishballPayload__Cream",
+        "FishballPayload__Bread"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "GrillPayload",
+      "meshes": [
+        "GrillPayload__Wood",
+        "GrillPayload__Silver",
+        "GrillPayload__Metal",
+        "GrillPayload__Bread"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "MuseumPorticoKit",
+      "meshes": [
+        "MuseumPorticoKit__Wood",
+        "MuseumPorticoKit__Terracotta",
+        "MuseumPorticoKit__Teal",
+        "MuseumPorticoKit__Rose",
+        "MuseumPorticoKit__Cream",
+        "MuseumPorticoKit__Capiz"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "PalmTree",
+      "meshes": [
+        "PalmTree__Wood",
+        "PalmTree__Leaf"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "ResidentialHome",
+      "meshes": [
+        "ResidentialHome__Wood",
+        "ResidentialHome__Terracotta",
+        "ResidentialHome__Rose",
+        "ResidentialHome__Cream",
+        "ResidentialHome__Capiz",
+        "ResidentialHome__Bread"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "SariSariStore",
+      "meshes": [
+        "SariSariStore__Wood",
+        "SariSariStore__Terracotta",
+        "SariSariStore__Teal",
+        "SariSariStore__Sage",
+        "SariSariStore__Orange",
+        "SariSariStore__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "ShopGardenFrame",
+      "meshes": [
+        "ShopGardenFrame__Wood",
+        "ShopGardenFrame__Leaf",
+        "ShopGardenFrame__Flower",
+        "ShopGardenFrame__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "StaticJeepney",
+      "meshes": [
+        "StaticJeepney__Teal",
+        "StaticJeepney__Silver",
+        "StaticJeepney__Rubber",
+        "StaticJeepney__Orange",
+        "StaticJeepney__Metal",
+        "StaticJeepney__Glass",
+        "StaticJeepney__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "StaticTricycle",
+      "meshes": [
+        "StaticTricycle__Rubber",
+        "StaticTricycle__Rose",
+        "StaticTricycle__Metal",
+        "StaticTricycle__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "SupermarketBrandInspired",
+      "meshes": [
+        "SupermarketBrandInspired__Wood",
+        "SupermarketBrandInspired__Terracotta",
+        "SupermarketBrandInspired__Orange",
+        "SupermarketBrandInspired__Metal",
+        "SupermarketBrandInspired__MarketGreen",
+        "SupermarketBrandInspired__Leaf",
+        "SupermarketBrandInspired__Glass",
+        "SupermarketBrandInspired__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "TahoPayload",
+      "meshes": [
+        "TahoPayload__Wood",
+        "TahoPayload__Silver",
+        "TahoPayload__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "VendorCart",
+      "meshes": [
+        "VendorCart__White",
+        "VendorCart__Teal",
+        "VendorCart__Rubber",
+        "VendorCart__Metal",
+        "VendorCart__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "WarehouseLoadingTrim",
+      "meshes": [
+        "WarehouseLoadingTrim__Teal",
+        "WarehouseLoadingTrim__Orange",
+        "WarehouseLoadingTrim__Metal",
+        "WarehouseLoadingTrim__Cream"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "output": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase6-20261117\\CanalTownAssetLibrary_r2.glb"
+}

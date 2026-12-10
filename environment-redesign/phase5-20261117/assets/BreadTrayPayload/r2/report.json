@@ -1,0 +1,62 @@
+{
+  "name": "BreadTrayPayload",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 1028,
+  "budget": 2200,
+  "meshGroups": 3,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 44,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Bread",
+      "triangles": 720,
+      "hex": "D39845",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 264,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -2.200000047683716,
+    -1.350000023841858,
+    0.0
+  ],
+  "boundsMax": [
+    2.200000047683716,
+    1.350000023841858,
+    0.5699999928474426
+  ],
+  "dimensionsBlenderXYZ": [
+    4.400000095367432,
+    2.700000047683716,
+    0.5699999928474426
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Shared pandesal/turon tray. Banana-cue signage still needs a distinct banana payload; do not label bread as banana cue."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\BreadTrayPayload.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\BreadTrayPayload.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

@@ -1,0 +1,83 @@
+{
+  "name": "ClockTowerCrownKit",
+  "batch": "landmarks",
+  "status": "Exported; visual review pending",
+  "triangles": 546,
+  "budget": 3500,
+  "meshGroups": 5,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 312,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 6,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    },
+    {
+      "name": "Metal",
+      "triangles": 28,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Bread",
+      "triangles": 80,
+      "hex": "D39845",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Wood",
+      "triangles": 120,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -8.0,
+    -8.0,
+    0.0
+  ],
+  "boundsMax": [
+    8.0,
+    8.0,
+    14.65000057220459
+  ],
+  "dimensionsBlenderXYZ": [
+    16.0,
+    16.0,
+    14.65000057220459
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "existingTarget": "Workspace.Environment.Landmarks.ClockTower",
+    "candidateAnchor": [
+      -80,
+      44.8,
+      232
+    ],
+    "candidateYaw": 0,
+    "placement": "Crown candidate only; existing roof/finial remain protected. Check visual overlap before installation."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\ClockTowerCrownKit.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\ClockTowerCrownKit.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

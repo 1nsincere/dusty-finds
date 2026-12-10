@@ -1,0 +1,89 @@
+{
+  "name": "SariSariStore",
+  "batch": "neighborhoods",
+  "status": "Exported; visual review pending",
+  "triangles": 1048,
+  "budget": 4500,
+  "meshGroups": 6,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 660,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Sage",
+      "triangles": 36,
+      "hex": "9FC4B0",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Wood",
+      "triangles": 44,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Teal",
+      "triangles": 156,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 144,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -12.0,
+    -10.0,
+    0.0
+  ],
+  "boundsMax": [
+    12.0,
+    10.0,
+    13.199999809265137
+  ],
+  "dimensionsBlenderXYZ": [
+    24.0,
+    20.0,
+    13.199999809265137
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "candidateAnchor": [
+      -2,
+      0.5,
+      122
+    ],
+    "candidateYaw": 0,
+    "placement": "Approved 24 x 20 envelope; front toward +Z forecourt."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r1\\SariSariStore.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r1\\SariSariStore.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

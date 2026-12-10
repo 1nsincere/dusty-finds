@@ -1,0 +1,37 @@
+[
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "2B96449333E586218A907BE6E76D34C2044FE6DC585927F7AC12F8E207CBDDFE",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Polish\\PolishTest.local.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "0C5650808BE624E9EB0392B2491CD81BA640AC67DB7090CC51A0FE234BC1915C",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Polish\\README.md"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "F58A528158B6AAD6F326579948CD5F61F24D6AD412055E86A7E5CE61A1DE845F",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Polish\\Rub.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "A3C7FF5B1A234E692D36CD093AE279DA336CE5463D0E0E8E479AA5B79B65D6D4",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Wipe\\PointerInput.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "DD8758C8CBFDFDA64C528084428D862E3E0B1428E980828C37ACDAD1760A5553",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Wipe\\README.md"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "2D3B96272AA932285CCA98C06DEA300777D14AB874275B68CB045ABCAD180243",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Wipe\\SpotClear.luau"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "97F7B7534CFEEA00E0A4D6BC2A3074C66E190D63F3C5DBFD0D95137BEB2DB7BD",
+        "Path":  "C:\\Users\\dwens\\dusty-finds\\prototypes\\Wipe\\WipeTest.local.luau"
+    }
+]

@@ -1,0 +1,692 @@
+{
+  "placeVersion": 137,
+  "auditedAt": "2026-11-17T11:42:26Z",
+  "newRoots": [
+    "Workspace.CanalTownRedesign",
+    "Workspace.CanalTownPipelineTest"
+  ],
+  "placeId": 113871213495650,
+  "integrity": {
+    "existingInstances": 8193,
+    "scope": "Selected readable properties, parents, attributes and tags; excludes CurrentCamera and CoreGui; not a full gameplay test",
+    "propertyComparisons": 80969,
+    "changes": [
+      {
+        "property": "Parent",
+        "path": "Stats.FrameRateManager"
+      },
+      {
+        "property": "Parent",
+        "path": "Stats.Render"
+      },
+      {
+        "property": "Parent",
+        "path": "ScriptEditorService.CommandBar"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.MemStorageConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.runValidationConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.cancelValidationConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.showMeshConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.explorerSelectConnection"
+      },
+      {
+        "property": "Parent",
+        "path": "MemStorageService.hideMeshConnection"
+      }
+    ],
+    "classification": {
+      "protectedContentChanges": [],
+      "studioInternalReferenceChanges": [
+        {
+          "property": "Parent",
+          "path": "Stats.FrameRateManager"
+        },
+        {
+          "property": "Parent",
+          "path": "Stats.Render"
+        },
+        {
+          "property": "Parent",
+          "path": "ScriptEditorService.CommandBar"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.MemStorageConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.runValidationConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.cancelValidationConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.showMeshConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.explorerSelectConnection"
+        },
+        {
+          "property": "Parent",
+          "path": "MemStorageService.hideMeshConnection"
+        }
+      ],
+      "note": "All 17 differences are parent-reference changes under Studio internals after importer/Play lifecycle. No protected game-content property changes were detected. Do not restore or manipulate these editor-managed objects."
+    }
+  },
+  "pilot": {
+    "parts": [
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.Plaster.Cube.001",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "Plaster",
+        "meshId": "rbxassetid://138204460715093",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          4.84999942779541,
+          122
+        ],
+        "material": "Plaster",
+        "anchored": true,
+        "size": [
+          22.400001525878906,
+          8.80000114440918,
+          18.60000228881836
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.AwningCream.Cube.043",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "AwningCream",
+        "meshId": "rbxassetid://78824348738220",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          79.30000305175781,
+          6.84999942779541,
+          131.30999755859375
+        ],
+        "material": "Fabric",
+        "anchored": true,
+        "size": [
+          15.950000762939453,
+          0.15999984741210938,
+          1.2500019073486328
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.AwningSage.Cube.042",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "AwningSage",
+        "meshId": "rbxassetid://127515170250306",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80.75,
+          6.84999942779541,
+          131.30999755859375
+        ],
+        "material": "Fabric",
+        "anchored": true,
+        "size": [
+          15.950000762939453,
+          0.15999984741210938,
+          1.2500019073486328
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.BreadEmblem.Sphere",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "BreadEmblem",
+        "meshId": "rbxassetid://73258383266756",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          5.750000953674316,
+          112.63999938964844
+        ],
+        "material": "SmoothPlastic",
+        "anchored": true,
+        "size": [
+          2.4000000953674316,
+          1.3000001907348633,
+          0.31999969482421875
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.CapizPanels.Cube.011",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "CapizPanels",
+        "meshId": "rbxassetid://124520153141944",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0.2800000011920929,
+        "position": [
+          80,
+          4.550000190734863,
+          131.16000366210938
+        ],
+        "material": "SmoothPlastic",
+        "anchored": true,
+        "size": [
+          20.400001525878906,
+          4.300000190734863,
+          0.0800018310546875
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.CreamTrim.Cube",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "CreamTrim",
+        "meshId": "rbxassetid://102893999730144",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          4.649998664855957,
+          122.05000305175781
+        ],
+        "material": "Concrete",
+        "anchored": true,
+        "size": [
+          23.000001907348633,
+          9.199999809265137,
+          19.10000228881836
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.DarkMetal.Cube.038",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "DarkMetal",
+        "meshId": "rbxassetid://91984508720205",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          4.937500953674316,
+          131.6699981689453
+        ],
+        "material": "Metal",
+        "anchored": true,
+        "size": [
+          18,
+          3.6750001907348633,
+          0.600001335144043
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.DoorGlass.Cube.033",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "DoorGlass",
+        "meshId": "rbxassetid://87635037158660",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0.6499999761581421,
+        "position": [
+          80,
+          3.7000014781951904,
+          131.1699981689453
+        ],
+        "material": "Glass",
+        "anchored": true,
+        "size": [
+          4.25,
+          6.15000057220459,
+          0.09000015258789062
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.RoofTiles.RoofMesh",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "RoofTiles",
+        "meshId": "rbxassetid://97032337176512",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          11.09999942779541,
+          122
+        ],
+        "material": "ClayRoofTiles",
+        "anchored": true,
+        "size": [
+          24.000001907348633,
+          3.8999996185302734,
+          20.000001907348633
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.SignBoard.Cube.041",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "SignBoard",
+        "meshId": "rbxassetid://133957959645913",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          7.9500017166137695,
+          131.32000732421875
+        ],
+        "material": "Wood",
+        "anchored": true,
+        "size": [
+          18,
+          1.5999999046325684,
+          0.3000011444091797
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.SignLetters.Text",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "SignLetters",
+        "meshId": "rbxassetid://111162665219041",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80.03150177001953,
+          7.838051795959473,
+          131.5
+        ],
+        "material": "SmoothPlastic",
+        "anchored": true,
+        "size": [
+          4.980151176452637,
+          0.7349996566772461,
+          0.030000686645507812
+        ]
+      },
+      {
+        "path": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot.WoodFrames.Cube.012",
+        "canQuery": false,
+        "canCollide": false,
+        "group": "WoodFrames",
+        "meshId": "rbxassetid://139005758232007",
+        "canTouch": false,
+        "textureId": "",
+        "transparency": 0,
+        "position": [
+          80,
+          3.724999189376831,
+          131.27249145507812
+        ],
+        "material": "Wood",
+        "anchored": true,
+        "size": [
+          20.549999237060547,
+          6.549999713897705,
+          0.2650003433227539
+        ]
+      }
+    ],
+    "unsafe": [],
+    "scripts": 0,
+    "root": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot",
+    "groundY": 0.04999828338623047,
+    "pivot": "80, 0.0500000007, 122, 1, 0, 0, 0, 1, 0, 0, 0, 1",
+    "size": [
+      24.000001907348633,
+      13.000000953674316,
+      19.9960880279541
+    ]
+  },
+  "blender": {
+    "triangles": 1900,
+    "meshGroups": 12,
+    "dimensions": [
+      24,
+      20,
+      13
+    ],
+    "glbBytes": 112876,
+    "textures": 0
+  },
+  "rawImport": {
+    "bounds": {
+      "size": [
+        24.000001907348633,
+        13.000000953674316,
+        19.9960880279541
+      ],
+      "cframe": "24.9150352, -59.8134689, -106.610336, 1, 0, 0, 0, 1, 0, 0, 0, 1"
+    },
+    "pivot": "24.9150352, -66.3134689, -106.610336, 1, 0, 0, 0, 1, 0, 0, 0, 1",
+    "parts": [
+      {
+        "canCollide": true,
+        "group": "Plaster",
+        "meshId": "rbxassetid://138204460715093",
+        "transparency": 0,
+        "name": "Cube.001",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "AwningCream",
+        "meshId": "rbxassetid://78824348738220",
+        "transparency": 0,
+        "name": "Cube.043",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "AwningSage",
+        "meshId": "rbxassetid://127515170250306",
+        "transparency": 0,
+        "name": "Cube.042",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "BreadEmblem",
+        "meshId": "rbxassetid://73258383266756",
+        "transparency": 0,
+        "name": "Sphere",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "CapizPanels",
+        "meshId": "rbxassetid://124520153141944",
+        "transparency": 0,
+        "name": "Cube.011",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "CreamTrim",
+        "meshId": "rbxassetid://102893999730144",
+        "transparency": 0,
+        "name": "Cube",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "DarkMetal",
+        "meshId": "rbxassetid://91984508720205",
+        "transparency": 0,
+        "name": "Cube.038",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "DoorGlass",
+        "meshId": "rbxassetid://87635037158660",
+        "transparency": 0,
+        "name": "Cube.033",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "RoofTiles",
+        "meshId": "rbxassetid://97032337176512",
+        "transparency": 0,
+        "name": "RoofMesh",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "SignBoard",
+        "meshId": "rbxassetid://133957959645913",
+        "transparency": 0,
+        "name": "Cube.041",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "SignLetters",
+        "meshId": "rbxassetid://111162665219041",
+        "transparency": 0,
+        "name": "Text",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      },
+      {
+        "canCollide": true,
+        "group": "WoodFrames",
+        "meshId": "rbxassetid://139005758232007",
+        "transparency": 0,
+        "name": "Cube.012",
+        "collisionFidelity": "Default",
+        "material": "Plastic",
+        "anchored": true,
+        "color": "0.639216, 0.635294, 0.647059"
+      }
+    ]
+  },
+  "studioClient": {
+    "seconds": 3.0057002948597074,
+    "performanceScope": "Short Studio client sample at normal spawn; not an isolated asset benchmark or mobile/published-client test.",
+    "pilotPresent": true,
+    "pivot": "80, 0.0500000007, 122, 1, 0, 0, 0, 1, 0, 0, 0, 1",
+    "size": [
+      24.000001907348633,
+      13.000000953674316,
+      19.9960880279541
+    ],
+    "maxFrameMs": 24.018999189138412,
+    "minFrameMs": 8.421200327575207,
+    "unsafe": [],
+    "frames": 181,
+    "fetch": [
+      {
+        "group": "SignLetters",
+        "transparency": 0,
+        "material": "SmoothPlastic",
+        "status": "None"
+      },
+      {
+        "group": "DoorGlass",
+        "transparency": 0.6499999761581421,
+        "material": "Glass",
+        "status": "None"
+      },
+      {
+        "group": "AwningSage",
+        "transparency": 0,
+        "material": "Fabric",
+        "status": "None"
+      },
+      {
+        "group": "AwningCream",
+        "transparency": 0,
+        "material": "Fabric",
+        "status": "None"
+      },
+      {
+        "group": "WoodFrames",
+        "transparency": 0,
+        "material": "Wood",
+        "status": "None"
+      },
+      {
+        "group": "CreamTrim",
+        "transparency": 0,
+        "material": "Concrete",
+        "status": "None"
+      },
+      {
+        "group": "RoofTiles",
+        "transparency": 0,
+        "material": "ClayRoofTiles",
+        "status": "None"
+      },
+      {
+        "group": "Plaster",
+        "transparency": 0,
+        "material": "Plaster",
+        "status": "None"
+      },
+      {
+        "group": "SignBoard",
+        "transparency": 0,
+        "material": "Wood",
+        "status": "None"
+      },
+      {
+        "group": "DarkMetal",
+        "transparency": 0,
+        "material": "Metal",
+        "status": "None"
+      },
+      {
+        "group": "CapizPanels",
+        "transparency": 0.2800000011920929,
+        "material": "SmoothPlastic",
+        "status": "None"
+      },
+      {
+        "group": "BreadEmblem",
+        "transparency": 0,
+        "material": "SmoothPlastic",
+        "status": "None"
+      }
+    ],
+    "averageFPS": 60.218911482805794,
+    "parts": 12
+  },
+  "frontDirection": "+Z confirmed by DoorGlass and SignLetters positions and client screenshot",
+  "importNotes": [
+    "First upload attempt failed with AssetUpload failed / HTTP -1; Output also showed ConnectFail.",
+    "Import with Upload to Roblox disabled succeeded; this option skips inventory model creation, not necessarily underlying mesh upload.",
+    "Colors, Roblox materials, and alpha had to be assigned to newly imported material groups.",
+    "Client fetch registry reported None even while model visibly rendered; no remote persistence inferred from that registry."
+  ],
+  "publishedClientVerified": false,
+  "phonePerformanceVerified": false
+}

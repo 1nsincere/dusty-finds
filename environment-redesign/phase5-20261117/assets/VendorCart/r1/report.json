@@ -1,0 +1,84 @@
+{
+  "name": "VendorCart",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 396,
+  "budget": 3500,
+  "meshGroups": 5,
+  "materials": [
+    {
+      "name": "Teal",
+      "triangles": 92,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Cream",
+      "triangles": 56,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Metal",
+      "triangles": 24,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "White",
+      "triangles": 48,
+      "hex": "F5E7C9",
+      "robloxMaterial": "Fabric",
+      "transparency": 0
+    },
+    {
+      "name": "Rubber",
+      "triangles": 176,
+      "hex": "35414A",
+      "robloxMaterial": "Rubber",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -3.0,
+    -2.0,
+    -1.4265629033616278e-07
+  ],
+  "boundsMax": [
+    3.0,
+    2.0,
+    6.630000114440918
+  ],
+  "dimensionsBlenderXYZ": [
+    6.0,
+    4.0,
+    6.630000257097208
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Shared cart chassis for all food stalls. Use separate payload meshes and signs instead of duplicate full carts.",
+    "foods": [
+      "taho",
+      "halo-halo",
+      "fishball",
+      "barbecue",
+      "banana cue / turon",
+      "malunggay pandesal"
+    ]
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\VendorCart.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\VendorCart.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

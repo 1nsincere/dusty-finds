@@ -1,0 +1,95 @@
+{
+  "name": "StaticJeepney",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 1001,
+  "budget": 5000,
+  "meshGroups": 7,
+  "materials": [
+    {
+      "name": "Metal",
+      "triangles": 44,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Teal",
+      "triangles": 56,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 44,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Cream",
+      "triangles": 277,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Glass",
+      "triangles": 84,
+      "hex": "9FCBD0",
+      "robloxMaterial": "Glass",
+      "transparency": 0.65
+    },
+    {
+      "name": "Silver",
+      "triangles": 256,
+      "hex": "A6B2B8",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Rubber",
+      "triangles": 240,
+      "hex": "35414A",
+      "robloxMaterial": "Rubber",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -4.25,
+    -10.5,
+    0.1499996781349182
+  ],
+  "boundsMax": [
+    4.25,
+    10.72499942779541,
+    8.600000381469727
+  ],
+  "dimensionsBlenderXYZ": [
+    8.5,
+    21.22499942779541,
+    8.450000703334808
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "candidateAnchor": [
+      18,
+      0,
+      -204
+    ],
+    "placement": "Static decoration east of warehouse, outside the approved canal ends. Exact clearance review required; no vehicle system."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\StaticJeepney.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\StaticJeepney.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

@@ -18,6 +18,7 @@ local ORDER = {
 	"DataService",
 	"PlotService",
 	"EconomyService",
+	"FoodVendorService",
 	"InventoryService",
 	"CollectionBookService",
 	"ShipmentService",

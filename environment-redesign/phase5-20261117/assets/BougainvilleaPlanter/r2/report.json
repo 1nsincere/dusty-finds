@@ -1,0 +1,62 @@
+{
+  "name": "BougainvilleaPlanter",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 1772,
+  "budget": 2000,
+  "meshGroups": 3,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 44,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Leaf",
+      "triangles": 432,
+      "hex": "50864F",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Flower",
+      "triangles": 1296,
+      "hex": "CF5795",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -1.5399999618530273,
+    -0.699999988079071,
+    0.0
+  ],
+  "boundsMax": [
+    1.5399999618530273,
+    0.699999988079071,
+    1.8700000047683716
+  ],
+  "dimensionsBlenderXYZ": [
+    3.0799999237060547,
+    1.399999976158142,
+    1.8700000047683716
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "placement": "Small accent for approved bakery/store forecourts; preserve route widths."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\BougainvilleaPlanter.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\BougainvilleaPlanter.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

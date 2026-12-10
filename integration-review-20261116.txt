@@ -1,0 +1,81 @@
+Integration review: no commit or push performed
+
+Branch: dwayne/restoration
+HEAD: cedc51087fcc2cf109fd8eca0325e844bc940cc0
+Pending MERGE_HEAD: 1551c1f9537b22e39dbd6ad8ffe15f67fc5653f1
+Fetched origin/main: 3bdc31fdd71462a56d11a6ea98799ed55261d3ca
+
+DWAYNE IMPLEMENTATION/DOCUMENTATION (8 paths; stage together after approval)
+docs/Item_Model_Contract_DRAFT.md
+docs/STATUS.md
+src/Client/Controllers/RestorationMinigamesController.luau
+src/Client/Main.local.luau
+src/Client/Minigames/PointerInput.luau
+src/Client/Minigames/RestorationView.luau
+src/Client/Minigames/Rub.luau
+src/Client/Minigames/SpotClear.luau
+
+INCOMING-ONLY PENDING MERGE CHANGES (35 paths; verified identical to 1551c1f)
+docs/01_GameDesign.md
+docs/02_Economy.md
+docs/03_Architecture.md
+docs/04_Team_Roadmap_MVP.md
+docs/06_Decisions.md
+docs/08_Core_Loop_And_Testing.md
+docs/Customer_Server.md
+docs/Environment_Art.md
+docs/Restoration_Contract.md
+src/Client/Controllers/AdminController.luau
+src/Client/Controllers/CollectionController.luau
+src/Client/Controllers/CustomerUIController.luau
+src/Client/Controllers/DisplayController.luau
+src/Client/Controllers/HudController.luau
+src/Client/Controllers/InventoryController.luau
+src/Client/Controllers/RestorationController.luau
+src/Client/Controllers/RestorationUIController.luau
+src/Client/Controllers/RoofController.luau
+src/Client/Controllers/SettingsController.luau
+src/Client/Controllers/ShopController.luau
+src/Client/Controllers/VisitController.luau
+src/Server/Main.server.luau
+src/Server/Services/CustomerNpcService.luau
+src/Server/Services/CustomerService.luau
+src/Server/Services/DevTools.luau
+src/Server/Services/PlotService.luau
+src/Server/Services/RestorationService.luau
+src/Server/Services/ShopSocialService.luau
+src/Server/Tests/CustomerCheck.luau
+src/Server/Tests/DevToolsCheck.luau
+src/Server/Tests/EndToEndCheck.luau
+src/Server/Tests/PlotCheck.luau
+src/Server/Tests/RestorationCheck.luau
+src/Shared/Config/Economy.luau
+src/Shared/Config/Upgrades.luau
+
+NEWER UPSTREAM CHANGES TO MERGE BEFORE PUSH (14 paths; not copied or edited)
+docs/02_Economy.md
+docs/08_Core_Loop_And_Testing.md
+docs/STATUS.md
+src/Client/Controllers/RestorationController.luau
+src/Client/Controllers/RestorationMoreMinigamesController.luau
+src/Client/Main.local.luau
+src/Client/Minigames/Reassemble.luau
+src/Client/Minigames/Replace.luau
+src/Client/Minigames/Scrape.luau
+src/Client/Minigames/Socket.luau
+src/Client/Minigames/Test.luau
+src/Server/Services/DevTools.luau
+src/Server/Tests/MinigamesCheck.luau
+src/Server/Tests/TutorialCheck.luau
+
+BLOCKER
+Local runner at pending merge target lacks SetViewProvider. The new adapters require 7bb90ad or later. Newer upstream also registers RestorationMoreMinigamesController. Finish the existing merge, then merge fetched main and review before the second commit/push. Do not test current provider-based startup against the older runner.
+
+CHECKS THIS TURN
+Five modules plus Main parsed in prototype Studio Edit with no module bodies executed. 34 static assertions passed; staged and working-tree whitespace checks passed. All incoming-only changes match 1551c1f. No gameplay tests. Prior behavior checks do not verify this revised provider integration.
+
+MODEL EVIDENCE
+Team handoff: RubberDuck is installed at ReplicatedStorage.Assets.Items.RubberDuck; Ace confirmed its structure. Production end-to-end testing remains pending. No model or place changes this turn.
+
+EXCLUDED
+.codex/, root Shared/, integration-backup-20261116-113113/, existing stash/backups and this review report.

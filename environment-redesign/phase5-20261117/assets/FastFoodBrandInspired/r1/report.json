@@ -1,0 +1,92 @@
+{
+  "name": "FastFoodBrandInspired",
+  "batch": "businesses",
+  "status": "Exported; visual review pending",
+  "triangles": 1021,
+  "budget": 4500,
+  "meshGroups": 5,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 349,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "RestaurantRed",
+      "triangles": 404,
+      "hex": "CA4945",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Glass",
+      "triangles": 36,
+      "hex": "9FCBD0",
+      "robloxMaterial": "Glass",
+      "transparency": 0.65
+    },
+    {
+      "name": "Metal",
+      "triangles": 224,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -10.0,
+    -12.0,
+    0.0
+  ],
+  "boundsMax": [
+    10.0,
+    12.0,
+    12.449999809265137
+  ],
+  "dimensionsBlenderXYZ": [
+    20.0,
+    24.0,
+    12.449999809265137
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "candidateAnchor": [
+      -8,
+      0.5,
+      -94
+    ],
+    "candidateYaw": 0,
+    "approvedEnvelope": {
+      "x": [
+        -18,
+        2
+      ],
+      "z": [
+        -106,
+        -82
+      ]
+    },
+    "placement": "20 x 24 red-and-cream concept in approved fast-food envelope. Generic KAINAN lettering; no official name, logo or mascot. Decorative only; no food purchases or prompts."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r1\\FastFoodBrandInspired.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r1\\FastFoodBrandInspired.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

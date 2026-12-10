@@ -1,0 +1,70 @@
+{
+  "name": "CanalBridge",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 1576,
+  "budget": 3500,
+  "meshGroups": 1,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 1576,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -11.140000343322754,
+    -4.0,
+    0.0
+  ],
+  "boundsMax": [
+    11.140000343322754,
+    4.0,
+    5.512284755706787
+  ],
+  "dimensionsBlenderXYZ": [
+    22.280000686645508,
+    8.0,
+    5.512284755706787
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "intendedCenters": [
+      [
+        -183,
+        1.47,
+        118
+      ],
+      [
+        21,
+        1.47,
+        118
+      ],
+      [
+        -183,
+        1.47,
+        -122
+      ],
+      [
+        21,
+        1.47,
+        -122
+      ]
+    ],
+    "placement": "22 x 8 visual bridge; collision/ramp implementation is NOT approved. Keep existing ground unchanged."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\CanalBridge.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\CanalBridge.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

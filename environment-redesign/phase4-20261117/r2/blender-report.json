@@ -1,0 +1,99 @@
+{
+  "units": "1 Blender unit = 1 stud",
+  "front": "Blender +Y",
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "boundsMin": [
+    -12.0,
+    -10.0,
+    0.0
+  ],
+  "boundsMax": [
+    12.0,
+    10.0,
+    13.0
+  ],
+  "dimensions": [
+    24.0,
+    20.0,
+    13.0
+  ],
+  "objects": [
+    {
+      "name": "Plaster",
+      "triangles": 72,
+      "colorHex": "F2D992",
+      "alpha": 1.0
+    },
+    {
+      "name": "CreamTrim",
+      "triangles": 108,
+      "colorHex": "FFF0D6",
+      "alpha": 1.0
+    },
+    {
+      "name": "WoodFrames",
+      "triangles": 264,
+      "colorHex": "8B6044",
+      "alpha": 1.0
+    },
+    {
+      "name": "RoofTiles",
+      "triangles": 8,
+      "colorHex": "B9684C",
+      "alpha": 1.0
+    },
+    {
+      "name": "AwningSage",
+      "triangles": 72,
+      "colorHex": "739B83",
+      "alpha": 1.0
+    },
+    {
+      "name": "AwningCream",
+      "triangles": 72,
+      "colorHex": "F5E7C9",
+      "alpha": 1.0
+    },
+    {
+      "name": "CapizPanels",
+      "triangles": 24,
+      "colorHex": "F6DFB3",
+      "alpha": 0.72
+    },
+    {
+      "name": "DoorGlass",
+      "triangles": 12,
+      "colorHex": "9FCBD0",
+      "alpha": 0.35
+    },
+    {
+      "name": "DarkMetal",
+      "triangles": 24,
+      "colorHex": "35464A",
+      "alpha": 1.0
+    },
+    {
+      "name": "SignBoard",
+      "triangles": 12,
+      "colorHex": "35584E",
+      "alpha": 1.0
+    },
+    {
+      "name": "SignLetters",
+      "triangles": 1112,
+      "colorHex": "FFF2CE",
+      "alpha": 1.0
+    },
+    {
+      "name": "BreadEmblem",
+      "triangles": 120,
+      "colorHex": "D39845",
+      "alpha": 1.0
+    }
+  ],
+  "triangles": 1900
+}

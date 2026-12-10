@@ -1,0 +1,90 @@
+{
+  "name": "MuseumPorticoKit",
+  "batch": "landmarks",
+  "status": "Exported; visual review pending",
+  "triangles": 2744,
+  "budget": 6500,
+  "meshGroups": 6,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 2364,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Teal",
+      "triangles": 12,
+      "hex": "397D79",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    },
+    {
+      "name": "Capiz",
+      "triangles": 48,
+      "hex": "F6DFB3",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0.28
+    },
+    {
+      "name": "Wood",
+      "triangles": 288,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Rose",
+      "triangles": 24,
+      "hex": "DEA6A4",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -24.0,
+    -2.0,
+    0.0
+  ],
+  "boundsMax": [
+    24.0,
+    2.0,
+    24.100000381469727
+  ],
+  "dimensionsBlenderXYZ": [
+    48.0,
+    4.0,
+    24.100000381469727
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "existingTarget": "Workspace.Environment.Districts.Museum",
+    "candidateAnchor": [
+      -39.8,
+      1.05,
+      205
+    ],
+    "candidateYaw": -90,
+    "placement": "Separate exterior kit; central 12-stud corridor stays open. Pedestal approach and old columns require Phase 6 fit review."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\MuseumPorticoKit.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\MuseumPorticoKit.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

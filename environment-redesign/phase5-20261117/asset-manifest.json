@@ -1,0 +1,2393 @@
+{
+  "phase": 5,
+  "status": "22 assets exported and visually reviewed; awaiting Phase 6 assembly approval; not installed",
+  "assets": [
+    {
+      "name": "BananaCuePayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 528,
+      "budget": 1800,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 12,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 36,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 480,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.899999976158142,
+        -1.2877963781356812,
+        0.0
+      ],
+      "boundsMax": [
+        1.899999976158142,
+        1.25,
+        0.5800000429153442
+      ],
+      "dimensionsBlenderXYZ": [
+        3.799999952316284,
+        2.537796378135681,
+        0.5800000429153442
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Distinct banana-cue skewers and tray for shared cart."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\BananaCuePayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\BananaCuePayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BananaCuePayload\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 44000,
+        "sha256": "ca410057044ce19b70f72f613316432bd29b712bb0e0c88ff05149bf27f878d6",
+        "triangles": 528,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 12
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 480
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 36
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "BougainvilleaPlanter",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1772,
+      "budget": 2000,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 44,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Leaf",
+          "triangles": 432,
+          "hex": "50864F",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Flower",
+          "triangles": 1296,
+          "hex": "CF5795",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.5399999618530273,
+        -0.699999988079071,
+        0.0
+      ],
+      "boundsMax": [
+        1.5399999618530273,
+        0.699999988079071,
+        1.8700000047683716
+      ],
+      "dimensionsBlenderXYZ": [
+        3.0799999237060547,
+        1.399999976158142,
+        1.8700000047683716
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Small accent for approved bakery/store forecourts; preserve route widths."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\BougainvilleaPlanter.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\BougainvilleaPlanter.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BougainvilleaPlanter\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 145880,
+        "sha256": "923888353e942fc259cc22ded131dd0de398cde4a364f748e3a8c5ffbd53c8ab",
+        "triangles": 1772,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Flower_Mesh",
+            "triangles": 1296
+          },
+          {
+            "name": "Leaf_Mesh",
+            "triangles": 432
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "BreadTrayPayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1028,
+      "budget": 2200,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 44,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Bread",
+          "triangles": 720,
+          "hex": "D39845",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 264,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -2.200000047683716,
+        -1.350000023841858,
+        0.0
+      ],
+      "boundsMax": [
+        2.200000047683716,
+        1.350000023841858,
+        0.5699999928474426
+      ],
+      "dimensionsBlenderXYZ": [
+        4.400000095367432,
+        2.700000047683716,
+        0.5699999928474426
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Shared pandesal/turon tray. Banana-cue signage still needs a distinct banana payload; do not label bread as banana cue."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\BreadTrayPayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\BreadTrayPayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\BreadTrayPayload\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 82680,
+        "sha256": "23a3d91462726d2b4aa5805e8604abb999ea373978b437c19c30cd4aab83252d",
+        "triangles": 1028,
+        "meshes": [
+          {
+            "name": "Bread_Mesh",
+            "triangles": 720
+          },
+          {
+            "name": "Cream_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 264
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r2"
+      ]
+    },
+    {
+      "name": "CanalBridge",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1576,
+      "budget": 3500,
+      "meshGroups": 1,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 1576,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -11.140000343322754,
+        -4.0,
+        0.0
+      ],
+      "boundsMax": [
+        11.140000343322754,
+        4.0,
+        5.512284755706787
+      ],
+      "dimensionsBlenderXYZ": [
+        22.280000686645508,
+        8.0,
+        5.512284755706787
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "intendedCenters": [
+          [
+            -183,
+            1.47,
+            118
+          ],
+          [
+            21,
+            1.47,
+            118
+          ],
+          [
+            -183,
+            1.47,
+            -122
+          ],
+          [
+            21,
+            1.47,
+            -122
+          ]
+        ],
+        "placement": "22 x 8 visual bridge; collision/ramp implementation is NOT approved. Keep existing ground unchanged."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\CanalBridge.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\CanalBridge.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalBridge\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 118152,
+        "sha256": "010625d49d62490721379e64ad8db22ae8a613c58698536cdfdcb1edaece7166",
+        "triangles": 1576,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 1576
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "CanalEdge",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 140,
+      "budget": 1200,
+      "meshGroups": 2,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 44,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Metal",
+          "triangles": 96,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -4.0,
+        -0.6000000238418579,
+        0.0
+      ],
+      "boundsMax": [
+        4.0,
+        0.6000000238418579,
+        2.625
+      ],
+      "dimensionsBlenderXYZ": [
+        8.0,
+        1.2000000476837158,
+        2.625
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Repeat only after bank clearances; never seal existing access routes."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r2\\CanalEdge.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r2\\CanalEdge.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\CanalEdge\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 12192,
+        "sha256": "a8a5a8a2b2ee1b1acc704a5f7839fba8e1c273ded0eb915d4fff9ab6c4c18bb3",
+        "triangles": 140,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 96
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "ClockTowerCrownKit",
+      "batch": "landmarks",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 546,
+      "budget": 3500,
+      "meshGroups": 5,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 312,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 6,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        },
+        {
+          "name": "Metal",
+          "triangles": 28,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Bread",
+          "triangles": 80,
+          "hex": "D39845",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 120,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -8.0,
+        -8.0,
+        0.0
+      ],
+      "boundsMax": [
+        8.0,
+        8.0,
+        14.65000057220459
+      ],
+      "dimensionsBlenderXYZ": [
+        16.0,
+        16.0,
+        14.65000057220459
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "existingTarget": "Workspace.Environment.Landmarks.ClockTower",
+        "candidateAnchor": [
+          -80,
+          44.8,
+          232
+        ],
+        "candidateYaw": 0,
+        "placement": "Crown candidate only; existing roof/finial remain protected. Check visual overlap before installation."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\ClockTowerCrownKit.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\ClockTowerCrownKit.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ClockTowerCrownKit\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 45036,
+        "sha256": "e7146ac83260d7350765f3940c7a7a46c4388d24e2d6ffe19cbf1eb1c75e1c45",
+        "triangles": 546,
+        "meshes": [
+          {
+            "name": "Bread_Mesh",
+            "triangles": 80
+          },
+          {
+            "name": "Cream_Mesh",
+            "triangles": 312
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 28
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 6
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 120
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "DepotCanopyKit",
+      "batch": "landmarks",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1418,
+      "budget": 5000,
+      "meshGroups": 4,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 1046,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 352,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        },
+        {
+          "name": "Teal",
+          "triangles": 12,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -31.0,
+        -4.0,
+        0.0
+      ],
+      "boundsMax": [
+        31.0,
+        4.0,
+        23.399999618530273
+      ],
+      "dimensionsBlenderXYZ": [
+        62.0,
+        8.0,
+        23.399999618530273
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "existingTarget": "Workspace.Environment.Landmarks.Depot",
+        "candidateAnchor": [
+          -96,
+          1,
+          -205
+        ],
+        "candidateYaw": -90,
+        "placement": "Open canopy candidate; preserve existing depot/truck and forecourt access."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r4\\DepotCanopyKit.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r4\\DepotCanopyKit.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DepotCanopyKit\\r4\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r4",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 104140,
+        "sha256": "70b70d9aeaba7e3c93cee0bd34b26b031881c432a7544c781d676ef8b2e16b6c",
+        "triangles": 1418,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 1046
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 12
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 352
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2",
+        "r3",
+        "r4"
+      ]
+    },
+    {
+      "name": "DessertPayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 396,
+      "budget": 1800,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 120,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Lilac",
+          "triangles": 240,
+          "hex": "B7ACCC",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Silver",
+          "triangles": 36,
+          "hex": "A6B2B8",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.7000000476837158,
+        -0.6499999761581421,
+        0.0
+      ],
+      "boundsMax": [
+        1.7000000476837158,
+        0.6499999761581421,
+        1.3299999237060547
+      ],
+      "dimensionsBlenderXYZ": [
+        3.4000000953674316,
+        1.2999999523162842,
+        1.3299999237060547
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Shared halo-halo/merienda display payload; add original world signs later."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\DessertPayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\DessertPayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\DessertPayload\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 31672,
+        "sha256": "da7b9770c8e6f723727a7aa5c802311426a000e355cf4a27b9e6e77f4e1d7a7f",
+        "triangles": 396,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 120
+          },
+          {
+            "name": "Lilac_Mesh",
+            "triangles": 240
+          },
+          {
+            "name": "Silver_Mesh",
+            "triangles": 36
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "FastFoodBrandInspired",
+      "batch": "businesses",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1021,
+      "budget": 4500,
+      "meshGroups": 5,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 349,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "RestaurantRed",
+          "triangles": 404,
+          "hex": "CA4945",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Glass",
+          "triangles": 36,
+          "hex": "9FCBD0",
+          "robloxMaterial": "Glass",
+          "transparency": 0.65
+        },
+        {
+          "name": "Metal",
+          "triangles": 224,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -10.0,
+        -12.0,
+        0.0
+      ],
+      "boundsMax": [
+        10.0,
+        12.0,
+        12.449999809265137
+      ],
+      "dimensionsBlenderXYZ": [
+        20.0,
+        24.0,
+        12.449999809265137
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "candidateAnchor": [
+          -8,
+          0.5,
+          -94
+        ],
+        "candidateYaw": 0,
+        "approvedEnvelope": {
+          "x": [
+            -18,
+            2
+          ],
+          "z": [
+            -106,
+            -82
+          ]
+        },
+        "placement": "20 x 24 red-and-cream concept in approved fast-food envelope. Generic KAINAN lettering; no official name, logo or mascot. Decorative only; no food purchases or prompts."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r2\\FastFoodBrandInspired.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r2\\FastFoodBrandInspired.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FastFoodBrandInspired\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 76396,
+        "sha256": "a6b56758146359f4a4faf4ff6d282fb5d835760243a021890fca661e6b701285",
+        "triangles": 1021,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 349
+          },
+          {
+            "name": "Glass_Mesh",
+            "triangles": 36
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 224
+          },
+          {
+            "name": "RestaurantRed_Mesh",
+            "triangles": 404
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "FishballPayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 704,
+      "budget": 1800,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Metal",
+          "triangles": 44,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Bread",
+          "triangles": 576,
+          "hex": "D39845",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 84,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.75,
+        -1.4700000286102295,
+        0.0
+      ],
+      "boundsMax": [
+        1.75,
+        1.0,
+        0.75
+      ],
+      "dimensionsBlenderXYZ": [
+        3.5,
+        2.4700000286102295,
+        0.75
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Distinct fishball pan and sauce cups for shared cart."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FishballPayload\\r1\\FishballPayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FishballPayload\\r1\\FishballPayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\FishballPayload\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 58028,
+        "sha256": "036a85177df4957c815ac86d6fb4cedd114f5b10fabd94dfa290ac72db5eeb5f",
+        "triangles": 704,
+        "meshes": [
+          {
+            "name": "Bread_Mesh",
+            "triangles": 576
+          },
+          {
+            "name": "Cream_Mesh",
+            "triangles": 84
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 44
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "GrillPayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 944,
+      "budget": 2200,
+      "meshGroups": 4,
+      "materials": [
+        {
+          "name": "Metal",
+          "triangles": 44,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Silver",
+          "triangles": 120,
+          "hex": "A6B2B8",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 60,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Bread",
+          "triangles": 720,
+          "hex": "D39845",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.5,
+        -0.8999999761581421,
+        0.09999999403953552
+      ],
+      "boundsMax": [
+        1.5,
+        0.8999999761581421,
+        1.0199999809265137
+      ],
+      "dimensionsBlenderXYZ": [
+        3.0,
+        1.7999999523162842,
+        0.9199999868869781
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Shared fishball/barbecue grill payload; no fire particles or cooking gameplay."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\GrillPayload\\r1\\GrillPayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\GrillPayload\\r1\\GrillPayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\GrillPayload\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 78216,
+        "sha256": "ff91d33f51db6d35e7473fe6f5e412d6b54bbcba885b3425897e87a252b8a0d4",
+        "triangles": 944,
+        "meshes": [
+          {
+            "name": "Bread_Mesh",
+            "triangles": 720
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Silver_Mesh",
+            "triangles": 120
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 60
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "MuseumPorticoKit",
+      "batch": "landmarks",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 2744,
+      "budget": 6500,
+      "meshGroups": 6,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 2364,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Teal",
+          "triangles": 12,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        },
+        {
+          "name": "Capiz",
+          "triangles": 48,
+          "hex": "F6DFB3",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0.28
+        },
+        {
+          "name": "Wood",
+          "triangles": 288,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Rose",
+          "triangles": 24,
+          "hex": "DEA6A4",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -24.0,
+        -2.0,
+        0.0
+      ],
+      "boundsMax": [
+        24.0,
+        2.0,
+        24.100000381469727
+      ],
+      "dimensionsBlenderXYZ": [
+        48.0,
+        4.0,
+        24.100000381469727
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "existingTarget": "Workspace.Environment.Districts.Museum",
+        "candidateAnchor": [
+          -39.8,
+          1.05,
+          205
+        ],
+        "candidateYaw": -90,
+        "placement": "Separate exterior kit; central 12-stud corridor stays open. Pedestal approach and old columns require Phase 6 fit review."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\MuseumPorticoKit.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\MuseumPorticoKit.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\MuseumPorticoKit\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 180432,
+        "sha256": "534ca3a0deebc7785257bccc289863abe228fc55472e745210783de949b7ddc4",
+        "triangles": 2744,
+        "meshes": [
+          {
+            "name": "Capiz_Mesh",
+            "triangles": 48
+          },
+          {
+            "name": "Cream_Mesh",
+            "triangles": 2364
+          },
+          {
+            "name": "Rose_Mesh",
+            "triangles": 24
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 12
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 288
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "PalmTree",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 180,
+      "budget": 1500,
+      "meshGroups": 2,
+      "materials": [
+        {
+          "name": "Wood",
+          "triangles": 36,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Leaf",
+          "triangles": 144,
+          "hex": "50864F",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -4.199999809265137,
+        -4.199999809265137,
+        0.0
+      ],
+      "boundsMax": [
+        4.199999809265137,
+        4.199999809265137,
+        10.449999809265137
+      ],
+      "dimensionsBlenderXYZ": [
+        8.399999618530273,
+        8.399999618530273,
+        10.449999809265137
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Add tropical accent trees only where approved footprint/sightlines allow; no existing tree removal."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\PalmTree.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\PalmTree.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\PalmTree\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 14908,
+        "sha256": "35c643a4aaeac2a8b64d56149ab1cb288e88e36e0f5dc31d637678669026ac63",
+        "triangles": 180,
+        "meshes": [
+          {
+            "name": "Leaf_Mesh",
+            "triangles": 144
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 36
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "ResidentialHome",
+      "batch": "neighborhoods",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 732,
+      "budget": 4500,
+      "meshGroups": 6,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 152,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Rose",
+          "triangles": 44,
+          "hex": "DEA6A4",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Capiz",
+          "triangles": 48,
+          "hex": "F6DFB3",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0.28
+        },
+        {
+          "name": "Wood",
+          "triangles": 468,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Bread",
+          "triangles": 12,
+          "hex": "D39845",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -8.0,
+        -6.0,
+        0.0
+      ],
+      "boundsMax": [
+        8.0,
+        6.009999752044678,
+        20.200000762939453
+      ],
+      "dimensionsBlenderXYZ": [
+        16.0,
+        12.009999752044678,
+        20.200000762939453
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "intendedCenters": [
+          [
+            -152,
+            0.5,
+            88
+          ],
+          [
+            -152,
+            0.5,
+            100
+          ],
+          [
+            -8,
+            0.5,
+            88
+          ],
+          [
+            -8,
+            0.5,
+            100
+          ]
+        ],
+        "placement": "Shared 16 x 12 home; four instances in the approved home envelopes, no extra footprint."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r2\\ResidentialHome.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r2\\ResidentialHome.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 57556,
+        "sha256": "dc4f1f47b1eacd2b3970acb24e59e9b1fb02cd35ccb3d7db93be09b36efc66ea",
+        "triangles": 732,
+        "meshes": [
+          {
+            "name": "Bread_Mesh",
+            "triangles": 12
+          },
+          {
+            "name": "Capiz_Mesh",
+            "triangles": 48
+          },
+          {
+            "name": "Cream_Mesh",
+            "triangles": 152
+          },
+          {
+            "name": "Rose_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 468
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "SariSariStore",
+      "batch": "neighborhoods",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 630,
+      "budget": 4500,
+      "meshGroups": 6,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 242,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Sage",
+          "triangles": 36,
+          "hex": "9FC4B0",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 44,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Teal",
+          "triangles": 156,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 144,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -12.0,
+        -10.0,
+        0.0
+      ],
+      "boundsMax": [
+        12.0,
+        10.0,
+        13.199999809265137
+      ],
+      "dimensionsBlenderXYZ": [
+        24.0,
+        20.0,
+        13.199999809265137
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "candidateAnchor": [
+          -2,
+          0.5,
+          122
+        ],
+        "candidateYaw": 0,
+        "placement": "Approved 24 x 20 envelope; front toward +Z forecourt."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r2\\SariSariStore.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r2\\SariSariStore.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SariSariStore\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 46808,
+        "sha256": "d5f9d344bab55d3f761b70d78678a993625bc044d6f8c480d475b9cbe06487ac",
+        "triangles": 630,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 242
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 144
+          },
+          {
+            "name": "Sage_Mesh",
+            "triangles": 36
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 156
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 44
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "ShopGardenFrame",
+      "batch": "neighborhoods",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1288,
+      "budget": 3000,
+      "meshGroups": 4,
+      "materials": [
+        {
+          "name": "Wood",
+          "triangles": 96,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 88,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Leaf",
+          "triangles": 624,
+          "hex": "50864F",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Flower",
+          "triangles": 480,
+          "hex": "CF5795",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.878130316734314,
+        -0.6000000238418579,
+        0.0
+      ],
+      "boundsMax": [
+        1.7000000476837158,
+        0.6000000238418579,
+        7.224999904632568
+      ],
+      "dimensionsBlenderXYZ": [
+        3.57813036441803,
+        1.2000000476837158,
+        7.224999904632568
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "One reusable frame for six plot identities. Exact positions deferred; never inside plot expansion space, doors, deliveries, customer paths or roof-camera sightlines.",
+        "instanceLabels": [
+          "Bougainvillea Court",
+          "Barangay Walk",
+          "Workshop Corner",
+          "Canal Garden",
+          "Fiesta Walk",
+          "South Gate Corner"
+        ]
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\ShopGardenFrame.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\ShopGardenFrame.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ShopGardenFrame\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 106632,
+        "sha256": "4e97965de0c1c4dc716bf49a91fd226b1fe91c3984ba2b33f8c5559e1970d1a8",
+        "triangles": 1288,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 88
+          },
+          {
+            "name": "Flower_Mesh",
+            "triangles": 480
+          },
+          {
+            "name": "Leaf_Mesh",
+            "triangles": 624
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 96
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "StaticJeepney",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 1001,
+      "budget": 5000,
+      "meshGroups": 7,
+      "materials": [
+        {
+          "name": "Metal",
+          "triangles": 44,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Teal",
+          "triangles": 56,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 44,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 277,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Glass",
+          "triangles": 84,
+          "hex": "9FCBD0",
+          "robloxMaterial": "Glass",
+          "transparency": 0.65
+        },
+        {
+          "name": "Silver",
+          "triangles": 256,
+          "hex": "A6B2B8",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Rubber",
+          "triangles": 240,
+          "hex": "35414A",
+          "robloxMaterial": "Rubber",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -4.25,
+        -10.5,
+        0.1499996781349182
+      ],
+      "boundsMax": [
+        4.25,
+        10.72499942779541,
+        8.600000381469727
+      ],
+      "dimensionsBlenderXYZ": [
+        8.5,
+        21.22499942779541,
+        8.450000703334808
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "candidateAnchor": [
+          18,
+          0,
+          -204
+        ],
+        "placement": "Static decoration east of warehouse, outside the approved canal ends. Exact clearance review required; no vehicle system."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\StaticJeepney.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\StaticJeepney.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticJeepney\\r2\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r2",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 68572,
+        "sha256": "f1bc594e9c3f9c0c43ad6f2890a50fbccfc4cbe2bcddda8223623dea40da661a",
+        "triangles": 1001,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 277
+          },
+          {
+            "name": "Glass_Mesh",
+            "triangles": 84
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Rubber_Mesh",
+            "triangles": 240
+          },
+          {
+            "name": "Silver_Mesh",
+            "triangles": 256
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 56
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "name": "StaticTricycle",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 396,
+      "budget": 3500,
+      "meshGroups": 4,
+      "materials": [
+        {
+          "name": "Rose",
+          "triangles": 44,
+          "hex": "DEA6A4",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 80,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Metal",
+          "triangles": 48,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Rubber",
+          "triangles": 224,
+          "hex": "35414A",
+          "robloxMaterial": "Rubber",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -2.5999999046325684,
+        -2.950000047683716,
+        0.04999995231628418
+      ],
+      "boundsMax": [
+        3.5,
+        3.049999952316284,
+        5.650000095367432
+      ],
+      "dimensionsBlenderXYZ": [
+        6.099999904632568,
+        6.0,
+        5.6000001430511475
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "candidateAnchor": [
+          11,
+          0,
+          -188
+        ],
+        "placement": "Static depot/warehouse decoration candidate; no controls or physics."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\StaticTricycle.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\StaticTricycle.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 29968,
+        "sha256": "8b2dcd17879beb944aac61664cf3877c6219a601d475d708ef5d86384317ee18",
+        "triangles": 396,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 80
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 48
+          },
+          {
+            "name": "Rose_Mesh",
+            "triangles": 44
+          },
+          {
+            "name": "Rubber_Mesh",
+            "triangles": 224
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "SupermarketBrandInspired",
+      "batch": "businesses",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 2188,
+      "budget": 4500,
+      "meshGroups": 8,
+      "materials": [
+        {
+          "name": "Cream",
+          "triangles": 976,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "MarketGreen",
+          "triangles": 92,
+          "hex": "3C8D54",
+          "robloxMaterial": "Plaster",
+          "transparency": 0
+        },
+        {
+          "name": "Glass",
+          "triangles": 36,
+          "hex": "9FCBD0",
+          "robloxMaterial": "Glass",
+          "transparency": 0.65
+        },
+        {
+          "name": "Metal",
+          "triangles": 120,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 88,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 484,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Leaf",
+          "triangles": 384,
+          "hex": "50864F",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        },
+        {
+          "name": "Terracotta",
+          "triangles": 8,
+          "hex": "B9684C",
+          "robloxMaterial": "ClayRoofTiles",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -8.0,
+        -12.0,
+        0.0
+      ],
+      "boundsMax": [
+        8.0,
+        12.0,
+        12.050000190734863
+      ],
+      "dimensionsBlenderXYZ": [
+        16.0,
+        24.0,
+        12.050000190734863
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "candidateAnchor": [
+          -152,
+          0.5,
+          -94
+        ],
+        "candidateYaw": 0,
+        "approvedEnvelope": {
+          "x": [
+            -160,
+            -144
+          ],
+          "z": [
+            -106,
+            -82
+          ]
+        },
+        "placement": "16 x 24 value-store concept in approved small-mart envelope. Generic SUPERMART/SULIT signage; no official name or logo. Green/orange palette is a creative interpretation, not a verified reproduction of Go Save branding."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\SupermarketBrandInspired.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\SupermarketBrandInspired.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 154204,
+        "sha256": "4af99935a99531b0fb99de4e4f1953774a67af724e7abd17c617899bdba44f2e",
+        "triangles": 2188,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 976
+          },
+          {
+            "name": "Glass_Mesh",
+            "triangles": 36
+          },
+          {
+            "name": "Leaf_Mesh",
+            "triangles": 384
+          },
+          {
+            "name": "MarketGreen_Mesh",
+            "triangles": 92
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 120
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 484
+          },
+          {
+            "name": "Terracotta_Mesh",
+            "triangles": 8
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 88
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "TahoPayload",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 296,
+      "budget": 1800,
+      "meshGroups": 3,
+      "materials": [
+        {
+          "name": "Silver",
+          "triangles": 120,
+          "hex": "A6B2B8",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 120,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Wood",
+          "triangles": 56,
+          "hex": "8B6044",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -1.4600000381469727,
+        -0.6600000262260437,
+        0.0
+      ],
+      "boundsMax": [
+        1.3100001811981201,
+        0.6600000262260437,
+        1.540000081062317
+      ],
+      "dimensionsBlenderXYZ": [
+        2.7700002193450928,
+        1.3200000524520874,
+        1.540000081062317
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Cart-top payload at local cart countertop height 3.51."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\TahoPayload\\r1\\TahoPayload.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\TahoPayload\\r1\\TahoPayload.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\TahoPayload\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 19448,
+        "sha256": "7001341e4fc51b9c6287694f9ea08c89bfda7d0613d3cb45a71cfe622aeefdd0",
+        "triangles": 296,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 120
+          },
+          {
+            "name": "Silver_Mesh",
+            "triangles": 120
+          },
+          {
+            "name": "Wood_Mesh",
+            "triangles": 56
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "VendorCart",
+      "batch": "props",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 396,
+      "budget": 3500,
+      "meshGroups": 5,
+      "materials": [
+        {
+          "name": "Teal",
+          "triangles": 92,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 56,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Metal",
+          "triangles": 24,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "White",
+          "triangles": 48,
+          "hex": "F5E7C9",
+          "robloxMaterial": "Fabric",
+          "transparency": 0
+        },
+        {
+          "name": "Rubber",
+          "triangles": 176,
+          "hex": "35414A",
+          "robloxMaterial": "Rubber",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -3.0,
+        -2.0,
+        -1.4265629033616278e-07
+      ],
+      "boundsMax": [
+        3.0,
+        2.0,
+        6.630000114440918
+      ],
+      "dimensionsBlenderXYZ": [
+        6.0,
+        4.0,
+        6.630000257097208
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "placement": "Shared cart chassis for all food stalls. Use separate payload meshes and signs instead of duplicate full carts.",
+        "foods": [
+          "taho",
+          "halo-halo",
+          "fishball",
+          "barbecue",
+          "banana cue / turon",
+          "malunggay pandesal"
+        ]
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\VendorCart.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\VendorCart.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\VendorCart\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 31212,
+        "sha256": "c8a7bcfb19c76e9b078e121ae866d5d10dde605df3ac819abcae5e7393655bf5",
+        "triangles": 396,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 56
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 24
+          },
+          {
+            "name": "Rubber_Mesh",
+            "triangles": 176
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 92
+          },
+          {
+            "name": "White_Mesh",
+            "triangles": 48
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    },
+    {
+      "name": "WarehouseLoadingTrim",
+      "batch": "landmarks",
+      "status": "Blender export verified and preview visually inspected; Studio import/fit pending",
+      "triangles": 912,
+      "budget": 4500,
+      "meshGroups": 4,
+      "materials": [
+        {
+          "name": "Metal",
+          "triangles": 92,
+          "hex": "35464A",
+          "robloxMaterial": "Metal",
+          "transparency": 0
+        },
+        {
+          "name": "Teal",
+          "triangles": 12,
+          "hex": "397D79",
+          "robloxMaterial": "Wood",
+          "transparency": 0
+        },
+        {
+          "name": "Cream",
+          "triangles": 736,
+          "hex": "FFF0D6",
+          "robloxMaterial": "Concrete",
+          "transparency": 0
+        },
+        {
+          "name": "Orange",
+          "triangles": 72,
+          "hex": "E7A44E",
+          "robloxMaterial": "SmoothPlastic",
+          "transparency": 0
+        }
+      ],
+      "boundsMin": [
+        -25.5,
+        -2.0,
+        0.0
+      ],
+      "boundsMax": [
+        25.5,
+        2.0,
+        14.600000381469727
+      ],
+      "dimensionsBlenderXYZ": [
+        51.0,
+        4.0,
+        14.600000381469727
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+      "placement": {
+        "existingTarget": "Workspace.Environment.Districts.Warehouse",
+        "candidateAnchor": [
+          -30.4,
+          2.65,
+          -200
+        ],
+        "candidateYaw": -90,
+        "placement": "Loading-front trim; leave SupplyCounter at (-33,6,-221) and its full approach unobstructed."
+      },
+      "exports": {
+        "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\WarehouseLoadingTrim.glb",
+        "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\WarehouseLoadingTrim.blend",
+        "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\WarehouseLoadingTrim\\r1\\preview.png"
+      },
+      "collision": "Must be anchored and non-colliding on future import; no scripts",
+      "studioImported": false,
+      "selectedRevision": "r1",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\build_batch.py",
+      "visualReview": true,
+      "binaryGlbVerification": {
+        "bytes": 45984,
+        "sha256": "fded217e004d11bcc40b46d2466320f648f3b0c4b059abd2aee9e0ba8ca63b45",
+        "triangles": 912,
+        "meshes": [
+          {
+            "name": "Cream_Mesh",
+            "triangles": 736
+          },
+          {
+            "name": "Metal_Mesh",
+            "triangles": 92
+          },
+          {
+            "name": "Orange_Mesh",
+            "triangles": 72
+          },
+          {
+            "name": "Teal_Mesh",
+            "triangles": 12
+          }
+        ],
+        "imageTextures": 0
+      },
+      "revisionHistory": [
+        "r1"
+      ]
+    }
+  ],
+  "reuseExisting": [
+    {
+      "name": "PandesalBakery_Phase4Pilot",
+      "source": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase4-20261117\\r2\\PandesalBakery_Pilot.blend",
+      "export": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase4-20261117\\r2\\PandesalBakery_Pilot.glb",
+      "studioRoot": "Workspace.CanalTownPipelineTest.PandesalBakery_Phase4Pilot",
+      "triangles": 1900
+    }
+  ],
+  "selectedBusinessConcepts": {
+    "fastFood": "brand-inspired red-and-cream without official names, logo or mascot",
+    "supermarket": "brand-inspired value-store without official names or logo; creative green/orange palette"
+  },
+  "safety": {
+    "newStudioObjects": 0,
+    "existingStudioObjectsModified": 0,
+    "productionImports": 0,
+    "scriptsOrGuiChanged": false,
+    "assemblyRequiresApproval": true,
+    "walkableCollisionRequiresApproval": true
+  },
+  "notes": [
+    "Existing landmarks remain; exterior kits are candidates, not guaranteed replacements or automatic-fit skins.",
+    "No mobile or runtime performance claim for this batch: these 22 files have not been imported.",
+    "Material group colors/alpha must be applied after import as learned in Phase 4.",
+    "Full-size houses have decorative closed bodies; do not imply traversable interiors.",
+    "Existing roofs and roof-hiding controller remain protected; do not mount new upper-floor parts without compatibility review."
+  ]
+}

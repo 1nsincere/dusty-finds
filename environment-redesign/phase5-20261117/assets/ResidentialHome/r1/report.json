@@ -1,0 +1,98 @@
+{
+  "name": "ResidentialHome",
+  "batch": "neighborhoods",
+  "status": "Exported; visual review pending",
+  "triangles": 672,
+  "budget": 4500,
+  "meshGroups": 5,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 116,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Rose",
+      "triangles": 44,
+      "hex": "DEA6A4",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Capiz",
+      "triangles": 48,
+      "hex": "F6DFB3",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0.28
+    },
+    {
+      "name": "Wood",
+      "triangles": 456,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -8.0,
+    -6.0,
+    0.0
+  ],
+  "boundsMax": [
+    8.0,
+    6.009999752044678,
+    20.200000762939453
+  ],
+  "dimensionsBlenderXYZ": [
+    16.0,
+    12.009999752044678,
+    20.200000762939453
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "intendedCenters": [
+      [
+        -152,
+        0.5,
+        88
+      ],
+      [
+        -152,
+        0.5,
+        100
+      ],
+      [
+        -8,
+        0.5,
+        88
+      ],
+      [
+        -8,
+        0.5,
+        100
+      ]
+    ],
+    "placement": "Shared 16 x 12 home; four instances in the approved home envelopes, no extra footprint."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r1\\ResidentialHome.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r1\\ResidentialHome.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\ResidentialHome\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

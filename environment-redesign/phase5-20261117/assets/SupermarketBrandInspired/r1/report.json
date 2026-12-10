@@ -1,0 +1,113 @@
+{
+  "name": "SupermarketBrandInspired",
+  "batch": "businesses",
+  "status": "Exported; visual review pending",
+  "triangles": 2188,
+  "budget": 4500,
+  "meshGroups": 8,
+  "materials": [
+    {
+      "name": "Cream",
+      "triangles": 976,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "MarketGreen",
+      "triangles": 92,
+      "hex": "3C8D54",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Glass",
+      "triangles": 36,
+      "hex": "9FCBD0",
+      "robloxMaterial": "Glass",
+      "transparency": 0.65
+    },
+    {
+      "name": "Metal",
+      "triangles": 120,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Wood",
+      "triangles": 88,
+      "hex": "8B6044",
+      "robloxMaterial": "Wood",
+      "transparency": 0
+    },
+    {
+      "name": "Orange",
+      "triangles": 484,
+      "hex": "E7A44E",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Leaf",
+      "triangles": 384,
+      "hex": "50864F",
+      "robloxMaterial": "SmoothPlastic",
+      "transparency": 0
+    },
+    {
+      "name": "Terracotta",
+      "triangles": 8,
+      "hex": "B9684C",
+      "robloxMaterial": "ClayRoofTiles",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -8.0,
+    -12.0,
+    0.0
+  ],
+  "boundsMax": [
+    8.0,
+    12.0,
+    12.050000190734863
+  ],
+  "dimensionsBlenderXYZ": [
+    16.0,
+    24.0,
+    12.050000190734863
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "candidateAnchor": [
+      -152,
+      0.5,
+      -94
+    ],
+    "candidateYaw": 0,
+    "approvedEnvelope": {
+      "x": [
+        -160,
+        -144
+      ],
+      "z": [
+        -106,
+        -82
+      ]
+    },
+    "placement": "16 x 24 value-store concept in approved small-mart envelope. Generic SUPERMART/SULIT signage; no official name or logo. Green/orange palette is a creative interpretation, not a verified reproduction of Go Save branding."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\SupermarketBrandInspired.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\SupermarketBrandInspired.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\SupermarketBrandInspired\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}

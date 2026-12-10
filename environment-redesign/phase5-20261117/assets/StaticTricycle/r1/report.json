@@ -1,0 +1,74 @@
+{
+  "name": "StaticTricycle",
+  "batch": "props",
+  "status": "Exported; visual review pending",
+  "triangles": 396,
+  "budget": 3500,
+  "meshGroups": 4,
+  "materials": [
+    {
+      "name": "Rose",
+      "triangles": 44,
+      "hex": "DEA6A4",
+      "robloxMaterial": "Plaster",
+      "transparency": 0
+    },
+    {
+      "name": "Cream",
+      "triangles": 80,
+      "hex": "FFF0D6",
+      "robloxMaterial": "Concrete",
+      "transparency": 0
+    },
+    {
+      "name": "Metal",
+      "triangles": 48,
+      "hex": "35464A",
+      "robloxMaterial": "Metal",
+      "transparency": 0
+    },
+    {
+      "name": "Rubber",
+      "triangles": 224,
+      "hex": "35414A",
+      "robloxMaterial": "Rubber",
+      "transparency": 0
+    }
+  ],
+  "boundsMin": [
+    -2.5999999046325684,
+    -2.950000047683716,
+    0.04999995231628418
+  ],
+  "boundsMax": [
+    3.5,
+    3.049999952316284,
+    5.650000095367432
+  ],
+  "dimensionsBlenderXYZ": [
+    6.099999904632568,
+    6.0,
+    5.6000001430511475
+  ],
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "sourceFront": "Blender +Y; tested importer pilot maps to Studio +Z",
+  "placement": {
+    "candidateAnchor": [
+      11,
+      0,
+      -188
+    ],
+    "placement": "Static depot/warehouse decoration candidate; no controls or physics."
+  },
+  "exports": {
+    "glb": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\StaticTricycle.glb",
+    "blend": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\StaticTricycle.blend",
+    "preview": "C:\\Users\\dwens\\dusty-finds\\environment-redesign\\phase5-20261117\\assets\\StaticTricycle\\r1\\preview.png"
+  },
+  "collision": "Must be anchored and non-colliding on future import; no scripts",
+  "studioImported": false
+}
