@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): favors Q0 review (docs/33 Q0), 6 fixes in FavorService
+- **Ma'am Cora's first favor of the day did nothing** (error in Output): every address is over `FarStuds` (220) from her,
+  so the "short first delivery" list was empty and `NextInteger(1, 0)` failed. Now it falls back to her closest address
+  (House 6, ~265 studs, so it pays the far rate). Q1 should add an address near her.
+- **The story lantern could be handed over** to Lola Nena (Decor 2★) or Ma'am Cora (Rare): favors now skip `sellable = false` items.
+- **A stolen item could be handed over** (a robber's grab puts it back to Restored while it is stolen): favors now skip it.
+- Ace's extras (same day): dropping and retaking the **same neighbour on the same day gives the same house** (the pick is
+  seeded by player + day + neighbour + deliveries done, so no free re-roll and no data change); a **0.5 s per-player
+  cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
+  (it used to leave the player stuck with no chip and every neighbour "busy").
+- Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+
 ## 2026-12-11 (Ace + Claude): remap R1a, first test stair (docs/31-33)
 - Plans written: `docs/31_Remap_Master_Plan.md` (map phases R0-R7), `32_Jeepney_NPC_Plan.md` (J0-J7), `33_Side_Quests_Plan.md` (Q0-Q5).
 - Built in Studio (Edit, MCP, new parts only): `Workspace.Remap.R1_Terrace.Stair320`, 119 parts (BaseParts 36,696 -> 36,815):
