@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): Tanod reclaim is clearer (Task 6 fixes 1, 2, 3, 4, 7, 8), RobberService only
+- The escape message now gives the **fee and the time left**, and says waiting brings the item back for free.
+- **One press claims every waiting item the player can afford** (soonest first) and lists what is left, with each fee, the
+  time until it comes back free, and the player's cash.
+- **"Nothing waiting" says why**: the item already came back free, was bonked back or was claimed (remembered 10 min), or
+  nothing of theirs is missing (also the answer after a rejoin or a server restart, when the item is normal again).
+- An item whose window just ran out is handed back (free) before a claim charges anything, so there's no 5 s gap.
+- Every silent fail now has a message (fee couldn't be taken, item no longer in the inventory).
+- Prompt: `HoldDuration` 0 (a phone tap claims), "Claim lost items" / "Tanod: small fee, or wait for free", 0.5 s per-player
+  cooldown. The prompt is shared by everyone, so it can't show a player's own fee; the messages carry it.
+- Not done (Ace: later): a stolen item still looks normal in the Inventory, the 3rd bonk returns it to the Inventory
+  rather than the shelf, a friend's bonk gives no message. Not tested in Studio yet. No config, data or remote changes.
 ## 2026-12-11 (Ace + Claude): remap R2a, Lookout Hill "Burol ng Tanaw" (docs/31 R2)
 - Scan: the west has no room for hills (streets, houses, walker routes). The museum already sits on its Y 26 terrace and
   every bridge already has a canal-walk stair. The flat part of the map is the east rim (Y 4); its only open space is the
