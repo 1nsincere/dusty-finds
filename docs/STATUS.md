@@ -1,5 +1,31 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
+
+**Italian extras** (`tools/blender/italian_extras.py` → `assets/models/ItalianExtras.glb`, model asset 102719239520665): flat colours, no baked textures.
+- **Car:** `Remap.Q4_Spots.PhotoSpot_Cinquecento` (attribute PhotoSpot), a pastel-blue retro city car with a picnic basket on the rear rack and a "Foto!" chalkboard. It is parked by the R1 arcade at (16, 8.6, 24), along the ring. Template: `ServerStorage.VehicleBodies.CinquecentoProp`. That makes 18 photo spots.
+- **Vespas:** `Transit.Tricycles.Vespa1/2/3` (red West, mint Pantalan, yellow West). They need no new code.
+  - TricycleService drives them like the trikes: attribute `Route`, an empty `Seats` folder, no Sakay prompt.
+  - VehicleDressController gives them a rider at 0.85 scale and rolling `ScooterWheel`s (in `Assets.VehicleWheels`).
+  - The body template is `VehicleBodies.ScooterBody`; recolour its `Body` MeshPart per scooter.
+- The route counts are now West 4 and Pantalan 3, so spacing on each loop is tighter.
+
+**R6 overpass** (`Workspace.Remap.R6_Overpass`, 97 parts):
+- **Shape:** an 11° ramp up from Z -125, a deck 7 studs above Main (top 11.05) from Z -89 to Z 52 over the canal bridge, and a ramp down to Z 88. The deck spans X 188.6-207.4.
+- **Dressing:** cream parapets with a teal rail and red/gold/teal stripes, 4 pier pairs, 5 parapet lamps (`DeckLamp_Lamp`, toggled by LightingController), and a gantry reading "TULAY · DUSTY FINDS SKYWAY".
+- **Waypoints:** 8 jeep and 4 trike waypoints were inserted at the ramp ends, and every jeep and trike point in the stretch was lifted to the surface. Waypoints were renumbered (sorted by name).
+- **Moved to make room:**
+  - 4 Main street lamps in the stretch went to `RemapArchive_20261211.R6_Overpass`, because their arms would cut through jeeps on the deck.
+  - The jeep Tulay stop moved to the ground at Z 104.6, with its sign and shed.
+  - The trike "West" stop and its kerb pull-in moved from the deck (Z -38) to the ground at Z 106. That trike WP_104-108 bulge was straightened.
+  - The Timog shed moved back 2.6, because the jeep's rear swing reached it.
+- **Play test:** jeeps, Apes and Vespas all crossed. Every root stayed within 0.1 of the deck/ramp surface, there were no stalls beyond normal stops, and there were 0 errors.
+- **Known:** a jeep's bumper dips slightly into the ground at each ramp end, because the rigid model tilts. Riders who jump off on the deck land on the parapet and drop to the street.
+
+**R7 status:** boats (`CanalTownWow.Boats`, R2 bangkas, backdrop sailboats), the north piers and the seawall already existed. This pass only hooked the new lights into the day/night cycle (shed lights renamed `LampLight`). There are 978 lights in the town, with 66 shadowed (all shop interiors, kept on purpose). No new performance work.
+
+**Not tested yet:** 2 players, touch/phone (doc 32 asks for a phone ride over the overpass), riding a jeep over the deck.
+
 ## 2026-12-12 (Claude, Ace OK): Grand Loop live (jeeps down Main to a new Timog turn), rolling wheels + drivers, sideways fix (place v1348)
 
 **Sideways fix:** Import 3D gave every Ape/jeep MeshPart a ~57° yaw. Each part's rotation is now the same as its Root's, so they drive nose first. The templates in `ServerStorage.VehicleBodies` are fixed too.
@@ -21,6 +47,13 @@
 - A sweep with a box the size of a jeep finds nothing in the way from the roundabout to the plaza and back. The KidsPark rail and the TipidMart awning hits are on the old loop, which already had them.
 
 **Tested in Play:** both jeeps ran full laps with all 4 stops and no stalls (the longest pause was the 8 s stop) and 0 errors. The client dressed 6 vehicles (20 wheels, 6 drivers).
+
+**Drivers really drive (v1349+):** Ape drivers are scaled to 0.8 so they fit the cab (`DRIVER_SCALE`; a vehicle attribute `DriverScale` overrides it).
+- In a client PreSimulation pass the controller adds a driving pose on top of the sit animation: arms forward 38°, elbows bent 25°, written to `AnimationConstraint.Transform` (Avatar Joint Upgrade joints).
+- The hands move up and down on the wheel in turns (up to ±14°). The pose is skipped when the Animator is throttled.
+- The jeep `Driver` attachment moved to (-1.7, 0.7, -4.2) because the old spot put an arm out through the window.
+
+**Stop sheds (R5):** `JeepStops.Shed_Tulay` (211,45) and `Shed_Timog` (208.5,152.7) each have a red roof, cream back with a teal/gold stripe, a "SAKAYAN · name" fascia, a bench and a warm night bulb. Lungsod has no shed: the sidewalk there is only 2 studs wide before a garden hedge.
 
 **Not tested yet:** 2 players, touch, riding a jeep through the Timog turn. The DF04 (yellow) Ape body map still shows grey, probably still loading; check it again.
 

@@ -152,3 +152,7 @@ Output: a table in this doc (§7 findings). **Gate:** Ace reads it.
   - The two jeeps do pass each other on Main: lanes are 9 apart and a jeep is 8.93 wide after the 0.9 squeeze.
 - Stops: bay, Lungsod, Timog, Tulay (8 s each). Signs are in `Transit.JeepStops`.
 - Trikes are unchanged and share Main (they use X 195 / 201). Both run on anchored PivotTo, so an overlap with a trike would only look wrong; nothing would get stuck.
+- J4 built 2026-12-12 as a short overpass on Main ("Tulay Skyway", `Remap.R6_Overpass`): ramps Z -125..-89 and 52..88, deck top 11.05.
+  The jeeps and the West trikes ride over it. The stops stay on the ground: Tulay is at Z 104.6, the trike "West" stop at Z 106.
+- J5 partly built: sheds at Tulay and Timog. Lungsod has a sign only, because its sidewalk is 2 studs wide.
+- J6 (ambient passengers) is not built. The drivers are client-side (VehicleDressController), but there are no riders yet.

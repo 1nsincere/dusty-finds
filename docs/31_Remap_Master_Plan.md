@@ -1,6 +1,6 @@
 # 31. REMAP MASTER PLAN (README): "Dusty Finds, the open town"
 
-**Status (2026-12-11): approved look, nothing built yet.** Owner: Dev 1 (Ace) + Claude. Sean (UI/world) and Dwayne (items) review each phase.
+**Status (2026-12-12): R1-R6 built (R5 = Grand Loop option B down Main, R6 = "Tulay Skyway" overpass on Main Z -125..88); R7 only the lighting hook-up, the edge pieces (piers, boats, seawall) came from earlier phases. See docs/STATUS.md.** Owner: Dev 1 (Ace) + Claude. Sean (UI/world) and Dwayne (items) review each phase.
 Companion docs: `32_Jeepney_NPC_Plan.md` (vehicles + NPCs), `33_Side_Quests_Plan.md` (favors + decor spots).
 Background: `29_Remap_Phase0_1.md` (scan, don't-touch list), `30_Remap_Concept_v2.md` (concept + numbers), `20_Remap_Brainstorm.md`.
 Concept renders: `assets/previews/remap_*.png`, rebuilt by `tools/blender/remap_concept.py` (blueprint only, nothing is imported).
