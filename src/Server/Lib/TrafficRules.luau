@@ -127,7 +127,11 @@ end
 -- True if a standing (not seated) player is in front of the vehicle within its stopping reach.
 function TrafficRules.playerBlocking(v: Vehicle): boolean
 	local cf = v.model:GetPivot()
-	local front = cf.Position + cf.LookVector * v.halfLength
+	-- flat facing: a vehicle tilted on a ramp must still measure "in front" and "beside" along the ground (like sees())
+	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+	if look.Magnitude < 1e-3 then return false end
+	look = look.Unit
+	local front = cf.Position + look * v.halfLength
 	local reach = reachOf(v)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -135,8 +139,8 @@ function TrafficRules.playerBlocking(v: Vehicle): boolean
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if root and humanoid and humanoid.SeatPart == nil then
 			local rel = root.Position - front
-			local along = rel:Dot(cf.LookVector)
-			local lateral = (Vector3.new(rel.X, 0, rel.Z) - cf.LookVector * along).Magnitude
+			local along = rel:Dot(look)
+			local lateral = (Vector3.new(rel.X, 0, rel.Z) - look * along).Magnitude
 			if along > -1 and along < reach and lateral < v.halfWidth + 0.35 and math.abs(rel.Y) < 8 then
 				return true
 			end

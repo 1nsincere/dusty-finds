@@ -1,5 +1,14 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): jeepney follows the path's height (docs/32 J1) + path folder attribute (J3)
+- `JeepneyService`: each jeep rides at the path's Y plus its own height above the waypoint nearest where it is parked in
+  Studio (Ace's choice; today 1.95 and 1.84 above Y 1.5), tilts along slopes of 1 deg or more (flatter stays on the flat
+  heading), and riders who get off land at the jeep's current height.
+- `Transit` string attribute `JeepPathFolder` picks the waypoint folder (default `Waypoints`), read once at Start.
+- `TrafficRules.playerBlocking` measures along the ground (flat facing), so a tilted vehicle still stops for players. Tricycles
+  already tilt on sloped bits of their routes, so they get the same fix there.
+- Today's path is flat (all 98 waypoints at Y 1.5, Ace checked), so nothing should look different. Not tested in Studio yet.
+
 ## 2026-12-11 (Ace + Claude): favors Q0 review (docs/33 Q0), 6 fixes in FavorService
 - **Ma'am Cora's first favor of the day did nothing** (error in Output): every address is over `FarStuds` (220) from her,
   so the "short first delivery" list was empty and `NextInteger(1, 0)` failed. Now it falls back to her closest address
