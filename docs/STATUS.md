@@ -1,5 +1,22 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): remap R2a, Lookout Hill "Burol ng Tanaw" (docs/31 R2)
+- Scan: the west has no room for hills (streets, houses, walker routes). The museum already sits on its Y 26 terrace and
+  every bridge already has a canal-walk stair. The flat part of the map is the east rim (Y 4); its only open space is the
+  lawn between garden paths P1/P2, south of the picnic tables and north of the GF House fence.
+- Built in Studio (Edit, saved by hand): `Workspace.Remap.R2_East.LookoutHill`, 77 anchored Parts tagged "Remap", real
+  materials. 3 offset grass tiers with slate walls, centres (276,-250) r24 top 8 / (281,-253) r15 top 12 / (285,-255) r8
+  top 16. Winding cobblestone stairs (W, NW, SW), 1-stud rises. 6 lamps, a bahay kubo lookout with a hanging lantern,
+  railing, a bench facing the sea, a PhotoFrame model (attribute PhotoSpot), boulders, shrubs, and a "Burol ng Tanaw /
+  Lookout Hill" sign. Nothing was archived. A preflight aborts if a part would hit anything but the lawn.
+- Playtest: walked from the street (246,-233) up all stairs to the kubo deck (Y 16), no jumps, 0 errors.
+- Next: R2b garden terraces, R2c museum terrace dressing, R2d softer town edge (each scanned and shown first).
+- Merged Duet Task 5: LeaderboardService was listed twice in Main.server (two refresh loops); now Init/Start once.
+  PlotCheck no longer crashes on its fake players: 79 passed, 0 failed, after anchoring the Volcano and the 5 ViewBench
+  seats in Studio (Ace OK). Duet's work list is in docs/34_Duet_Workbook.md.
+- Tanod (asked 2026-12-11 "retrieving doesn't work"): not reproduced. Robbed, escaped by canal, claimed at the Depot
+  booth for $5 and the item came back. Waiting on Ace for exact steps.
+
 ## 2026-12-11 (Ace + Claude): playtest of favors Q0 + rejoin fix, jeep J1, remap R1 (PASSED)
 - Script Sync had stopped (red X on Server and Client). Fixed: Server kept the disk files (merged FavorService,
   JeepneyService, TrafficRules); Client kept Studio's newer UI edits (ShopLooks polish, EventBanner + NotificationDock
