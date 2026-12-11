@@ -3,7 +3,7 @@
 -- gets a prompt card (DoorbellPrompt: let them in / decline) that expires on its own. Let in: the visitor is teleported
 -- to the door and put in that shop's guest collision group (Lib/AccessGroups), so they pass ONLY that shop's shutter
 -- while they stay near it; walk 60+ studs away, respawn, leave, get kicked (RequestKickVisitor) or the shops reopen, and
--- their normal group is back. Server-only: nothing is saved, access ends with the server.
+-- their normal group is back. If the owner leaves while a guest is inside, the guest is walked out (docs/34 B2-1). Server-only: nothing is saved, access ends with the server.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Remotes (RequestDoorbell, RequestDoorbellAnswer, RequestKickVisitor,
 -- DoorbellPrompt, Notify), Lib.AccessGroups, Lib.Validate, Workspace attribute ShopOpen, Workspace.Plots
 -- (plot attribute OwnerUserId), plot CustomerPath.Door / Approach.
@@ -39,6 +39,7 @@ type Grant = {
 	partConn: RBXScriptConnection?, -- new body parts keep the guest group while granted
 	doorCenter: Vector3, -- for the distance check
 	doorOutside: Vector3, -- where they are teleported to / where a kick sends them
+	ownerUserId: any, -- the plot's OwnerUserId when they were let in; a change (the owner left) ends the visit
 }
 local grants: { [Player]: Grant } = {} -- one per visitor
 local pending: { [Player]: { visitor: Player, visitorUserId: number, expiresAt: number } } = {} -- keyed by the owner
@@ -134,6 +135,7 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 		character = character,
 		doorCenter = info.center,
 		doorOutside = info.outside,
+		ownerUserId = plot:GetAttribute("OwnerUserId"),
 	}
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.Sit then
@@ -459,6 +461,11 @@ function DoorbellService.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				if shopsOpen or visitor.Parent == nil or character ~= grant.character or root == nil then
 					revoke(grant, false)
+				elseif grant.plot:GetAttribute("OwnerUserId") ~= grant.ownerUserId then
+					-- the owner left (or the plot changed hands): walk the guest out instead of leaving them in an empty shop
+					revoke(grant, true)
+					notify(visitor, "The shop's owner left, so you were walked back outside.")
+					log.info(visitor.Name, "walked out of", grant.plot.Name, ": owner left")
 				elseif (root.Position - grant.doorCenter).Magnitude > LEAVE_DISTANCE
 					and not (HoursService and HoursService.IsInsideShop(grant.plot, root.Position)) then -- upstairs / back rooms are farther than 60 studs
 					revoke(grant, false) -- walked away: their normal group is back
