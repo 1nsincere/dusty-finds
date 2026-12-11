@@ -13,7 +13,14 @@
   5. Banyan tree beside the door: trunk in the strip by the shop, canopy, hanging roots and lanterns overhead
      (CanCollide off).
   6. Lantern arch over the walkers' path: red posts, green clay-tile roof, 4 paper lanterns.
-- Not done (needs Ace "go", docs/33 Q2): favor boards (config `district` field). Coloured paths and avenues: next.
+- Not done (needs Ace "go", docs/33 Q2): favor boards (config `district` field). Avenues: next.
+- **Coloured paths:** `Remap.R4_Commons.Paths.PlotN_Path`, 150 Slate stepping stones (1.8 wide, 0.05 above the ground,
+  CanCollide off, every 3.2 studs).
+  - Each runs from the plot's `CustomerPath.StreetEntry` to the nearest plaza entrance, along a PathfindingService route.
+  - Colour per shop: 1 terracotta, 2 teal, 3 gold, 4 blue, 5 green, 6 plum.
+  - Stones go only on flat street ground (Y 8.3-8.75, flat within 0.08), never on stairs, water or objects.
+  - Plaza entrances found by a ring scan: east ramp 2°, SE stair 40°, west ramp 182°, NW stair 240°, N stair 270°.
+  - Paths go 1 and 3 → SE stair, 2 → east ramp, 4 and 6 → NW stair, 5 → N stair. Place saved (version 1330).
 - Playtest: at every plot, walked StreetEntry → Approach → Door → Exit → street; walked under the Plot 6 arch.
   TownGraph 32/0, PlotCheck 79/0, 0 new errors. Place saved (version 1329).
 
