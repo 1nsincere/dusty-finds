@@ -131,6 +131,8 @@ local function publish(player: Player)
 	player:SetAttribute("DF_FavorFar", if rec and def and distance(def, rec.house) >= Favors.FarStuds then true else nil)
 	player:SetAttribute("DF_FavorHouse", if rec and def then rec.house else nil)
 	player:SetAttribute("DF_Favor", if def then `Deliver {def.want} to the 📦 house, for {def.name}` else nil)
+	-- read-only count for the favor boards (docs/33 Q2); the server still checks PerDay itself on every Talk
+	player:SetAttribute("DF_FavorsLeft", if rec then math.max(0, Favors.PerDay - rec.done) else nil)
 end
 
 local function matches(def, item): boolean

@@ -1,5 +1,21 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude, /goal run, stopped at usage limit): Q2 favor boards built, NOT playtested yet
+- Config/Favors: new `DistrictNames` table + `district` on each neighbour (AteJoy Plaza, Bunso Salvage, LolaNena Gardens,
+  MaamCora City). Houses list unchanged.
+- FavorService.publish sets read-only attribute `DF_FavorsLeft` (PerDay - done). FavorController fills a SurfaceGui on
+  every part tagged `FavorBoard` (attribute District): own district first, my status per neighbour. No new remote.
+- Studio: `Remap.R4_Commons.FavorBoards` (7 boards: Plot1-6 + Plaza, Wood/Plaster/ClayRoofTiles, panel tagged), spots
+  raycast-checked 2.5+ studs off walker and customer routes. Place saved (version 1332).
+- To test: Play, walk to a board (e.g. Plot 1 at (31, 8.5, 73)), text shows; accept a favor, board line turns "📦 Your favor".
+- Q1 findings: north doors usable at (73, 0.4, -360.2) and (183, 0.4, -360.2) (not added yet). West TerraceHouse doors
+  (X -320) have only a 1-stud ledge (Y 16) in front: not usable as addresses. East addresses: wait for the overpass stairs.
+- Grand Loop route picked (not built): N leg on today's Z -344 lane; NE ramp along X 185 (Z -332..-280) over the open
+  ground west of the trike lanes; R6 deck Y 17.5 over the east trike road (X 188-208, Z -245..175, pillars at X 185.5 and
+  210.5); ramp down Z 175..265 (no trikes there); S and W legs on new sea causeways outside the quay (road Z 320-332 /
+  X -362..-350, promenade on the land side = R7 seawall), barriers moved out (archive old Sea.Barrier + Horizon.EdgeW).
+  Warehouse pokes out to Z 316, so the south road stays at Z 320+.
+
 ## 2026-12-11 (Claude): R4 shop landmarks, one per plot (docs/31 §4 "plot commons", adapted)
 - Scan: the full "paved square in front of every shop door" doesn't fit. Walker routes cross the fronts of Plots 1, 5 and 6
   (Plot 5 has no clear 8x8 anywhere within 44 studs), and the customer path runs diagonally StreetEntry → Approach → Door.
