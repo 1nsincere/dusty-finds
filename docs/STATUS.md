@@ -1,5 +1,22 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude): R4 shop landmarks, one per plot (docs/31 §4 "plot commons", adapted)
+- Scan: the full "paved square in front of every shop door" doesn't fit. Walker routes cross the fronts of Plots 1, 5 and 6
+  (Plot 5 has no clear 8x8 anywhere within 44 studs), and the customer path runs diagonally StreetEntry → Approach → Door.
+  So each plot gets one landmark where it fits, kept 5+ studs off the customer path and clear of walker lines (Plot 6's
+  arch spans the walker path, posts outside it).
+- `Workspace.Remap.R4_Commons.Landmark_Plot1..6` (attributes PhotoSpot = true and Plot), 98 Parts, real materials:
+  1. Giant parol on a pole beside the door: wedge-built 5-point star, glowing core with a light, ring, ribbon tails.
+  2. Mural wall in the open square at (62, -51): sea, sun, houses and a bangka in paint panels, 2 benches, 2 planters.
+  3. Crate tower at (44, 210): 7 banded crates, a lamp on top, an "ANTIK" tag, a bench.
+  4. Mini lighthouse at (-210, -193): striped tower, glass lantern with a light, a bench.
+  5. Banyan tree beside the door: trunk in the strip by the shop, canopy, hanging roots and lanterns overhead
+     (CanCollide off).
+  6. Lantern arch over the walkers' path: red posts, green clay-tile roof, 4 paper lanterns.
+- Not done (needs Ace "go", docs/33 Q2): favor boards (config `district` field). Coloured paths and avenues: next.
+- Playtest: at every plot, walked StreetEntry → Approach → Door → Exit → street; walked under the Plot 6 arch.
+  TownGraph 32/0, PlotCheck 79/0, 0 new errors. Place saved (version 1329).
+
 ## 2026-12-11 (Claude): Duet's Track A + Tanod merged (ead14af), Studio test results
 - Studio matches disk for all 7 changed server files (hash check).
 - **A4-1 Robux save confirm: PASSED in Play.**
