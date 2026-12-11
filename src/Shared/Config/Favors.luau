@@ -16,6 +16,10 @@ local Favors = {
 		{ 118, 8.5, 113.9 }, { 38.9, 8.5, 225.5 }, { 150, 8.5, 252.9 }, { 38.9, 8.5, 278.5 }, { -173.5, 8.5, 57.1 },
 		{ -173, 8.5, -36.9 }, { -201, 8.5, 17.1 }, { 26.1, 8.5, -214.5 }, { -121.5, 8.5, 269.1 }, { -174.9, 8.5, 265 },
 		{ -249.5, 8.5, 57.1 }, { -244, 8.5, -36.9 }, { -222.5, 8.5, 220.9 },
+		-- 14, 15 (2026-12-11, docs/33 Q1): DistrictD infill doors 77 and 88 studs from Ma'am Cora, so her first favor of
+		-- the day is a short walk (every other address is under 60 or over FarStuds from her). Added at the END: saves
+		-- store a house by its number, so never insert above this line.
+		{ 38, 8.5, -252.8 }, { 129.8, 8.5, -221.5 },
 	},
 
 	-- spot = the ground in front of a real house door; face = the direction they look

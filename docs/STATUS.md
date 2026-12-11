@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude, Ace away, Ace OK'd decisions): R2c museum front walls + Q1 Ma'am Cora address
+- R2c: `Workspace.Remap.R2_Museum.FrontWalls`, 89 Parts tagged "Remap", real materials, on the two blank limestone
+  walls each side of the museum's grand stair (face Z 82.3).
+  - East wall: pilasters, 3 arched niches (flower trough or wall lantern), cornice, 2 green museum banners.
+  - West wall: route 20 walks along Z 80 (2.3 studs off the wall), so it got a flat version (nothing sticks out more
+    than 0.4) plus banners and a cornice.
+  - Arch tops, banners and cornice show above the plaza balustrade. Nothing archived. Place saved (version 1321).
+- Q1 (docs/33): Config/Favors Houses 14 (38, -252.8) and 15 (129.8, -221.5), DistrictD doors 77 and 88 studs from
+  Ma'am Cora. Added at the end (saves store the house number). Ground, headroom, knee and chest checks pass.
+  Playtest: Ma'am Cora's favor gave House 14; knock, "Give your Pocket Watch (2★) for $520?", knock, "Delivered! +$520",
+  0 errors. ConfigCheck 762/0, TownGraph 32/0.
+
 ## 2026-12-11 (Ace + Claude): remap R2a, Lookout Hill "Burol ng Tanaw" (docs/31 R2)
 - Scan: the west has no room for hills (streets, houses, walker routes). The museum already sits on its Y 26 terrace and
   every bridge already has a canal-walk stair. The flat part of the map is the east rim (Y 4); its only open space is the
