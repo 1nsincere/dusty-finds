@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A), 2 fixes, not committed yet
+- All 53 client→server remotes have a server handler that checks argument types and rate-limits. No remote accepts an
+  Instance, and every money, item and XP grant is decided on the server, with no double-claim found.
+- **Fixed: `RequestVisit` worked at night.** The Visit menu shows a Doorbell instead, but a hand-fired request still put
+  the player at a closed shop's Spawn (skipping the doorbell, and coming straight back after a kick). `ShopSocialService.Visit`
+  now refuses other shops while `ShopOpen` isn't true.
+- **Fixed: `SecurityCoverageCheck` failed** on `RequestAdminAction` and `RequestSetKeep` (no rows). Both rows are added,
+  and the check now reads each handler and fails if no `RemoteGuard.allow` / `Validate.rateLimit` follows its connect.
+- Report only: restoration step scores come from the client (only a minimum time is checked); the cashier's right change
+  is known to the client; Robux receipts are granted once the in-memory profile has them, not after ProfileStore saved.
+- The full remote-by-remote table is in `docs/35_Security_Audit.md`. Not tested in Studio yet.
+
 ## 2026-12-11 (Ace + Claude): Tanod reclaim is clearer (Task 6 fixes 1, 2, 3, 4, 7, 8), RobberService only
 - The escape message now gives the **fee and the time left**, and says waiting brings the item back for free.
 - **One press claims every waiting item the player can afford** (soonest first) and lists what is left, with each fee, the
