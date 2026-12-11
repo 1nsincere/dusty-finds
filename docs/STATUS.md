@@ -1,6 +1,6 @@
 # STATUS: what's real right now
 
-## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A), 2 fixes, not committed yet
+## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A)
 - All 53 client→server remotes have a server handler that checks argument types and rate-limits. No remote accepts an
   Instance, and every money, item and XP grant is decided on the server, with no double-claim found.
 - **Fixed: `RequestVisit` worked at night.** The Visit menu shows a Doorbell instead, but a hand-fired request still put
@@ -8,8 +8,15 @@
   now refuses other shops while `ShopOpen` isn't true.
 - **Fixed: `SecurityCoverageCheck` failed** on `RequestAdminAction` and `RequestSetKeep` (no rows). Both rows are added,
   and the check now reads each handler and fails if no `RemoteGuard.allow` / `Validate.rateLimit` follows its connect.
-- Report only: restoration step scores come from the client (only a minimum time is checked); the cashier's right change
-  is known to the client; Robux receipts are granted once the in-memory profile has them, not after ProfileStore saved.
+- **Fixed (A4-1): Robux receipts answered PurchaseGranted before the grant was saved.** A crash in between meant Robux
+  charged and the grant lost. Cash packs, potions, vouchers and premium paints now wait (up to 20 s) for a ProfileStore save
+  that holds the grant (`DataService.ConfirmSaved`); if it doesn't land, or the player leaves, the answer is NotProcessedYet
+  and Roblox retries. The retry can't pay twice: the purchase id is already in `receipts` / `vouchers.seen` (no new data
+  field), and owning a paint twice changes nothing. Tips save nothing, so they aren't held. Test: `MonetizationCheck`, or
+  DevTools `receiptSaveFail` + `fakeReceipt`. Needs checking: the installed ProfileStore has `profile:Save()` and
+  `profile.OnAfterSave` (if not, it warns once per receipt and behaves as before).
+- Accepted risk (A1-3, docs/06): restoration step scores come from the client; only a minimum time is checked.
+- Report only: the cashier's right change is known to the client (A1-4).
 - The full remote-by-remote table is in `docs/35_Security_Audit.md`. Not tested in Studio yet.
 
 ## 2026-12-11 (Ace + Claude): Tanod reclaim is clearer (Task 6 fixes 1, 2, 3, 4, 7, 8), RobberService only

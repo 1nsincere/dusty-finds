@@ -607,6 +607,71 @@ function DataService.CommitReward(player: Player, prepare)
 	return true, reason, result
 end
 
+-- ===== Robux receipts: wait until the grant is really saved (docs/34 A4-1, Ace 2026-12-11) =====
+-- ProcessReceipt may only answer PurchaseGranted once the grant is in the DataStore, not just in server memory: if the
+-- server crashed in between, Roblox would have charged and the grant would be gone. ConfirmSaved asks ProfileStore to save
+-- now (profile:Save()) and waits for a finished save (profile.OnAfterSave) whose data passes `check`. False when the save
+-- doesn't land within `timeout` seconds, the player leaves or the session ends: the caller answers NotProcessedYet and
+-- Roblox retries the receipt later (the grant itself is idempotent by purchase id).
+-- Leftover risk: a save that was already running when the grant was made can count if ProfileStore hands OnAfterSave the
+-- live Data table; that window is a fraction of a second.
+local CONFIRM_TIMEOUT = 20
+local confirmFailForTesting = false -- DevTools "receiptSaveFail" (Studio only): every confirm fails, as if the save never landed
+
+function DataService.ConfirmSaved(player: Player, check: (any) -> boolean, timeout: number?): boolean
+	local profile = activeProfile(player)
+	if profile == nil then
+		return false
+	end
+	if confirmFailForTesting then
+		warn("[DataService] receipt save confirm: simulated failure (DevTools receiptSaveFail)")
+		return false
+	end
+	local function passes(saved: any): boolean
+		if type(saved) ~= "table" then
+			return false
+		end
+		local ok, result = pcall(check, saved)
+		return ok and result == true
+	end
+	local done = false
+	local okConnect, connection = pcall(function()
+		return profile.OnAfterSave:Connect(function(saved)
+			if passes(saved) then
+				done = true
+			end
+		end)
+	end)
+	if not okConnect then
+		-- the installed ProfileStore has no OnAfterSave: keep the old behaviour (grant in memory) rather than block purchases
+		warn("[DataService] ProfileStore has no OnAfterSave; can't confirm a receipt's save")
+		return true
+	end
+	if not pcall(function()
+		profile:Save()
+	end) then
+		warn("[DataService] profile:Save() failed for a receipt")
+	end
+	local deadline = os.clock() + (timeout or CONFIRM_TIMEOUT)
+	while not done and os.clock() < deadline and activeProfile(player) == profile do
+		task.wait(0.25)
+	end
+	pcall(function()
+		connection:Disconnect()
+	end)
+	if not done then
+		warn("[DataService] a receipt's save was not confirmed (timed out, or the player left)")
+	end
+	return done
+end
+
+-- Studio only: makes every ConfirmSaved fail, to test that receipts are retried and never granted twice.
+function DataService.SetReceiptSaveFailForTesting(on: boolean)
+	if RunService:IsStudio() then
+		confirmFailForTesting = on == true
+	end
+end
+
 -- Validate every field before changing cash or ownership on the active profile.
 function DataService.CommitThemePurchase(player: Player, ids: { string }, price: number): (number?, string?)
 	local profile = activeProfile(player)

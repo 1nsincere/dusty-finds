@@ -5,6 +5,8 @@
 -- publishes the cosmetics other players can see (Player attributes DF_VIP, DF_Pet, DF_PetColor, DF_Title, DF_AuraStyle,
 -- DF_Glow). The tip jar thanks the player and gives nothing else. Cash packs and potion products (Sean 2026-12-08, Ace OK) give
 -- cash / potions through a receipt saved together with its purchase id (data `receipts`), so a repeat never gives twice.
+-- A receipt answers PurchaseGranted only after a ProfileStore save holding the grant has landed (DataService.ConfirmSaved,
+-- docs/34 A4-1); otherwise NotProcessedYet, and Roblox's retry finds the purchase id already there.
 -- Owner: Dev 1 (Ace). Depends on: DataService, EconomyService (AddCash), PotionService (Give), Shared.Config.Monetization,
 -- MarketplaceService + PolicyService (both replaceable for tests), TextService (title filter).
 --
@@ -418,6 +420,15 @@ function MonetizationService.OnPassPurchaseFinished(player: any, gamePassId: num
 	end
 end
 
+-- Waits until a finished save holds the grant (DataService.ConfirmSaved, docs/34 A4-1). A DataService without it (the
+-- MonetizationCheck fakes) counts as saved, which is how this service behaved before.
+local function confirmSaved(player: any, check: (any) -> boolean): boolean
+	if type(DataService.ConfirmSaved) ~= "function" then
+		return true
+	end
+	return DataService.ConfirmSaved(player, check) == true
+end
+
 -- Developer product receipts (the tip jar). Returns Enum.ProductPurchaseDecision. A tip gives nothing but thanks, so a repeat
 -- can't hurt; the session set only stops a double thank-you. If the player isn't here, Roblox retries when they come back.
 function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecision
@@ -428,7 +439,8 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 	for _, product in Config.PRODUCTS do
 		if product.productId > 0 and product.productId == info.ProductId then
 			if product.kind == "Cash" or product.kind == "Potion" then
-				local repeatReceipt = table.find(DataService.GetValue(player, "receipts") or {}, tostring(info.PurchaseId)) ~= nil
+				local pid = tostring(info.PurchaseId)
+				local repeatReceipt = table.find(DataService.GetValue(player, "receipts") or {}, pid) ~= nil
 				if not grantCashOrPotion(player, product, info.PurchaseId) then
 					return Enum.ProductPurchaseDecision.NotProcessedYet -- not saved: Roblox retries
 				end
@@ -440,14 +452,30 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 						notify(player, `Thank you! {product.count}x {product.name} added to Inventory → Items.`)
 					end
 				end
+				-- the grant is in memory; answer PurchaseGranted only once a save holding this purchase id has landed
+				if not confirmSaved(player, function(saved)
+					return type(saved.receipts) == "table" and table.find(saved.receipts, pid) ~= nil
+				end) then
+					return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox retries; the receipt id stops a second grant
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			if product.kind == "Voucher" then
+				local pid = tostring(info.PurchaseId)
+				local before = voucherState(player)
+				local repeatReceipt = before ~= nil and table.find(before.seen, pid) ~= nil
 				if not grantVoucher(player, product, info.PurchaseId) then
 					return Enum.ProductPurchaseDecision.NotProcessedYet -- not saved: Roblox retries
 				end
-				Analytics.Event(player, "VoucherBought", product.price, product.id)
-				notify(player, `Thank you! {product.name}: pick any {product.tier} skin at the skins stall (Vouchers tab).`)
+				if not repeatReceipt then
+					Analytics.Event(player, "VoucherBought", product.price, product.id)
+					notify(player, `Thank you! {product.name}: pick any {product.tier} skin at the skins stall (Vouchers tab).`)
+				end
+				if not confirmSaved(player, function(saved)
+					return type(saved.vouchers) == "table" and type(saved.vouchers.seen) == "table" and table.find(saved.vouchers.seen, pid) ~= nil
+				end) then
+					return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox retries; vouchers.seen stops a second voucher
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			if product.paints ~= nil then
@@ -460,9 +488,23 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 					Analytics.Event(player, "PremiumPaint", product.price, product.id)
 					notify(player, `Thank you! {product.name} is yours. Find it in the Paint Bar (Owned).`)
 				end
+				if not confirmSaved(player, function(saved)
+					local owned = type(saved.paints) == "table" and saved.paints.owned
+					if type(owned) ~= "table" then
+						return false
+					end
+					for _, id in product.paints do
+						if owned[id] ~= true then
+							return false
+						end
+					end
+					return true
+				end) then
+					return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox retries; owning a paint twice is harmless
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
-			if not thanked[info.PurchaseId] then
+			if not thanked[info.PurchaseId] then -- a tip saves nothing, so there is nothing to wait for
 				thanked[info.PurchaseId] = true
 				Analytics.Event(player, "TipJar", product.price, product.id)
 				notify(player, `Thank you so much for supporting Dusty Finds! ({product.name})`)

@@ -150,6 +150,34 @@ function commands.restricted(player: Player, on: any)
 	return S.MonetizationService.RefreshPolicy(player) == flag, nil
 end
 
+-- receiptSaveFail(player, on): make every Robux receipt act as if its save never landed (docs/34 A4-1). With it on, a fake
+-- receipt still gives its cash once but answers NotProcessedYet, as Roblox would see a failed save. Turn it off and send the
+-- same receipt again: PurchaseGranted, with no second payout. Run:
+--   game.ServerStorage.DevTools:Invoke("receiptSaveFail", game.Players:GetPlayers()[1], true)
+function commands.receiptSaveFail(_player: Player, on: any)
+	local flag = on == true or on == "on" or on == "true"
+	S.DataService.SetReceiptSaveFailForTesting(flag)
+	return true, flag
+end
+
+-- fakeReceipt(player, productKey, purchaseId): hand MonetizationService the receipt Roblox would send for a product in
+-- Config/Monetization (default "CashPouch"), without spending Robux. Reuse the same purchaseId to play Roblox's retry.
+-- Returns the decision's name. Run:
+--   game.ServerStorage.DevTools:Invoke("fakeReceipt", game.Players:GetPlayers()[1], "CashPouch", "test-1")
+function commands.fakeReceipt(player: Player, productKey: any, purchaseId: any)
+	local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+	local product = Monetization.BY_PRODUCT[tostring(productKey or "CashPouch")]
+	if product == nil or (product.productId or 0) <= 0 then
+		return false, "unknown product id (see Config.Monetization PRODUCTS)"
+	end
+	local decision = S.MonetizationService.HandleReceipt({
+		PlayerId = player.UserId,
+		ProductId = product.productId,
+		PurchaseId = tostring(purchaseId or "devtools-test"),
+	})
+	return true, decision.Name
+end
+
 -- offline(player, minutes): pretend the player left `minutes` ago (default 60) and collect Offline Earnings now (needs the pass:
 -- the game owner has it automatically in Studio; others use givePass). Returns the cash paid.
 function commands.offline(player: Player, minutes: any)
