@@ -11,6 +11,8 @@
   cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
   (it used to leave the player stuck with no chip and every neighbour "busy").
 - Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+- **Crates: duplicate `YardSale` removed** (the second copy had no `pool` and won, so Yard Sale rolled every tier 1 item and its Epic was a
+  50/50 Kettle / Sir Clank). Now the curated pool is used: its Epic is always the Brass Baron Kettle (small live odds change, Ace OK).
 
 ## 2026-12-11 (Ace + Claude): remap R1a, first test stair (docs/31-33)
 - Plans written: `docs/31_Remap_Master_Plan.md` (map phases R0-R7), `32_Jeepney_NPC_Plan.md` (J0-J7), `33_Side_Quests_Plan.md` (Q0-Q5).
@@ -325,7 +327,7 @@ Built and tested solo in Studio; see `docs/26_NPC_Handoff.md`. CustomerQueueChec
 ## 2026-12-08 (Ace + Claude): favors deliver to random houses + ride suggestion
 - Neighbour gives the job; you deliver to a random house (`Config/Favors.Houses`, 📦 pin). First delivery of the day is short; long ones pay 1.6x and show a quiet "See rides" button.
 - Seen in Play: accept, kept after rejoin, knock + hand over at a far house paid $19.
-- Release blocker: the three ride passes have `passId = 0`, so the ride button stays hidden. Not checked: other 12 house spots, ride button, phone.
+- ~~Release blocker: the three ride passes have `passId = 0`~~ (fixed: RollerSkates, Skateboard and Hoverboard have real passIds in `Config/Monetization`, checked 2026-12-11), so the ride button can show on far deliveries. Not checked: other 12 house spots, ride button, phone.
 
 ## 2026-12-08 (Ace + Claude): Intro "The Last Lantern", step 1 of 8 (docs/24)
 - Data **v20** `intro = { done, beat, lanternGiven }`; old saves that finished the tutorial or restored anything get `done = true` (checked on Ace's save).

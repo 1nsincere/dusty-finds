@@ -52,19 +52,6 @@ local Crates = {
 			"AlarmClock", "SnowGlobe", "PlushBunny", "PocketCompass", "MusicBox", "InstantCamera",
 			"CopperKettle", "Gramophone" }, -- Epic CopperKettle is the Yard Sale exclusive
 	},
-	-- Yard Sale (Sean, 2026-11-25): between Starter and Flea Market. Same tier 1 items as Starter, fewer Commons, so each
-	-- inventory slot is worth more. Odds ladder (Sean, 2026-11-25): a pricier crate is never worse on Rare / Epic / Legendary,
-	-- so Yard Sale sits between Starter and Flea Market (was 45/30/16/7/2, which beat Flea Market). ~2.4x the price.
-	YardSale = {
-		id = "YardSale",
-		name = "Yard Sale Crate",
-		boxModel = "CrateYardSale",
-		price = 90,
-		requiredLevel = 3,
-		itemCount = 5,
-		tier = 1,
-		odds = { Common = 54, Uncommon = 28, Rare = 12, Epic = 4, Legendary = 2, Relic = 0, Mythic = 0, Secret = 0 },
-	},
 	FleaMarket = {
 		id = "FleaMarket",
 		name = "Flea Market Crate",
