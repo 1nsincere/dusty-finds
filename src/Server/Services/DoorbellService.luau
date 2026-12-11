@@ -88,6 +88,12 @@ local function setGroup(character: Model, group: string)
 	end
 end
 
+-- True once the shop a guest was let into has a different owner than when they came in (the owner left, or the plot was
+-- claimed by someone else). The sweep then walks the guest out (docs/34 B2-1). Pure, so Tests/DoorbellCheck can call it.
+function DoorbellService.OwnerChanged(grant: { plot: Instance, ownerUserId: any }): boolean
+	return grant.plot:GetAttribute("OwnerUserId") ~= grant.ownerUserId
+end
+
 -- End a visit: disconnect, put the visitor's normal group back, forget the grant, and close the owner's card.
 -- teleportOut also walks them out (a kick).
 local function revoke(grant: Grant, teleportOut: boolean)
@@ -461,7 +467,7 @@ function DoorbellService.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				if shopsOpen or visitor.Parent == nil or character ~= grant.character or root == nil then
 					revoke(grant, false)
-				elseif grant.plot:GetAttribute("OwnerUserId") ~= grant.ownerUserId then
+				elseif DoorbellService.OwnerChanged(grant) then
 					-- the owner left (or the plot changed hands): walk the guest out instead of leaving them in an empty shop
 					revoke(grant, true)
 					notify(visitor, "The shop's owner left, so you were walked back outside.")
