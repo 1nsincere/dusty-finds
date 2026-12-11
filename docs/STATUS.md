@@ -1,5 +1,14 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): jeepney follows the path's height (docs/32 J1) + path folder attribute (J3)
+- `JeepneyService`: each jeep rides at the path's Y plus its own height above the waypoint nearest where it is parked in
+  Studio (Ace's choice; today 1.95 and 1.84 above Y 1.5), tilts along slopes of 1 deg or more (flatter stays on the flat
+  heading), and riders who get off land at the jeep's current height.
+- `Transit` string attribute `JeepPathFolder` picks the waypoint folder (default `Waypoints`), read once at Start.
+- `TrafficRules.playerBlocking` measures along the ground (flat facing), so a tilted vehicle still stops for players. Tricycles
+  already tilt on sloped bits of their routes, so they get the same fix there.
+- Today's path is flat (all 98 waypoints at Y 1.5, Ace checked), so nothing should look different. Not tested in Studio yet.
+
 ## 2026-12-11 (Ace + Claude): favors Q0 review (docs/33 Q0), 6 fixes in FavorService
 - **Ma'am Cora's first favor of the day did nothing** (error in Output): every address is over `FarStuds` (220) from her,
   so the "short first delivery" list was empty and `NextInteger(1, 0)` failed. Now it falls back to her closest address
@@ -11,6 +20,13 @@
   cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
   (it used to leave the player stuck with no chip and every neighbour "busy").
 - Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+- **Chip / pin after a rejoin (Ace's playtest):** `publish` was already hooked to "profile loaded", but on the old code it
+  crashed on a save with `active = "MaamCora"` and no house (Output: "[DataService] a callback errored"), so no chip and no
+  drop. Now publish repairs a missing house (or clears the favor if none fits), the join hook and the drop remote are
+  connected before the NPCs are built, and an NPC model with no root part is skipped with a warning instead of stopping Start.
+- **New read-only tool `tools/studio/CheckFavorAddresses.luau`** (docs/33 Q1): paste in the Command Bar; prints OK / FAIL for
+  every `Config/Favors` house and neighbour spot (collidable ground within 1.2 studs, 6 studs of head room, nothing within
+  1 stud at knee 1.5 / chest 3.5 height). Changes nothing. Not run yet.
 - **Crates: duplicate `YardSale` removed** (the second copy had no `pool` and won, so Yard Sale rolled every tier 1 item and its Epic was a
   50/50 Kettle / Sir Clank). Now the curated pool is used: its Epic is always the Brass Baron Kettle (small live odds change, Ace OK).
 

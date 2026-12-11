@@ -3,8 +3,9 @@
 -- stops them at the terminal bay with a horn, and seats players who use the "Sakay" prompt.
 -- Owner: Dev 1 (Ace). Server only, no remotes.
 -- Depends on: Lib/TrafficRules (paths + shared traffic rules), Workspace.TownT2.Transit.Waypoints (JeepPath_### parts, one with
--- attribute StopSeconds) and Workspace.TownT2.Transit.Jeepneys.JeepneyN (PrimaryPart Root facing forward, Seats folder,
--- BoardingPoint.SakayPrompt, Root.Horn).
+-- attribute StopSeconds; another folder can be picked with the string attribute JeepPathFolder on Transit, docs/32 J3) and
+-- Workspace.TownT2.Transit.Jeepneys.JeepneyN (PrimaryPart Root facing forward, Seats folder, BoardingPoint.SakayPrompt, Root.Horn).
+-- Height: the jeep follows the waypoints' Y (plus its own parked height above them) and tilts on slopes (docs/32 J1).
 -- Why anchored + PivotTo instead of physics: no VehicleSeat, no network ownership fights, and the server stays the timer.
 
 local Players = game:GetService("Players")
@@ -26,6 +27,8 @@ local BLOCK_AHEAD = 4 -- stop if a standing player is this close in front of the
 local FOLLOW_GAP = 34 -- never drive closer than this to the jeep ahead (path distance)
 local VEHICLE_GAP = 4 -- extra space kept behind a vehicle from another route (a tricycle) in the same lane
 local PROMPT_COOLDOWN = 1
+local MIN_TILT = math.rad(1) -- slopes flatter than this keep the flat heading, so a flat road never jitters (docs/32 J1)
+local DEFAULT_PATH_FOLDER = "Waypoints"
 
 local function log(...)
 	if DEBUG then
@@ -37,10 +40,30 @@ local path: TrafficRules.Path
 local jeeps = {}
 local lastPrompt: { [Player]: number } = {}
 
+-- How high the jeep's Root sits above the path where the jeep is parked in Studio (nearest waypoint, flat distance),
+-- so each jeep keeps its own ride height when it follows the waypoints up and down.
+local function rideOffset(model: Model): number
+	local root = model.PrimaryPart.Position
+	local best, pathY = math.huge, root.Y
+	for _, point in path.points do
+		local flat = Vector3.new(point.X - root.X, 0, point.Z - root.Z).Magnitude
+		if flat < best then
+			best, pathY = flat, point.Y
+		end
+	end
+	return root.Y - pathY
+end
+
 local function place(jeep)
 	local pos = TrafficRules.sample(path, jeep.s)
+	local p = Vector3.new(pos.X, pos.Y + jeep.yOffset, pos.Z)
 	local dir = TrafficRules.heading(path, jeep.s, LOOK)
-	local p = Vector3.new(pos.X, jeep.y, pos.Z)
+	-- tilt along the slope (ramps, the overpass); nearly flat stays on the flat heading
+	local slope = TrafficRules.sample(path, jeep.s + LOOK) - TrafficRules.sample(path, jeep.s - LOOK)
+	local flat = Vector3.new(slope.X, 0, slope.Z).Magnitude
+	if flat > 1e-3 and math.atan2(math.abs(slope.Y), flat) >= MIN_TILT then
+		dir = slope.Unit
+	end
 	jeep.model:PivotTo(CFrame.lookAt(p, p + dir))
 end
 
@@ -63,8 +86,9 @@ local function dropOff(jeep, humanoid: Humanoid)
 	if not root then return end
 	local cf = jeep.model:GetPivot()
 	local spot = cf.Position + cf.RightVector * 7 - cf.LookVector * 2
-	MovementTelemetry.MarkDestination(character, Vector3.new(spot.X, jeep.y + 3.5, spot.Z))
-	character:PivotTo(CFrame.lookAt(Vector3.new(spot.X, jeep.y + 3.5, spot.Z), Vector3.new(spot.X, jeep.y + 3.5, spot.Z) + cf.LookVector))
+	local y = cf.Position.Y + 3.5 -- the jeep's height right now (it may be on a ramp)
+	MovementTelemetry.MarkDestination(character, Vector3.new(spot.X, y, spot.Z))
+	character:PivotTo(CFrame.lookAt(Vector3.new(spot.X, y, spot.Z), Vector3.new(spot.X, y, spot.Z) + cf.LookVector))
 	log(character.Name, "got off", jeep.model.Name)
 end
 
@@ -131,12 +155,18 @@ end
 
 function JeepneyService.Start()
 	local transit = workspace:FindFirstChild("TownT2") and workspace.TownT2:FindFirstChild("Transit")
-	local wpFolder = transit and transit:FindFirstChild("Waypoints")
+	-- the path folder is a Studio attribute, so switching to a new loop (and undoing it) needs no code edit (docs/32 J3)
+	local folderName = transit and transit:GetAttribute("JeepPathFolder")
+	if type(folderName) ~= "string" or folderName == "" then
+		folderName = DEFAULT_PATH_FOLDER
+	end
+	local wpFolder = transit and transit:FindFirstChild(folderName)
 	local jeepFolder = transit and transit:FindFirstChild("Jeepneys")
 	if not wpFolder or not jeepFolder then
-		warn("[JeepneyService] Workspace.TownT2.Transit.Waypoints / Jeepneys missing: no jeepneys")
+		warn(`[JeepneyService] Workspace.TownT2.Transit.{folderName} / Jeepneys missing: no jeepneys`)
 		return
 	end
+	log("path folder:", folderName)
 	local built = TrafficRules.newPath(wpFolder)
 	if not built then
 		warn("[JeepneyService] not enough waypoints")
@@ -157,7 +187,7 @@ function JeepneyService.Start()
 				halfLength = HALF_LENGTH,
 				halfWidth = HALF_WIDTH,
 				blockAhead = BLOCK_AHEAD,
-				y = model.PrimaryPart.Position.Y,
+				yOffset = rideOffset(model), -- before place() moves it: measured where it is parked in Studio
 				nextStop = 1,
 			})
 			if i == 1 and path.stops[1] then
