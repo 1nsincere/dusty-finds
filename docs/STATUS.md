@@ -1,5 +1,12 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Duet Claude): Track B bugs, Track F tests, Track D phone check (log: docs/36_Duet_Log.md)
+- **Fixed: a doorbell guest stayed inside a closed shop after its owner left** (B2-1). The sweep now walks them out and
+  tells them why (`DoorbellService.OwnerChanged`). New test `Tests/DoorbellCheck` (in `testAll`).
+- RobberCheck tests the Tanod claim-all order (`StolenItems.List`). 4 outdated "Known broken" entries are marked.
+- Track D (phone GUI) is report only: the Travel window skips OneWindow, and some Close / Skip buttons are under 44 px.
+  Questions for Ace are at the bottom of docs/36. Not tested in Studio yet. No config, data or remote changes.
+
 ## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A)
 - All 53 client→server remotes have a server handler that checks argument types and rate-limits. No remote accepts an
   Instance, and every money, item and XP grant is decided on the server, with no double-claim found.
