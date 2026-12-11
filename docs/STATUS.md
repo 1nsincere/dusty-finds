@@ -20,6 +20,10 @@
   cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
   (it used to leave the player stuck with no chip and every neighbour "busy").
 - Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+- **Chip / pin after a rejoin (Ace's playtest):** `publish` was already hooked to "profile loaded", but on the old code it
+  crashed on a save with `active = "MaamCora"` and no house (Output: "[DataService] a callback errored"), so no chip and no
+  drop. Now publish repairs a missing house (or clears the favor if none fits), the join hook and the drop remote are
+  connected before the NPCs are built, and an NPC model with no root part is skipped with a warning instead of stopping Start.
 - **New read-only tool `tools/studio/CheckFavorAddresses.luau`** (docs/33 Q1): paste in the Command Bar; prints OK / FAIL for
   every `Config/Favors` house and neighbour spot (collidable ground within 1.2 studs, 6 studs of head room, nothing within
   1 stud at knee 1.5 / chest 3.5 height). Changes nothing. Not run yet.

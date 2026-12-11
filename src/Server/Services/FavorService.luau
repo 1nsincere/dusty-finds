@@ -118,7 +118,14 @@ local function publish(player: Player)
 	local rec = record(player)
 	local def = rec and byId(rec.active)
 	if rec and def and not Favors.Houses[rec.house] then
-		rec.house = pickHouse(player, def, rec.day, rec.done)
+		-- a save with no (or an old) house, e.g. left by the Ma'am Cora crash: give it one; if none fits, drop the favor
+		local house = pickHouse(player, def, rec.day, rec.done)
+		log(player.Name, "repaired the favor house for", def.id, "->", house)
+		if house then
+			rec.house = house
+		else
+			rec.active, def = "", nil
+		end
 		DataService.Set(player, "favors", rec)
 	end
 	player:SetAttribute("DF_FavorFar", if rec and def and distance(def, rec.house) >= Favors.FarStuds then true else nil)
@@ -251,6 +258,10 @@ local function spawnNeighbour(def, folder: Folder)
 		humanoid.DisplayName = def.name
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	if not root then
+		warn("[FavorService] NPC model has no HumanoidRootPart or PrimaryPart", def.model)
+		return
+	end
 	local box, size = model:GetBoundingBox()
 	local feet = box.Position.Y - size.Y / 2
 	local at = Vector3.new(def.spot[1], def.spot[2] + (root.Position.Y - feet), def.spot[3])
@@ -333,6 +344,13 @@ function FavorService.Start()
 	if not Favors.Enabled then
 		return
 	end
+	-- player hooks first, so a problem while building the NPCs or houses below can't stop them (no chip, no drop)
+	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
+		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
+			FavorService.Drop(player)
+		end
+	end)
+	DataService.OnPlayerLoaded(publish) -- on join, and at once for players already loaded
 	local folder = Instance.new("Folder")
 	folder.Name = "FavorNeighbours"
 	folder.Parent = Workspace
@@ -340,12 +358,6 @@ function FavorService.Start()
 		spawnNeighbour(def, folder)
 	end
 	buildHouses()
-	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
-		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
-			FavorService.Drop(player)
-		end
-	end)
-	DataService.OnPlayerLoaded(publish)
 	Players.PlayerRemoving:Connect(function(player)
 		offered[player] = nil
 		lastPress[player] = nil
