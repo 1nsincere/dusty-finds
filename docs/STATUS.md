@@ -10,7 +10,12 @@
   `ServerStorage.RemapArchive_20261211.Stair320_Railing`, each with `FromPath` + `FromCFrame` attributes. No script uses them.
 - Townsfolk routes 2 and 12 (`Config/Townsfolk.luau`) bent around the stair foot (raycast-checked: ground and no obstacles).
   **Script Sync had not pushed this into Studio at the time**: check Studio's copy has the comment "remap test stair".
-- Not tested yet: Play walk up/down, 2 players, phone, `Tests/TownGraphCheck`.
+- Not tested yet: Play walk up/down, 2 players, phone, `Tests/TownGraphCheck`. (Ace checked the look of Stair320: OK.)
+- R1b: `Stair120` (toward Plot 6 / Plot 4), same design with the fix pass built in, 125 parts; 23 railing parts moved to
+  `RemapArchive_20261211.Stair120_Railing`; townsfolk routes on file lines 51 and 57 bent to walk along Z -104 instead of
+  under the stair (raycast-checked). BaseParts 36,792 -> 36,894.
+- Scanned and REJECTED for a stair: ~50 deg (Plot 5's customer StreetEntry -> Approach walk crosses the foot) and
+  210-235 deg (DistrictE houses, the Depot terrace, LolaNena + House5 favor spots). So the plaza gets 2 new stairs, not 5.
 - Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
 
 ## 2026-12-09: fresh starts (Ace)
