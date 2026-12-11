@@ -1,5 +1,25 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Sean + Claude): theme game passes created on Roblox (ON SALE)
+- **14 passes created through Open Cloud, ON SALE** (Sean's choice), icon = the existing theme art (converted to 512 PNG,
+  `assets/gamepass-icons-v2/png/<id>.png`), name / price / description from `Config/Monetization`. Ids are now in the config:
+  Retro Arcade 2116423736, Cozy Cabin 2117827756, Pasko Pack 2117515986, Beach House 2117221828, Banig Weave 2117791787,
+  Spooky Parlor 2117431780, Winter Lodge 2116711784, Theme Bundle 2117539758 (399), Runic 2116651900, Galleon 2116303740,
+  Cosmic 2117131730, Sakura 2118427834, Perlas 2117455921, Bakunawa 2117215874.
+- **Not created (no icon art yet):** ThemeSetGilded, ThemeSetCelestial, ThemeSetMachuca (still passId 0 = "Coming soon").
+- **Theme Bundle icon says "PARLER"** (should be PARLOR): re-make the art, then swap the icon (Open Cloud PATCH or Creator
+  Dashboard); the pass itself stays.
+- **Live game:** until this code is published, the live game still has passId 0 (shows "Coming soon"), but the passes can
+  already be bought from the game's Store page; buyers get the theme on their first join after the publish
+  (join ownership check). **Publish soon.**
+- Tests: MonetizationCheck 109/0, ConfigCheck 759/0. In Play the Themes tab shows the passes (owner account = OWNED).
+- **Skin vouchers (same day):** the 4 voucher developer products created ON SALE: Epic 3742939295 (49), Legendary 3742939311
+  (99), Relic 3742939336 (199), Mythic 3742939354 (299). Ids in `Config/Monetization`, so the Skins Stall's Vouchers tab and
+  the Relic / Mythic stock cards' R$ buttons show "R$ <price>" instead of "Coming soon". Icons: simple drawn tickets in the
+  rarity colour (`assets/product-icons/Voucher<Tier>.png`, placeholders). Checked: the running game reads the 4 ids,
+  MonetizationCheck 109/0. **Not seen on screen:** the test save started a teammate's new intro cutscene, so the stall
+  wasn't opened; a real test purchase also still needs doing.
+
 ## 2026-12-09 (Sean + Claude): OG title
 - **OG** (`Config/Titles` Special, id `OG`, icon ◆, style `OG`): admin-given only, like Content Creator: the admin
   panel's Give tab (copper chip after CONTENT CREATOR) or `/title <who> OG`; `/untitle` takes it back. Saved in

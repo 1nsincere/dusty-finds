@@ -16,38 +16,38 @@
 local Monetization = {}
 
 Monetization.PASSES = {
-	{ id = "ThemeArcade", kind = "Theme", name = "Theme: Retro Arcade", price = 149, passId = 0,
+	{ id = "ThemeArcade", kind = "Theme", name = "Theme: Retro Arcade", price = 149, passId = 2116423736,
 		blurb = "Neon pink and midnight blue: matching walls, floor, shelves, pedestals and counter for your whole shop.",
 		grants = { paints = { "WallArcade", "FloorArcade", "TrimArcade", "AccentArcade" }, skins = { "ShelfArcade", "PedestalArcade", "CashierArcade" } } },
-	{ id = "ThemeCabin", kind = "Theme", name = "Theme: Cozy Cabin", price = 149, passId = 0,
+	{ id = "ThemeCabin", kind = "Theme", name = "Theme: Cozy Cabin", price = 149, passId = 2117827756,
 		blurb = "Warm logs and honey wood: matching walls, floor, shelves, pedestals and counter.",
 		grants = { paints = { "WallCabin", "FloorCabin", "TrimCabin", "AccentCabin" }, skins = { "ShelfCabin", "PedestalCabin", "CashierCabin" } } },
 	-- Christmas (Filipino Pasko): two whole-shop looks (Parol Pasko and Noche Buena) plus the parol, wreath and belen for the front of the
 	-- shop (Facade.Decor_Pasko, shown in December by SeasonService). The parol string lights are free for everyone in December.
-	{ id = "ThemePasko", kind = "Theme", name = "Theme: Pasko Pack", price = 149, passId = 0,
+	{ id = "ThemePasko", kind = "Theme", name = "Theme: Pasko Pack", price = 149, passId = 2117515986,
 		blurb = "Two Christmas looks: Parol Pasko (cream, deep red and gold) and Noche Buena (pine green and gold), plus a glowing parol, a wreath and a belen for your door.",
 		grants = { paints = { "WallPasko", "FloorPasko", "TrimPasko", "AccentPasko", "WallNoche", "FloorNoche", "TrimNoche", "AccentNoche" }, skins = { "ShelfPasko", "PedestalPasko", "CashierPasko" } } },
 	-- Beach House (2026-12-03, pilot of the full theme pack): paints + shelf / pedestal / cashier skins + facade decor (Facade.Decor_Beach,
 	-- always on while the owner has the pass, see Config.Seasons `always`). 149 R$ is the working price; passId 0 = "Coming soon".
-	{ id = "ThemeBeach", kind = "Theme", name = "Theme: Beach House", price = 149, passId = 0,
+	{ id = "ThemeBeach", kind = "Theme", name = "Theme: Beach House", price = 149, passId = 2117221828,
 		blurb = "Whitewashed walls, driftwood floor and rope trim, with a matching shelf, pedestal and counter, plus a striped awning, a surfboard and a buoy at your door.",
 		grants = { paints = { "WallBeach", "FloorBeach", "TrimBeach", "AccentBeach" }, skins = { "ShelfBeach", "PedestalBeach", "CashierBeach" } } },
 	-- Banig Weave (2026-12-03, theme pack #2): woven diamond-mat panels, bamboo, nipa thatch, glowing capiz lanterns. Same shape as ThemeBeach.
-	{ id = "ThemeBanig", kind = "Theme", name = "Theme: Banig Weave", price = 149, passId = 0,
+	{ id = "ThemeBanig", kind = "Theme", name = "Theme: Banig Weave", price = 149, passId = 2117791787,
 		blurb = "Hand-woven banig mats in a diamond pattern, bamboo and nipa thatch, with a matching shelf, pedestal and counter, plus a thatched awning, woven hangings and glowing capiz lanterns at your door.",
 		grants = { paints = { "WallBanig", "FloorBanig", "TrimBanig", "AccentBanig" }, skins = { "ShelfBanig", "PedestalBanig", "CashierBanig" } } },
 	-- Spooky Parlor (2026-12-03, theme pack #3): plum wood, gothic arch panels, jack-o'-lanterns, candles, a cauldron counter, bats. passId 0 until created.
-	{ id = "ThemeSpooky", kind = "Theme", name = "Theme: Spooky Parlor", price = 149, passId = 0,
+	{ id = "ThemeSpooky", kind = "Theme", name = "Theme: Spooky Parlor", price = 149, passId = 2117431780,
 		blurb = "A friendly haunted parlor: plum wood and glowing gothic windows, jack-o'-lanterns and candles on every shelf, a bubbling cauldron counter, plus cobwebs, hanging bats and floating candles at your door.",
 		grants = { paints = { "WallSpooky", "FloorSpooky", "TrimSpooky", "AccentSpooky" }, skins = { "ShelfSpooky", "PedestalSpooky", "CashierSpooky" } } },
 	-- Winter Lodge (2026-12-03, theme pack #4): stacked logs, knit snowflake panels, snow caps, icicles, pine trees, warm lanterns. passId 0 until created.
-	{ id = "ThemeWinter", kind = "Theme", name = "Theme: Winter Lodge", price = 149, passId = 0,
+	{ id = "ThemeWinter", kind = "Theme", name = "Theme: Winter Lodge", price = 149, passId = 2116711784,
 		blurb = "A cozy mountain lodge: stacked pine logs, knit snowflake panels, snow-capped shelves with icicles and lanterns, a snowy counter, plus snowmen, icicles and warm lights at your door.",
 		grants = { paints = { "WallWinter", "FloorWinter", "TrimWinter", "AccentWinter" }, skins = { "ShelfWinter", "PedestalWinter", "CashierWinter" } } },
 	-- Theme Bundle (2026-12-03, approved by Ace): the four theme packs of this batch for less than buying them one by one (4 x 149 = 596).
 	-- Granting it grants each included pass (MonetizationService.Grant), so every pack's paints, skins and shop-front decor come with it.
 	-- Cosmetic only, no randomness. passId 0 until created on Roblox.
-	{ id = "ThemeBundle", kind = "Bundle", name = "Theme Bundle: 4 Shop Looks", price = 399, passId = 0,
+	{ id = "ThemeBundle", kind = "Bundle", name = "Theme Bundle: 4 Shop Looks", price = 399, passId = 2117539758,
 		blurb = "Beach House, Banig Weave, Spooky Parlor and Winter Lodge together: every paint, shelf, pedestal and counter skin, and the shop-front decor of all four. Save 197 Robux versus buying them one by one.",
 		grants = { passes = { "ThemeBeach", "ThemeBanig", "ThemeSpooky", "ThemeWinter" } } },
 	-- Skin-set themes (2026-12-05, approved by Ace): the Robux SHORTCUT to a premium set's whole-shop look (Config.Themes tier "skinset").
@@ -63,22 +63,22 @@ Monetization.PASSES = {
 	{ id = "ThemeSetMachuca", kind = "SetTheme", name = "Theme: Machuca Tiles", price = 49, passId = 0, hidden = true,
 		blurb = "The whole-shop look of the Machuca set. Free if you own all 3 Machuca pieces (any colour).",
 		grants = { paints = { "WallSetMachuca", "FloorSetMachuca", "TrimSetMachuca", "AccentSetMachuca" } } },
-	{ id = "ThemeSetRunic", kind = "SetTheme", name = "Theme: Runic Antique", price = 79, passId = 0, hidden = true,
+	{ id = "ThemeSetRunic", kind = "SetTheme", name = "Theme: Runic Antique", price = 79, passId = 2116651900, hidden = true,
 		blurb = "The whole-shop look of the Runic set. Free if you own all 3 Runic pieces.",
 		grants = { paints = { "WallSetRunic", "FloorSetRunic", "TrimSetRunic", "AccentSetRunic" } } },
-	{ id = "ThemeSetGalleon", kind = "SetTheme", name = "Theme: Galleon Trade", price = 79, passId = 0, hidden = true,
+	{ id = "ThemeSetGalleon", kind = "SetTheme", name = "Theme: Galleon Trade", price = 79, passId = 2116303740, hidden = true,
 		blurb = "The whole-shop look of the Galleon set. Free if you own all 3 Galleon pieces.",
 		grants = { paints = { "WallSetGalleon", "FloorSetGalleon", "TrimSetGalleon", "AccentSetGalleon" } } },
-	{ id = "ThemeSetCosmic", kind = "SetTheme", name = "Theme: Cosmic Harmony", price = 99, passId = 0, hidden = true,
+	{ id = "ThemeSetCosmic", kind = "SetTheme", name = "Theme: Cosmic Harmony", price = 99, passId = 2117131730, hidden = true,
 		blurb = "The whole-shop look of the Cosmic set. Free if you own all 3 Cosmic pieces.",
 		grants = { paints = { "WallSetCosmic", "FloorSetCosmic", "TrimSetCosmic", "AccentSetCosmic" } } },
-	{ id = "ThemeSetSakura", kind = "SetTheme", name = "Theme: Sakura Starlight", price = 99, passId = 0, hidden = true,
+	{ id = "ThemeSetSakura", kind = "SetTheme", name = "Theme: Sakura Starlight", price = 99, passId = 2118427834, hidden = true,
 		blurb = "The whole-shop look of the Sakura set. Free if you own all 3 Sakura pieces.",
 		grants = { paints = { "WallSetSakura", "FloorSetSakura", "TrimSetSakura", "AccentSetSakura" } } },
-	{ id = "ThemeSetPerlas", kind = "SetTheme", name = "Theme: Perlas ng Silangan", price = 149, passId = 0, hidden = true,
+	{ id = "ThemeSetPerlas", kind = "SetTheme", name = "Theme: Perlas ng Silangan", price = 149, passId = 2117455921, hidden = true,
 		blurb = "The whole-shop look of the Perlas set. Free if you own all 3 Perlas pieces.",
 		grants = { paints = { "WallSetPerlas", "FloorSetPerlas", "TrimSetPerlas", "AccentSetPerlas" } } },
-	{ id = "ThemeSetBakunawa", kind = "SetTheme", name = "Theme: Bakunawa Eclipse", price = 149, passId = 0, hidden = true,
+	{ id = "ThemeSetBakunawa", kind = "SetTheme", name = "Theme: Bakunawa Eclipse", price = 149, passId = 2117215874, hidden = true,
 		blurb = "The whole-shop look of the Bakunawa set. Free if you own all 3 Bakunawa pieces.",
 		grants = { paints = { "WallSetBakunawa", "FloorSetBakunawa", "TrimSetBakunawa", "AccentSetBakunawa" } } },
 	{ id = "GlowPack", kind = "Effect", name = "Restoration Glow Pack", price = 99, passId = 0,
@@ -208,13 +208,13 @@ end
 -- top skins for players who don't have the cash; the stock card's "R$" button buys the voucher and redeems it for that skin in one go).
 -- Theme / pass skins are not redeemable. Cosmetic only. productId 0 = "Coming soon". =====
 Monetization.VOUCHER_TIERS = { "Epic", "Legendary", "Relic", "Mythic" }
-table.insert(Monetization.PRODUCTS, { id = "VoucherEpic", kind = "Voucher", tier = "Epic", name = "Epic Skin Voucher", price = 49, productId = 0,
+table.insert(Monetization.PRODUCTS, { id = "VoucherEpic", kind = "Voucher", tier = "Epic", name = "Epic Skin Voucher", price = 49, productId = 3742939295,
 	blurb = "Choose any Epic skin for your shop, right now, without waiting for the stock." })
-table.insert(Monetization.PRODUCTS, { id = "VoucherLegendary", kind = "Voucher", tier = "Legendary", name = "Legendary Skin Voucher", price = 99, productId = 0,
+table.insert(Monetization.PRODUCTS, { id = "VoucherLegendary", kind = "Voucher", tier = "Legendary", name = "Legendary Skin Voucher", price = 99, productId = 3742939311,
 	blurb = "Choose any Legendary skin for your shop, right now, without waiting for the stock." })
-table.insert(Monetization.PRODUCTS, { id = "VoucherRelic", kind = "Voucher", tier = "Relic", name = "Relic Skin Voucher", price = 199, productId = 0,
+table.insert(Monetization.PRODUCTS, { id = "VoucherRelic", kind = "Voucher", tier = "Relic", name = "Relic Skin Voucher", price = 199, productId = 3742939336,
 	blurb = "Choose any Relic skin for your shop, right now, without waiting for the stock." })
-table.insert(Monetization.PRODUCTS, { id = "VoucherMythic", kind = "Voucher", tier = "Mythic", name = "Mythic Skin Voucher", price = 299, productId = 0,
+table.insert(Monetization.PRODUCTS, { id = "VoucherMythic", kind = "Voucher", tier = "Mythic", name = "Mythic Skin Voucher", price = 299, productId = 3742939354,
 	blurb = "Choose any Mythic skin for your shop, right now, without waiting for the stock." })
 
 -- ===== VIP choices (cosmetic only) =====
