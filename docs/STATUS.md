@@ -1,5 +1,15 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude, Ace away): R2d softer town edge, 5 stairs down the east ledge
+- The east edge of town (retaining wall at X 160, Z -290..296) was a 4.5-stud drop (Y 8.5 → rim Y 4) with a railing on
+  top. Only about 3 places had steps (around Z -200, -24, 100), and Lookout Hill was hard to reach.
+- Built `Workspace.Remap.R2_TownEdge.EdgeStair_Z{-262,-150,62,146,216}`, 55 Parts tagged "Remap": 4 cobblestone treads
+  each (0.9-stud rises), wall-matching cheeks and newel posts, and a lamp.
+- Railing gaps: the 4 long Balustrade parts were archived to `ServerStorage.RemapArchive_20261211.TownEdge_Railing`
+  (FromPath / FromCFrame) and replaced by trimmed copies with a 7.2-stud gap at each stair (attribute RemapSplitFrom).
+- Checks: walkers 50+ studs away, trikes 26+. Playtest: all 5 walked down and back up with no jump, 0 errors.
+  Place saved (version 1323).
+
 ## 2026-12-11 (Claude, Ace away, Ace OK'd decisions): R2c museum front walls + Q1 Ma'am Cora address
 - R2c: `Workspace.Remap.R2_Museum.FrontWalls`, 89 Parts tagged "Remap", real materials, on the two blank limestone
   walls each side of the museum's grand stair (face Z 82.3).
