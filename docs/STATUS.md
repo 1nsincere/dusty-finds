@@ -17,6 +17,9 @@
 - R1b: `ArcadeRing`, 18 arcade bays (108 parts, a PointLight on every other bay) on the bare plaza wall at 10-26, 42-63,
   79, 157, 210-236 and 346 deg. Each spot checked: real Plaza18 wall face, street at 8.5, nothing in the way, no walker line
   within 3.8 studs. Arch panels sit 0.2-0.7 in front of the wall so no wall slice shows through.
+- R1b: `OldStairDress`, 40 parts: lantern posts at the top corners of all 3 old stairs (PlazaW 0, PlazaS 90, PlazaE 180 deg;
+  one PointLight per stair) and brick planters at the foot of PlazaW and PlazaE. PlazaS planters skipped: walker lines there.
+  **R1 is built; still to playtest** (Play walk, 2 players, phone, `Tests/TownGraphCheck`).
 - Scanned and REJECTED for a stair: ~50 deg (Plot 5's customer StreetEntry -> Approach walk crosses the foot) and
   210-235 deg (DistrictE houses, the Depot terrace, LolaNena + House5 favor spots). So the plaza gets 2 new stairs, not 5.
 - Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
