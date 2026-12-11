@@ -64,6 +64,38 @@
   Playtest: Ma'am Cora's favor gave House 14; knock, "Give your Pocket Watch (2★) for $520?", knock, "Delivered! +$520",
   0 errors. ConfigCheck 762/0, TownGraph 32/0.
 
+## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A)
+- All 53 client→server remotes have a server handler that checks argument types and rate-limits. No remote accepts an
+  Instance, and every money, item and XP grant is decided on the server, with no double-claim found.
+- **Fixed: `RequestVisit` worked at night.** The Visit menu shows a Doorbell instead, but a hand-fired request still put
+  the player at a closed shop's Spawn (skipping the doorbell, and coming straight back after a kick). `ShopSocialService.Visit`
+  now refuses other shops while `ShopOpen` isn't true.
+- **Fixed: `SecurityCoverageCheck` failed** on `RequestAdminAction` and `RequestSetKeep` (no rows). Both rows are added,
+  and the check now reads each handler and fails if no `RemoteGuard.allow` / `Validate.rateLimit` follows its connect.
+- **Fixed (A4-1): Robux receipts answered PurchaseGranted before the grant was saved.** A crash in between meant Robux
+  charged and the grant lost. Cash packs, potions, vouchers and premium paints now wait (up to 20 s) for a ProfileStore save
+  that holds the grant (`DataService.ConfirmSaved`); if it doesn't land, or the player leaves, the answer is NotProcessedYet
+  and Roblox retries. The retry can't pay twice: the purchase id is already in `receipts` / `vouchers.seen` (no new data
+  field), and owning a paint twice changes nothing. Tips save nothing, so they aren't held. Test: `MonetizationCheck`, or
+  DevTools `receiptSaveFail` + `fakeReceipt`. Needs checking: the installed ProfileStore has `profile:Save()` and
+  `profile.OnAfterSave` (if not, it warns once per receipt and behaves as before).
+- Accepted risk (A1-3, docs/06): restoration step scores come from the client; only a minimum time is checked.
+- Report only: the cashier's right change is known to the client (A1-4).
+- The full remote-by-remote table is in `docs/35_Security_Audit.md`. Not tested in Studio yet.
+
+## 2026-12-11 (Ace + Claude): Tanod reclaim is clearer (Task 6 fixes 1, 2, 3, 4, 7, 8), RobberService only
+- The escape message now gives the **fee and the time left**, and says waiting brings the item back for free.
+- **One press claims every waiting item the player can afford** (soonest first) and lists what is left, with each fee, the
+  time until it comes back free, and the player's cash.
+- **"Nothing waiting" says why**: the item already came back free, was bonked back or was claimed (remembered 10 min), or
+  nothing of theirs is missing (also the answer after a rejoin or a server restart, when the item is normal again).
+- An item whose window just ran out is handed back (free) before a claim charges anything, so there's no 5 s gap.
+- Every silent fail now has a message (fee couldn't be taken, item no longer in the inventory).
+- Prompt: `HoldDuration` 0 (a phone tap claims), "Claim lost items" / "Tanod: small fee, or wait for free", 0.5 s per-player
+  cooldown. The prompt is shared by everyone, so it can't show a player's own fee; the messages carry it.
+- Not done (Ace: later): a stolen item still looks normal in the Inventory, the 3rd bonk returns it to the Inventory
+  rather than the shelf, a friend's bonk gives no message. Not tested in Studio yet. No config, data or remote changes.
+
 ## 2026-12-11 (Ace + Claude): remap R2a, Lookout Hill "Burol ng Tanaw" (docs/31 R2)
 - Scan: the west has no room for hills (streets, houses, walker routes). The museum already sits on its Y 26 terrace and
   every bridge already has a canal-walk stair. The flat part of the map is the east rim (Y 4); its only open space is the

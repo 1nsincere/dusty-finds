@@ -257,6 +257,14 @@ function MonetizationCheck.run()
 			end
 			return out
 		end
+		-- ConfirmSaved (docs/34 A4-1): a "finished save" is a copy of the store; failConfirm = the save never lands
+		local failConfirm = false
+		fakeDS.ConfirmSaved = function(p, check)
+			if failConfirm then
+				return false
+			end
+			return check(deepCopy(store[p])) == true
+		end
 		fakeDS.CommitReward = function(p, prepare)
 			local before = deepCopy(store[p])
 			local okRun, accepted, reason = pcall(prepare)
@@ -379,6 +387,12 @@ function MonetizationCheck.run()
 			and store[p].cash == 100 + pouch.cash)
 		check("cash: a second purchase is second cash", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c2" }) == decisions.PurchaseGranted
 			and store[p].cash == 100 + 2 * pouch.cash)
+		failConfirm = true
+		check("cash: a grant whose save isn't confirmed is NOT confirmed to Roblox (it retries)", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c5" }) == decisions.NotProcessedYet
+			and store[p].cash == 100 + 3 * pouch.cash)
+		failConfirm = false
+		check("cash: the retry is confirmed once the save lands, and pays only once", Service.HandleReceipt({ PlayerId = 555, ProductId = pouch.productId, PurchaseId = "c5" }) == decisions.PurchaseGranted
+			and store[p].cash == 100 + 3 * pouch.cash)
 		check("cash: a player who left is retried later", Service.HandleReceipt({ PlayerId = 999, ProductId = pouch.productId, PurchaseId = "c3" }) == decisions.NotProcessedYet)
 		check("potion: a Potion Crate puts 3 Super Potions in the bag (as a paid give)", Service.HandleReceipt({ PlayerId = 555, ProductId = crate.productId, PurchaseId = "c4" }) == decisions.PurchaseGranted
 			and store[p].potions.Super == 3)
@@ -424,6 +438,10 @@ function MonetizationCheck.run()
 		check("premium: a paint you already own is never prompted (no double charge)", select(2, Service.PromptProduct(p, "PaintWallPremPearl")) == "owned")
 		check("premium: a set gives every paint in it", Service.HandleReceipt({ PlayerId = 555, ProductId = setPearl.productId, PurchaseId = "p2" }) == decisions.PurchaseGranted
 			and store[p].paints.owned.FloorPremMarble == true and store[p].paints.owned.TrimPremBrass == true and store[p].paints.owned.AccentPremBrass == true)
+		failConfirm = true
+		check("premium: a paint whose save isn't confirmed is retried", Service.HandleReceipt({ PlayerId = 555, ProductId = pearl.productId, PurchaseId = "p4" }) == decisions.NotProcessedYet)
+		failConfirm = false
+		check("premium: the retry is confirmed once the save lands", Service.HandleReceipt({ PlayerId = 555, ProductId = pearl.productId, PurchaseId = "p4" }) == decisions.PurchaseGranted)
 		check("premium: a set is not prompted once everything in it is owned", select(2, Service.PromptProduct(p, "SetPearl")) == "owned")
 		check("premium: a premium receipt for a player who left is retried later", Service.HandleReceipt({ PlayerId = 999, ProductId = pearl.productId, PurchaseId = "p3" }) == decisions.NotProcessedYet)
 
@@ -438,6 +456,12 @@ function MonetizationCheck.run()
 		check("voucher: the same receipt twice gives only ONE voucher", Service.HandleReceipt({ PlayerId = 555, ProductId = vEpic.productId, PurchaseId = "v1" }) == decisions.PurchaseGranted and store[p].vouchers.Epic == 1)
 		check("voucher: a second purchase is a second voucher", Service.HandleReceipt({ PlayerId = 555, ProductId = vEpic.productId, PurchaseId = "v2" }) == decisions.PurchaseGranted and store[p].vouchers.Epic == 2)
 		check("voucher: a Legendary voucher is its own count", Service.HandleReceipt({ PlayerId = 555, ProductId = vLeg.productId, PurchaseId = "v3" }) == decisions.PurchaseGranted and store[p].vouchers.Legendary == 1 and store[p].vouchers.Epic == 2)
+		failConfirm = true
+		check("voucher: a voucher whose save isn't confirmed is retried", Service.HandleReceipt({ PlayerId = 555, ProductId = vLeg.productId, PurchaseId = "v5" }) == decisions.NotProcessedYet
+			and store[p].vouchers.Legendary == 2)
+		failConfirm = false
+		check("voucher: the retry is confirmed and gives no second voucher", Service.HandleReceipt({ PlayerId = 555, ProductId = vLeg.productId, PurchaseId = "v5" }) == decisions.PurchaseGranted
+			and store[p].vouchers.Legendary == 2)
 		check("voucher: a receipt for a player who left is retried later", Service.HandleReceipt({ PlayerId = 999, ProductId = vEpic.productId, PurchaseId = "v4" }) == decisions.NotProcessedYet)
 		check("voucher: only the last receipt ids are remembered (the list stays short)", (function()
 			for i = 1, 30 do
