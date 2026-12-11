@@ -127,6 +127,8 @@ local function newCard(width: number, lipColor: Color3, tilt: number): (CanvasGr
 		end
 	end)
 	current = group
+	-- toasts / plates step aside until this card is gone (at most the longest takeover: robber, TIERS[4] + 1.5 s, + its fade)
+	NotificationDock.YieldTo(group, "takeover", N.TIERS[4].seconds + 2)
 	return group, paper
 end
 

@@ -17,6 +17,8 @@
 -- softer flashes, shorter holds. Low-end devices: fewer particles, no shadows / depth of field. SKIP button (or gamepad B) skips.
 -- "The Last Seal" (docs/20, 2026-12-07): the player HOLDS (anywhere) to break each seal of the climb; the hold after the real
 -- rarity opens the case. Repeats: one quick hold per case. A seal breaks by itself after SEAL_IDLE seconds without a press.
+-- Slow-motion finale on first-ever finds, a shockwave + light shaft as the lid opens, and the Secret's whispered dark
+-- phase with a verdict that types the player's name (2026-12-08 polish pass).
 -- A guard ALWAYS gives back the camera, HUD, controls, music and lighting, even if something errors or you respawn.
 -- Client only, no remotes: the server already rolled the items; this only decides how they are shown.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Shared.Config.Items, Shared.Config.Sounds (CUTSCENE), UiTheme (rarity colours),
@@ -67,7 +69,7 @@ local SEAL_IDLE = 7 -- seconds without a press before a seal breaks by itself (n
 -- docs/20 stage 2: the appraiser's verdict, stamped onto the title card. A Secret gets no stamp: it is beyond his scale,
 -- so a handwritten line types itself out instead.
 local VERDICT = { Relic = "AUTHENTIC.", Mythic = "UNPRECEDENTED." }
-local SECRET_LINE = "I have never seen this before."
+local SECRET_LINE = "I have never seen this before," -- the Secret's handwritten verdict; the player's name follows when it types out
 local STAMP_INK = Color3.fromRGB(206, 52, 44)
 local APPRAISER_LOOK = "Grandpa" -- the townsfolk look (Assets.Townsfolk) the Appraiser wears (docs/20 stage 4)
 local APPRAISER_SCALE = 1.3 -- bigger than the townsfolk: the reveal bench is tall (seated, his head clears it by ~2 studs)
@@ -564,6 +566,10 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 	local shake = 0
 	local fovKick = 0
 	local freeze = false
+	-- the slow-motion finale: time is a dial (1 = full speed). The scene clock (warp.t) runs on it, so the latches,
+	-- the lid and the rising item can crawl while the camera and the beats hold their pace
+	local slowmo = 1
+	local warp = { t = 0 }
 	local function copyRig(r)
 		return { eye = r.eye, target = r.target, fov = r.fov, roll = r.roll or 0 }
 	end
@@ -651,7 +657,11 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 
 	table.insert(S.conns, RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		local step = if freeze then 0 else dt
+		local step = if freeze then 0 else dt * slowmo
+		warp.t += step
+		if slowmo < 1 then
+			slowmo = math.min(1, slowmo + dt * 0.55) -- the finale eases back up to full speed
+		end
 		local keep = {}
 		for _, fn in S.updaters do
 			local ok, res = pcall(fn, step, now)
@@ -1512,9 +1522,10 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			end)
 		elseif find.rarity == "Secret" then
 			-- no verdict: a handwritten line types itself out, letter by letter (all at once in the short version)
+			local secretLine = SECRET_LINE .. " " .. player.DisplayName .. "."
 			local line = text({
 				Position = UDim2.fromScale(0.5, 1.09), Size = UDim2.fromScale(0.7, 0.19), FontFace = FONT_ITALIC, -- inside the letterbox bar, like a subtitle
-				TextColor3 = Color3.fromRGB(255, 236, 228), Text = SECRET_LINE, ZIndex = 32,
+				TextColor3 = Color3.fromRGB(255, 236, 228), Text = secretLine, ZIndex = 32,
 			})
 			new("UITextSizeConstraint", { MaxTextSize = 26 }, line)
 			local long = find.isNew and not fast
@@ -1525,12 +1536,12 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				end
 				tween(line, 0.3, { TextTransparency = 0.05 })
 				if long then
-					for i = 1, #SECRET_LINE do
+					for i = 1, #secretLine do
 						if not frame.Parent then
 							return
 						end
 						line.MaxVisibleGraphemes = i
-						task.wait(if string.sub(SECRET_LINE, i, i) == " " then 0.09 else 0.055)
+						task.wait(if string.sub(secretLine, i, i) == " " then 0.09 else 0.055)
 					end
 				end
 			end)
@@ -1786,6 +1797,13 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		end
 		fadeSound(S.drone, 0.25)
 		S.drone = nil
+		-- a whisper in the dark: the drone bed pitched far down and quiet, a voice under the heartbeat
+		local whisper = play("drone", 0)
+		if whisper then
+			whisper.PlaybackSpeed = 0.45
+			tween(whisper, 1.4, { Volume = 0.32 })
+			S.whisper = whisper
+		end
 		P.rattle = 0
 		P.color = Color3.fromRGB(255, 18, 28)
 		P.glow = 0.12
@@ -1844,8 +1862,21 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			fadeSound(S.drone, 0.08)
 			S.drone = nil
 		end
+		if S.whisper then
+			fadeSound(S.whisper, 0.6)
+			S.whisper = nil
+		end
 		beat(0.13)
 		freeze = false
+		-- the slow-motion finale (first-ever finds): time crawls as the case gives, then eases back to speed.
+		-- The hit plays again pitched down and stretched, like the world dragging it out
+		if long and not reduce then
+			slowmo = 0.16
+			local sub = play("impact", 0.8)
+			if sub then
+				sub.PlaybackSpeed = 0.5
+			end
+		end
 		-- the room comes back: lamp, desk lamp, colour
 		S.lampDead = false
 		setLamp(1)
@@ -1876,9 +1907,9 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		P.glow = 1.6
 		P.rattle = 0
 		P.jolt = 0.1
-		local t0 = os.clock()
+		local t0 = warp.t -- the scene clock: the slow-motion finale stretches the snap
 		onFrame(function()
-			local k = ease((os.clock() - t0) / 0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			local k = ease((warp.t - t0) / 0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			P.latch.L.open = k * 2.1
 			P.latch.R.open = k * 2.1
 			return k < 1
@@ -1892,32 +1923,61 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		if find.rarity == "Secret" then
 			play("boom")
 		end
-		local openT = os.clock()
+		local openT = warp.t -- the scene clock: the lid crawls open under the slow-motion finale
 		local openSecs = if long then 0.75 else 0.5
 		onFrame(function()
-			local k = ease((os.clock() - openT) / openSecs, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			local k = ease((warp.t - openT) / openSecs, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			P.lidOpen = k * 1.95
-			P.open = math.clamp((os.clock() - openT) / 0.25, 0, 1)
-			return (os.clock() - openT) < openSecs
+			P.open = math.clamp((warp.t - openT) / 0.25, 0, 1)
+			return (warp.t - openT) < openSecs
 		end)
 		P.embers.Color = ColorSequence.new(lighten(color, 0.3))
 		P.embers:Emit(if low then 8 else 22)
 		P.dust:Emit(if low then 6 else 14)
 		P.jolt = 0.12
 		punch(4, 0.2)
-		-- the item rises out of the case, turning slowly
+		-- the shockwave and the light shaft: a ring of light races out across the bench as the lid opens, and a soft
+		-- column of it climbs out of the case, dying as the glow settles (on the scene clock, so both crawl in slow motion)
 		local s = P.scale
+		if not reduce then
+			local wave = disc(P.topPos + UP * 0.06 * s, 1.4 * s, 0.045, {
+				Name = "Shockwave", Material = Enum.Material.Neon, Color = lighten(color, 0.4),
+				Transparency = 0.15, CastShadow = false,
+			}, stage)
+			local waveT = warp.t
+			onFrame(function()
+				local t = warp.t - waveT
+				if t > 0.85 or not wave.Parent then
+					wave.Parent = nil
+					return false
+				end
+				local k = ease(t / 0.85, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local d = lerp(1.4, 16, k) * s
+				wave.Size = Vector3.new(0.045, d, d)
+				wave.Transparency = lerp(0.15, 1, k)
+				return true
+			end)
+			local shaft = disc(P.topPos + UP * 4.5 * s, 2.4 * s, 9 * s, {
+				Name = "LightShaft", Material = Enum.Material.Neon, Color = lighten(color, 0.55),
+					Transparency = 0.5, CastShadow = false,
+			}, stage)
+			tween(shaft, 2.8, { Transparency = 1 })
+			task.delay(2.9, function()
+				shaft.Parent = nil
+			end)
+		end
+		-- the item rises out of the case, turning slowly
 		local startY = P.topPos.Y - 0.35 * s
 		local restY = P.itemRest.Y
 		local model, place = spawnItem(find.itemId, Vector3.new(P.topPos.X, startY, P.topPos.Z), 1.8 * s)
 		P.item = model
-		local born = os.clock()
+		local born = warp.t -- the scene clock: the rise crawls with the slow-motion finale
 		local riseTime = if long then 1.6 else 0.9
 		onFrame(function()
 			if not model.Parent then
 				return false
 			end
-			local t = os.clock() - born
+			local t = warp.t - born
 			local k = ease(t / riseTime, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 			local y = lerp(startY, restY, k) + math.sin(t * 1.4) * 0.05 * s * math.clamp(t - riseTime, 0, 1)
 			place(CFrame.new(Vector3.new(P.topPos.X, y, P.topPos.Z)) * CFrame.Angles(0, t * 0.45 + (1 - math.clamp(t / riseTime, 0, 1)) * 1.4, 0))

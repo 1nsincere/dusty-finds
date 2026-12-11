@@ -1,5 +1,16 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): playtest of favors Q0 + rejoin fix, jeep J1, remap R1 (PASSED)
+- Script Sync had stopped (red X on Server and Client). Fixed: Server kept the disk files (merged FavorService,
+  JeepneyService, TrafficRules); Client kept Studio's newer UI edits (ShopLooks polish, EventBanner + NotificationDock
+  YieldTo, AdminPanel OG colour, AlertController, RevealCutscene), now on disk. All 282 scripts match.
+- Favors: a stuck Ma'am Cora save with no house was repaired on join (House 6, chip and pin back). X drops it. Ate Joy
+  gives House 4, and the same house after a drop and retake. After Stop and Play the chip comes back (House 4). No errors.
+- Jeep: path folder Waypoints, 2 jeeps level (pitch 0) at their old heights 3.45 / 3.34, so flat roads behave as before.
+- Tests: Config 762/0, TownGraph 32/0, Progression 55/0, Systems 166/0, Customer 68/0. PlotCheck 2 fails, pre-existing
+  (6 unanchored backdrop parts: SunsetPeaks.Volcano and 5 ViewBench seats). Both remap stairs climbable to the plaza.
+- Not tested yet: Start Server with 2 players (one rejoins); a delivery to the 📦 house; the CheckFavorAddresses tool.
+
 ## 2026-12-11 (Ace + Claude): jeepney follows the path's height (docs/32 J1) + path folder attribute (J3)
 - `JeepneyService`: each jeep rides at the path's Y plus its own height above the waypoint nearest where it is parked in
   Studio (Ace's choice; today 1.95 and 1.84 above Y 1.5), tilts along slopes of 1 deg or more (flatter stays on the flat

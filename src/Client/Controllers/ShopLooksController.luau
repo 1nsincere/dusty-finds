@@ -147,15 +147,18 @@ local function label(parent: Instance, name: string, value: string, size: UDim2,
 	l.BackgroundTransparency = 1
 	l.Size = size
 	l.Position = position or UDim2.new()
-	l.TextScaled = true
+	-- fixed sizes from one six-step scale (28, 22, 18, 16, 14, 12) so equal things read equal, and regular body text:
+	-- titles, tabs and buttons keep Oswald Bold (Shop Looks polish, Sean / Ace 2026-12-11)
+	l.TextScaled = false
+	l.TextSize = maxText or 14
 	l.TextWrapped = true
-	l.FontFace = if title then UiSkin.FONT_TITLE else UiSkin.FONT_TEXT
+	l.FontFace = if title then UiSkin.FONT_TITLE else UiSkin.FONT_BODY
 	l.TextColor3 = color or C.cream
 	l.TextXAlignment = align or Enum.TextXAlignment.Center
 	l.Text = value
 	l.Parent = parent
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = maxText or 18
+	limit.MaxTextSize = maxText or 14
 	limit.Parent = l
 	return l
 end
@@ -167,8 +170,8 @@ end
 local function pop(object: GuiObject)
 	local s = object:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	s.Parent = object
-	s.Scale = 0.92
-	TweenService:Create(s, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	s.Scale = 0.96
+	TweenService:Create(s, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 -- recolour a bigButton (face, edge, readable text)
@@ -182,30 +185,28 @@ local function tint(b: TextButton, color: Color3)
 end
 
 -- a chunky game button: coloured face, darker edge, pops a little when pressed
-local function bigButton(parent: Instance, name: string, text: string, color: Color3, size: UDim2, position: UDim2?, onClick: (() -> ())?): TextButton
+local function bigButton(parent: Instance, name: string, text: string, color: Color3, size: UDim2, position: UDim2?, onClick: (() -> ())?, textSize: number?): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Size = size
 	b.Position = position or UDim2.new()
 	b.AutoButtonColor = onClick ~= nil
 	b.Text = text
-	b.TextScaled = true
+	b.TextScaled = false
+	b.TextSize = textSize or 18
+	b.TextTruncate = Enum.TextTruncate.AtEnd
 	b.FontFace = UiSkin.FONT_TITLE
 	b.Parent = parent
-	corner(b, 10)
-	stroke(b, color, 2)
+	corner(b, 8) -- controls 8: fits inside the 10 px window, showcase and cards
+	stroke(b, color, 1.5)
 	tint(b, color)
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205))
 	grad.Rotation = 90
 	grad.Parent = b
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.18, 0), UDim.new(0.18, 0)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
 	pad.Parent = b
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 20
-	limit.Parent = b
 	if onClick then
 		b.Activated:Connect(function()
 			pop(b)
@@ -398,7 +399,7 @@ local function atCounter(counter: string, where: string, run: () -> ()): () -> (
 		end
 	end
 end
-local AT_PAINT = "🎨 Buy this at the Paint Bar upstairs in the market. You can still tap Try!"
+local AT_PAINT = "🎨 Buy this at the Paint Bar upstairs in the market. You can still tap Try."
 local AT_SKINS = "🪑 Buy this at the Skins Booth in the market. You can still tap Try!"
 
 local function themeAction(theme: any): (string, Color3, (() -> ())?, string)
@@ -421,7 +422,7 @@ local function themeAction(theme: any): (string, Color3, (() -> ())?, string)
 		local cash = ClientState.Get("cash") or 0
 		return priceText, if cash >= price then C.coin else C.dim, atCounter("PaintCounter", AT_PAINT, function()
 			if cash < price then
-				hint("Not enough coins yet. Sell a few more finds!")
+				hint("Not enough coins yet. Sell a few more finds.")
 				return
 			end
 			claim()
@@ -429,7 +430,7 @@ local function themeAction(theme: any): (string, Color3, (() -> ())?, string)
 	elseif theme.tier == "skinset" then
 		local have, need = setCount(theme), Themes.SET_PIECES_NEEDED
 		if have >= need then
-			return "Get free", C.free, atCounter("PaintCounter", AT_PAINT, claim), `You own all {need} {theme.skinset} pieces!`
+			return "Get free", C.free, atCounter("PaintCounter", AT_PAINT, claim), `You own all {need} {theme.skinset} pieces`
 		end
 		if have > 0 then
 			local pass = Monetization.BY_PASS[theme.pass]
@@ -497,7 +498,7 @@ local function colourAction(slot: string, id: string): (string, Color3, (() -> (
 	local cash = ClientState.Get("cash") or 0
 	return payText, if cash >= pay then C.coin else C.dim, atCounter("PaintCounter", AT_PAINT, function()
 		if cash < pay then
-			hint("Not enough coins yet. Sell a few more finds!")
+			hint("Not enough coins yet. Sell a few more finds.")
 			return
 		end
 		pendingApply.paints[id] = slot
@@ -516,7 +517,7 @@ local function drawShop(parent: Instance, colors: { [string]: Color3 }, big: boo
 	local pic: ShopPic = { box = nil :: any, wall = nil :: any, floor = nil :: any, planks = {}, trims = {}, accents = {}, frames = {} }
 	local box = frame(parent, "ShopPic", colors.Wall, UDim2.fromScale(1, 1))
 	box.ClipsDescendants = true
-	corner(box, if big then 14 else 8)
+	corner(box, 4) -- nested: the card / showcase radius 10 minus its 8-10 px inset, never under 4
 	pic.box, pic.wall = box, box
 	local win = frame(box, "Window", C.sky, UDim2.fromScale(0.28, 0.32), UDim2.fromScale(0.36, 0.1))
 	corner(win, 4)
@@ -672,6 +673,7 @@ local function celebrate()
 		end)
 	end
 	local banner = label(host, "Yay", "✨ Looking good! ✨", UDim2.fromScale(0.9, 0.2), UDim2.fromScale(0.05, 0.04), C.gold, true, nil, 26)
+	banner.TextScaled = true -- unchanged on purpose (confetti banner not in the approved polish)
 	banner.ZIndex = 21
 	local s = Instance.new("UIScale")
 	s.Scale = 0.4
@@ -850,7 +852,7 @@ renderColourTool = function()
 		dot.BackgroundColor3 = slotColor(draft[slot], slot)
 		local edge = b:FindFirstChild("Edge") :: UIStroke
 		edge.Color = if slot == colourSlot then C.gold else C.cardEdge
-		edge.Thickness = if slot == colourSlot then 3 else 2
+		edge.Thickness = if slot == colourSlot then 2 else 1.5
 	end
 	local strip = sc.strip :: ScrollingFrame
 	if strip:GetAttribute("Slot") ~= colourSlot then
@@ -866,7 +868,7 @@ renderColourTool = function()
 			d.Name = if id == "" then "Original" else id
 			d.Text = ""
 			d.LayoutOrder = i
-			d.Size = UDim2.fromOffset(34, 34)
+			d.Size = UDim2.fromOffset(40, 40) -- 40 px touch size
 			d.BackgroundColor3 = slotColor(id, colourSlot)
 			d.Parent = strip
 			corner(d, 99)
@@ -932,50 +934,56 @@ local function clearList()
 end
 
 local function section(title: string, dot: Color3?, extra: string?): Frame
-	local head = frame(scroll :: ScrollingFrame, "Head_" .. title, nil, UDim2.new(1, -8, 0, 30))
+	-- 40 tall: 8 px of air on top (plus the list's 8 px gap = 16 before a group), then a 32 px row for dot and title
+	local head = frame(scroll :: ScrollingFrame, "Head_" .. title, nil, UDim2.new(1, -8, 0, 40))
 	head.LayoutOrder = nextOrder()
 	if dot then
-		local d = frame(head, "Dot", dot, UDim2.fromOffset(14, 14), UDim2.new(0, 2, 0.5, -7))
+		local d = frame(head, "Dot", dot, UDim2.fromOffset(12, 12), UDim2.fromOffset(4, 18))
 		corner(d, 99)
 	end
-	label(head, "Title", title, UDim2.new(if extra then 0.6 else 1, -24, 1, -6), UDim2.fromOffset(if dot then 24 else 2, 3), C.cream, true, Enum.TextXAlignment.Left, 20)
+	label(head, "Title", title, UDim2.new(if extra then 0.6 else 1, -24, 0, 24), UDim2.fromOffset(if dot then 24 else 4, 12), C.cream, true, Enum.TextXAlignment.Left, 18)
 	if extra then
-		label(head, "Extra", extra, UDim2.new(0.4, 0, 1, -10), UDim2.new(0.6, -8, 0, 5), C.gold, true, Enum.TextXAlignment.Right, 16)
+		label(head, "Extra", extra, UDim2.new(0.4, 0, 0, 20), UDim2.new(0.6, -8, 0, 14), C.gold, true, Enum.TextXAlignment.Right, 14)
 	end
 	local grid = frame(scroll :: ScrollingFrame, "Grid_" .. title, nil, UDim2.new(1, -8, 0, 0))
 	grid.AutomaticSize = Enum.AutomaticSize.Y
 	grid.LayoutOrder = nextOrder()
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(150, 156)
-	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.CellSize = UDim2.fromOffset(152, 156)
+	layout.CellPadding = UDim2.fromOffset(12, 12)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center -- no empty band on the right
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
 	return grid
 end
 
 local function line(text: string, color: Color3?)
-	local f = frame(scroll :: ScrollingFrame, "Line", nil, UDim2.new(1, -8, 0, 28))
+	local f = frame(scroll :: ScrollingFrame, "Line", nil, UDim2.new(1, -8, 0, 36))
 	f.LayoutOrder = nextOrder()
-	label(f, "Text", text, UDim2.new(1, -8, 1, -6), UDim2.fromOffset(4, 3), color or C.textDim, false, Enum.TextXAlignment.Left, 15)
+	label(f, "Text", text, UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4), color or C.textDim, false, Enum.TextXAlignment.Left, 14)
 end
 
 -- the shared card shell: picture area on top, name, a sub line, ONE button; tapping the card shows it in the showcase
 local function cardShell(grid: Frame, key: string, name: string, sub: string, subColor: Color3?, edge: Color3, onPick: () -> ()): (Frame, Frame)
 	local card = frame(grid, key, C.card, UDim2.new())
 	card.LayoutOrder = nextOrder()
-	corner(card, 12)
-	stroke(card, edge, 2)
-	local pick = stroke(card, C.gold, 3, 1)
+	corner(card, 10)
+	stroke(card, edge, 1.5)
+	local pick = stroke(card, C.gold, 2, 1)
 	pick.Name = "Pick"
 	cards[key] = card
-	local pic = frame(card, "Pic", nil, UDim2.new(1, -12, 0, 72), UDim2.fromOffset(6, 6))
-	label(card, "Name", name, UDim2.new(1, -12, 0, 18), UDim2.fromOffset(6, 80), C.cream, true, nil, 16)
-	label(card, "Sub", sub, UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 98), subColor or C.textDim, false, nil, 13)
+	-- 152x156 so one whole card fits the 156 px a 381-tall screen leaves for the list (Sean, option A, 2026-12-11).
+	-- 8 px insets: picture 8-60, name 64-84, sub 84-100, button 108-148 (bottom 8)
+	local pic = frame(card, "Pic", nil, UDim2.new(1, -16, 0, 52), UDim2.fromOffset(8, 8))
+	local nameLabel = label(card, "Name", name, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 64), C.cream, true, nil, 16)
+	nameLabel.TextWrapped = false
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd -- the full name shows in the showcase title when picked
+	label(card, "Sub", sub, UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 84), subColor or C.textDim, false, nil, 14)
 	local tap = Instance.new("TextButton")
 	tap.Name = "Tap"
 	tap.BackgroundTransparency = 1
 	tap.Text = ""
-	tap.Size = UDim2.new(1, 0, 0, 112)
+	tap.Size = UDim2.new(1, 0, 0, 104)
 	tap.Parent = card
 	tap.Activated:Connect(function()
 		pop(card)
@@ -985,15 +993,26 @@ local function cardShell(grid: Frame, key: string, name: string, sub: string, su
 end
 
 local function badge(parent: Instance, text: string, color: Color3)
-	local b = label(parent, "Badge", text, UDim2.fromOffset(58, 18), UDim2.fromOffset(4, 4), if isLight(color) then C.ink else Color3.new(1, 1, 1), true, nil, 12)
+	local b = label(parent, "Badge", text, UDim2.fromOffset(56, 20), UDim2.fromOffset(4, 4), if isLight(color) then C.ink else Color3.new(1, 1, 1), true, nil, 12)
 	b.BackgroundTransparency = 0
 	b.BackgroundColor3 = color
 	b.ZIndex = 6
-	corner(b, 6)
+	corner(b, 4)
+end
+
+-- a greyed-out state ("Coming soon", a lock) is quiet text where the button was, not a button that looks pressable.
+-- Same name ("Action") and the whole card still picks it, exactly as the old button did.
+local function quiet(card: Frame, text: string)
+	label(card, "Action", text, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48), C.textDim, false, nil, 14)
+	local tap = card:FindFirstChild("Tap") :: TextButton
+	tap.Size = UDim2.fromScale(1, 1)
 end
 
 local function themeCard(grid: Frame, theme: any)
 	local tierText = ({ starter = "Your first look", free = "Free", cash = "Coins", pass = "Whole shop", skinset = `{theme.rarity} set` })[theme.tier] or ""
+	if tab == "Themes" and (theme.tier == "free" or theme.tier == "cash" or theme.tier == "pass") then
+		tierText = "" -- the section title above already says it
+	end
 	local function pick()
 		colourMode = false
 		selected = { theme = theme }
@@ -1003,18 +1022,21 @@ local function themeCard(grid: Frame, theme: any)
 		local rc = UiTheme.rarityColor(theme.rarity)
 		local card, pic = cardShell(grid, "T_" .. theme.id, "???", tierText, rc, rc, pick)
 		drawShop(pic, VEIL)
-		label(pic, "Mystery", "?", UDim2.fromScale(1, 1), UDim2.new(), rc, true, nil, 44).ZIndex = 6
-		bigButton(card, "Action", `🔒 {setCount(theme)}/{Themes.SET_PIECES_NEEDED}`, C.dim, UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), pick)
+		label(pic, "Mystery", "?", UDim2.fromScale(1, 1), UDim2.new(), rc, true, nil, 28).ZIndex = 6
+		quiet(card, `🔒 {setCount(theme)}/{Themes.SET_PIECES_NEEDED} pieces`)
 		return
 	end
 	local card, pic = cardShell(grid, "T_" .. theme.id, theme.name, tierText, nil, C.cardEdge, pick)
 	drawShop(pic, themeColors(theme))
 	if Themes.isInUse(theme, paintsState()) then
-		badge(pic, "USING", C.gold)
-		stroke(card, C.gold, 2).Name = "UsingEdge"
+		badge(pic, "In use", C.gold) -- one gold mark; the 2 px gold outline is only for the card you picked
 	end
 	local text, color, run = themeAction(theme)
-	bigButton(card, "Action", text, color, UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), function()
+	if text == "Coming soon" then
+		quiet(card, text)
+		return
+	end
+	bigButton(card, "Action", text, color, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48), function()
 		pick()
 		if run then
 			run()
@@ -1059,13 +1081,13 @@ local function tile(grid: Frame, icon: string, title: string, sub: string, color
 	t.AutoButtonColor = true
 	t.LayoutOrder = nextOrder()
 	t.Parent = grid
-	corner(t, 12)
-	stroke(t, color, 2)
+	corner(t, 10)
+	stroke(t, color, 1.5)
 	local iconBg = frame(t, "Icon", color, UDim2.fromOffset(60, 60), UDim2.new(0.5, -30, 0, 12))
 	corner(iconBg, 99)
-	label(iconBg, "Emoji", icon, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1), nil, nil, nil, 34)
-	label(t, "Title", title, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 80), C.cream, true, nil, 18)
-	label(t, "Sub", sub, UDim2.new(1, -12, 0, 40), UDim2.fromOffset(6, 104), C.textDim, false, nil, 13)
+	label(iconBg, "Emoji", icon, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1), nil, nil, nil, 28)
+	label(t, "Title", title, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 80), C.cream, true, nil, 18)
+	label(t, "Sub", sub, UDim2.new(1, -16, 0, 40), UDim2.fromOffset(8, 104), C.textDim, false, nil, 14)
 	t.Activated:Connect(function()
 		pop(t)
 		onClick()
@@ -1167,17 +1189,17 @@ local function renderThemes()
 	for _, theme in themesBy(function(t) return t.tier == "pass" end) do
 		themeCard(premium, theme)
 	end
-	local sets = section("Collector Sets: collect 3 pieces, get it free", C.gold)
+	local sets = section("Collector sets: collect 3 pieces, get it free", C.gold)
 	for _, theme in themesBy(function(t) return t.tier == "skinset" end) do
 		themeCard(sets, theme)
 	end
 	-- the colour-family mixes stay folded so the tab is not a wall of cards
 	local mixes = themesBy(function(t) return t.tier == "cash" and t.palette ~= nil end)
 	if #mixes > 0 then
-		local more = frame(scroll :: ScrollingFrame, "More", nil, UDim2.new(1, -8, 0, 46))
+		local more = frame(scroll :: ScrollingFrame, "More", nil, UDim2.new(1, -8, 0, 48))
 		more.LayoutOrder = nextOrder()
 		bigButton(more, "Toggle", if showMoreColours then "▲ Hide colour mixes" else `▼ {#mixes} more colour mixes (coins)`, C.cardEdge,
-			UDim2.new(0.7, 0, 0, 38), UDim2.new(0.15, 0, 0, 4), function()
+			UDim2.new(0.7, 0, 0, 40), UDim2.new(0.15, 0, 0, 4), function()
 				showMoreColours = not showMoreColours
 				ShopLooksController.Render()
 			end)
@@ -1321,8 +1343,8 @@ local function build()
 	limit.MaxSize = Vector2.new(860, 500)
 	limit.Parent = w
 
-	label(w, "Title", "SHOP LOOKS", UDim2.new(0.4, 0, 0, 32), UDim2.fromOffset(16, 8), C.cream, true, Enum.TextXAlignment.Left, 30)
-	label(w, "Legend", "🟢 Free   🟡 Coins   🟣 Robux", UDim2.new(0.4, 0, 0, 18), UDim2.new(0.5, -40, 0, 16), C.textDim, false, Enum.TextXAlignment.Right, 15)
+	label(w, "Title", "SHOP LOOKS", UDim2.new(0.4, 0, 0, 32), UDim2.fromOffset(16, 8), C.cream, true, Enum.TextXAlignment.Left, 28)
+	label(w, "Legend", "🟢 Free   🟡 Coins   🟣 Robux", UDim2.new(0.4, 0, 0, 20), UDim2.new(0.5, -40, 0, 16), C.textDim, false, Enum.TextXAlignment.Right, 14)
 	bigButton(w, "Close", "X", C.cardEdge, UDim2.fromOffset(42, 42), UDim2.new(1, -52, 0, 6), ShopLooksController.Close)
 
 	-- tabs
@@ -1340,9 +1362,9 @@ local function build()
 		b.LayoutOrder = i
 		b.AutoButtonColor = true
 		b.Parent = bar
-		corner(b, 12)
-		stroke(b, C.cardEdge, 2).Name = "Edge"
-		label(b, "Label", t.icon, UDim2.new(1, -10, 1, -12), UDim2.fromOffset(5, 6), C.cream, true, nil, 20)
+		corner(b, 10)
+		stroke(b, C.cardEdge, 1.5).Name = "Edge"
+		label(b, "Label", t.icon, UDim2.new(1, -8, 1, -12), UDim2.fromOffset(4, 6), C.cream, true, nil, 18)
 		b.Activated:Connect(function()
 			pop(b)
 			tab = t.key
@@ -1358,28 +1380,45 @@ local function build()
 
 	-- showcase (left): the picture on top, then the info (or the colour tool), then the two buttons
 	local left = frame(w, "Showcase", C.card, UDim2.new(0.36, -14, 1, -116), UDim2.fromOffset(14, 106))
-	corner(left, 14)
-	stroke(left, C.cardEdge, 2)
-	local holder = frame(left, "Holder", nil, UDim2.new(1, -20, 1, -206), UDim2.fromOffset(10, 10))
+	corner(left, 10)
+	stroke(left, C.cardEdge, 1.5)
+	-- Short screens (640x381, 750x381, phones held sideways) leave the showcase only about 160 px, less than the fixed rows
+	-- need, which gave the picture a NEGATIVE height (it drew over the tabs and the colour chip got no taps). Now the two
+	-- buttons stay pinned at the bottom of the showcase and the picture + info / colour tool sit in a vertical-only scroll
+	-- area above them; the picture never goes under PIC_MIN_H. On tall screens (1280x720) the area fits exactly, so nothing
+	-- scrolls and every piece sits where it always did.
+	local PIC_MIN_H = 72
+	local area = Instance.new("ScrollingFrame")
+	area.Name = "Scroll"
+	area.BackgroundTransparency = 1
+	area.BorderSizePixel = 0
+	area.Size = UDim2.new(1, 0, 1, -62) -- everything above the pinned buttons (they start 54 px up, plus an 8 px gap)
+	area.ScrollingDirection = Enum.ScrollingDirection.Y -- vertical only: the colour strip inside keeps the sideways drags
+	area.ScrollBarThickness = 6 -- sits in the 10 px right margin, so it never covers the picture or the text
+	area.ScrollBarImageColor3 = C.gold
+	area.CanvasSize = UDim2.new()
+	area.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	area.Parent = left
+	local holder = frame(area, "Holder", nil, UDim2.new(1, -20, 0, PIC_MIN_H), UDim2.fromOffset(10, 10))
 	local pic = drawShop(holder, currentColors(), true)
 	local pieceView = frame(holder, "PieceView", Color3.fromRGB(58, 40, 30), UDim2.fromScale(1, 1))
-	corner(pieceView, 14)
+	corner(pieceView, 4)
 	pieceView.Visible = false
 	local floorGlow = Instance.new("UIGradient")
 	floorGlow.Color = ColorSequence.new(Color3.fromRGB(120, 92, 70), Color3.fromRGB(46, 32, 24))
 	floorGlow.Rotation = 90
 	floorGlow.Parent = pieceView
 
-	local info = frame(left, "Info", nil, UDim2.new(1, -24, 0, 128), UDim2.new(0, 12, 1, -190))
-	local pill = label(info, "Pill", "", UDim2.fromOffset(118, 22), UDim2.fromOffset(0, 0), Color3.new(1, 1, 1), true, nil, 14)
+	local info = frame(area, "Info", nil, UDim2.new(1, -24, 0, 128), UDim2.new(0, 12, 0, PIC_MIN_H + 16))
+	local pill = label(info, "Pill", "", UDim2.fromOffset(120, 24), UDim2.fromOffset(0, 0), Color3.new(1, 1, 1), true, nil, 12)
 	pill.BackgroundTransparency = 0
-	corner(pill, 11)
-	local name = label(info, "Name", "", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 26), C.cream, true, Enum.TextXAlignment.Left, 26)
-	local note = label(info, "Note", "", UDim2.new(1, 0, 0, 66), UDim2.fromOffset(0, 60), C.textDim, false, Enum.TextXAlignment.Left, 15)
+	corner(pill, 12)
+	local name = label(info, "Name", "", UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 28), C.cream, true, Enum.TextXAlignment.Left, 22)
+	local note = label(info, "Note", "", UDim2.new(1, 0, 0, 68), UDim2.fromOffset(0, 60), C.textDim, false, Enum.TextXAlignment.Left, 14)
 	note.TextYAlignment = Enum.TextYAlignment.Top
 
 	-- the colour tool: 4 slot buttons, a strip of colour dots, one line of info
-	local tool = frame(left, "ColourTool", nil, UDim2.new(1, -24, 0, 128), UDim2.new(0, 12, 1, -190))
+	local tool = frame(area, "ColourTool", nil, UDim2.new(1, -24, 0, 128), UDim2.new(0, 12, 0, PIC_MIN_H + 16))
 	tool.Visible = false
 	local slotButtons = {}
 	for i, slot in Paints.KINDS do
@@ -1387,15 +1426,15 @@ local function build()
 		b.Name = "Slot" .. slot
 		b.Text = ""
 		b.BackgroundColor3 = C.ink
-		b.Size = UDim2.new(0.25, -5, 0, 38)
+		b.Size = UDim2.new(0.25, -4, 0, 40)
 		b.Position = UDim2.new((i - 1) * 0.25, 2, 0, 0)
 		b.Parent = tool
-		corner(b, 10)
-		stroke(b, C.cardEdge, 2).Name = "Edge"
-		local dot = frame(b, "Dot", Color3.new(1, 1, 1), UDim2.fromOffset(16, 16), UDim2.new(0, 6, 0, 4))
+		corner(b, 8)
+		stroke(b, C.cardEdge, 1.5).Name = "Edge"
+		local dot = frame(b, "Dot", Color3.new(1, 1, 1), UDim2.fromOffset(16, 16), UDim2.new(0, 4, 0, 4))
 		corner(dot, 99)
-		label(b, "Icon", SLOT_ICON[slot], UDim2.fromOffset(18, 16), UDim2.new(1, -22, 0, 4), nil, nil, nil, 14)
-		label(b, "Label", slot, UDim2.new(1, -8, 0, 14), UDim2.new(0, 4, 1, -17), C.cream, true, nil, 13)
+		label(b, "Icon", SLOT_ICON[slot], UDim2.fromOffset(16, 16), UDim2.new(1, -20, 0, 4), nil, nil, nil, 12)
+		label(b, "Label", slot, UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 1, -16), C.cream, true, nil, 12)
 		b.Activated:Connect(function()
 			pop(b)
 			colourSlot = slot
@@ -1408,33 +1447,42 @@ local function build()
 	strip.BackgroundColor3 = C.ink
 	strip.BackgroundTransparency = 0.3
 	strip.BorderSizePixel = 0
-	strip.Position = UDim2.fromOffset(0, 46)
-	strip.Size = UDim2.new(1, 0, 0, 50)
+	strip.Position = UDim2.fromOffset(0, 48)
+	strip.Size = UDim2.new(1, 0, 0, 48)
 	strip.ScrollBarThickness = 4
 	strip.ScrollBarImageColor3 = C.gold
 	strip.ScrollingDirection = Enum.ScrollingDirection.X
 	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 	strip.CanvasSize = UDim2.new()
 	strip.Parent = tool
-	corner(strip, 10)
+	corner(strip, 8)
 	local stripLayout = Instance.new("UIListLayout")
 	stripLayout.FillDirection = Enum.FillDirection.Horizontal
-	stripLayout.Padding = UDim.new(0, 6)
+	stripLayout.Padding = UDim.new(0, 4)
 	stripLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	stripLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	stripLayout.Parent = strip
 	local stripPad = Instance.new("UIPadding")
-	stripPad.PaddingLeft, stripPad.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+	stripPad.PaddingLeft, stripPad.PaddingRight = UDim.new(0, 4), UDim.new(0, 4)
 	stripPad.Parent = strip
-	local toolInfo = label(tool, "Info", "", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 102), C.cream, false, Enum.TextXAlignment.Left, 15)
+	local toolInfo = label(tool, "Info", "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 100), C.cream, false, Enum.TextXAlignment.Left, 14)
+	-- the picture gets what the scroll area has left after 144 px (10 top + 6 gap + 128 info), never less than PIC_MIN_H
+	local function fitShowcase()
+		local picH = math.max(PIC_MIN_H, math.floor(area.AbsoluteSize.Y) - 144)
+		holder.Size = UDim2.new(1, -20, 0, picH)
+		info.Position = UDim2.new(0, 12, 0, picH + 16)
+		tool.Position = UDim2.new(0, 12, 0, picH + 16)
+	end
+	area:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitShowcase)
+	fitShowcase()
 
 	showcase = {
 		pic = pic, holder = holder, pieceView = pieceView, info = info, name = name, note = note, pill = pill,
 		tool = tool, slotButtons = slotButtons, strip = strip, toolInfo = toolInfo,
 	}
-	showcase.colourChip = bigButton(holder, "ColourChip", "🎨 Change one colour", C.cardEdge, UDim2.new(0.62, 0, 0, 30), UDim2.new(0.38, -6, 1, -36), function()
+	showcase.colourChip = bigButton(holder, "ColourChip", "🎨 Change one colour", C.cardEdge, UDim2.new(0.62, -4, 0, 36), UDim2.new(0.38, 0, 1, -40), function()
 		setColourMode(not colourMode)
-	end)
+	end, 14)
 	showcase.colourChip.ZIndex = 8
 	showcase.action = bigButton(left, "Action", "", C.free, UDim2.new(0.62, -16, 0, 44), UDim2.new(0, 10, 1, -54), function()
 		local run = showcase.runAction
@@ -1462,11 +1510,11 @@ local function build()
 	list.CanvasSize = UDim2.new()
 	list.Parent = w
 	local listLayout = Instance.new("UIListLayout")
-	listLayout.Padding = UDim.new(0, 6)
+	listLayout.Padding = UDim.new(0, 8)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = list
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 2), UDim.new(0, 12)
+	pad.PaddingLeft, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4), UDim.new(0, 12)
 	pad.Parent = list
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(fillArt)
 
@@ -1551,9 +1599,9 @@ function ShopLooksController.Open(startTab: string?, counter: string?, back: any
 	local w = (gui :: ScreenGui):FindFirstChild("Window") :: Frame
 	local s = w:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	s.Parent = w
-	s.Scale = 0.85;
+	s.Scale = 0.96;
 	(gui :: ScreenGui).Enabled = true
-	TweenService:Create(s, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(s, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	log("opened", tab, counter, back and "(back from Try)" or "")
 end
 

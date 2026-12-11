@@ -40,7 +40,7 @@ local PLATE_SIZES = {
 local TOAST_LIP = 3
 local STACK_FADE = { 0, 0.1, 0.22 } -- newest, older, oldest
 
-type Toast = { frame: CanvasGroup, key: string, title: string, sub: string, kind: string, count: number, token: number, titleLabel: TextLabel, seconds: number }
+type Toast = { frame: CanvasGroup, key: string, title: string, sub: string, kind: string, count: number, token: number, titleLabel: TextLabel, seconds: number, left: number?, dueAt: number? }
 type PlateJob = { text: string, theme: string, suffix: string?, rank: number, seq: number }
 export type Entry = { title: string, sub: string, color: Color3, at: number }
 
@@ -62,6 +62,9 @@ local held: { { string } } = {} -- quiet toasts waiting for the restoration scre
 local history: { Entry } = {}
 local unread = 0
 local historyListeners: { () -> () } = {}
+-- Cards drawn by OTHER screens over the top band (a takeover, the event info card): while one is up, toasts hide and wait
+-- and plates wait, so two notifications never sit on top of each other (fix 2026-12-10). reason -> count of open cards.
+local yielding: { [string]: number } = {}
 
 function NotificationDock.IsReady(): boolean
 	return dock ~= nil
@@ -314,10 +317,20 @@ local function buildToast(kind: string, title: string, sub: string): Toast
 	return toast
 end
 
-local function scheduleRemoval(toast: Toast)
+local dockHidden = false -- a plate or a card has hidden the dock: toast timers wait
+
+-- seconds: how long it stays (default: its tier's time). While the dock is hidden the clock does not start.
+local function scheduleRemoval(toast: Toast, seconds: number?)
 	toast.token += 1
 	local token = toast.token
-	task.delay(toast.seconds, function()
+	local duration = seconds or toast.seconds
+	if dockHidden then
+		toast.left = duration
+		return
+	end
+	toast.left = nil
+	toast.dueAt = os.clock() + duration
+	task.delay(duration, function()
 		if toast.token == token and toast.frame.Parent ~= nil then
 			removeToast(toast)
 			restack()
@@ -327,6 +340,39 @@ end
 
 local function restoring(): boolean
 	return Players.LocalPlayer:GetAttribute("DF_Restoring") == true
+end
+
+local function yielded(): boolean
+	return next(yielding) ~= nil
+end
+
+-- Shows or hides the dock. A hidden toast keeps the time it had left (min 1 s) and gets it back when the dock shows
+-- again, so no toast runs out where nobody can see it.
+local function setDockShown(shown: boolean)
+	if dock then
+		dock.Visible = shown
+	end
+	if shown ~= dockHidden then
+		return -- no change
+	end
+	dockHidden = not shown
+	local now = os.clock()
+	for _, toast in stack do
+		if dockHidden and toast.left == nil then
+			toast.token += 1 -- stops the running timer
+			toast.left = math.max(1, (toast.dueAt or now + toast.seconds) - now)
+		elseif not dockHidden and toast.left ~= nil then
+			scheduleRemoval(toast, toast.left)
+		end
+	end
+end
+
+-- the dock shows only when no plate and no other card is using the top band
+local function refreshDock()
+	setDockShown(not plateBusy and not yielded())
+	if plateHolder then
+		plateHolder.Visible = not yielded() -- a plate already showing steps aside too (its timer keeps running)
+	end
 end
 
 local function showToast(kind: string, text: string)
@@ -362,6 +408,13 @@ function NotificationDock.Notify(kind: string, text: string)
 	local title, sub = splitMessage(text)
 	addHistory(title, sub, style.color)
 	if style.tier >= 4 then
+		return
+	end
+	if yielded() then
+		-- the event card already says what an "Event" heads-up toast says: the ledger keeps it, no repeat later
+		if not (kind == "Event" and yielding.event) then
+			table.insert(held, { kind, text })
+		end
 		return
 	end
 	if N.HOLD_WHILE_RESTORING and style.tier <= 1 and restoring() then
@@ -516,7 +569,7 @@ local function nextPlate(): PlateJob?
 end
 
 local function showNextPlate()
-	if plateBusy or plateHolder == nil then
+	if plateBusy or plateHolder == nil or yielded() then
 		return
 	end
 	local job = nextPlate()
@@ -526,9 +579,7 @@ local function showNextPlate()
 	plateBusy = true
 	local theme = N.Plate(job.theme)
 	local group = buildPlate(job)
-	if dock then
-		dock.Visible = false
-	end
+	setDockShown(false)
 	if priorityListener then
 		priorityListener(true)
 	end
@@ -554,9 +605,7 @@ local function showNextPlate()
 		group:Destroy()
 		plateBusy = false
 		if #plateQueue == 0 then
-			if dock then
-				dock.Visible = true
-			end
+			refreshDock()
 			if priorityListener then
 				priorityListener(false)
 			end
@@ -590,6 +639,57 @@ function NotificationDock.Plate(text: string, theme: string, suffix: string?)
 	showNextPlate()
 end
 
+-- held toasts come out once nothing holds them (restoration screen closed, no other card up)
+local function flushHeld()
+	if #held == 0 or yielded() then
+		return
+	end
+	local waiting = held
+	held = {}
+	for _, message in waiting do
+		-- same rule as Notify: only T0 / T1 keep waiting while the restoration screen is open
+		if N.HOLD_WHILE_RESTORING and N.Kind(message[1]).tier <= 1 and restoring() then
+			table.insert(held, message)
+		else
+			showToast(message[1], message[2])
+		end
+	end
+end
+
+-- Another screen puts `card` over the top band (AlertController's takeover, the event info card). Until the card leaves
+-- the screen, the dock steps aside: visible toasts hide, new ones wait (in the ledger straight away), plates wait.
+-- reason "event" also drops a waiting "Event" heads-up toast (the card says the same thing).
+-- maxSeconds: the dock comes back after this long even if the card is still there (a card that never closes can't
+-- hide toasts / hold a last-orders plate forever).
+function NotificationDock.YieldTo(card: Instance, reason: string, maxSeconds: number)
+	yielding[reason] = (yielding[reason] or 0) + 1
+	refreshDock()
+	local released = false
+	local function release()
+		if released then
+			return
+		end
+		released = true
+		local left = (yielding[reason] or 1) - 1
+		yielding[reason] = if left > 0 then left else nil
+		refreshDock()
+		if not yielded() then
+			flushHeld()
+			showNextPlate()
+		end
+	end
+	card.Destroying:Once(release)
+	card.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			release()
+		end
+	end)
+	task.delay(maxSeconds, release)
+	if card.Parent == nil then
+		release()
+	end
+end
+
 -- Old name (before 2026-12-07): a gold plate.
 function NotificationDock.Priority(text: string)
 	NotificationDock.Plate(text, "Default")
@@ -612,15 +712,7 @@ function NotificationDock.Init(screenGui: ScreenGui)
 	}, screenGui)
 
 	-- held quiet toasts come out when the restoration screen closes
-	Players.LocalPlayer:GetAttributeChangedSignal("DF_Restoring"):Connect(function()
-		if not restoring() and #held > 0 then
-			local waiting = held
-			held = {}
-			for _, message in waiting do
-				showToast(message[1], message[2])
-			end
-		end
-	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("DF_Restoring"):Connect(flushHeld)
 
 	-- load every toast / plate glyph now, so the first one of each type doesn't show an empty medallion while it downloads
 	task.spawn(function()
