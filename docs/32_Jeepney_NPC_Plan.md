@@ -125,7 +125,7 @@ Output: a table in this doc (§7 findings). **Gate:** Ace reads it.
 4. Output: `[JeepneyService] Start: N jeepneys on a X-stud loop, Y waypoints, 8 stop(s)`, no warnings.
 5. Tricycles still loop and give way at crossings.
 
-## 7. Findings (fill in during J0)
+## 7. Findings (J0 scan written 2026-12-11, see the end of this file)
 | Check | Result | Date |
 |---|---|---|
 | Ground along loop | | |
@@ -133,3 +133,22 @@ Output: a table in this doc (§7 findings). **Gate:** Ace reads it.
 | South gap Plot 3 / Warehouse | about 10 studs (needs 12) | 2026-12-10 |
 | Overpass pillar spots | | |
 | Baseline frame cost | | |
+
+### J0 scan, 2026-12-11 (Claude, read-only, Studio Edit mode)
+- **Jeepney size: 9.9 wide x 22.9 long x 10.6 high** (bounding box). Lane centres must be 11+ apart (the north road uses 11: Z -343 / -354).
+- **West leg X -305:** 14 of 29 samples blocked (houses, Hillside stairs, palms, seats) and the ground jumps 4 to 34 (hills). Not drivable without new causeways.
+- **South leg Z 238:** 11 of 26 blocked (InfillHouses, cafe, park, HouseC); ground 4 to 45. Same: needs new causeways.
+- **East leg X 197 (Main road):** clear, ground 4.1 the whole way from Z -284 to Z 292. But the road is **16 wide** (X 190-206, sidewalks 4 each side,
+  Opening posts at X 188 / 208 and ramp balustrades at X 188 / 208). Two jeepney lanes (22 needed) do not fit; a one-way jeep (one 9.9 body) does.
+- Trikes use X 195 southbound / X 201 northbound on Main (P1Bridge X 241 is only 6 wide, so jeeps can never use it).
+- Waypoint heights: jeep waypoint Y = ground + 0.8 (north road: ground 0.7, waypoint 1.5); trike waypoint Y = ground.
+- **So a real Grand Loop needs the new causeways (west + south) or a one-way design.** Options for Ace: (A) one-way loop down Main and back on new
+  causeways; (B) keep the north loop and add a one-way spur down Main with a turning bay at the south end (jeeps never pass each other on Main);
+  (C) scale the jeep to 75% (not recommended: headroom was tuned with a tall avatar).
+
+### Built, 2026-12-12 (option B, Ace OK)
+- `Transit.WaypointsLoop` (235 `LoopPath_###`, 1899 studs), switched on with the `Transit` attribute `JeepPathFolder = "WaypointsLoop"` (J3). Clear it to go back to `Waypoints`.
+- The jeeps leave the north loop at the roundabout, go south on X 193.5, U-turn around the Timog paving (205,136, r 8.5), come back north on X 202.5 and rejoin the north road.
+  - The two jeeps do pass each other on Main: lanes are 9 apart and a jeep is 8.93 wide after the 0.9 squeeze.
+- Stops: bay, Lungsod, Timog, Tulay (8 s each). Signs are in `Transit.JeepStops`.
+- Trikes are unchanged and share Main (they use X 195 / 201). Both run on anchored PivotTo, so an overlap with a trike would only look wrong; nothing would get stuck.

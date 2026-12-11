@@ -57,6 +57,7 @@ local ORDER = {
 	"CriticService", -- Sean: Don Kritiko's visit (the tour, scores, pedestal mutations, Critic's Choice); EventService runs the event
 	"ProgressionService", -- Sean: Restorer titles (DF_LevelTitle, RequestSetTitle) + milestone boxes (RequestClaimMilestone); watches DF_Level
 	"RobberService", -- Dev 2 / Dev 1: the night robber (WP8/9): sneaky visitors at a few shops every other night, shoo prompt, Tanod post to reclaim
+	"StaffService", -- Dev 3 / Dev 1: temporary staff (docs/17): Hiring Board hires (RequestHireStaff / RequestFireStaff), shifts, Restorer + Merchandiser jobs
 	"TravelService", -- Dev 1: Travel menu teleports (RequestTravel; places in Config.Travel)
 	"AnnounceService", -- Sean: dev announcements to every server (MessagingService, text filtered); the admin panel sends them
 	"AdminService", -- Dev 1: live admin chat commands (/admin), only for Config.Admins user ids

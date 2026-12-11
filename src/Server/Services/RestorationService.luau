@@ -181,6 +181,57 @@ function RestorationService.StartRestore(player: Player, uid: string, benchName:
 	return true, nil, { stepIndex = stepIndex, recipe = recipe, sessionId = session.id }
 end
 
+-- The end of every restore (by hand or by staff): works out the stars from `scores`, saves the item as Restored, then pays XP,
+-- the collection record and the stats. xpScale 1 = normal XP (staff restores pass a smaller share). `afterSave` runs once the
+-- item is saved as Restored (the hand restore ends its session there). Returns ok, reason, result.
+local function finishItem(player: Player, uid: string, item: { [string]: any }, scores: { number }, xpScale: number, afterSave: (() -> ())?): (boolean, string?, { [string]: any }?)
+	local sum = 0
+	for _, s in scores do
+		sum += s
+	end
+	local average = sum / #scores
+	local upgrades = DataService.GetValue(player, "upgrades") or {}
+	local stars = Formulas.qualityStars(average, toolBonus(upgrades))
+	local def = Items[item.itemId]
+	local xp = Rarities[def.rarity].xpPerRestore * (if def.tier == 2 then Economy.Tier2XpMult else 1)
+	xp = math.floor(xp * xpScale + 0.5) -- AddXp only takes whole numbers
+	local value = Formulas.sellPrice(item.itemId, stars, item.golden, false)
+
+	-- The item becoming Restored is the one write that must succeed, so it goes LAST: if an earlier write fails the item is
+	-- still InProgress, nothing is awarded and the player can repeat the final step.
+	local savedDetails = InventoryService.Update(player, uid, { stars = stars, stepScores = scores, stepIndex = #def.recipe })
+	local savedState = savedDetails and InventoryService.Update(player, uid, { state = "Restored" })
+	if not savedState then
+		log.warn(`{player.Name}: finishing {uid} failed to save`)
+		return false, "saveFailed", nil
+	end
+	if afterSave then
+		afterSave()
+	end
+
+	-- The item is Restored for good (it can't be restored twice), so these are best effort: a failure is logged, never retried.
+	local okRecord = pcall(CollectionBookService.RecordRestored, player, item.itemId, stars, item.golden)
+	if not okRecord then
+		log.warn(`{player.Name}: RecordRestored failed for {item.itemId}`)
+	end
+	local okXp = pcall(EconomyService.AddXp, player, xp)
+	if not okXp then
+		log.warn(`{player.Name}: AddXp failed after restoring {item.itemId}`)
+	end
+	local restored = DataService.GetValue(player, "stats.restored") or 0
+	if not DataService.Set(player, "stats.restored", restored + 1) then
+		log.warn(`{player.Name}: stats.restored not saved`)
+	end
+
+	Analytics.Step(player, Analytics.STEP.RestoredItem)
+	Analytics.Event(player, "RestoreFinished", stars, item.itemId)
+	if Validate.isPlayer(player) then
+		Remotes.ItemRestored:FireClient(player, uid, stars, value)
+	end
+	reportToEvent(player, scores[#scores], true)
+	return true, nil, { finished = true, stars = stars, xp = xp, value = value, average = average }
+end
+
 -- Checks one reported step. Returns ok, reason, result. result.finished = true on the last step (then result.stars,
 -- result.xp, result.value are set). Reasons: noSession, staleSession, wrongItem, wrongStep, tooFast, badScore, noItem,
 -- saveFailed. A failed save changes nothing: the session stays on the same step and nothing is awarded.
@@ -242,50 +293,37 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 		return true, nil, { finished = false, stepIndex = session.stepIndex }
 	end
 
-	-- last step: quality, then pay out
-	local sum = 0
-	for _, s in scores do
-		sum += s
-	end
-	local average = sum / #scores
-	local upgrades = DataService.GetValue(player, "upgrades") or {}
-	local stars = Formulas.qualityStars(average, toolBonus(upgrades))
-	local def = Items[item.itemId]
-	local xp = Rarities[def.rarity].xpPerRestore * (if def.tier == 2 then Economy.Tier2XpMult else 1)
-	local value = Formulas.sellPrice(item.itemId, stars, item.golden, false)
+	-- last step: quality, then pay out (shared with staff restores, see finishItem)
+	return finishItem(player, uid, item, scores, 1, function()
+		logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
+		endSession(player)
+	end)
+end
 
-	-- The item becoming Restored is the one write that must succeed, so it goes LAST: if an earlier write fails the item is
-	-- still InProgress, nothing is awarded and the player can repeat the final step.
-	local savedDetails = InventoryService.Update(player, uid, { stars = stars, stepScores = scores, stepIndex = #recipe })
-	local savedState = savedDetails and InventoryService.Update(player, uid, { state = "Restored" })
-	if not savedState then
-		log.warn(`{player.Name}: finishing {uid} failed to save`)
-		return false, "saveFailed", nil
+-- Docs/17 (temporary staff): finishes a Dirty / InProgress item WITHOUT the minigame. The caller (StaffService) has already
+-- rolled `score` (0-100) on the server; every step gets that score. The player gets only `xpShare` of the normal XP.
+-- Refuses an item that is not the player's, is already restored, or is being restored by the player right now.
+-- Returns ok, reason, result (same result table as the last ReportStepComplete). Reasons: badScore, noItem, notDirty, busy, saveFailed.
+function RestorationService.FinishForStaff(player: Player, uid: string, score: number, xpShare: number): (boolean, string?, { [string]: any }?)
+	if not Validate.isNumber(score, 0, 100) or not Validate.isNumber(xpShare, 0, 1) then
+		return false, "badScore", nil
 	end
-	logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
-	endSession(player)
-
-	-- The item is Restored for good (it can't be restored twice), so these are best effort: a failure is logged, never retried.
-	local okRecord = pcall(CollectionBookService.RecordRestored, player, item.itemId, stars, item.golden)
-	if not okRecord then
-		log.warn(`{player.Name}: RecordRestored failed for {item.itemId}`)
+	local item = InventoryService.Get(player, uid)
+	if item == nil or Items[item.itemId] == nil then
+		return false, "noItem", nil
 	end
-	local okXp = pcall(EconomyService.AddXp, player, xp)
-	if not okXp then
-		log.warn(`{player.Name}: AddXp failed after restoring {item.itemId}`)
+	if item.state ~= "Dirty" and item.state ~= "InProgress" then
+		return false, "notDirty", nil
 	end
-	local restored = DataService.GetValue(player, "stats.restored") or 0
-	if not DataService.Set(player, "stats.restored", restored + 1) then
-		log.warn(`{player.Name}: stats.restored not saved`)
+	local session = sessions[player]
+	if session ~= nil and session.uid == uid then
+		return false, "busy", nil -- the player started it by hand meanwhile: their restore wins
 	end
-
-	Analytics.Step(player, Analytics.STEP.RestoredItem)
-	Analytics.Event(player, "RestoreFinished", stars, item.itemId)
-	if Validate.isPlayer(player) then
-		Remotes.ItemRestored:FireClient(player, uid, stars, value)
+	local scores = {}
+	for i = 1, #Items[item.itemId].recipe do
+		scores[i] = math.clamp(score, 0, 100)
 	end
-	reportToEvent(player, scores[#scores], true)
-	return true, nil, { finished = true, stars = stars, xp = xp, value = value, average = average }
+	return finishItem(player, uid, item, scores, xpShare, nil)
 end
 
 -- Leaves the bench; progress so far is already saved in the item.

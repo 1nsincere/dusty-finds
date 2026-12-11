@@ -1,6 +1,6 @@
 # 17. Temporary Staff (plan + prompt)
 
-> Status: **planned, not built.** Idea by Ace, design suggestions by Claude (2026-12-05).
+> Status: **built (server, tests, Staff window), 2026-12-11; staff NPC looks and sounds not built.** Idea by Ace, design suggestions by Claude (2026-12-05). Decisions taken 2026-12-11: Restorer auto-picks the oldest dirty item it may take; "keep" = the existing shelf keep flag (the Merchandiser also never lists golden, mutated or above-maxRarity items); unlock levels Common 1 / Rare 5 / Epic 10 / Legendary 20; firing is allowed with no refund. Numbers: `src/Shared/Config/Staff.luau`.
 > Builder: Sean (with his Claude Code). Data/economy parts touch Ace's area, restore parts touch Dwayne's: tell them before changing their files.
 
 ---

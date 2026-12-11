@@ -124,7 +124,7 @@ local function step(dt: number)
 			jeep.nextStop = jeep.nextStop % #path.stops + 1
 			local horn = jeep.model.PrimaryPart:FindFirstChild("Horn")
 			if horn then horn:Play() end
-			log(jeep.model.Name, "stopped at the bay for", stop.seconds, "s")
+			log(jeep.model.Name, "stopped at", stop.name or "the bay", "for", stop.seconds, "s")
 		else
 			jeep.s = TrafficRules.wrap(path, jeep.s + move)
 		end

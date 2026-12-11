@@ -17,6 +17,8 @@ local COVERAGE = {
 	RequestDeclineCustomer = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestSetKeep = { handler = "DisplayService", status = "guarded", followup = "docs/34 A1" },
 	RequestDropFavor = { handler = "FavorService", status = "guarded", followup = "6" },
+	RequestHireStaff = { handler = "StaffService", status = "guarded", followup = "5" },
+	RequestFireStaff = { handler = "StaffService", status = "guarded", followup = "6" },
 	RequestQuickSell = { handler = "InventoryService", status = "guarded", followup = "3" },
 	RequestBuyUpgrade = { handler = "UpgradeService", status = "guarded", followup = "5" },
 	RequestUnequipDecor = { handler = "UpgradeService", status = "guarded", followup = "6" },

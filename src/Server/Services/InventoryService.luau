@@ -30,6 +30,7 @@ local DataService, EconomyService, PlotService, CollectionBookService = nil, nil
 local DisplayService = nil -- optional: tests may run without it
 local FriendBoostService = nil -- optional: tests may run without it (no boost then)
 local PotionService = nil -- optional: tests may run without it (no Money Potion boost then)
+local StaffService = nil -- optional: a hired Merchandiser adds a small share to SalePrice (docs/17)
 local MonetizationService = nil -- optional: tests may run without it (no 2x Cash pass bonus then)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward) -- the group members' sale bonus
@@ -264,6 +265,9 @@ function InventoryService.SalePrice(player: Player, item: { [string]: any }, wis
 	end
 	local mult = Formulas.displayLightsMult(DataService.GetValue(player, "upgrades.DisplayLights"))
 	mult *= Mutations.Mult(item.mutation) -- a mutated item (Don Kritiko) sells for more: x1.25 .. x3 (Config/Mutations)
+	if StaffService then
+		mult *= 1 + StaffService.SaleBonus(player) -- a hired Merchandiser (docs/17): +2% .. +8%, small on purpose
+	end
 	return math.max(1, math.floor(price * mult + 0.5))
 end
 
@@ -352,6 +356,7 @@ function InventoryService.Init(services)
 	FriendBoostService = services.FriendBoostService
 	PotionService = services.PotionService
 	MonetizationService = services.MonetizationService
+	StaffService = services.StaffService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 

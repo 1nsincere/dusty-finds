@@ -513,6 +513,7 @@ local ALL_CHECKS = {
 	{ "PaintCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PaintCheck") end }, -- Dev 1: paints (buy / apply / draw) + skin wishlist
 	{ "HoursCheck", function() return script.Parent.Parent.Tests:FindFirstChild("HoursCheck") end }, -- Dev 1: game clock, opening hours, shutters
 	{ "DoorbellCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DoorbellCheck") end }, -- Dev 1: a guest is walked out when the owner leaves
+	{ "StaffCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StaffCheck") end }, -- Dev 3 / Dev 1: staff rules (docs/17): board, accuracy, refusals, bonus
 	{ "VipLoungeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("VipLoungeCheck") end }, -- Dev 1: VIP Lounge gate (collision groups)
 	{ "SeasonCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SeasonCheck") end }, -- Dev 1: seasons (dates) + seasonal decor visibility
 	{ "DevToolsCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DevToolsCheck") end, true },

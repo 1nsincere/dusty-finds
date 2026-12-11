@@ -1,6 +1,80 @@
 # STATUS: what's real right now
 
-## 2026-12-11 (Claude, /goal run, stopped at usage limit): Q2 favor boards built, NOT playtested yet
+## 2026-12-12 (Claude, Ace OK): Grand Loop live (jeeps down Main to a new Timog turn), rolling wheels + drivers, sideways fix (place v1348)
+
+**Sideways fix:** Import 3D gave every Ape/jeep MeshPart a ~57° yaw. Each part's rotation is now the same as its Root's, so they drive nose first. The templates in `ServerStorage.VehicleBodies` are fixed too.
+
+**Wheels + drivers (client only):** new `Client/Controllers/VehicleDressController.luau`, listed in `Main.local.luau`. Wheel meshes live in `ReplicatedStorage.Assets.VehicleWheels` (`ApeWheel`, `JeepWheel`; made by `tools/blender/vehicle_wheels.py`, asset 138819844500826).
+- Each vehicle has `Wheel_*` attachments on Root (attribute `Radius`), a `Driver` attachment, and the attribute `WheelKind`.
+- The wheels roll by the distance the vehicle moved. The driver is a seated NpcKit person.
+- Within 220 studs it updates every frame, out to 450 every 0.25 s, and past 450 it hides the wheels and driver.
+- The old baked wheel meshes are in `VehicleBodies.LiveWheels_Removed`.
+
+**Jeep width 0.9:** the jeep bodies, seats, BoardingPoint and attachments were squeezed to 0.9 in X (now 8.93 wide; attribute `BodyScaleX`).
+
+**Grand Loop (docs/32 option B):** `Transit` attribute `JeepPathFolder = "WaypointsLoop"`. To undo, clear the attribute and the jeeps go back to `Waypoints`.
+- `Transit.WaypointsLoop` holds 235 waypoints (`LoopPath_###`) on a 1899-stud loop.
+- The route keeps the old loop, branches off at the roundabout, goes south down Main on lane X 193.5, U-turns around the new Timog paving at (205,136), comes back up X 202.5, and rejoins the north road.
+- Stops: the old bay, Lungsod (194,-148), Timog (204,144), Tulay (202,45). Yellow signs are in `Transit.JeepStops`. The log now prints the stop name.
+- `Transit.Roads.TimogPlaza` is a new cobblestone slab. The garden Tree and Garden that stood there are in `ServerStorage.RemapArchive_20261211.TimogPlaza`.
+- The Ramp_Sidewalk parts were lowered 0.35 (attribute `OrigY`). Nine StreetLightPH on Main moved 1 stud out to the sidewalk (attribute `MovedForLoop`) because the lamp posts sat 0.2 studs into the lanes.
+- A sweep with a box the size of a jeep finds nothing in the way from the roundabout to the plaza and back. The KidsPark rail and the TipidMart awning hits are on the old loop, which already had them.
+
+**Tested in Play:** both jeeps ran full laps with all 4 stops and no stalls (the longest pause was the 8 s stop) and 0 errors. The client dressed 6 vehicles (20 wheels, 6 drivers).
+
+**Not tested yet:** 2 players, touch, riding a jeep through the Timog turn. The DF04 (yellow) Ape body map still shows grey, probably still loading; check it again.
+
+## 2026-12-12 (Claude, Ace OK): Ape taxis replace the tricycles, jeepney v2 livery (place v1343)
+- **Ape (Italian three-wheeler, Piaggio Calessino style)**: `tools/blender/ape.py` (new) -> `assets/models/ApeCalessino.glb`, uploaded by
+  Open Cloud (model 129937840196530, v1 99441535605990 not used). 4 colourways on one mesh: DF-01 mint/red stripes, DF-02 red/cream,
+  DF-03 sky/cream, DF-04 yellow/green; body maps 112270907985482 / 71085856891809 / 73301672111139, sign atlases 101949460754915 /
+  110864933547770 / 126945283350763. Bodies `ServerStorage.VehicleBodies.ApeBody_DF01..04`; swapped into `Transit.Tricycles.Tricycle1..4.Body`
+  (old trike bodies in `VehicleBodies.Previous_Trike`, Ape v1 in `.Previous_Ape_v1`). **No code change**: TricycleService, routes, stops,
+  Sakay prompt and drop-off are the same. Seats moved onto the rear bench (Seat1/2) and the front bench (Seat3); canopy raised to 6.6 so a
+  tall avatar (height 1.15, head 1.1) clears it: head top 6.24 (rear) / 6.18 (front) vs canopy underside 6.46.
+  Tested in Play: all 4 drive both routes, stops fire, sit in each seat, 0 errors.
+- **Jeepney v2** (`tools/blender/jeepney.py`): woven-stripe livery panel (Jeepney1 teal/marigold/cream/red, Jeepney2 deep red/gold/cream/blue),
+  9 amber roof bulbs over the windshield, chrome roof rail, mirrors tucked 0.25 in. Same cabin and seats. Model 79168527677583, Jeepney2 body
+  map 139830267810991. Bodies `VehicleBodies.JeepneyBodyV2` / `_Red`; old ones in `.Previous_Jeep_v1`. Play: drives the loop (27.5 studs in 4 s), sits in Seat5, body stays on the root, 0 new errors.
+- **Grand Loop B (spur down Main) does not fit:** the jeepney is 22.8 long, so a U-turn needs ~35 studs of clear width. Main (X 190-206) ends
+  at the seawall (Z 298) with ~24 studs of space, and the side streets are 6-wide garden paths. Needs Ace: build a turning plaza in the
+  DistrictG garden east of Main (X 206-242, Z 120-152: hedges, one tree, Path_N), or keep the jeep on the north loop.
+
+## 2026-12-11 (Claude): Grand Loop J0 scan (read-only, nothing built)
+- West and south legs are blocked by houses and hills; Main road X 190-206 is clear but only 16 wide and the jeepney is 9.9 wide, so it
+  fits one-way only. Details and options A/B/C at the end of docs/32. Needs Ace: pick an option before any road is built.
+
+## 2026-12-11 (Claude, Ace OK): Temporary Staff built (docs/17 stages 1-5), tested in Play
+- Data template v25: `staff = { restorer, merchandiser }` each `{ rarity, shiftsLeft, secondsIntoShift }` (Reconcile fills old saves).
+  Remotes `RequestHireStaff(slot)` and `RequestFireStaff(role)` (docs/03 §6, SecurityCoverageCheck updated). All numbers in `Config/Staff`.
+- New: `Shared/Config/Staff`, `Shared/StaffRules` (board, accuracy, refusals), `Server/Services/StaffService` (in Main ORDER before
+  TravelService), `Tests/StaffCheck` (58 checks, in testAll), `Client/Controllers/StaffController` (HUD "Staff" button, window with
+  today's board + my staff, phone height via WindowKit.Fit, in OneWindow). Admin: `/staff <who> <role> <rarity>`, `/unstaff`, `/shift`.
+- Changed: `RestorationService` (the end of a restore is now `finishItem`, shared with `FinishForStaff`; RestorationCheck still 55/0),
+  `InventoryService.SalePrice` (+ the Merchandiser's 2-8%), `DataService` (template, client snapshot), `AdminService`, `DevTools`.
+- Play test: hired from the real remote (cash -$250), Restorer finished a RubberDuck at score 89 (2 stars, +5 XP = half), Merchandiser
+  listed 2 restored items (never the story lantern or the 3-star Epic), shifts counted 3→2→1→left, both left after the last shift,
+  Let go works, window redraws live. CustomerCheck 68/0, DisplayCheck 36/0, 0 errors.
+- Not done: staff NPC standing at the bench (docs/17 stage 3 "simple NPC", stage 6 looks, toasts exist as text, sounds), the
+  Legendary Merchandiser's "matches the next customer's wish", touch + 2-player test, balance pass of prices (docs/02).
+- Needs Ace: the data template change (v25) and 2 new remotes were done on your "yes lets do it"; tell me if you want any undone.
+
+## 2026-12-11 (Claude): Q4 photo spots 1-9 built; basin fishing spots skipped
+- `Remap.Q4_Spots.PhotoSpot_1..9` (attribute PhotoSpot, 7 parts each): 2 Slate footprints, wood posts, marble top beam,
+  Neon accent. Sites: Lookout Hill tier 1, museum stair base, Depot terrace, west walk (faces plot 2 mural), plaza north,
+  east edge, north quay (faces canal), kiosk pocket plaza, terrace stair 120 landing. Each checked: flat ground, clear box,
+  6.5+ studs from walker routes, 25+ apart. With the 7 landmark PhotoSpot attributes that is 16 of ~17. Place saved (v1334).
+- Skipped: pier ends (view benches already there) and the canal east walk (no valid spot within 30 studs).
+- Basin fishing spots (12, 13) NOT built: walker route 27 follows the middle of the 6-stud basin ring, so no spot is 6+
+  studs off it. Needs Ace: skip them, or bend route 27 (Townsfolk config).
+- Playtest: teleported onto each pad (stood on the floor at pad height) and walked 9 studs forward through the frame
+  opening: all 9 pass. 0 script errors. Only noise: the unapproved sound asset 114345950506411 ("not approved for the
+  requester", same kind as the earlier one) and MovementTelemetry jump lines from my teleports. Not tested: touch, 2 players.
+
+## 2026-12-11 (Claude, /goal run): Q2 favor boards built and PLAYTESTED (passed)
+- Playtest: all 7 boards show the right district first, "near here" tag, "1 more today". Pressed E on Ma'am Cora: Plot 1
+  board turned to "📦 Your favor: deliver to the marked house", the other three say "finish your current favor first".
+  0 errors. Not tested: 2 players, touch, the Drop button, delivery updating the board.
 - Config/Favors: new `DistrictNames` table + `district` on each neighbour (AteJoy Plaza, Bunso Salvage, LolaNena Gardens,
   MaamCora City). Houses list unchanged.
 - FavorService.publish sets read-only attribute `DF_FavorsLeft` (PerDay - done). FavorController fills a SurfaceGui on

@@ -39,7 +39,37 @@ uv = V.sign_atlas(atlas_path, [
 # ---- materials ----------------------------------------------------------------------------------------------
 steel = V.stainless("Steel", ribs=True, scale=7.0)
 steel_flat = V.stainless("SteelFlat", ribs=False)
-panel = V.paint("Panel", V.rgb("6F86A0"), rough=0.65)  # grey-blue side panel (Jeepney2: deep red)
+LIV1 = ["1C7C8A", "F2A33A", "F4EBD8", "D62828"]  # Jeepney1: teal, marigold, cream, red
+LIV2 = ["8E1B1B", "F6C51A", "F4EBD8", "1E4FB0"]  # Jeepney2: deep red, gold, cream, blue
+
+
+def livery(name, cols):
+    """Painted swoosh bands along the side panel (wave texture bent by noise): the jeepney colour art."""
+    m, nt, b = V._mat(name)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = "Z"
+    wv.inputs["Scale"].default_value = 0.45
+    wv.inputs["Distortion"].default_value = 1.2
+    wv.inputs["Detail"].default_value = 1.0
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.interpolation = "CONSTANT"
+    els = cr.color_ramp.elements
+    els[0].position, els[0].color = 0.0, V.rgb(cols[0])
+    els[1].position, els[1].color = 0.3, V.rgb(cols[1])
+    e = els.new(0.55)
+    e.color = V.rgb(cols[2])
+    e2 = els.new(0.75)
+    e2.color = V.rgb(cols[3])
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    nt.links.new(wv.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.4
+    return m
+
+
+panel = livery("Panel", LIV1)
 chrome = V.chrome("Chrome")
 tyre = V.rubber("Tyre")
 rim = V.paint("Rim", V.rgb("E6E8EA"), rough=0.35, metal=0.6)
@@ -139,6 +169,12 @@ B(V.box("RearStep", (3.4, 1.0, 0.22), (0.7, Y1 + 0.75, 1.55), steel_flat))
 C(V.tube("GrabBar", [(2.45, Y1 + 0.25, 2.6), (2.45, Y1 + 0.25, WTOP)], 0.08, chrome))
 # roof
 B(roof("Roof", Y0 - 0.45, Y1 + 0.35, top=HDR + 1.0, eave=HDR - 0.05, mat=steel_flat))
+# roof light row (amber bulbs over the windshield) and a chrome roof rail: the classic jeepney bling
+for k in range(9):
+    B(V.sphere("RoofBulb", 0.2, (-3.6 + k * 0.9, Y0 - 0.55, HDR + 0.78), mat=amber, seg=10, rings=6))
+C(V.tube("RoofRail", [(-3.8, Y0 - 0.3, HDR + 0.95), (3.8, Y0 - 0.3, HDR + 0.95)], 0.07, chrome))
+for sx in (-1, 1):
+    C(V.tube("RoofRailSide", [(sx * 3.8, Y0 - 0.3, HDR + 0.95), (sx * 3.8, Y1 - 1.0, HDR + 0.95)], 0.06, chrome))
 # ---- cab: windshield, dash, front wall --------------------------------------------------------------------------
 B(V.box("CabFront", (8.0, 0.35, 1.9), (0, Y0, 3.55), steel))
 B(V.box("Dash", (7.4, 0.9, 0.45), (0, Y0 + 0.35, 4.7), dash))
@@ -187,8 +223,8 @@ for (fx, fy) in ((FX, FY), (RX, RY)):
 for s in (-1, 1):
     B(V.box("MudFlapR", (1.3, 0.08, 1.15), (s * RX, RY + 2.0, 0.85), black))
     B(V.box("MudFlapF", (1.2, 0.08, 1.0), (s * FX, FY + 1.9, 0.95), black))
-    C(V.tube("MirrorArm", [(s * 4.0, Y0 - 0.1, 6.9), (s * 4.75, Y0 - 0.4, 7.1)], 0.05, chrome))
-    C(V.box("Mirror", (0.14, 0.5, 0.75), (s * 4.85, Y0 - 0.45, 7.15), chrome))
+    C(V.tube("MirrorArm", [(s * 4.0, Y0 - 0.1, 6.9), (s * 4.5, Y0 - 0.4, 7.1)], 0.05, chrome))
+    C(V.box("Mirror", (0.14, 0.5, 0.75), (s * 4.6, Y0 - 0.45, 7.15), chrome))
 
 # ---- signs (separate object, sharp atlas texture) ----------------------------------------------------------------
 signs = []
@@ -217,7 +253,9 @@ for o in (body_o, chrome_o, wheels_o):
     V.smart_uv(o)
     maps[o.name] = V.bake_maps(o, TEX, "jeepney_" + o.name.lower())
 # Jeepney2 variant: deep red side panel (colour map only; the other maps are shared)
-panel.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = V.rgb("8E1B1B")
+_ramp = [n for n in panel.node_tree.nodes if n.type == "VALTORGB"][0]
+for _i, _c in enumerate(LIV2):
+    _ramp.color_ramp.elements[_i].color = V.rgb(_c)
 V.bake_maps(body_o, TEX, "jeepney_body_red", color_only=True)
 for o in (body_o, chrome_o, wheels_o):
     V.swap_material(o, V.baked_material(o.name + "_baked", maps[o.name]))
@@ -230,3 +268,15 @@ V.previews(PRE, "jeepney", 12, 4.2, [
     ("rear", (13, 24, 8)),
 ])
 print("[jeepney] done:", OUT)
+
+# GLB with embedded textures for the Open Cloud upload (assets/models is the approved upload folder), plus the
+# Jeepney2 colour map next to it.
+import shutil  # noqa: E402
+
+bpy.ops.object.select_all(action="DESELECT")
+for _o in (body_o, chrome_o, wheels_o, signs_o):
+    _o.select_set(True)
+_glb = os.path.join(V.ROOT, "assets", "models", "JeepneyV2.glb")
+bpy.ops.export_scene.gltf(filepath=_glb, use_selection=True, export_format="GLB", export_yup=True)
+shutil.copy(os.path.join(TEX, "jeepney_body_red_color.png"), os.path.join(V.ROOT, "assets", "models", "JeepneyV2_BodyRed.png"))
+print("[jeepney] glb:", _glb)
