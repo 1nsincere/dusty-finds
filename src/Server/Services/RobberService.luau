@@ -6,6 +6,11 @@
 -- data change) and can be reclaimed for a small fee at the Tanod post until the recovery window ends, then it simply returns.
 -- Owner: Dev 2 (Dwayne) / Dev 1 (Ace). Depends on: Shared.Config.Robber, Shared.Hours, Lib.StolenItems, Lib.AccessGroups, DataService,
 -- InventoryService, DisplayService, EconomyService, PlotService, HoursService, CustomerNpcService (walking helper), Remotes.Notify.
+-- 2026-12-06 (Ace): the thief feels real. It looks like a bandit (beanie, domino mask, loot sack), SNEAKS in and looks around (bolts when the
+-- owner comes close), picks the shutter lock, grabs with a jingle and a speech bubble, reacts to bonks, and dives into the canal with
+-- a splash. Fixes: it no longer freezes after the grab (the escape route is worked out beforehand; the way out of the shop is
+-- pathfound, not a straight line through the furniture), a bonk no longer sends it back to the shop door, and a stuck escape ends in a
+-- puff of smoke (Robber.FleeGiveUpSeconds). All effects are server-made (replicate to everyone near): no client script.
 -- No new remotes: reclaim is a server-side ProximityPrompt at the Tanod post, and the broom (walis tambo Tool, Sean 2026-11-29) is a server
 -- Tool whose Activated fires here: every swing is checked (owner, distance, cooldown); a bonk freezes the robber for a moment and slows it.
 
@@ -19,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -52,9 +58,20 @@ type Visit = {
 	stolenName: string?,
 	speed: number, -- the speed it should run at when not stumbling (a bonk sets WalkSpeed 0 for a moment)
 	stunUntil: number, -- os.clock() until which it stands still after a bonk
+	-- where it is in the heist: "street" (sneaking in) -> "door" (picking the lock) -> "inside" -> "out" (running away). A bonk
+	-- mid-run flees from WHERE IT IS: before, every flee went back to the shop door first (the robber "returned to the shop").
+	stage: string,
+	mode: string, -- "sneak" (slow, looks around) or "sprint" (spotted / running)
+	fleeStarted: boolean,
+	insidePoint: Vector3?, -- a few studs inside the door: the pathfinder walks there first, then a straight step through the door
+	escape: Vector3?, -- the canal bank it will run to, worked out while it is busy so nothing freezes at the moment it runs
+	escapeReady: boolean,
+	sack: BasePart?, -- the loot sack on its back
+	timedOut: boolean,
 }
 
 local visits: { [Player]: Visit } = {} -- one robber per shop at a time
+local escapeCache: { [Instance]: Vector3 | boolean } = {} -- per plot: the canal bank to run to (false = none in reach)
 local lastPlannedNight: number? = nil
 local folder: Folder? = nil
 
@@ -113,9 +130,10 @@ end
 
 -- ===== Helpers =====
 
-local function notify(player: Player, text: string)
+-- kind = a Config/Notifications kind (docs/19): "Robber" = the takeover card, "Danger" = red toasts, "Good", "Problem"
+local function notify(player: Player, text: string, kind: string?)
 	if Validate.isPlayer(player) then
-		Remotes.Notify:FireClient(player, "Info", text)
+		Remotes.Notify:FireClient(player, kind or "Info", text)
 	end
 end
 
@@ -140,7 +158,8 @@ local function stealableItems(owner: Player): { Stealable }
 	local inventory = DataService.GetValue(owner, "inventory") or {}
 	for uid, item in inventory do
 		local displayed, exhibited = item.state == "Displayed", item.state == "Exhibited"
-		if (displayed or exhibited) and type(item.slot) == "number" and not StolenItems.Is(owner, uid) then
+		local story = Items[item.itemId] ~= nil and Items[item.itemId].story == true -- the intro lantern (docs/24) is never stolen
+		if (displayed or exhibited) and type(item.slot) == "number" and not story and not StolenItems.Is(owner, uid) then
 			if exhibited or not DisplayService.IsReservedAt(owner, item.slot) then
 				table.insert(out, {
 					uid = uid, kind = if exhibited then "Exhibit" else "Display", slot = item.slot,
@@ -168,7 +187,167 @@ local function standPoint(plot: Instance, entry: Stealable): Vector3?
 	return pathPoint(plot, "Browse1")
 end
 
-local function buildBody(owner: Player, plotIndex: number, at: Vector3): (Model?, Humanoid?)
+-- ===== A thief that feels real: look, voice and little show-offs (Ace 2026-12-06) =====
+-- Everything here is made on the server (sounds, speech bubbles, parts), so it replicates to everyone near and needs no client script.
+
+local fxRng = Random.new()
+
+local function pick(list: { string }): string
+	return list[fxRng:NextInteger(1, #list)]
+end
+
+-- A 3D sound everyone near hears: parented to `where`, removed when done. Ids and volumes are in Config/Robber.Sounds.
+local function sfx(name: string, where: Instance?)
+	local spec = Robber.Sounds[name]
+	if spec == nil or where == nil then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. spec.id
+	sound.Volume = spec.volume or 0.8
+	sound.PlaybackSpeed = if spec.pitch then fxRng:NextNumber(spec.pitch[1], spec.pitch[2]) else 1
+	sound.RollOffMode = Enum.RollOffMode.Linear
+	sound.RollOffMinDistance = 10
+	sound.RollOffMaxDistance = spec.range or 90
+	sound.Parent = where
+	sound:Play()
+	task.delay(spec.stopAfter or 4, function()
+		sound:Destroy()
+	end)
+end
+
+-- A speech bubble over its head (one at a time).
+local function say(model: Model, text: string, seconds: number?)
+	local head = model:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local old = head:FindFirstChild("RobberSpeech")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "RobberSpeech"
+	gui.Size = UDim2.fromOffset(150, 38)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.MaxDistance = 70
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(255, 252, 240)
+	label.BackgroundTransparency = 0.05
+	label.TextColor3 = Color3.fromRGB(60, 40, 90)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = text
+	label.Parent = gui
+	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 10)
+	gui.Parent = head
+	task.delay(seconds or 1.6, function()
+		gui:Destroy()
+	end)
+end
+
+local function burst(parent: BasePart, texture: string, color: Color3, count: number, speed: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = texture
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new(size, 0)
+	emitter.Transparency = NumberSequence.new(0, 1)
+	emitter.Lifetime = NumberRange.new(0.4, 0.9)
+	emitter.Speed = NumberRange.new(speed * 0.6, speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Enabled = false
+	emitter.Parent = parent
+	emitter:Emit(count)
+	task.delay(1.5, function()
+		emitter:Destroy()
+	end)
+end
+
+-- The bandit look: a dark beanie with a pom-pom, a domino mask and a loot sack on its back (cartoon, not scary). Plain welded
+-- parts built in code, so there is nothing to keep in Studio. Returns the sack (it bulges when the loot goes in).
+function RobberService._dress(model: Model, group: string?): BasePart?
+	local head = model:FindFirstChild("Head")
+	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+	local function add(name: string, shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, on: Instance, offset: CFrame): BasePart
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Shape = shape
+		part.Size = size
+		part.Color = color
+		part.Material = material
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		if group then
+			part.CollisionGroup = group
+		end
+		part.CFrame = (on :: BasePart).CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = on :: BasePart
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+		return part
+	end
+	if head and head:IsA("BasePart") then
+		add("BanditBeanie", Enum.PartType.Ball, Vector3.new(2.2, 1.5, 2.2), Color3.fromRGB(46, 38, 70), Enum.Material.Fabric, head, CFrame.new(0, 0.38, 0.04))
+		add("BanditPom", Enum.PartType.Ball, Vector3.new(0.55, 0.55, 0.55), Color3.fromRGB(235, 200, 90), Enum.Material.Fabric, head, CFrame.new(0, 1.18, 0))
+		add("BanditMask", Enum.PartType.Block, Vector3.new(1.18, 0.34, 0.12), Color3.fromRGB(24, 22, 30), Enum.Material.SmoothPlastic, head, CFrame.new(0, 0.12, -0.56))
+	end
+	local sack: BasePart? = nil
+	if torso and torso:IsA("BasePart") then
+		sack = add("LootSack", Enum.PartType.Ball, Vector3.new(1.7, 2.0, 1.5), Color3.fromRGB(176, 140, 92), Enum.Material.Fabric, torso, CFrame.new(0, 0.25, 1.0))
+		add("SackKnot", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromRGB(150, 116, 74), Enum.Material.Fabric, torso, CFrame.new(0, 1.45, 1.0))
+	end
+	return sack
+end
+
+-- The head turns left, right, then front again (the neck joint, so everyone sees it); the caller stands still meanwhile.
+local function lookAround(model: Model, seconds: number)
+	local neck = model:FindFirstChild("Neck", true)
+	if not (neck and neck:IsA("Motor6D")) or not neck.Part0 or neck.Part0.Name ~= "UpperTorso" then
+		task.wait(seconds)
+		return
+	end
+	local base = neck.C0
+	local sign = if fxRng:NextNumber() < 0.5 then 1 else -1
+	local step = seconds / 3
+	for _, yaw in { 55 * sign, -55 * sign, 0 } do
+		local tween = TweenService:Create(neck, TweenInfo.new(step, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { C0 = base * CFrame.Angles(0, math.rad(yaw), 0) })
+		tween:Play()
+		tween.Completed:Wait()
+	end
+end
+
+-- "dizzy": stars over its head while it is stunned by a bonk.
+local function dizzy(model: Model, seconds: number)
+	local head = model:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "RobberDizzy"
+	gui.Size = UDim2.fromOffset(60, 60)
+	gui.StudsOffset = Vector3.new(0, 1.9, 0)
+	gui.MaxDistance = 70
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = "💫"
+	label.Parent = gui
+	gui.Parent = head
+	TweenService:Create(label, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Rotation = 360 }):Play()
+	task.delay(seconds, function()
+		gui:Destroy()
+	end)
+end
+
+local function buildBody(owner: Player, plotIndex: number, at: Vector3): (Model?, Humanoid?, BasePart?)
 	local templates = ServerStorage:FindFirstChild("NPCs")
 	local template = templates and (templates:FindFirstChild(Robber.NpcTemplate) or templates:FindFirstChildWhichIsA("Model"))
 	if not (template and template:IsA("Model")) then
@@ -182,7 +361,7 @@ local function buildBody(owner: Player, plotIndex: number, at: Vector3): (Model?
 		return nil, nil
 	end
 	humanoid.DisplayName = Robber.DisplayName
-	humanoid.WalkSpeed = Robber.WalkSpeed
+	humanoid.WalkSpeed = Robber.SneakSpeed
 	-- the owner's collision group passes THIS shop's shutter (AccessGroups); everyone else's shutter stays solid for everyone
 	local group = AccessGroups.characterGroup(false, plotIndex)
 	for _, d in model:GetDescendants() do
@@ -190,18 +369,20 @@ local function buildBody(owner: Player, plotIndex: number, at: Vector3): (Model?
 			d.CollisionGroup = group
 		end
 	end
-	local glow = Instance.new("Highlight") -- a soft purple outline: obvious, cartoonish, not scary
-	glow.FillColor = Color3.fromRGB(90, 60, 130)
-	glow.FillTransparency = 0.65
+	local glow = Instance.new("Highlight") -- only a thin purple outline (it used to glow like a ghost): the bandit look does the talking
+	glow.FillTransparency = 1
 	glow.OutlineColor = Color3.fromRGB(190, 150, 255)
+	glow.OutlineTransparency = 0.35
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
 	glow.Parent = model
 	model:PivotTo(CFrame.new(at + LIFT))
+	local sack = RobberService._dress(model, group)
 	model.Parent = folder
 	model.PrimaryPart:SetNetworkOwner(nil)
 	if CustomerNpcService and CustomerNpcService._startAnimations then
 		CustomerNpcService._startAnimations(model, humanoid)
 	end
-	return model, humanoid
+	return model, humanoid, sack
 end
 
 local function fadeOut(model: Model)
@@ -251,11 +432,29 @@ end
 
 -- ===== One visit =====
 
-local function endVisit(visit: Visit)
-	visits[visit.owner] = nil
-	if visit.model.Parent then
-		fadeOut(visit.model)
-		visit.model:Destroy()
+-- How a robber leaves the world: "canal" = a splash dive into the water; "puff" = a puff of smoke (an escape that got stuck);
+-- anything else = a plain fade.
+local function endVisit(visit: Visit, how: string?)
+	if visits[visit.owner] == visit then -- never wipe a newer visit of the same owner
+		visits[visit.owner] = nil
+	end
+	local model = visit.model
+	if model.Parent then
+		local root = model.PrimaryPart
+		if root and how == "canal" then
+			sfx("splash", root)
+			burst(root, "rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(190, 225, 255), 16, 14, 2.4)
+			root.Anchored = true
+			local from = model:GetPivot()
+			for i = 1, 10 do -- a quick dive: it drops below the water line
+				model:PivotTo(from * CFrame.new(0, -0.35 * i, 0))
+				task.wait(0.03)
+			end
+		elseif root and how == "puff" then
+			burst(root, "rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(235, 225, 205), 18, 8, 3)
+		end
+		fadeOut(model)
+		model:Destroy()
 	end
 end
 
@@ -304,22 +503,56 @@ function RobberService.PickEscape(from: Vector3): Vector3?
 	return nil
 end
 
--- Runs away: out through the door and approach, then to the nearest canal (or the street if no canal is in reach), at FleeSpeed.
--- Returns the kind of place it ran to ("canal" / "street") for the log.
+-- Works out the canal bank to run to (once per plot, cached) in the background while the robber is busy sneaking in, so nothing
+-- freezes at the moment it runs: PickEscape asks the pathfinder up to 8 times in a row, which used to happen with the robber
+-- standing still right after the grab.
+local function prepareEscape(visit: Visit, from: Vector3)
+	task.spawn(function()
+		local cached = escapeCache[visit.plot]
+		if cached == nil then
+			cached = RobberService.PickEscape(from) or false
+			escapeCache[visit.plot] = cached
+		end
+		visit.escape = if typeof(cached) == "Vector3" then cached else nil
+		visit.escapeReady = true
+	end)
+end
+
+-- Runs away: out through the door (only if it is still inside), then to the canal bank worked out beforehand (or the street if no
+-- canal is in reach), at FleeSpeed. Returns the kind of place it ran to ("canal" / "street") for the log.
 local function runAway(visit: Visit, door: Vector3?, approach: Vector3?, street: Vector3?, shooDash: boolean?): string
+	visit.fleeStarted = true
 	-- every bonk so far keeps it slower (Broom.SlowPerHit per hit); the dash after the last bonk is a silly sprint
 	visit.speed = if shooDash then Robber.FleeSpeed * 1.2 else math.max(8, Robber.FleeSpeed * Robber.Broom.SlowPerHit ^ visit.hits)
 	if shooDash or os.clock() >= visit.stunUntil then -- a stumbling robber gets its speed back when the stun ends
 		visit.humanoid.WalkSpeed = visit.speed
 	end
-	if door then
-		moveDirect(visit, door, 8)
+	-- Still inside the shop: leave THROUGH the door. The way to a point just inside the door is walked with the pathfinder (a straight
+	-- line from a shelf runs into the furniture and the robber froze there); only the last steps through the shutter are straight.
+	-- A robber that is already outside runs for the canal from where it stands (before, a bonk sent it back to the shop door first).
+	if visit.stage == "inside" then
+		-- The shutter only stays up for Robber.BreachSeconds from the break-in; three bonks (2 s of stun each) plus the heist can
+		-- outlast it, and a robber inside a closed shutter is stuck for good (the "freeze in the shop"). So lift it again for the way out.
+		if not HoursService.IsBreached(visit.plot) and HoursService.Breach(visit.plot, Robber.BreachSeconds) then
+			sfx("creak", visit.plot:FindFirstChild("ShopShutter") or visit.model.PrimaryPart)
+		end
+		if visit.insidePoint then
+			walkPath(visit, visit.insidePoint)
+		end
+		if door then
+			moveDirect(visit, door, 6)
+		end
+		if approach then
+			moveDirect(visit, approach, 6)
+		end
 	end
-	if approach then
-		moveDirect(visit, approach, 8)
+	visit.stage = "out"
+	local waited = 0
+	while not visit.escapeReady and waited < 2 and visit.model.Parent do -- normally ready long ago
+		task.wait(0.1)
+		waited += 0.1
 	end
-	local canal = RobberService.PickEscape(approach or door or visit.model:GetPivot().Position)
-	if canal and walkPath(visit, canal) then
+	if visit.escape and walkPath(visit, visit.escape) then
 		return "canal"
 	end
 	if street then
@@ -328,10 +561,78 @@ local function runAway(visit: Visit, door: Vector3?, approach: Vector3?, street:
 	return "street"
 end
 
+-- runAway with a safety net: if the escape is stuck for Robber.FleeGiveUpSeconds, the robber vanishes in a puff of smoke instead of
+-- standing there forever.
+local function flee(visit: Visit, door: Vector3?, approach: Vector3?, street: Vector3?, shooDash: boolean?): string
+	local done = false
+	task.delay(Robber.FleeGiveUpSeconds, function()
+		if not done and visit.model.Parent then
+			visit.timedOut = true
+			log.info(visit.owner.Name, "escape was stuck: the robber vanishes in a puff of smoke")
+			endVisit(visit, "puff")
+		end
+	end)
+	local kind = runAway(visit, door, approach, street, shooDash)
+	done = true
+	return kind
+end
+
 -- The visit thread ends here; after a shoo the shoo thread owns the ending (the dash back to the street), so do nothing.
-local function finish(visit: Visit)
+local function finish(visit: Visit, how: string?)
 	if not visit.shooed then
-		endVisit(visit)
+		endVisit(visit, how)
+	end
+end
+
+-- While it sneaks in (street, then inside the shop) a helper thread lets it look around now and then and makes it bolt the moment the
+-- owner gets close: slow = a fair chance for the owner to get back, fast = tension once it is spotted.
+local function sneakController(visit: Visit)
+	task.spawn(function()
+		local function nextLook(): number
+			return os.clock() + fxRng:NextNumber(Robber.LookAroundEvery[1], Robber.LookAroundEvery[2])
+		end
+		local lookAt = nextLook()
+		while visit.model.Parent and not visit.shooed and not visit.fleeStarted and visit.stolenUid == nil and visit.stage ~= "out" do
+			task.wait(0.2)
+			if os.clock() < visit.stunUntil then
+				continue
+			end
+			local character = visit.owner.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			local root = visit.model.PrimaryPart
+			if visit.mode == "sneak" and hrp and root and (hrp.Position - root.Position).Magnitude < Robber.SpotRange then
+				visit.mode = "sprint" -- spotted!
+				visit.speed = Robber.WalkSpeed
+				if visit.stage ~= "door" then
+					visit.humanoid.WalkSpeed = visit.speed
+				end
+				say(visit.model, pick(Robber.Lines.spotted), 1.4)
+			elseif visit.mode == "sneak" and visit.stage ~= "door" and os.clock() >= lookAt then
+				lookAt = nextLook()
+				visit.humanoid.WalkSpeed = 0 -- it stands still while it looks
+				lookAround(visit.model, Robber.LookAroundSeconds)
+				if visit.mode == "sneak" and not visit.fleeStarted and os.clock() >= visit.stunUntil then
+					visit.humanoid.WalkSpeed = visit.speed
+				end
+			end
+		end
+	end)
+end
+
+local function faceTowards(model: Model, target: Vector3)
+	local pivot = model:GetPivot().Position
+	model:PivotTo(CFrame.lookAt(pivot, Vector3.new(target.X, pivot.Y, target.Z)))
+end
+
+-- The loot goes in the sack: a coin jingle, a sparkle, the sack bulges, a happy line.
+local function grabEffects(visit: Visit)
+	local root = visit.model.PrimaryPart
+	sfx("grab", root)
+	say(visit.model, pick(Robber.Lines.grab), 1.6)
+	local sack = visit.sack
+	if sack and sack.Parent then
+		TweenService:Create(sack, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = sack.Size * 1.2 }):Play()
+		burst(sack, "rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(255, 220, 110), 14, 9, 0.7)
 	end
 end
 
@@ -342,25 +643,54 @@ local function runVisit(visit: Visit)
 	local function alive(): boolean
 		return Validate.isPlayer(owner) and visit.model.Parent ~= nil and not visit.shooed and os.clock() < deadline
 	end
+	if door and approach then
+		visit.insidePoint = door + (door - approach).Unit * 4
+	end
 
-	notify(owner, `💜 A sneaky visitor is near your shop! Hurry back, take out your {Robber.Broom.ToolName} and bonk them {Robber.ShooHits} times!`)
+	notify(owner, `💜 A sneaky visitor is near your shop! Hurry back, take out your {Robber.Broom.ToolName} and bonk them {Robber.ShooHits} times!`, "Robber")
 	task.wait(Robber.WarnSeconds) -- a fair warning: the robber loiters in the street while the owner gets back
 	if not alive() then
 		return finish(visit)
 	end
-	if approach and not walkPath(visit, approach) then
-		return finish(visit)
-	end
-	if alive() and door and approach then
-		-- breach: the shutter lifts for them (HoursService), they step in and a little way inside
-		if HoursService.Breach(plot, Robber.BreachSeconds) then
-			notify(owner, "🔔 Your shop's shutter is being pried open!")
+	sneakController(visit)
+	if approach then
+		-- sneak up to the shop; if the pathfinder finds no way, a straight dash; if that fails too it gives up (it used to vanish
+		-- without a word after the owner had been told to hurry back)
+		local arrived = walkPath(visit, approach)
+		if not arrived and alive() then
+			arrived = moveDirect(visit, approach, 12)
 		end
-		task.wait(1)
-		local inside = door + (door - approach).Unit * 4
+		if not arrived then
+			if alive() then
+				notify(owner, "💨 The sneaky visitor got lost and gave up!", "Good")
+			end
+			return finish(visit)
+		end
+	end
+	visit.stage = "door"
+	if alive() and door and approach then
+		-- pick the lock (3 clicks and a whisper), the shutter creaks up for a moment (HoursService), a peek inside, then in
+		local root = visit.model.PrimaryPart
+		visit.humanoid.WalkSpeed = 0
+		faceTowards(visit.model, door)
+		say(visit.model, pick(Robber.Lines.lockpick), Robber.LockpickSeconds)
+		for _ = 1, 3 do
+			sfx("lockpick", root)
+			task.wait(Robber.LockpickSeconds / 3)
+		end
+		if alive() and HoursService.Breach(plot, Robber.BreachSeconds) then
+			sfx("creak", plot:FindFirstChild("ShopShutter") or root)
+			notify(owner, "🔔 Your shop's shutter is being pried open!", "Danger")
+		end
+		task.wait(Robber.PeekSeconds)
+		if os.clock() >= visit.stunUntil then
+			visit.humanoid.WalkSpeed = visit.speed
+		end
+		local inside = visit.insidePoint :: Vector3
 		if not (moveDirect(visit, door, 8) and moveDirect(visit, inside, 8)) then
 			return finish(visit)
 		end
+		visit.stage = "inside"
 	end
 
 	-- choose now (the shelves may have changed since the planning), walk to it and "work" for a moment
@@ -368,6 +698,7 @@ local function runVisit(visit: Visit)
 	if target and #stealableItems(owner) >= Robber.MinStealable then
 		local stand = standPoint(plot, target)
 		if stand and walkPath(visit, stand) and alive() then
+			say(visit.model, pick(Robber.Lines.eye), 1.4)
 			task.wait(Robber.GrabSeconds)
 			if alive() then
 				local ok, _, uid = DisplayService.RemoveFromSlot(owner, target.kind, target.slot)
@@ -376,23 +707,29 @@ local function runVisit(visit: Visit)
 					visit.stolenName = itemName(target.itemId)
 					local seconds = RobberService.RecoverySeconds(target.itemId)
 					StolenItems.Add(owner, uid, target.itemId, RobberService.Fee(target.itemId, target.stars, target.golden), seconds)
-					notify(owner, `💜 They took your {visit.stolenName}! Catch them before they get away!`)
+					notify(owner, `💜 They took your {visit.stolenName}! Catch them before they get away!`, "Danger")
 					log.info(owner.Name, "robbed:", target.itemId, "recovery", seconds, "s")
+					grabEffects(visit)
+					-- one quick suspicious look round, then it bolts
+					visit.humanoid.WalkSpeed = 0
+					lookAround(visit.model, 0.7)
 				end
 			end
 		end
 	end
 
-	-- run for the street. A shoo at any point ends the visit via the shoo handler.
+	-- run for the canal / street. A shoo at any point ends the visit via the shoo handler.
 	local ranTo = "none"
 	if not visit.shooed then
-		ranTo = runAway(visit, door, approach, street)
+		say(visit.model, pick(Robber.Lines.flee), 1.4)
+		ranTo = flee(visit, door, approach, street)
 	end
 	if not visit.shooed and visit.stolenUid and Validate.isPlayer(owner) then
-		notify(owner, `💨 They jumped into the {if ranTo == "canal" then "canal" else "crowd"} with your {visit.stolenName}! Find the Tanod post {Robber.Post.Where} to get it back (a small fee).`)
+		notify(owner, `💨 They jumped into the {if ranTo == "canal" then "canal" else "crowd"} with your {visit.stolenName}! Find the Tanod post {Robber.Post.Where} to get it back (a small fee).`, "Danger")
 		log.info(owner.Name, "robber escaped with", visit.stolenUid, "via the", ranTo)
+		sfx("whistle", Workspace:FindFirstChild(Robber.Post.Name)) -- the Tanod blows the whistle
 	end
-	finish(visit)
+	finish(visit, if ranTo == "canal" then "canal" else nil)
 end
 
 -- A bonk freezes the robber in place for Broom.StunSeconds (root anchored + WalkSpeed 0; a little puff of dust shows it), then it
@@ -401,6 +738,11 @@ local function unfreeze(visit: Visit)
 	local root = visit.model.PrimaryPart
 	if root and root.Anchored then
 		root.Anchored = false
+		-- THE freeze after a bonk: un-anchoring hands the rig's physics to a nearby client (the owner chasing it), and then the
+		-- server's MoveTo no longer drives it: the robber stands still (MoveDirection 0) for good. Take the physics back.
+		pcall(function()
+			root:SetNetworkOwner(nil)
+		end)
 	end
 end
 
@@ -457,27 +799,33 @@ local function hitRobber(visit: Visit, tapper: Player): string?
 	end
 	visit.lastHit = now
 	visit.hits += 1
+	sfx("bonk", root)
 	if visit.hits < Robber.ShooHits then
 		stun(visit)
+		say(visit.model, pick(Robber.Lines.bonk), 1.3)
+		dizzy(visit.model, Robber.Broom.StunSeconds)
 		notify(tapper, `🧹 Bonk! ({visit.hits}/{Robber.ShooHits}) Again, quick!`)
 		return "hit"
 	end
 	visit.shooed = true
 	unfreeze(visit)
 	visit.humanoid:MoveTo(root.Position)
+	say(visit.model, pick(Robber.Lines.shoo), 1.4)
 	if visit.stolenUid then
 		StolenItems.Remove(visit.owner, visit.stolenUid) -- the item was never lost from the saved inventory
-		notify(tapper, `✨ Bonk! They dropped your {visit.stolenName}! It's back in your inventory.`)
+		notify(tapper, `✨ Bonk! They dropped your {visit.stolenName}! It's back in your inventory.`, "Good")
 	else
-		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!")
+		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!", "Good")
 	end
 	log.info(tapper.Name, "bonked the robber away", visit.stolenUid and "(item returned)" or "(nothing taken)")
+	TownNews.Post(`{tapper.DisplayName} bonked a sneaky visitor out of the shop!`, "robber")
 	task.spawn(function()
-		-- a quick, silly dash to the canal (or the street), then gone
+		-- a quick, silly dash to the canal (or the street) from WHERE IT STANDS (only a robber still inside leaves through the door),
+		-- then gone: a splash into the canal, or smoke if the escape gets stuck
 		local plot = visit.plot
 		visit.fleeing = true -- the walk helpers may move again
-		runAway(visit, pathPoint(plot, "Door"), pathPoint(plot, "Approach"), pathPoint(plot, "StreetEntry"), true)
-		endVisit(visit)
+		local kind = flee(visit, pathPoint(plot, "Door"), pathPoint(plot, "Approach"), pathPoint(plot, "StreetEntry"), true)
+		endVisit(visit, if kind == "canal" then "canal" else nil)
 	end)
 	return "hit"
 end
@@ -537,7 +885,7 @@ local function onSwing(player: Player, tool: Tool)
 	if visit and visit.model.Parent then
 		if hitRobber(visit, player) == "far" and now - (lastHint[player] or -10) > 2 then
 			lastHint[player] = now
-			notify(player, "🧹 Missed! Get closer to the sneaky visitor!")
+			notify(player, "🧹 Missed! Get closer to the sneaky visitor!", "Problem")
 		end
 	end
 end
@@ -623,6 +971,40 @@ local function findBroom(player: Player): Tool?
 	return nil
 end
 
+-- MessService (docs/23): a walis appears in the hand for one sweep. No BROOM_ATTRIBUTE, so setBroom leaves it alone.
+function RobberService.ShowSweep(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local held = character:FindFirstChild("SweepBroom") :: Tool?
+	if not held then
+		local broom = findBroom(player)
+		if broom and broom.Parent == character then
+			playSwing(broom)
+			return
+		end
+		local fresh = makeBroom(player)
+		fresh.Name = "SweepBroom"
+		fresh:SetAttribute(BROOM_ATTRIBUTE, nil)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:UnequipTools()
+		end
+		fresh.Parent = character
+		held = fresh
+	end
+	local tool = held :: Tool
+	playSwing(tool)
+	local stamp = os.clock()
+	tool:SetAttribute("SweptAt", stamp)
+	task.delay(1.2, function()
+		if tool:GetAttribute("SweptAt") == stamp then
+			tool:Destroy()
+		end
+	end)
+end
+
 -- Gives (or takes away) the broom: wanted on a robber night, or while a robber is at this player's shop (testing at any hour).
 local function setBroom(player: Player, wanted: boolean)
 	local broom = findBroom(player)
@@ -645,7 +1027,7 @@ local function addMarker(model: Model)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "RobberMarker"
 	gui.Size = UDim2.fromOffset(46, 46)
-	gui.StudsOffset = Vector3.new(0, 3.2, 0)
+	gui.StudsOffset = Vector3.new(0, 5.4, 0) -- above the speech bubble (2.4) and the dizzy stars (1.9)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = Robber.MarkerMaxDistance
 	local arrow = Instance.new("TextLabel")
@@ -681,16 +1063,18 @@ function RobberService.Spawn(owner: Player, force: boolean?): (Visit?, string?)
 	if not start then
 		return nil, "noMarkers"
 	end
-	local model, humanoid = buildBody(owner, plotIndex, start)
+	local model, humanoid, sack = buildBody(owner, plotIndex, start)
 	if not (model and humanoid) then
 		return nil, "noBody"
 	end
 	local visit: Visit = {
 		owner = owner, plot = plot, model = model, humanoid = humanoid, hits = 0, lastHit = -10, shooed = false, fleeing = false,
-		speed = Robber.WalkSpeed, stunUntil = 0,
+		speed = Robber.SneakSpeed, stunUntil = 0, stage = "street", mode = "sneak", fleeStarted = false, escapeReady = false,
+		sack = sack, timedOut = false,
 	}
 	visits[owner] = visit
 	addMarker(model)
+	prepareEscape(visit, pathPoint(plot, "Approach") or pathPoint(plot, "Door") or start)
 	setBroom(owner, true) -- the owner always has a broom while their robber is about (also for DevTools robbers in daytime)
 	task.spawn(function()
 		local ok, err = pcall(runVisit, visit)
@@ -746,7 +1130,7 @@ local function sweep()
 	for _, player in Players:GetPlayers() do
 		setBroom(player, visits[player] ~= nil) -- only while a robber is at THEIR shop (Sean 2026-11-29: not the whole night)
 		for _, back in StolenItems.TakeExpired(player) do
-			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`)
+			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`, "Good")
 			log.info(player.Name, "stolen item expired, returned:", back.itemId)
 		end
 	end
@@ -773,7 +1157,7 @@ local function claim(player: Player)
 		return
 	end
 	StolenItems.Remove(player, entry.uid) -- charged exactly once: the entry is gone the moment the money is taken
-	notify(player, `✅ You got your {itemName(entry.itemId)} back for ${entry.fee}. Thank you, Tanod!`)
+	notify(player, `✅ You got your {itemName(entry.itemId)} back for ${entry.fee}. Thank you, Tanod!`, "Good")
 	log.info(player.Name, "reclaimed", entry.itemId, "for", entry.fee)
 end
 
@@ -861,6 +1245,12 @@ RobberService._makeBroom = makeBroom -- Tests/RobberCheck builds one to check it
 -- Testing: RobberService.DebugSpawn(player) sends one robber now, whatever the time or level.
 function RobberService.DebugSpawn(player: Player)
 	return RobberService.Spawn(player, true)
+end
+
+-- Testing: one bonk on this player's robber, as if the broom had swung (same range / cooldown rules). Returns "hit" / "far" / nil.
+function RobberService.DebugBonk(player: Player): string?
+	local visit = visits[player]
+	return if visit then hitRobber(visit, player) else nil
 end
 
 return RobberService

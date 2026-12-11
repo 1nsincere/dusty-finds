@@ -36,6 +36,10 @@ local function step()
 	if camera == nil or root == nil or #blockers == 0 then
 		return
 	end
+	-- only the normal follow camera: a scripted shot (intro boat, cutscenes) may be far from the character on purpose
+	if camera.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
 	local focus = root.Position + Vector3.new(0, HEAD_HEIGHT, 0)
 	local camPos = camera.CFrame.Position
 	local offset = camPos - focus

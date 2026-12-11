@@ -9,13 +9,14 @@ local TownPoints = {
 	Reach = 14, -- studs: the closest scanned walking line must pass this near the point, else the point is unused
 	Chance = 0.6, -- chance a walker stops when it passes a point
 	Points = {
-		-- upper plaza food carts (y 18): Workspace.CanalTownAssembly.FoodCarts.<Name>
-		{ id = "BananaCue", kind = "vendor", pos = Vector3.new(-21, 18, 24), dwell = { 3, 6 } },
-		{ id = "Barbecue", kind = "vendor", pos = Vector3.new(-56, 18, 59), dwell = { 3, 6 } },
-		{ id = "Taho", kind = "vendor", pos = Vector3.new(-139, 18, 24), dwell = { 3, 6 } },
-		{ id = "HaloHalo", kind = "vendor", pos = Vector3.new(-139, 18, -24), dwell = { 3, 6 } },
-		{ id = "Fishball", kind = "vendor", pos = Vector3.new(-104, 18, -59), dwell = { 3, 6 } },
-		{ id = "Pandesal", kind = "vendor", pos = Vector3.new(-104, 18, 59), dwell = { 3, 6 } },
+		-- upper plaza food carts (y 18): Workspace.CanalTownAssembly.FoodCarts.<Name>Cart. 2026-12-08: Blender carts in a new layout
+		-- (tools/studio/BuildFoodCarts.luau): a hawker nook of three in the south-east, pandesal by the museum path, halo-halo west, taho north.
+		{ id = "BananaCue", kind = "vendor", pos = Vector3.new(-36.2, 18, 43.8), dwell = { 3, 6 } },
+		{ id = "Barbecue", kind = "vendor", pos = Vector3.new(-24.0, 18, 31.0), dwell = { 3, 6 } },
+		{ id = "Taho", kind = "vendor", pos = Vector3.new(-66.3, 18, -59.4), dwell = { 3, 6 } },
+		{ id = "HaloHalo", kind = "vendor", pos = Vector3.new(-142.1, 18, 15.5), dwell = { 3, 6 } },
+		{ id = "Fishball", kind = "vendor", pos = Vector3.new(-49.5, 18, 55.1), dwell = { 3, 6 } },
+		{ id = "Pandesal", kind = "vendor", pos = Vector3.new(-68.4, 18, 59.9), dwell = { 3, 6 } },
 		-- the plaza market (2026-12-06, Sean): Workspace.PlazaRefresh.Market.Stall_<id>; the shopkeeper stands behind the counter
 		{ id = "StallBulaklak", kind = "vendor", pos = Vector3.new(-135.0, 18.4, -37.1), vendorPos = Vector3.new(-137.3, 18.65, -38.6), dwell = { 3, 6 } },
 		{ id = "StallPrutas", kind = "vendor", pos = Vector3.new(-127.0, 18.4, -47.0), vendorPos = Vector3.new(-128.9, 18.65, -48.9), dwell = { 3, 6 } },

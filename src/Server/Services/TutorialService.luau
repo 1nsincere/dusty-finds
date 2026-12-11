@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
@@ -97,8 +98,9 @@ function TutorialService.Init(services)
 end
 
 function TutorialService.Start()
-	Remotes.RequestTutorialStep.OnServerEvent:Connect(function(player, stepId)
-		if not Validate.rateLimit(player, "RequestTutorialStep", 2) or not Validate.isString(stepId, 20) then
+	Remotes.RequestTutorialStep.OnServerEvent:Connect(function(player, stepId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(stepId, 20) and (stepId == "done" or stepId == "skip" or Tutorial.IndexOf(stepId) ~= nil)
+		if not RemoteGuard.allow(player, "RequestTutorialStep", 2, valid) then
 			return
 		end
 		TutorialService.ReportStep(player, stepId)

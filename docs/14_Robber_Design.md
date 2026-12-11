@@ -49,3 +49,18 @@ That is more than 3 files plus Remotes, so it needs a plan and your go first.
 Weighted target pick favours pedestals; never picks the last item or a quest item; only one robber at a time; breach only at night and only for the
 robber; visitors still blocked; shoo validates range / cooldown / ownership; escape sets Stolen + window; reclaim charges the fee exactly once; expiry
 returns the item; nothing runs for a player in their first sessions.
+
+## 8. Update 2026-12-06: the thief feels real + the freeze fixes (Ace asked; built by Claude)
+Built and tested in Play (`RobberCheck` 46 checks + `DevTools testAll` GREEN). No new remotes, no data change. Files: `Config/Robber`, `Services/RobberService`, `Services/DevTools` (+ `bonk`), `Tests/RobberCheck`.
+
+**Bugs fixed (what Ace saw: "it freezes when it robs, after a bonk it goes back to the shop, walks away, then freezes")**
+1. **Freeze after a bonk (the main one):** the stun anchors the robber, and un-anchoring hands its physics to a nearby client (the owner), so the server's `MoveTo` stopped driving it (`MoveDirection` 0). `unfreeze` now calls `SetNetworkOwner(nil)` again.
+2. **Trapped in the shop:** the shutter is only up `BreachSeconds` (8 s); heist + 3 bonks outlast it. A robber fleeing from inside now re-breaches the shutter first.
+3. **"Returns to the shop" after a bonk:** every flee went to the door first. It now tracks a stage (street / door / inside / out) and only leaves through the door when it is still inside; otherwise it runs for the canal from where it stands.
+4. **Freeze at the grab:** the straight line from a shelf to the door ran into furniture, and 8 canal paths were computed while it stood still. Leaving the shop is pathfound now, and the escape is computed beforehand (cached per plot).
+5. **Stuck escape:** `FleeGiveUpSeconds` (16 s) ends it in a puff of smoke instead of standing forever.
+6. **Silent no-show:** if it can't reach the shop it tries a straight dash, then tells the owner "got lost and gave up".
+
+**Feels real:** bandit look (beanie + pom-pom, domino mask, loot sack; the ghost glow is only a thin outline now); sneaks in at `SneakSpeed` and stops to look around, bolts at `WalkSpeed` when the owner comes within `SpotRange`; kneels at the shutter and picks the lock (3 clicks, whisper), creak, a peek; grab = coin jingle + sparkle + the sack bulges + "Mine now!"; a suspicious look round; speech bubbles (Config `Lines`); bonk = wooden bonk sound, "Ow!", dizzy stars; escapes with a splash dive into the canal and the Tanod blows a whistle. Sounds are in `Config/Robber.Sounds` (all verified to load); swap ids freely after listening.
+**Changed decision:** 2026-11-27 "sprints straight in" is now "sneaks until spotted" (slower, fair for the owner); set `SneakSpeed = WalkSpeed` to get the old behaviour back.
+**Still to listen to / try:** the sounds' loudness and the speech lines (Claude cannot hear), on a phone, and with 2 players.

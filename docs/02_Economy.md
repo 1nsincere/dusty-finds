@@ -160,7 +160,16 @@ price = baseValue × qualityMult × variantMult × wishMult + tip
 | **Quick Sell** | **Off for players since 2026-11-25** (restored items sell only on shelves). Formula kept: 70% of `baseValue × qualityMult × variantMult` (no wish, no tip) |
 | **Auto sell** (2026-11-25) | Settings → Auto sell: a new item of a switched-on rarity (`Economy.AutoSellRarities` = Common, Uncommon, Rare, Epic; all OFF by default) is sold the moment its box opens for the **Dispose price** (`Formulas.disposePrice`, ~40% of its 2★ value) and needs no inventory slot. Legendary and up and Golden items are never auto-sold |
 
-Customer spawn interval: **30 s × 0.9^(Shop Sign level)**, then by rating: 1★ ×1.0 · 2★ ×0.9 · 3★ ×0.8 · 4★ ×0.7 · 5★ ×0.6 (minimum 10 s).
+Customer pace by shop level (2026-12-09, `Economy.CustomerPace`):
+
+| Level | Seconds between arrivals | Max inside | Patience |
+|---|---|---|---|
+| 1-3 | 45 | 2 | x1.5 |
+| 4-9 | 40 | 3 | x1.25 |
+| 10-19 | 36 | 3 | x1 |
+| 20+ | 32 | 3 | x1 |
+
+Then x 0.9 per Shop Sign level (minimum 15 s). Shop rating stars no longer speed arrivals up. Showroom +2 inside, hard cap 6. While the owner restores (up to 180 s) queued customers keep their patience and at most 1 more arrives. Shelf items marked **Keep** are never sold; the **Close my shop** setting stops new arrivals.
 Max simultaneous customers: 3 (Showroom: 5).
 
 **Rush Hour** (mini event, once per in-game day, `Config/Events`, 2026-11-29): for 150 s, shops of level 3+ players get arrivals **×0.3** as far apart and **+2** customers inside. One random **hot category**: 60% of rush customers wish for it, and selling an item of that category to a rush customer pays **+20% of its price** on top (paid by `EventService`, counted for the Top 3).

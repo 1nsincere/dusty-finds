@@ -369,6 +369,8 @@ end
 
 -- RestoreSession arrives on start, on resume, and after every rejection (resync): always redraw from it.
 local function onSession(uid: any, recipe: any, stepIndex: any, _seed: any, sessionId: any)
+	local controller = others and others.RestorationController
+	if controller and controller.ShouldSuppressSession and controller.ShouldSuppressSession(uid, sessionId) then return end
 	if gui == nil or type(uid) ~= "string" or type(recipe) ~= "table" or type(stepIndex) ~= "number" then
 		return
 	end
@@ -501,8 +503,8 @@ local function onExitTapped()
 	local controller = others and others.RestorationController
 	if controller and type(controller.Exit) == "function" then
 		controller.Exit()
-	else
-		Remotes.RequestExitRestore:FireServer(session.uid)
+	elseif session.sessionId ~= nil then
+		Remotes.RequestExitRestore:FireServer(session.uid, session.sessionId)
 	end
 	RestorationUIController.Hide()
 	log("exit", session.uid)

@@ -12,8 +12,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local AccessGroups = require(script.Parent.Parent.Lib.AccessGroups)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -42,8 +44,8 @@ local grants: { [Player]: Grant } = {} -- one per visitor
 local pending: { [Player]: { visitor: Player, visitorUserId: number, expiresAt: number } } = {} -- keyed by the owner
 local lastRing: { [Player]: { [number]: number } } = {} -- visitor -> ownerUserId -> clock
 
-local function notify(player: Player, text: string)
-	Remotes.Notify:FireClient(player, "Info", text)
+local function notify(player: Player, text: string, kind: string?) -- kind: Config/Notifications (docs/19)
+	Remotes.Notify:FireClient(player, kind or "Info", text)
 end
 
 -- The plot this userId owns (attribute OwnerUserId, like VipLoungeService.ownedPlotIndex).
@@ -106,6 +108,7 @@ local function revoke(grant: Grant, teleportOut: boolean)
 			if humanoid and humanoid.Sit then
 				humanoid.Sit = false
 			end
+			MovementTelemetry.MarkDestination(character, grant.doorOutside + LIFT)
 			character:PivotTo(CFrame.lookAt(grant.doorOutside + LIFT, grant.doorCenter))
 		end
 	end
@@ -136,7 +139,8 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 	if humanoid and humanoid.Sit then
 		humanoid.Sit = false
 	end
-	character:PivotTo(CFrame.lookAt(info.outside + LIFT, info.center))
+	MovementTelemetry.MarkDestination(character, info.outside + LIFT)
+		character:PivotTo(CFrame.lookAt(info.outside + LIFT, info.center))
 	setGroup(character, grant.group)
 	grant.partConn = character.DescendantAdded:Connect(function(part)
 		if grants[visitor] == grant and part:IsA("BasePart") then
@@ -145,7 +149,7 @@ local function admit(visitor: Player, plot: Model, plotIndex: number, owner: Pla
 	end)
 	grants[visitor] = grant
 	notify(owner, "You let " .. visitor.DisplayName .. " in. The doorbell card can send them out while they visit.")
-	notify(visitor, owner.DisplayName .. " let you in! Walk through the door; walking away ends the visit.")
+	notify(visitor, owner.DisplayName .. " let you in! Walk through the door; walking away ends the visit.", "Good")
 	Remotes.DoorbellPrompt:FireClient(owner, { type = "admitted", visitorName = visitor.DisplayName, visitorUserId = visitor.UserId })
 	log.info(visitor.Name, "admitted to", plot.Name)
 end
@@ -357,16 +361,18 @@ function DoorbellService.Start()
 	end)
 
 	-- A visitor rings a closed shop's doorbell from the Visit window.
-	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId)
-		if not Validate.rateLimit(visitor, "RequestDoorbell", 2) or not Validate.isInteger(ownerUserId) then
+	Remotes.RequestDoorbell.OnServerEvent:Connect(function(visitor, ownerUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(ownerUserId, 1, 9007199254740991)
+		if not RemoteGuard.allow(visitor, "RequestDoorbell", 2, valid) then
 			return
 		end
 		ring(visitor, ownerUserId)
 	end)
 
 	-- The owner answers the card: let them in or decline.
-	Remotes.RequestDoorbellAnswer.OnServerEvent:Connect(function(owner, visitorUserId, accept)
-		if not Validate.rateLimit(owner, "RequestDoorbellAnswer", 1) or not Validate.isInteger(visitorUserId) or type(accept) ~= "boolean" then
+	Remotes.RequestDoorbellAnswer.OnServerEvent:Connect(function(owner, visitorUserId, accept, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(visitorUserId, 1, 9007199254740991) and visitorUserId ~= owner.UserId and type(accept) == "boolean"
+		if not RemoteGuard.allow(owner, "RequestDoorbellAnswer", 1, valid) then
 			return
 		end
 		local request = pending[owner]
@@ -374,6 +380,13 @@ function DoorbellService.Start()
 			return -- stale, or not theirs to answer
 		end
 		pending[owner] = nil
+		if os.clock() >= request.expiresAt then
+			Remotes.DoorbellPrompt:FireClient(owner, { type = "cancel" })
+			if request.visitor.Parent then
+				notify(request.visitor, "No answer at the door. Try again later.")
+			end
+			return
+		end
 		local visitor = Players:GetPlayerByUserId(visitorUserId)
 		if visitor == nil then
 			notify(owner, "They left before you answered.")
@@ -387,14 +400,15 @@ function DoorbellService.Start()
 			end
 		else
 			Remotes.DoorbellPrompt:FireClient(owner, { type = "cancel" })
-			notify(visitor, owner.DisplayName .. " can't let you in right now.")
+			notify(visitor, owner.DisplayName .. " can't let you in right now.", "Problem")
 			log.info(owner.Name, "declined", visitor.Name)
 		end
 	end)
 
 	-- The owner sends a visiting guest back out.
-	Remotes.RequestKickVisitor.OnServerEvent:Connect(function(owner, visitorUserId)
-		if not Validate.rateLimit(owner, "RequestKickVisitor", 1) or not Validate.isInteger(visitorUserId) then
+	Remotes.RequestKickVisitor.OnServerEvent:Connect(function(owner, visitorUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(visitorUserId, 1, 9007199254740991) and visitorUserId ~= owner.UserId
+		if not RemoteGuard.allow(owner, "RequestKickVisitor", 1, valid) then
 			return
 		end
 		local visitor = Players:GetPlayerByUserId(visitorUserId)
@@ -403,7 +417,7 @@ function DoorbellService.Start()
 			return
 		end
 		revoke(grant, true)
-		notify(visitor, owner.DisplayName .. " asked you to leave their shop.")
+		notify(visitor, owner.DisplayName .. " asked you to leave their shop.", "Problem")
 		notify(owner, "You sent " .. visitor.DisplayName .. " out.")
 		log.info(owner.Name, "kicked", visitor.Name, "from", grant.plot.Name)
 	end)

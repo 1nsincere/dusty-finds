@@ -10,7 +10,7 @@
 -- Look (Sean, 2026-11-25): the Figma "Window · Inventory" (applyFigmaLayout + buildCard): capacity pill, gold tabs with counts,
 -- cards with the item's cartoon icon (Config/ItemIcons) and a DIRTY tag / stars / progress bar, a details panel with a
 -- rarity-glow art plaque showing the real 3D model.
--- Items tab (Sean, 2026-12-05): what you own from passes (rides, pet, VIP aura / title, Music Box, Doorbell, Glow Pack, Big
+-- Items tab (Sean, 2026-12-05; boost potions added 2026-12-08): what you own from passes (rides, pet, VIP aura / title, Music Box, Doorbell, Glow Pack, Big
 -- Storage) as icon cards; the right panel (PerksPanel) lets you ride, pick, or shows it's on. Replaced the Corner's My Perks.
 -- Owner: Dev 3 (Sean). Depends on: ClientState, PerksPanel, UiTheme, WindowKit, UnboxingKit (ItemViewport), Shared.Remotes, Shared.Formulas,
 -- Shared.Config (Items, Rarities, Economy, UiSkin), StarterGui.Inventory,
@@ -29,6 +29,7 @@ local Unboxing = require(script.Parent.Parent:WaitForChild("UnboxingKit")) -- It
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local DeclineConfirm = require(script.Parent.Parent:WaitForChild("DeclineConfirm"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Items = require(Config:WaitForChild("Items"))
 local Mutations = require(Config:WaitForChild("Mutations")) -- Don Kritiko's mutations: the name prefix
@@ -866,7 +867,7 @@ renderItems = function()
 			end
 			new("TextLabel", {
 				Name = "Hint", BackgroundTransparency = 1, Size = UDim2.new(1, -6, 0, 90), TextWrapped = true, FontFace = FONT_BODY, TextSize = 14, TextColor3 = CREAM,
-				Text = "Rides, pets and shop sounds you get from Passes show up here. Tap \"Get more\" to see them.", ZIndex = 6,
+				Text = "Potions from Playtime rewards, and rides, pets and shop sounds from Passes show up here. Tap \"Get more\" for passes.", ZIndex = 6,
 			}, scroll)
 		end
 	end
@@ -903,6 +904,7 @@ local function renderGrid()
 		local card = buildCard(item, order)
 		local uid = item.uid
 		cards[uid] = card
+		card:SetAttribute("Uid", uid) -- TutorialController spotlights the exact card to tap
 		card.Activated:Connect(function()
 			if disposeMode then
 				picked[uid] = if picked[uid] then nil else true
@@ -1140,7 +1142,7 @@ local function sendFromDetails(kind: string)
 		if slotKind == nil or type(item.slot) ~= "number" then
 			return
 		end
-		Remotes.RequestRemoveFromSlot:FireServer(slotKind, item.slot)
+		DeclineConfirm.TakeBack(slotKind, item.slot)
 	elseif item.state == "Restored" then
 		local remote = if kind == "Exhibit" then Remotes.RequestPlaceExhibit else Remotes.RequestPlaceDisplay
 		remote:FireServer(selectedUid, nil) -- nil = any free spot
@@ -1209,9 +1211,11 @@ end
 -- ===== My plot (Counter prompt) =====
 
 local function waitForMyPlot(): Model?
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 10)
-	if plots == nil then
-		return nil
+	while plots == nil do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 10)
 	end
 	local started = os.clock()
 	while os.clock() - started < 30 do
@@ -1323,7 +1327,7 @@ function InventoryController.Start()
 		end)
 		ClientState.OnChanged("upgrades", updateCapacity)
 		-- the Items tab follows what I own and what I picked
-		for _, key in { "entitlements", "vip", "shopSounds" } do
+		for _, key in { "entitlements", "vip", "shopSounds", "potions" } do -- potions: Sean 2026-12-08 (Items tab cards)
 			ClientState.OnChanged(key, function()
 				if InventoryController.IsOpen() and currentFilter == ITEMS then
 					renderItems()

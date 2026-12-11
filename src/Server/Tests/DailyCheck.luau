@@ -83,6 +83,17 @@ function DailyCheck.run()
 		local crates: { [string]: { string } } = {}
 		local boxLimitHit: { [string]: boolean } = {}
 		local fakeData = {}
+		-- the real DataService's reward-commit API (reward durability); a fake has no draft to roll back, so run the step straight through
+		function fakeData.AfterRewardCommit(_p, effect)
+			effect()
+		end
+		function fakeData.CommitReward(_p, prepare)
+			local accepted, reason, result = prepare()
+			if accepted ~= true then
+				return false, reason, result
+			end
+			return true, reason, result
+		end
 		function fakeData.GetValue(p, path)
 			local d = store[p]
 			if d == nil then

@@ -34,7 +34,13 @@ local fillLights: { Light } = {} -- invisible NightFill PointLights (all on at n
 local shopLights2: { [Light]: BasePart } = {} -- shop interior lights (ShopProps.ShopLights parts, attributes Day/Night brightness)
 local shopLights: { PointLight } = {}
 local lightsOn: boolean? = nil
+local blackout = false -- the new-player intro (docs/24): the town's lamps stay off on this client until it is relit
 local reduceEffects = false
+
+-- the lamps really glow right now: night and no blackout
+local function lit(): boolean
+	return lightsOn == true and not blackout
+end
 local lastSegment = ""
 
 local atmosphere: Atmosphere?
@@ -158,7 +164,7 @@ local function applyFill(light: Light)
 	if light:IsA("PointLight") then
 		light.Range = cfg.range
 	end
-	light.Enabled = lightsOn == true and not reduceEffects
+	light.Enabled = lit() and not reduceEffects
 end
 
 local function consider(inst: Instance)
@@ -169,7 +175,7 @@ local function consider(inst: Instance)
 		local light = inst:FindFirstChildWhichIsA("Light")
 		if light and not shopLights2[light] then
 			shopLights2[light] = inst
-			local level = if lightsOn then inst:GetAttribute("Night") else inst:GetAttribute("Day")
+			local level = if lit() then inst:GetAttribute("Night") else inst:GetAttribute("Day")
 			if type(level) == "number" then
 				light.Brightness = level
 			end
@@ -188,7 +194,7 @@ local function consider(inst: Instance)
 		local light = inst:FindFirstChildWhichIsA("Light")
 		if light then
 			streetLenses[inst] = light
-			applyStreetLight(inst, light, lightsOn == true)
+			applyStreetLight(inst, light, lit())
 		end
 		return
 	end
@@ -196,22 +202,23 @@ local function consider(inst: Instance)
 		local saved = save(inst)
 		lamps[inst] = saved
 		if lightsOn ~= nil then
-			applyLamp(inst, saved, lightsOn)
+			applyLamp(inst, saved, lit())
 		end
 	elseif windows[inst] == nil and isWindowPart(inst) then
 		local saved = save(inst)
 		windows[inst] = saved
 		if lightsOn ~= nil then
-			applyWindow(inst, saved, lightsOn)
+			applyWindow(inst, saved, lit())
 		end
 	end
 end
 
-local function setLights(on: boolean)
-	if lightsOn == on then
+local function setLights(night: boolean)
+	if lightsOn == night then
 		return
 	end
-	lightsOn = on
+	lightsOn = night
+	local on = lit() -- what every lamp below shows (night, unless the intro's blackout is on)
 	for part, saved in lamps do
 		if part.Parent then
 			applyLamp(part, saved, on)
@@ -272,7 +279,7 @@ local function makeShopLights()
 			light.Brightness = cfg.brightness
 			light.Color = rgb(cfg.color)
 			light.Shadows = false
-			light.Enabled = lightsOn == true
+			light.Enabled = lit()
 			light.Parent = attachment
 			table.insert(shopLights, light)
 		end
@@ -395,6 +402,61 @@ local function updateLook()
 		lastSegment = segment
 		print(`[LightingController] {segment} (clock {string.format("%.1f", clock)})`)
 	end
+end
+
+-- The new-player intro (IntroController, docs/24): true = every town lamp, window and shop light off on this client
+-- (the day/night look keeps running); false = back to normal. Other players are never affected.
+function LightingController.SetBlackout(on: boolean)
+	if blackout == on then
+		return
+	end
+	blackout = on
+	local night = lightsOn
+	if night ~= nil then
+		lightsOn = nil -- force setLights to re-apply everything
+		setLights(night)
+	end
+end
+
+-- The intro's light wave (docs/24 "Wow 2"): every lamp, window and street light switches on in order of distance from
+-- `origin` (studsPerSecond), day or night, holds for `hold` seconds, then the blackout ends and the normal day/night look
+-- returns. Returns how long the wave takes to reach the farthest lamp.
+function LightingController.Wave(origin: Vector3, studsPerSecond: number, hold: number): number
+	local steps: { { d: number, fn: () -> () } } = {}
+	local function add(part: BasePart, fn: () -> ())
+		table.insert(steps, { d = (part.Position - origin).Magnitude, fn = function()
+			if part.Parent then
+				fn()
+			end
+		end })
+	end
+	for part, saved in lamps do
+		add(part, function() applyLamp(part, saved, true) end)
+	end
+	for part, saved in windows do
+		add(part, function() applyWindow(part, saved, true) end)
+	end
+	for lens, light in streetLenses do
+		add(lens, function() applyStreetLight(lens, light, true) end)
+	end
+	local farthest = 0
+	for _, step in steps do
+		farthest = math.max(farthest, step.d)
+		task.delay(step.d / studsPerSecond, step.fn)
+	end
+	local total = farthest / studsPerSecond
+	task.delay(total + hold, function()
+		blackout = false
+		local night = lightsOn
+		if night ~= nil then
+			lightsOn = nil -- re-apply the real look (lamps go back off by day)
+			setLights(night)
+		end
+	end)
+	if DEBUG then
+		print(`[LightingController] wave: {#steps} lights over {math.floor(total * 10) / 10} s`)
+	end
+	return total
 end
 
 function LightingController.Init(_controllers)

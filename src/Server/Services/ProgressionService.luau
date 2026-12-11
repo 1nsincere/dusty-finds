@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Titles = require(ReplicatedStorage.Shared.Titles)
 local Achievements = require(ReplicatedStorage.Shared.Achievements) -- achievement titles (2026-12-05)
@@ -38,11 +39,14 @@ local function unlockAttrs(player: any): { [string]: any }
 	local attrs = {}
 	if typeof(player) == "Instance" then
 		for _, def in TitleConfig.Special do
-			attrs[def.attribute] = player:GetAttribute(def.attribute)
+			if def.attribute then -- admin-only titles (Content Creator) have none
+				attrs[def.attribute] = player:GetAttribute(def.attribute)
+			end
 		end
 	elseif type(player) == "table" then
 		attrs = table.clone(player.attrs or {}) -- tests
 	end
+	attrs.given = DataService.GetValue(player, "titlesGiven") -- titles an admin gave (saved, so they can't be faked)
 	attrs.achievements = Achievements.UnlockedSet({
 		stats = DataService.GetValue(player, "stats"),
 		collection = DataService.GetValue(player, "collection"),
@@ -59,7 +63,8 @@ end
 function ProgressionService.Refresh(player: any)
 	local def = ProgressionService.CurrentTitle(player)
 	if typeof(player) == "Instance" then
-		player:SetAttribute("DF_LevelTitle", Titles.Display(def, player:GetAttribute("DF_Title"))) -- DF_Title: a VIP's own title text
+		-- DF_Title: a VIP's own title text; a leaderboard title's attribute holds the place (1-5) it shows
+		player:SetAttribute("DF_LevelTitle", Titles.Display(def, player:GetAttribute("DF_Title"), if def.board and def.attribute then player:GetAttribute(def.attribute) else nil))
 		player:SetAttribute("DF_LevelTitleId", def.id)
 	end
 end
@@ -174,9 +179,11 @@ function ProgressionService.Start()
 			onLevel(player)
 		end)
 		for _, def in TitleConfig.Special do
-			player:GetAttributeChangedSignal(def.attribute):Connect(function()
-				ProgressionService.Refresh(player)
-			end)
+			if def.attribute then
+				player:GetAttributeChangedSignal(def.attribute):Connect(function()
+					ProgressionService.Refresh(player)
+				end)
+			end
 		end
 		player:GetAttributeChangedSignal("DF_Title"):Connect(function() -- a VIP changed their own title text
 			ProgressionService.Refresh(player)
@@ -186,8 +193,9 @@ function ProgressionService.Start()
 		knownLevel[player] = nil
 	end)
 
-	Remotes.RequestSetTitle.OnServerEvent:Connect(function(player, titleId)
-		if not Validate.rateLimit(player, "RequestSetTitle", 3) then
+	Remotes.RequestSetTitle.OnServerEvent:Connect(function(player, titleId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(titleId, 40) and (titleId == "" or Titles.Find(titleId) ~= nil)
+		if not RemoteGuard.allow(player, "RequestSetTitle", 3, valid) then
 			return
 		end
 		local ok, reason = ProgressionService.SetTitle(player, titleId)
@@ -196,8 +204,9 @@ function ProgressionService.Start()
 		end
 	end)
 
-	Remotes.RequestClaimMilestone.OnServerEvent:Connect(function(player, level)
-		if not Validate.rateLimit(player, "RequestClaimMilestone", 2) then
+	Remotes.RequestClaimMilestone.OnServerEvent:Connect(function(player, level, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(level, 1, 1000) and TitleConfig.Milestones[level] ~= nil
+		if not RemoteGuard.allow(player, "RequestClaimMilestone", 2, valid) then
 			return
 		end
 		local ok, reason = ProgressionService.ClaimMilestone(player, level)

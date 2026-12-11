@@ -20,6 +20,7 @@ local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 
 local CashierService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -212,11 +213,9 @@ function CashierService.Init(services)
 end
 
 function CashierService.Start()
-	Remotes.RequestGiveChange.OnServerEvent:Connect(function(player, amount)
-		if not Validate.rateLimit(player, "RequestGiveChange", 4) then
-			return
-		end
-		if not Validate.isInteger(amount, 0, Economy.CashierMaxChange) then
+	Remotes.RequestGiveChange.OnServerEvent:Connect(function(player, amount, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(amount, 0, Economy.CashierMaxChange)
+		if not RemoteGuard.allow(player, "RequestGiveChange", 4, valid) then
 			return
 		end
 		local plot = PlotService.GetPlot(player)

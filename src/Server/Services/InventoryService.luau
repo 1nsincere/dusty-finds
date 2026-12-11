@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
@@ -28,6 +29,10 @@ local NOT_COUNTED = { Unopened = true, Displayed = true, Exhibited = true }
 local DataService, EconomyService, PlotService, CollectionBookService = nil, nil, nil, nil
 local DisplayService = nil -- optional: tests may run without it
 local FriendBoostService = nil -- optional: tests may run without it (no boost then)
+local PotionService = nil -- optional: tests may run without it (no Money Potion boost then)
+local MonetizationService = nil -- optional: tests may run without it (no 2x Cash pass bonus then)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+local GroupReward = require(ReplicatedStorage.Shared.Config.GroupReward) -- the group members' sale bonus
 
 -- uids come from HttpService:GenerateGUID. Only letters, digits and dashes are allowed, because a "." would
 -- change the DataService path ("inventory.<uid>.state").
@@ -178,6 +183,9 @@ function InventoryService.Update(player: Player, uid: string, changes: { [string
 			return false, "saveFailed"
 		end
 	end
+	if changes.state ~= nil and item.keep ~= nil then
+		DataService.Set(player, itemPath(uid) .. ".keep", nil) -- moving an item puts it back to "for sale"
+	end
 	if changes.state ~= nil or item.state == "Exhibited" then
 		CollectionBookService.RefreshRating(player) -- exhibits give rating points
 	end
@@ -202,19 +210,19 @@ function InventoryService.QuickSell(player: Player, uid: string): (boolean, stri
 	if item.state ~= "Restored" or type(item.stars) ~= "number" then
 		return false, "notRestored", nil
 	end
+	if Items[item.itemId] and Items[item.itemId].sellable == false then
+		return false, "notSellable", nil -- the story lantern (docs/24): a keepsake, never sold
+	end
 	if StolenItems.Is(player, uid) then
 		return false, "stolen", nil -- a robber has it: reclaim it first (RobberService)
 	end
 	local amount = Formulas.quickSellPrice(item.itemId, item.stars, item.golden)
-	if amount <= 0 then
+	if not Validate.isInteger(amount, 1) then
 		return false, "noPrice", nil
 	end
-	if not InventoryService.Remove(player, uid) then
+	if not EconomyService.CreditItemPayout(player, { [uid] = item }, amount, true) then
 		return false, "removeFailed", nil
 	end
-	EconomyService.AddCash(player, amount, "Sale")
-	local sold = DataService.GetValue(player, "stats.sold") or 0
-	DataService.Set(player, "stats.sold", sold + 1)
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, amount, false, 0)
 	end
@@ -226,22 +234,23 @@ end
 -- ones are skipped. Returns how many were disposed and the total paid.
 function InventoryService.Dispose(player: Player, uids: { string }): (number, number)
 	local count, total = 0, 0
-	local seen = {}
+	local seen, expected = {}, {}
 	for _, uid in uids do
 		if isUid(uid) and not seen[uid] then
 			seen[uid] = true
 			local item = InventoryService.Get(player, uid)
 			if item ~= nil and item.state == "Dirty" then
 				local amount = Formulas.disposePrice(item.itemId, item.golden)
-				if amount > 0 and InventoryService.Remove(player, uid) then
+				if Validate.isInteger(amount, 1) then
+					expected[uid] = item
 					count += 1
 					total += amount
 				end
 			end
 		end
 	end
-	if total > 0 then
-		EconomyService.AddCash(player, total, "Dispose")
+	if count > 0 and not EconomyService.CreditItemPayout(player, expected, total, false) then
+		return 0, 0
 	end
 	return count, total
 end
@@ -265,8 +274,9 @@ end
 -- priceMult (number 0.5-1, optional, server-picked): an accepted haggle; price = round(price x priceMult).
 -- bonusFraction (number, optional, the cashier result from CashierService, Dev 3 2026-11-23): replaces the checkout
 -- bonus with round(price x fraction), clamped to -0.5..0.5; negative = an angry customer pays less. Server-picked only.
--- + the friend boost (FriendBoostService: 5% of the price per friend in the server, max 25%).
--- Returns ok, reason, { price, bonus, tip, friend, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
+-- + the friend boost (FriendBoostService: 5% of the price per friend in the server, max 25%), + the Money Potion (+50%), + the
+-- 2x Cash pass (+100%, Sean 2026-12-08, Ace OK). Boosts all ADD a share of the price; they never multiply each other.
+-- Returns ok, reason, { price, bonus, tip, friend, potion, pass, total }. Reasons: noItem, notDisplayed, noPrice, removeFailed.
 function InventoryService.CompleteSale(player: Player, uid: string, opts: { [string]: any }?): (boolean, string?, { [string]: number }?)
 	opts = opts or {}
 	local item = InventoryService.Get(player, uid)
@@ -278,7 +288,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	end
 	local wishMatched = opts.wishMatched == true
 	local price = InventoryService.SalePrice(player, item, wishMatched) -- includes the Display Lights bonus
-	if price <= 0 then
+	if not Validate.isInteger(price, 1) then
 		return false, "noPrice", nil
 	end
 
@@ -298,19 +308,29 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 		tip = Formulas.tipAmount(price, random:NextNumber(Economy.TipMinFraction, Economy.TipMaxFraction))
 	end
 
-	if not InventoryService.Remove(player, uid) then
-		return false, "removeFailed", nil
-	end
-	if DisplayService then
-		DisplayService.SyncSlots(player) -- the shelf is empty now: clear its ItemId / Golden / Stars attributes
-	end
 	-- the friend boost (Sean 2026-11-29): +5% of the price per Roblox friend in the server, max 25% (FriendBoostService, Config)
 	local friendFraction = if FriendBoostService then FriendBoostService.Fraction(player) else 0
 	local friend = if friendFraction > 0 then math.max(1, math.floor(price * friendFraction + 0.5)) else 0
-	local total = price + bonus + tip + friend
-	EconomyService.AddCash(player, total, "Sale")
-	local sold = DataService.GetValue(player, "stats.sold") or 0
-	DataService.Set(player, "stats.sold", sold + 1)
+	-- the Money Potion (Sean 2026-12-08, Ace OK): +50% of the price while the boost runs (PotionService, Config.Potions)
+	local potionFraction = if PotionService then PotionService.CashFraction(player) else 0
+	local potion = if potionFraction > 0 then math.max(1, math.floor(price * potionFraction + 0.5)) else 0
+	-- the 2x Cash pass (Sean 2026-12-08, Ace OK): + saleBonus (1 = +100%) of the price, forever (Config.Monetization DoubleCash)
+	local passFraction = if MonetizationService and MonetizationService.Has(player, "DoubleCash") then (Monetization.BY_PASS.DoubleCash.saleBonus or 0) else 0
+	local pass = if passFraction > 0 then math.max(1, math.floor(price * passFraction + 0.5)) else 0
+	-- the group perk (Sean 2026-12-09): + GroupReward.SaleBonus of the price while in the community group. DF_Insider is set by
+	-- GroupRewardService from Roblox's own membership check when the player joins, never by the client.
+	local groupFraction = if typeof(player) == "Instance" and player:GetAttribute("DF_Insider") == true then (GroupReward.SaleBonus or 0) else 0
+	local group = if groupFraction > 0 then math.max(1, math.floor(price * groupFraction + 0.5)) else 0
+	local total = price + bonus + tip + friend + potion + pass + group
+	if not Validate.isInteger(total, 1) then
+		return false, "noPrice", nil
+	end
+	if not EconomyService.CreditItemPayout(player, { [uid] = item }, total, true) then
+		return false, "removeFailed", nil
+	end
+	if DisplayService then
+		DisplayService.SyncSlots(player) -- clear the shelf attributes after the item and payout are committed
+	end
 	Analytics.Step(player, Analytics.STEP.FirstSale)
 	-- selling also gives a little XP (Sean, Ace OK 2026-11-29): Economy.SaleXpFraction of what restoring it gave
 	local saleXp = Formulas.saleXp(item.itemId)
@@ -320,7 +340,7 @@ function InventoryService.CompleteSale(player: Player, uid: string, opts: { [str
 	if Validate.isPlayer(player) then
 		Remotes.SaleMade:FireClient(player, total, wishMatched, tip)
 	end
-	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, total = total }
+	return true, nil, { price = price, bonus = bonus, tip = tip, friend = friend, potion = potion, pass = pass, group = group, total = total }
 end
 
 function InventoryService.Init(services)
@@ -330,34 +350,49 @@ function InventoryService.Init(services)
 	CollectionBookService = services.CollectionBookService
 	DisplayService = services.DisplayService
 	FriendBoostService = services.FriendBoostService
+	PotionService = services.PotionService
+	MonetizationService = services.MonetizationService
 	log.info("Init")
+end
+
+local function parseDisposeList(list: any): { string }?
+	if type(list) ~= "table" or #list == 0 or #list > Economy.DisposeMaxPerRequest then
+		return nil
+	end
+	local length = #list
+	local uids = table.create(length)
+	local count = 0
+	for index, uid in list do
+		if not Validate.isInteger(index, 1, length) or not isUid(uid) then
+			return nil
+		end
+		count += 1
+		uids[index] = uid
+	end
+	if count ~= length then
+		return nil
+	end
+	return uids
 end
 
 function InventoryService.Start()
 	-- Quick Sell is OFF for players (Sean, Ace OK 2026-11-25): restored items sell only on a display shelf, to customers.
 	-- The remote stays declared (other code and docs name it) and QuickSell() stays for tests / DevTools, but a request
 	-- from a client is refused, so an exploiter can't skip the shelf either.
-	Remotes.RequestQuickSell.OnServerEvent:Connect(function(player, _uid)
-		if not Validate.rateLimit(player, "RequestQuickSell", 3) then
+	Remotes.RequestQuickSell.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and isUid(uid)
+		if not RemoteGuard.allow(player, "RequestQuickSell", 3, valid) then
 			return
 		end
 		if Validate.isPlayer(player) then
-			Remotes.Notify:FireClient(player, "Info", "Restored items sell only on your display shelves.")
+			Remotes.Notify:FireClient(player, "Problem", "Restored items sell only on your display shelves.")
 		end
 	end)
 	-- Dispose: the client sends a plain list of uids; everything else (state, price, ownership) is decided here.
-	Remotes.RequestDisposeItems.OnServerEvent:Connect(function(player, list)
-		if not Validate.rateLimit(player, "RequestDisposeItems", 2) then
+	Remotes.RequestDisposeItems.OnServerEvent:Connect(function(player, list, ...)
+		local uids = if select("#", ...) == 0 then parseDisposeList(list) else nil
+		if not RemoteGuard.allow(player, "RequestDisposeItems", 2, uids ~= nil) or uids == nil then
 			return
-		end
-		if type(list) ~= "table" or #list == 0 or #list > Economy.DisposeMaxPerRequest then
-			return
-		end
-		local uids = {}
-		for _, uid in list do
-			if isUid(uid) then
-				table.insert(uids, uid)
-			end
 		end
 		local count, total = InventoryService.Dispose(player, uids)
 		if count > 0 and Validate.isPlayer(player) then

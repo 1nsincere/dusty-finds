@@ -25,8 +25,13 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local TOGGLES = {
 	{ key = "music", icon = "🎵", title = "Music", desc = "Background tunes in the shop and town", color = Color3.fromRGB(145, 104, 255), section = "SOUND" },
 	{ key = "sfx", icon = "🔊", title = "Sound effects", desc = "Clicks, coins and restoring sounds", color = Color3.fromRGB(63, 167, 255), section = "SOUND" },
+	{ key = "shopClosed", icon = "🚪", title = "Close my shop", desc = "No new customers while this is on", color = Color3.fromRGB(224, 82, 77), section = "COMFORT" },
 	{ key = "reduceEffects", icon = "✨", title = "Reduce effects", desc = "Calmer visuals, fewer sparkles", color = Color3.fromRGB(255, 138, 61), section = "COMFORT" },
 	{ key = "announcements", icon = "🔔", title = "Announcements", desc = "Pop-ups for new stock and events", color = Color3.fromRGB(255, 107, 142), section = "COMFORT" },
+	-- notification switches (Ace 2026-12-07, docs/19): robber alerts, Don Kritiko and an event starting always show
+	{ key = "notifyRare", icon = "💎", title = "Rare finds", desc = "Other players' big finds and restocks", color = Color3.fromRGB(255, 200, 58), section = "NOTIFICATIONS" },
+	{ key = "notifyEvents", icon = "🎪", title = "Event reminders", desc = "Heads-ups, last orders and the countdown", color = Color3.fromRGB(255, 138, 61), section = "NOTIFICATIONS" },
+	{ key = "notifyChatter", icon = "💬", title = "Visitors & chatter", desc = "Guests, small shop news", color = Color3.fromRGB(63, 167, 255), section = "NOTIFICATIONS" },
 }
 local ROW_HEIGHT, SECTION_HEIGHT, ROW_GAP = 58, 24, 6
 -- Auto sell (Sean, Ace OK 2026-11-25): one chip per rarity in Economy.AutoSellRarities, key "autoSell<Rarity>", all OFF
@@ -43,7 +48,7 @@ end
 for _, chip in AUTO_SELL do
 	table.insert(ALL_KEYS, chip.key)
 end
-local DEFAULT_OFF = { reduceEffects = true }
+local DEFAULT_OFF = { reduceEffects = true, shopClosed = true }
 for _, chip in AUTO_SELL do
 	DEFAULT_OFF[chip.key] = true
 end

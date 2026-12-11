@@ -4,7 +4,8 @@
 -- reserve a Displayed item so it can't be removed while they walk to the counter.
 -- Owner: Dev 1 (Ace) for these server rules (agreed with Sean so only one person edits this file); Dev 3 (Sean) draws
 -- the shelves and the Inventory buttons on the client. Depends on: DataService, InventoryService, PlotService, Shared.Config.
--- The item itself is the single source of truth: state "Displayed"/"Exhibited" + `slot` number. Nothing else is saved.
+-- The item itself is the single source of truth: state "Displayed"/"Exhibited" + `slot` number, plus `keep` = true on a
+-- shelf item the owner shows off but does not sell (Ace 2026-12-09).
 -- Visitors can't see another player's data, so every slot Part also gets attributes ItemId (string), Golden (bool) and
 -- Stars (number) while it holds an item; they are removed when it is empty (see SyncSlots).
 
@@ -12,10 +13,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Robber = require(ReplicatedStorage.Shared.Config.Robber) -- Post.Where: where the Tanod post is, for the "stolen" message
+local Items = require(ReplicatedStorage.Shared.Config.Items) -- sellable = false (the story lantern) never goes on a sale shelf
 
 local DisplayService = {}
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems) -- WP8: a stolen item cannot go back on display
@@ -23,6 +26,7 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("DisplayService", DEBUG)
 
 local DataService, InventoryService, PlotService = nil, nil, nil
+local CustomerService = nil
 
 -- kind -> where the slots live in the plot, the part name prefix, and the item state used
 local KINDS = {
@@ -89,14 +93,16 @@ function DisplayService.SyncSlots(player: any)
 						log.info(`{kind} slot {index} is closed: item {uid} went back to the inventory`)
 					end
 				end
-				local item = nil
+				local item, uid = nil, nil
 				if type(index) == "number" then
-					local _, found = occupant(player, kind, index)
-					item = found
+					local foundUid, found = occupant(player, kind, index)
+					uid, item = foundUid, found
 				end
+				part:SetAttribute("Reserved", if uid ~= nil and isReserved(player, uid) then true else nil)
 				-- (not `a and b or nil`: that would turn Golden = false into nil)
 				part:SetAttribute("ItemId", if item then item.itemId else nil)
 				part:SetAttribute("Golden", if item then item.golden == true else nil)
+				part:SetAttribute("Keep", if item and item.keep == true then true else nil)
 				part:SetAttribute("Stars", if item then item.stars else nil)
 				part:SetAttribute("Mutation", if item then item.mutation else nil) -- Don Kritiko (Config/Mutations): its effect on the slot
 			end
@@ -132,6 +138,9 @@ local function place(player: any, kind: string, uid: any, slotIndex: any): (bool
 	end
 	if item.state ~= "Restored" then
 		return false, "notRestored"
+	end
+	if kind == "Display" and Items[item.itemId] and Items[item.itemId].sellable == false then
+		return false, "notSellable" -- the story lantern (docs/24) can be an exhibit, never for sale
 	end
 	if StolenItems.Is(player, uid) then
 		return false, "stolen" -- taken by a robber: reclaim it at the Tanod post first (RobberService)
@@ -185,6 +194,25 @@ function DisplayService.RemoveFromSlot(player: any, kind: any, slotIndex: any): 
 	return true, nil, uid
 end
 
+-- Shelf item: keep = true shows it off without selling it. Reasons: badSlot, empty, reserved, saveFailed.
+function DisplayService.SetKeep(player: any, slotIndex: any, keep: any): (boolean, string?)
+	if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) or type(keep) ~= "boolean" then
+		return false, "badSlot"
+	end
+	local uid = occupant(player, "Display", slotIndex)
+	if uid == nil then
+		return false, "empty"
+	end
+	if keep and isReserved(player, uid) then
+		return false, "reserved"
+	end
+	if not DataService.Set(player, "inventory." .. uid .. ".keep", if keep then true else nil) then
+		return false, "saveFailed"
+	end
+	DisplayService.SyncSlots(player)
+	return true, nil
+end
+
 -- Is the item on display slot `slotIndex` reserved by a customer? (LayoutService: that shelf may not be moved now.)
 function DisplayService.IsReservedAt(player: any, slotIndex: number): boolean
 	local uid = occupant(player, "Display", slotIndex)
@@ -197,7 +225,7 @@ function DisplayService.GetAvailable(player: any): { { [string]: any } }
 	local list = {}
 	local inventory = DataService.GetValue(player, "inventory") or {}
 	for uid, item in inventory do
-		if item.state == "Displayed" and type(item.slot) == "number" and not isReserved(player, uid) then
+		if item.state == "Displayed" and item.keep ~= true and type(item.slot) == "number" and not isReserved(player, uid) then
 			table.insert(list, { uid = uid, slot = item.slot, itemId = item.itemId, stars = item.stars, golden = item.golden })
 		end
 	end
@@ -207,17 +235,29 @@ function DisplayService.GetAvailable(player: any): { { [string]: any } }
 	return list
 end
 
+-- Shelf items the owner keeps: shoppers may look at them. Same entry shape as GetAvailable.
+function DisplayService.GetKept(player: any): { { [string]: any } }
+	local list = {}
+	for uid, item in DataService.GetValue(player, "inventory") or {} do
+		if item.state == "Displayed" and item.keep == true and type(item.slot) == "number" then
+			table.insert(list, { uid = uid, slot = item.slot, itemId = item.itemId, stars = item.stars, golden = item.golden })
+		end
+	end
+	return list
+end
+
 -- For CustomerService: a customer claims an item. One customer per item. Returns true if it worked.
 function DisplayService.Reserve(player: any, uid: any, customerId: any): boolean
 	if type(uid) ~= "string" or customerId == nil then
 		return false
 	end
 	local item = InventoryService.Get(player, uid)
-	if item == nil or item.state ~= "Displayed" or isReserved(player, uid) then
+	if item == nil or item.state ~= "Displayed" or item.keep == true or isReserved(player, uid) then
 		return false
 	end
 	reservations[player] = reservations[player] or {}
 	reservations[player][uid] = customerId
+	DisplayService.SyncSlots(player) -- the slot's Reserved attribute
 	return true
 end
 
@@ -229,6 +269,7 @@ function DisplayService.Release(player: any, uid: any, customerId: any?)
 	end
 	if customerId == nil or mine[uid] == customerId then
 		mine[uid] = nil
+		DisplayService.SyncSlots(player)
 	end
 end
 
@@ -242,6 +283,7 @@ local MESSAGES = {
 	noFreeSlot = "Every spot is full. Buy more in Upgrades, or take an item back first.",
 	notInShop = "Go inside your shop to do that.",
 	reserved = "A customer is looking at that item right now.",
+	atTill = "You're already serving that customer. Finish the sale first.",
 	full = "Your inventory is full. Sell something first.",
 }
 
@@ -323,12 +365,14 @@ function DisplayService.Init(services)
 	DataService = services.DataService
 	InventoryService = services.InventoryService
 	PlotService = services.PlotService
+	CustomerService = services.CustomerService -- nil in tests that do not need it
 	log.info("Init")
 end
 
 function DisplayService.Start()
-	Remotes.RequestPlaceDisplay.OnServerEvent:Connect(function(player, uid, slotIndex)
-		if not Validate.rateLimit(player, "RequestPlaceDisplay", 4) or type(uid) ~= "string" then
+	Remotes.RequestPlaceDisplay.OnServerEvent:Connect(function(player, uid, slotIndex, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and (slotIndex == nil or Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX))
+		if not RemoteGuard.allow(player, "RequestPlaceDisplay", 4, valid) then
 			return
 		end
 		local slot, why = resolvePlace(player, "Display", slotIndex)
@@ -340,8 +384,9 @@ function DisplayService.Start()
 		tell(player, reason)
 	end)
 
-	Remotes.RequestPlaceExhibit.OnServerEvent:Connect(function(player, uid, slotIndex)
-		if not Validate.rateLimit(player, "RequestPlaceExhibit", 4) or type(uid) ~= "string" then
+	Remotes.RequestPlaceExhibit.OnServerEvent:Connect(function(player, uid, slotIndex, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and (slotIndex == nil or Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX))
+		if not RemoteGuard.allow(player, "RequestPlaceExhibit", 4, valid) then
 			return
 		end
 		local slot, why = resolvePlace(player, "Exhibit", slotIndex)
@@ -353,11 +398,9 @@ function DisplayService.Start()
 		tell(player, reason)
 	end)
 
-	Remotes.RequestRemoveFromSlot.OnServerEvent:Connect(function(player, kind, slotIndex)
-		if not Validate.rateLimit(player, "RequestRemoveFromSlot", 4) or type(kind) ~= "string" or KINDS[kind] == nil then
-			return
-		end
-		if not Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) then
+	Remotes.RequestRemoveFromSlot.OnServerEvent:Connect(function(player, kind, slotIndex, ...)
+		local valid = select("#", ...) == 0 and type(kind) == "string" and KINDS[kind] ~= nil and Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX)
+		if not RemoteGuard.allow(player, "RequestRemoveFromSlot", 4, valid) then
 			return
 		end
 		if not (nearSlot(player, kind, slotIndex) or inMyShop(player)) then
@@ -365,6 +408,47 @@ function DisplayService.Start()
 			return
 		end
 		local _, reason = DisplayService.RemoveFromSlot(player, kind, slotIndex)
+		tell(player, reason)
+	end)
+
+	Remotes.RequestSetKeep.OnServerEvent:Connect(function(player, slotIndex, keep, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX) and type(keep) == "boolean"
+		if not RemoteGuard.allow(player, "RequestSetKeep", 4, valid) then
+			return
+		end
+		if not (nearSlot(player, "Display", slotIndex) or inMyShop(player)) then
+			tell(player, "notInShop")
+			return
+		end
+		local ok, reason = DisplayService.SetKeep(player, slotIndex, keep)
+		if not ok then
+			tell(player, reason)
+			return
+		end
+		Remotes.Notify:FireClient(player, "Good", if keep then "🔒 Kept: shown off, never sold." else "🏷️ For sale again.")
+		if keep and #DisplayService.GetAvailable(player) == 0 then
+			Remotes.Notify:FireClient(player, "Info", "Nothing is for sale now, so no customers will come.")
+		end
+	end)
+
+	Remotes.RequestDeclineCustomer.OnServerEvent:Connect(function(player, slotIndex, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(slotIndex, 1, MAX_SLOT_INDEX)
+		if not RemoteGuard.allow(player, "RequestDeclineCustomer", 2, valid) or not CustomerService then
+			return
+		end
+		if not (nearSlot(player, "Display", slotIndex) or inMyShop(player)) then
+			tell(player, "notInShop")
+			return
+		end
+		local uid = occupant(player, "Display", slotIndex)
+		if uid == nil then
+			return
+		end
+		if isReserved(player, uid) and not CustomerService.Decline(player, reservations[player][uid]) then
+			tell(player, "atTill")
+			return
+		end
+		local _, reason = DisplayService.RemoveFromSlot(player, "Display", slotIndex)
 		tell(player, reason)
 	end)
 

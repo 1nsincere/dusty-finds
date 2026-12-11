@@ -5,13 +5,15 @@
 -- Owner: Dev 3 (Sean). Depends on: Shared.Remotes (RequestVisit, Notify), Shared.Config.Economy (LikeReward,
 -- LikeRewardMaxPerDay), DataService (likes = {received, givenToday, rewardedToday, day}), EconomyService.AddCash,
 -- PlotService.GetPlot, RestorationService.GetSession, Lib.Validate, plot "Spawn" + "Counter.LikePrompt" (docs/03 §2).
--- Likes come from the prompt's Triggered on the server (Roblox checks the distance); RequestLikeShop stays unused.
+-- Likes come from the prompt's Triggered on the server (Roblox checks the distance).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 
@@ -52,6 +54,7 @@ function ShopSocialService.Visit(visitor: Player, ownerUserId: number): (boolean
 	if humanoid.Sit then
 		humanoid.Sit = false -- PivotTo while seated would drag the seat along
 	end
+	MovementTelemetry.MarkDestination(character, spawnPart.Position + SPAWN_LIFT)
 	character:PivotTo(spawnPart.CFrame + SPAWN_LIFT)
 	if owner == visitor then
 		notify(visitor, "Welcome back to your shop! 🏠")
@@ -189,11 +192,9 @@ function ShopSocialService.Init(services)
 end
 
 function ShopSocialService.Start()
-	Remotes.RequestVisit.OnServerEvent:Connect(function(player, ownerUserId)
-		if not Validate.rateLimit(player, "RequestVisit", 1) then
-			return
-		end
-		if not Validate.isInteger(ownerUserId) then
+	Remotes.RequestVisit.OnServerEvent:Connect(function(player, ownerUserId, ...)
+		local valid = select("#", ...) == 0 and Validate.isInteger(ownerUserId, 1, 9007199254740991)
+		if not RemoteGuard.allow(player, "RequestVisit", 1, valid) then
 			return
 		end
 		ShopSocialService.Visit(player, ownerUserId)

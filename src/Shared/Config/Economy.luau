@@ -97,9 +97,21 @@ local Economy = {
 
 	-- §5 Customer flow
 	CustomerSpawnBaseSeconds = 30,
+	DeclineNoTipSales = 3, -- docs/23 step 1b: declining a customer means no tips on this many sales
+	DeclineDelaySeconds = 60, -- ... and the next customer arrives this much later
 	CustomerSpawnSignFactor = 0.9, -- interval x 0.9^(Shop Sign level)
-	CustomerSpawnRatingMult = { 1.0, 0.9, 0.8, 0.7, 0.6 }, -- index = rating stars (1-5)
-	CustomerSpawnMinSeconds = 10,
+	-- Ace 2026-12-09: stars no longer speed customers up (showing off on pedestals must not mean being chased)
+	CustomerSpawnRatingMult = { 1.0, 1.0, 1.0, 1.0, 1.0 }, -- index = rating stars (1-5)
+	CustomerSpawnMinSeconds = 15,
+	-- by shop level (highest row whose level you reached): seconds between arrivals (before Shop Sign / events / passes),
+	-- change to the max inside, and a patience multiplier
+	CustomerPace = {
+		{ level = 1, seconds = 45, maxChange = -1, patience = 1.5 },
+		{ level = 4, seconds = 40, maxChange = 0, patience = 1.25 },
+		{ level = 10, seconds = 36, maxChange = 0, patience = 1 },
+		{ level = 20, seconds = 32, maxChange = 0, patience = 1 },
+	},
+	RestorePauseSeconds = 180, -- while the owner restores, queued customers stay patient (and 1 more may come), up to this long
 	MaxCustomers = 3,
 	MaxCustomersShowroom = 5,
 	MaxCustomersHardCap = 6, -- 2026-12-02: never more than this inside at once, whatever the upgrades / Rush Hour add (crowds hid the Checkout / Accept prompts)
@@ -109,7 +121,8 @@ local Economy = {
 	-- Upgrade tabs switched off (Sean + Ace, 2026-11-24): decor will be sold in a decor shop once the edit mode exists.
 	-- A closed tab is hidden in the Upgrades window, refused by UpgradeService, and its decor models stay hidden.
 	-- Levels already bought stay saved and keep their rating points. Remove the entry to switch the tab back on.
-	ClosedUpgradeTabs = {}, -- Decor opened 2026-11-26 (the Cozy Living set); the old greybox decor items are comingSoon in Config/Upgrades
+	-- Decor closed again 2026-12-08 (Ace: the unused pieces cluttered the shops). Set to {} to bring it back.
+	ClosedUpgradeTabs = { Decor = true },
 
 	-- §7 XP and levels
 	MaxLevel = 50, -- was 15 (2026-11-20)

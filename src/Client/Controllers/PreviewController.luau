@@ -120,6 +120,12 @@ local function remember(state: any, part: BasePart, applied: Color3)
 	end
 end
 
+-- Shop Looks listens here: when a preview ends it opens itself again on the same card (no walking back to press E).
+local stoppedListeners: { () -> () } = {}
+function PreviewController.OnStopped(fn: () -> ())
+	table.insert(stoppedListeners, fn)
+end
+
 function PreviewController.IsActive(): boolean
 	return active ~= nil
 end
@@ -155,6 +161,9 @@ function PreviewController.Stop()
 		end
 	end
 	log("stopped")
+	for _, fn in stoppedListeners do
+		task.spawn(fn)
+	end
 end
 
 -- Takes you into your shop (unless you are already standing in it) and remembers where you were, so Stop can take you back.

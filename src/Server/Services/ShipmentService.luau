@@ -9,7 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
 local Crates = require(ReplicatedStorage.Shared.Config.Crates)
@@ -185,7 +187,17 @@ local function addBox(player: Player, crateId: string, luck: number?): ({ string
 	local boxId = HttpService:GenerateGUID(false)
 	local uids: { string } = {}
 	-- a golden charm (Shooting Stars mini event) doubles the Golden chance of every item in this one crate, then is used up
-	local goldenMult = if EventService then EventService.UseCharm(player) else 1
+	local goldenMult = 1
+	if EventService then
+		if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+			goldenMult = EventService.CharmMultiplier(player)
+			if EventService.Charms(player) > 0 then
+				DataService.AfterRewardCommit(player, function() EventService.UseCharm(player) end)
+			end
+		else
+			goldenMult = EventService.UseCharm(player)
+		end
+	end
 	for _ = 1, crate.itemCount do
 		local itemId, golden, condition = ShipmentService.RollItem(crateId, nil, luck, goldenMult)
 		local uid = itemId and InventoryService.Add(player, itemId, {
@@ -204,6 +216,35 @@ local function addBox(player: Player, crateId: string, luck: number?): ({ string
 		table.insert(uids, uid)
 	end
 	return uids, nil
+end
+
+-- ===== Held-back find banners (docs/20, reveal cutscene) =====
+-- A Relic / Mythic / Secret find is announced to the whole server, but the opener first watches the reveal cutscene, and
+-- the banner would spoil it. So the banner waits here until the opener's client says the cutscene is over
+-- (RequestAnnounceFind), or ANNOUNCE_FALLBACK seconds pass, or the opener leaves: it always goes out, exactly once.
+-- The third Announcement argument lets FindBeamController light a beam over the finder's shop.
+local ANNOUNCE_FALLBACK = 120
+local heldFinds: { [any]: { [string]: { text: string, rarity: string, itemId: string } } } = {}
+
+local function releaseFind(player: any, uid: string)
+	local held = heldFinds[player]
+	local find = held and held[uid]
+	if find == nil then
+		return false
+	end
+	held[uid] = nil
+	local userId = if Validate.isPlayer(player) then player.UserId else 0
+	Remotes.Announcement:FireAllClients(find.text, find.rarity, { find = true, userId = userId, itemId = find.itemId })
+	TownNews.Post(find.text, "find")
+	return true
+end
+
+local function holdFind(player: any, uid: string, text: string, rarity: string, itemId: string)
+	heldFinds[player] = heldFinds[player] or {}
+	heldFinds[player][uid] = { text = text, rarity = rarity, itemId = itemId }
+	task.delay(ANNOUNCE_FALLBACK, function()
+		releaseFind(player, uid)
+	end)
 end
 
 local function notify(player: any, kind: string, text: string)
@@ -367,15 +408,22 @@ function ShipmentService.GrantCrate(player: Player, crateId: string): (boolean, 
 	if uids == nil then
 		return false, reason, nil
 	end
-	deliveriesLocked(player)
-	log.info(`granted {crateId}: {#uids} items`)
-	notify(player, "Delivery", `{Crates[crateId].name or crateId} delivered!`)
+	local function publish()
+		deliveriesLocked(player)
+		log.info(`granted {crateId}: {#uids} items`)
+		notify(player, "Delivery", `{Crates[crateId].name or crateId} delivered!`)
+	end
+	if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+		DataService.AfterRewardCommit(player, publish)
+	else
+		publish()
+	end
 	return true, nil, uids
 end
 
 -- Claims the free delivery if the timer has elapsed and no free box is waiting.
 -- Reasons: noData, tooSoon, alreadyWaiting, tooManyBoxes, addFailed. Returns ok, reason, uids.
-function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boolean, string?, { string }?)
+local function prepareFreeDelivery(player: Player, now: number?): (boolean, string?, { string }?)
 	local last = DataService.GetValue(player, "timers.lastFreeDelivery")
 	if type(last) ~= "number" then
 		return false, "noData", nil
@@ -395,13 +443,19 @@ function ShipmentService.ClaimFreeDelivery(player: Player, now: number?): (boole
 	if uids == nil then
 		return false, reason, nil
 	end
-	DataService.Set(player, "timers.lastFreeDelivery", time)
-	deliveriesLocked(player)
-	notify(player, "Delivery", "Free delivery arrived!")
+	if not DataService.Set(player, "timers.lastFreeDelivery", time) then return false, "saveFailed", nil end
+	DataService.AfterRewardCommit(player, function()
+		deliveriesLocked(player)
+		notify(player, "Delivery", "Free delivery arrived!")
+	end)
 	return true, nil, uids
 end
 
 -- A brand-new player (never had a free delivery) gets the guaranteed first box: Economy.FirstBoxItemId, not golden.
+function ShipmentService.ClaimFreeDelivery(player: Player, now: number?)
+	return DataService.CommitReward(player, function() return prepareFreeDelivery(player, now) end)
+end
+
 function ShipmentService.GrantFirstBox(player: Player): boolean
 	local last = DataService.GetValue(player, "timers.lastFreeDelivery")
 	if last ~= 0 then
@@ -480,14 +534,15 @@ function ShipmentService.OpenBox(player: Player, uid: string): (boolean, string?
 	if def.rarity == "Secret" or def.rarity == "Mythic" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
 		local headline = if def.rarity == "Secret" then "🔒 SECRET FIND!!" else "🌌 MYTHIC FIND!"
-		Remotes.Announcement:FireAllClients(`{headline} {name} unearthed {def.name}!`, def.rarity)
+		holdFind(player, uid, `{headline} {name} unearthed {def.name}!`, def.rarity, item.itemId)
 	elseif def.rarity == "Relic" then
 		-- unique wording for the rarest pull in the game, shown to everyone on the server
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(`✨ LOST MASTERPIECE! {name} unearthed the {def.name}!`, def.rarity)
+		holdFind(player, uid, `✨ LOST MASTERPIECE! {name} unearthed the {def.name}!`, def.rarity, item.itemId)
 	elseif def.rarity == "Legendary" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity)
+		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity, { find = true, userId = player.UserId, itemId = item.itemId }) -- find: the plate says "LEGENDARY FIND" (no beam: FindBeamController skips Legendary)
+		TownNews.Post(`{name} found a Legendary {def.name}!`, "find")
 	end
 	return true, nil, { itemId = item.itemId, golden = item.golden, isNew = isNew, bonus = bonus, autoSold = autoSold }
 end
@@ -503,8 +558,9 @@ function ShipmentService.Init(services)
 end
 
 function ShipmentService.Start()
-	Remotes.RequestOpenBox.OnServerEvent:Connect(function(player, uid)
-		if not Validate.rateLimit(player, "RequestOpenBox", 3) or type(uid) ~= "string" then
+	Remotes.RequestOpenBox.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+		if not RemoteGuard.allow(player, "RequestOpenBox", 3, valid) then
 			return
 		end
 		-- Boxes are opened at the door: the player must be near their own DeliveryPoint.
@@ -516,12 +572,13 @@ function ShipmentService.Start()
 		ShipmentService.OpenBox(player, uid)
 	end)
 
-	Remotes.RequestBuyCrate.OnServerEvent:Connect(function(player, crateId)
-		if not Validate.rateLimit(player, "RequestBuyCrate", 3) or type(crateId) ~= "string" then
+	Remotes.RequestBuyCrate.OnServerEvent:Connect(function(player, crateId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(crateId, 64) and Validate.isConfigId(crateId, Crates)
+		if not RemoteGuard.allow(player, "RequestBuyCrate", 3, valid) then
 			return
 		end
-		if not Hours.marketOpen() then
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+		if not Hours.marketOpenFor(player) then
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 			return
 		end
 		-- Crates are sold at the Supply Warehouse (Environment.Districts.Warehouse.SupplyCounter), not from anywhere:
@@ -542,8 +599,9 @@ function ShipmentService.Start()
 		end
 	end)
 
-	Remotes.RequestClaimFreeDelivery.OnServerEvent:Connect(function(player)
-		if not Validate.rateLimit(player, "RequestClaimFreeDelivery", 2) then
+	Remotes.RequestClaimFreeDelivery.OnServerEvent:Connect(function(player, ...)
+		local valid = select("#", ...) == 0
+		if not RemoteGuard.allow(player, "RequestClaimFreeDelivery", 2, valid) then
 			return
 		end
 		local plot = PlotService.GetPlot(player)
@@ -559,8 +617,21 @@ function ShipmentService.Start()
 		ShipmentService.GrantFirstBox(player)
 		deliveriesLocked(player) -- a full pile saved from last time is locked again
 	end)
+	-- the reveal cutscene is over on the opener's screen: release that find's banner (only a find held for this player, once)
+	Remotes.RequestAnnounceFind.OnServerEvent:Connect(function(player, uid, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid)
+		if not RemoteGuard.allow(player, "RequestAnnounceFind", 5, valid) then
+			return
+		end
+		releaseFind(player, uid)
+	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		lockedUntilClear[player] = nil
+		-- leaving mid-cutscene: their finds are still announced
+		for uid in heldFinds[player] or {} do
+			releaseFind(player, uid)
+		end
+		heldFinds[player] = nil
 	end)
 	log.info("Start")
 end

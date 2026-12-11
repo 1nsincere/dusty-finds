@@ -26,6 +26,8 @@ local Reviews = require(ReplicatedStorage.Shared.Config.CustomerReviews)
 local Haggling = require(ReplicatedStorage.Shared.Config.CustomerHaggling)
 local Patience = require(ReplicatedStorage.Shared.Config.CustomerPatience)
 local Lines = require(ReplicatedStorage.Shared.Config.CustomerLines)
+local Items = require(ReplicatedStorage.Shared.Config.Items)
+local RARE = { Legendary = true, Relic = true, Mythic = true, Secret = true } -- these make shoppers clap (docs/23)
 local ChristmasUi = require(ReplicatedStorage.Shared.ChristmasUi)
 
 local CustomerNpcService = {}
@@ -34,6 +36,8 @@ local log = Log.new("CustomerNpcService", DEBUG)
 
 local CustomerService, PlotService, InventoryService = nil, nil, nil
 local CashierService = nil -- Ace: the till (counter tap opens it; auto-checkout waits while it's open)
+local MessService = nil
+local NpcOutfitService = nil
 
 local WALK_TIMEOUT = 6 -- seconds per waypoint
 local CUSTOMER_GROUP = "Customers"
@@ -79,6 +83,8 @@ type Npc = {
 	seated: boolean?, -- sitting on the waiting bench (root anchored, sit animation playing): standUp before any walk
 	standY: number?, -- root height when it sat down, to stand back up at
 	sitTrack: AnimationTrack?,
+	browsing: boolean?, -- standing still looking at a shelf: another shopper may chat with them
+	chattedAt: number?,
 }
 
 local npcs: { [string]: Npc } = {} -- [customerId] = Npc
@@ -103,21 +109,6 @@ local function browsePoints(plot: Instance): { Vector3 }
 		end
 	end
 	return points
-end
-
--- Where customers stand to look at each shelf: the StandSpot attachment on every shelf (it moves with the shelf in edit mode).
--- Shelves not bought yet are invisible (Transparency 1) and skipped: customers browsed them, and the unbought upstairs ones
--- (Shelf13-16) made them give up with "route blocked" (Sean 2026-12-05).
-local function shelfSpots(plot: Instance): { Vector3 }
-	local out = {}
-	local shelves = plot:FindFirstChild("Shelves")
-	for _, shelf in if shelves then shelves:GetChildren() else {} do
-		local spot = shelf:FindFirstChild("StandSpot")
-		if shelf:IsA("BasePart") and shelf.Transparency < 0.99 and spot and spot:IsA("Attachment") then
-			table.insert(out, Vector3.new(spot.WorldPosition.X, shelf.Position.Y - shelf.Size.Y / 2, spot.WorldPosition.Z))
-		end
-	end
-	return out
 end
 
 -- Where to stand to look at a shelf slot: the aisle line through the browse points, level with the slot.
@@ -550,7 +541,8 @@ end
 
 -- A blocked visit leaves through CustomerService and releases its reservation.
 -- A blocked exit ends in place because its customer record is already gone.
-local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath): boolean
+-- optional = a habit detour: if it cannot be reached the customer carries on instead of leaving the shop
+local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath, optional: boolean?): boolean
 	local route = attemptPath or followPathViaStairs
 	for _ = 1, WALK_ATTEMPTS do
 		if npc.gone and not isExit then
@@ -565,7 +557,7 @@ local function walkTo(npc: Npc, target: Vector3, isExit: boolean?, attemptPath):
 		end
 	end
 	log.info(npc.id, "route blocked after", WALK_ATTEMPTS, "attempts", if isExit then "(exit)" else "(visit)")
-	if not isExit then
+	if not isExit and not optional then
 		CustomerService.Leave(npc.player, npc.id, "pathBlocked")
 	end
 	return false
@@ -819,6 +811,82 @@ local function say(npc: Npc, group: { string }?, seconds: number?)
 	end)
 end
 
+-- ===== Visible habits (Config/Customers.<type>.habit, docs/23 step 2). Looks only: they never change a sale. =====
+local function hop(npc: Npc, times: number)
+	local root = npc.model.PrimaryPart
+	if not (root and root.Anchored) then
+		local humanoid = npc.model:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Jump = true
+		end
+		return
+	end
+	TweenService:Create(root, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, times - 1, true), { CFrame = root.CFrame + Vector3.new(0, 1.2, 0) }):Play()
+end
+
+-- at the shelf, before they decide: react to a mess or a very rare item, else their own habit
+local function shelfHabit(npc: Npc, itemId: string): boolean
+	local habit = Customers[npc.typeId] and Customers[npc.typeId].habit
+	local item = Items[itemId]
+	if MessService and MessService.Count(npc.player) > 0 then
+		say(npc, Lines.mess, 2.2)
+	elseif item and RARE[item.rarity] then
+		say(npc, Lines.wow, 2.2)
+		hop(npc, 2)
+	elseif habit == "hop" then
+		say(npc, Lines.excited, 2.2)
+		hop(npc, 3)
+	elseif habit == "phone" then
+		say(npc, Lines.phone, 2.2)
+	else
+		return true
+	end
+	return waitWhileHere(npc, 2.2)
+end
+
+-- a collector looks at downstairs exhibits first (if they cannot get there they just carry on)
+local function admireExhibit(npc: Npc, plot: Instance)
+	local slots = plot:FindFirstChild("ExhibitSlots")
+	local door = pathPoint(plot, "Door")
+	local floor = plot:FindFirstChild("Floor")
+	if not (slots and door and floor and floor:IsA("BasePart")) then
+		return
+	end
+	local stops = (Customers[npc.typeId] and Customers[npc.typeId].exhibitStops) or 1
+	for _, slot in slots:GetChildren() do
+		if npc.gone or stops <= 0 then
+			return
+		end
+		if slot:IsA("BasePart") and slot:GetAttribute("ItemId") ~= nil and slot.Position.Y - floor.Position.Y < 10 then
+			local toward = Vector3.new(door.X - slot.Position.X, 0, door.Z - slot.Position.Z)
+			if toward.Magnitude > 1 then
+				local spot = Vector3.new(slot.Position.X, door.Y, slot.Position.Z) + toward.Unit * 4.5
+				if walkTo(npc, claimSpot(npc, spot), nil, nil, true) then
+					faceToward(npc, slot.Position)
+					say(npc, Lines.admire, 2.5)
+					waitWhileHere(npc, 2.8)
+				end
+				stops -= 1
+			end
+		end
+	end
+end
+
+-- grandpa sits down for a moment before joining the line (only when nobody is queueing)
+local function restOnBench(npc: Npc, plot: Instance)
+	local queue = queues[npc.player]
+	local seat = benchSeats(plot)[1]
+	if (queue and #queue > 0) or not seat then
+		return
+	end
+	if walkTo(npc, Vector3.new(seat.Position.X, seat.Position.Y - 1.55, seat.Position.Z), nil, nil, true) then
+		sitDown(npc, seat)
+		say(npc, Lines.rest, 2.8)
+		waitWhileHere(npc, 4)
+		standUp(npc)
+	end
+end
+
 local function randomIn(range: { number }): number
 	return Random.new():NextNumber(range[1], range[2])
 end
@@ -871,20 +939,141 @@ function resolveHaggle(owner: Player, front: Npc, quote: HaggleQuote, accept: bo
 	return true
 end
 
+-- Walk to a few DIFFERENT stocked shelves, turn to the item there and react to it. Rarer items pull harder.
+-- Empty shelves are never visited. Returns false if the customer left or got stuck on the way.
+local BROWSE_WEIGHT_BY_RARITY = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Relic = 6, Mythic = 6, Secret = 6 }
+
+-- ===== reactions: Roblox's built-in R15 emotes, and a short exchange between two shoppers =====
+local EMOTES = { point = "rbxassetid://507770453", cheer = "rbxassetid://507770677" }
+local CHAT_RANGE, CHAT_COOLDOWN = 8, 30
+local chatBusy: { [Player]: number } = {} -- one shared moment per shop at a time
+
+local function emote(npc: Npc, name: string)
+	local animator = npc.humanoid:FindFirstChildOfClass("Animator")
+	if not animator or npc.seated then
+		return
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = EMOTES[name]
+	local ok, track = pcall(animator.LoadAnimation, animator, animation)
+	if ok then
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		track:Play(0.2)
+		task.delay(1.8, track.Stop, track, 0.3)
+	end
+end
+
+local function tryChat(npc: Npc, rng: Random)
+	local now = os.clock()
+	local root = npc.model.PrimaryPart
+	if not root or now < (chatBusy[npc.player] or 0) or now - (npc.chattedAt or -CHAT_COOLDOWN) < CHAT_COOLDOWN then
+		return
+	end
+	for _, other in npcs do
+		local otherRoot = other.model.PrimaryPart
+		if other ~= npc and other.player == npc.player and other.browsing and not other.gone and otherRoot
+			and (otherRoot.Position - root.Position).Magnitude < CHAT_RANGE and rng:NextNumber() < 0.6 then
+			chatBusy[npc.player] = now + 6
+			npc.chattedAt, other.chattedAt = now, now
+			faceToward(npc, otherRoot.Position)
+			say(npc, Lines.remark, 2)
+			task.delay(1.6, function()
+				if not other.gone and other.browsing then
+					faceToward(other, root.Position)
+					say(other, Lines.reply, 2)
+				end
+			end)
+			return
+		end
+	end
+end
+
+-- A big sale: shoppers standing nearby in the same shop cheer, one of them says so.
+local function cheerSale(buyer: Npc)
+	local itemId = buyer.model:GetAttribute("ItemId")
+	local item = itemId and Items[itemId]
+	if not item or (BROWSE_WEIGHT_BY_RARITY[item.rarity] or 1) < 4 then
+		return
+	end
+	local spoke = false
+	for _, other in npcs do
+		local root = other.model.PrimaryPart
+		if other ~= buyer and other.player == buyer.player and not other.gone and root and root.AssemblyLinearVelocity.Magnitude < 1 then
+			emote(other, "cheer")
+			if not spoke then
+				spoke = true
+				say(other, Lines.cheer, 2.4)
+			end
+		end
+	end
+end
+
+local function browseDisplays(npc: Npc, plot: Instance, stops: number, pause: number, rng: Random): boolean
+	local slots = plot:FindFirstChild("DisplaySlots")
+	local seen = {}
+	for _, entry in CustomerService.ForSale(npc.player) do
+		local part = slots and slots:FindFirstChild("Slot" .. entry.slot)
+		local stand = standPointForSlot(plot, entry.slot)
+		if part and part:IsA("BasePart") and stand then
+			local rarity = Items[entry.itemId] and Items[entry.itemId].rarity
+			local category = Items[entry.itemId] and Items[entry.itemId].category
+			table.insert(seen, { stand = stand, look = part.Position, rarity = rarity, category = category, weight = BROWSE_WEIGHT_BY_RARITY[rarity] or 1 })
+		end
+	end
+	local favourite = Customers[npc.typeId] and Customers[npc.typeId].prefersCategory
+	while stops > 0 and #seen > 0 do
+		-- a shelf of their favourite category wins while one is left; then rarity decides as usual
+		local function weightOf(spot): number
+			if favourite then
+				for _, other in seen do
+					if other.category == favourite then
+						return if spot.category == favourite then spot.weight else 0
+					end
+				end
+			end
+			return spot.weight
+		end
+		local total = 0
+		for _, spot in seen do
+			total += weightOf(spot)
+		end
+		local roll, index = rng:NextNumber() * total, 1
+		while index < #seen and (weightOf(seen[index]) == 0 or roll > weightOf(seen[index])) do
+			roll -= weightOf(seen[index])
+			index += 1
+		end
+		local spot = table.remove(seen, index)
+		if not walkTo(npc, claimSpot(npc, spot.stand)) then
+			return false
+		end
+		faceToward(npc, spot.look)
+		if RARE[spot.rarity] then
+			say(npc, Lines.wow, 2.2)
+			emote(npc, "point")
+		elseif rng:NextNumber() < 0.7 then -- not every stop: a room where everyone talks nonstop reads as scripted
+			say(npc, Lines.inspect, 2)
+		end
+		npc.browsing = true
+		tryChat(npc, rng)
+		local stayed = waitWhileHere(npc, pause * (0.8 + rng:NextNumber() * 0.8))
+		npc.browsing = false
+		if not stayed then
+			return false
+		end
+		stops -= 1
+	end
+	return true
+end
+
 -- Browse the shelves, choose an item and decide (buy / think / pass). Returns true when the customer wants to pay.
 local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolean
-	local points = shelfSpots(plot)
-	if #points == 0 then
-		points = browsePoints(plot)
-	end
 	local rng = Random.new()
 	local personality = Customers[npc.typeId] or {}
 	local browseMult = personality.browseMult or 1
 	-- a window shopper looks at more shelves for longer, a kid rushes through
-	for _ = 1, math.min(#points, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2)) do
-		if not walkTo(npc, claimSpot(npc, points[rng:NextInteger(1, #points)])) or not waitWhileHere(npc, BROWSE_PAUSE * browseMult) then
-			return false
-		end
+	if not browseDisplays(npc, plot, rng:NextInteger(1, if browseMult > 1.2 then 3 else 2), BROWSE_PAUSE * browseMult, rng) then
+		return false
 	end
 	-- Pick an item (reserves it). nil = nothing to buy: CustomerService removes it, the removed handler walks it out.
 	local choice = CustomerService.ChooseItem(npc.player, npc.id)
@@ -901,6 +1090,9 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 	local slotPart = slots and slots:FindFirstChild("Slot" .. choice.slot)
 	if slotPart and slotPart:IsA("BasePart") then
 		faceToward(npc, slotPart.Position)
+	end
+	if not shelfHabit(npc, choice.itemId) then
+		return false
 	end
 	say(npc, Lines.look, SHELF_PAUSE)
 	if not waitWhileHere(npc, SHELF_PAUSE + 1) then
@@ -924,8 +1116,7 @@ local function shopForItem(npc: Npc, plot: Instance, returning: boolean): boolea
 		waitWhileHere(npc, 1.4)
 		npc.model:SetAttribute("ItemId", nil)
 		CustomerService.Reconsider(npc.player, npc.id)
-		local wander = points[rng:NextInteger(1, math.max(1, #points))]
-		if wander and not walkTo(npc, claimSpot(npc, wander)) then
+		if not browseDisplays(npc, plot, 1, BROWSE_PAUSE, rng) then
 			return false
 		end
 		if not waitWhileHere(npc, randomIn(Economy.ThinkAwaySeconds)) then
@@ -961,6 +1152,9 @@ function CustomerNpcService._updatePatience(npc: Npc, seconds: number, waiting: 
 	end
 	-- the Comfy Waiting Bench upgrade stretches every customer's patience (CustomerService.PatienceMult)
 	local limit = (Patience.Seconds[npc.typeId] or Patience.DefaultSeconds) * CustomerService.PatienceMult(npc.player)
+	if waiting and CustomerService.OwnerBusy and CustomerService.OwnerBusy(npc.player) then
+		waiting = false -- the owner is restoring: no impatience
+	end
 	local elapsed = (npc.waitedForService or 0) + (if waiting then seconds else 0)
 	npc.waitedForService = elapsed
 	if elapsed >= limit then
@@ -1010,8 +1204,23 @@ local function runVisit(npc: Npc, plot: Instance)
 		end
 	end
 
+	local habit = Customers[npc.typeId] and Customers[npc.typeId].habit
+	if habit == "admire" then
+		admireExhibit(npc, plot)
+		if npc.gone then
+			return
+		end
+	end
+
 	if not shopForItem(npc, plot, false) or npc.gone then
 		return
+	end
+
+	if habit == "rest" then
+		restOnBench(npc, plot)
+		if npc.gone then
+			return
+		end
 	end
 
 	-- Queue at the counter, moving up as the people in front are served.
@@ -1194,6 +1403,9 @@ local function onSpawn(player: Player, customer)
 		end
 	end
 	model.Parent = folder
+	if NpcOutfitService then
+		NpcOutfitService.Dress(model, customer.typeId) -- before the fade, so the new clothes fade in too
+	end
 	if street then
 		fade(model, true)
 	end
@@ -1312,12 +1524,18 @@ local function removeNpc(npc: Npc, reason: string, context: ReviewContext?, now:
 		end
 		return
 	end
+	if reason == "declined" then
+		say(npc, { "Sayang naman!", "Ay, akala ko for sale..." }, 3)
+	end
 	walkOut(npc, reason == "pathBlocked")
 end
 
 local function onRemoved(player: Player, customerId: string, reason: string, context: ReviewContext?)
 	local npc = npcs[customerId]
 	if npc then
+		if reason == "paid" then
+			cheerSale(npc)
+		end
 		removeNpc(npc, reason, context)
 	elseif context then
 		recordReview(player, customerId, reason, nil, context, workspace:GetServerTimeNow(), nil)
@@ -1355,6 +1573,8 @@ function CustomerNpcService.Init(services)
 	PhysicsService:CollisionGroupSetCollidable(CUSTOMER_GROUP, CUSTOMER_GROUP, false)
 	AccessGroups.passThroughPlayers(CUSTOMER_GROUP) -- and through players (2026-12-04): no more bumping into shoppers
 	CustomerService = services.CustomerService
+	MessService = services.MessService
+	NpcOutfitService = services.NpcOutfitService
 	PlotService = services.PlotService
 	CashierService = services.CashierService
 	InventoryService = services.InventoryService
@@ -1376,6 +1596,7 @@ function CustomerNpcService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
+		chatBusy[player] = nil
 		clearReviews(player)
 	end)
 

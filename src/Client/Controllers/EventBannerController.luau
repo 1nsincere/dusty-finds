@@ -469,8 +469,13 @@ function openInfoFromChip()
 end
 
 -- Not over the main menu (it would close before anyone saw it): wait until PLAY.
+-- Not during the new-player intro either (docs/24): the card would cover the cutscene.
 local function canAutoPop(): boolean
 	local menu = others.MainMenuController
+	local intro = ClientState.Get("intro")
+	if type(intro) == "table" and intro.done == false then
+		return false
+	end
 	return not (menu and menu.IsOpen and menu.IsOpen())
 end
 

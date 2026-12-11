@@ -16,8 +16,17 @@ local Robber = {
 	TargetWeights = { Exhibit = 3, Display = 1 },
 
 	-- The visit
-	WarnSeconds = 0, -- no loitering in the street: the robber sprints straight for the shop the moment the toast shows (suspense, Ace 2026-11-27)
-	WalkSpeed = 22, -- sprinting IN to the shop: nearly as fast as a player sprint (26), faster than a walk (16)
+	WarnSeconds = 0, -- no loitering in the street: the robber sets off the moment the toast shows (suspense, Ace 2026-11-27)
+	WalkSpeed = 22, -- SPRINTING (once spotted): nearly as fast as a player sprint (26), faster than a walk (16)
+	-- A thief that feels real (Ace 2026-12-06): it SNEAKS in (slow, stops now and then to look around), the owner has a fair chance to
+	-- get back, and it bolts at WalkSpeed the moment the owner comes within SpotRange studs of it.
+	SneakSpeed = 11,
+	SpotRange = 45,
+	LookAroundEvery = { 2.5, 4.5 }, -- seconds between two "looks around" while sneaking
+	LookAroundSeconds = 0.9, -- how long one look (left, right, front) takes; it stands still for it
+	LockpickSeconds = 2.4, -- it kneels at the shutter and picks the lock (3 clicks) before the shutter creaks up
+	PeekSeconds = 0.8, -- a peek inside before it steps in
+	FleeGiveUpSeconds = 16, -- an escape that is stuck this long ends in a puff of smoke (it never freezes in place for good)
 	FleeSpeed = 20, -- running away: faster than walking (16) so the owner must SPRINT (26) to catch up, but never faster than a sprint
 	BreachSeconds = 8, -- the shutter stays lifted this long for the robber (HoursService.Breach)
 	GrabSeconds = 2, -- a quick snatch from the shelf: the owner has to be fast to catch them red-handed
@@ -46,6 +55,26 @@ local Robber = {
 		SlowPerHit = 0.85, -- the robber's speed is multiplied by this after each bonk (20 -> 17 -> 14.5)
 	},
 	MarkerMaxDistance = 400, -- studs: the arrow over a robber shows through walls up to this far
+
+	-- What the sneaky visitor says (a speech bubble over its head, kid friendly) and sounds like (3D, everyone near hears them).
+	-- Sounds: same library as the rest of the game (Pro Sound Effects / the game's own ids); swap an id freely after listening in Play.
+	Lines = {
+		lockpick = { "Psst... quiet!", "Hehe...", "Shhh..." },
+		spotted = { "Uh oh!", "Yikes!", "Run!" },
+		eye = { "Ooh, shiny!", "That one!", "Mine..." },
+		grab = { "Mine now!", "Hehe, got it!", "Finders keepers!" },
+		bonk = { "Ow!", "Oof!", "Ouch!", "Hey!" },
+		shoo = { "Aaah!", "I'm leaving!", "Not fair!" },
+		flee = { "Bye bye!", "Catch me!" },
+	},
+	Sounds = {
+		lockpick = { id = 9118827379, volume = 0.6, pitch = { 1.3, 1.5 }, stopAfter = 0.9, range = 60 }, -- a crisp metallic click
+		creak = { id = 9120839010, volume = 0.8, range = 90 }, -- the shutter creaks up (wood creak, 2 s)
+		grab = { id = 9113849583, volume = 0.6, pitch = { 1.3, 1.4 }, range = 70 }, -- coins jingle: the loot goes in the sack
+		bonk = { id = 9113591001, volume = 0.9, pitch = { 1.5, 1.7 }, range = 80 }, -- a wooden bonk on the head
+		splash = { id = 9125703162, volume = 0.9, range = 90 }, -- it dives into the canal
+		whistle = { id = 9117261163, volume = 0.9, range = 140 }, -- the Tanod blows the whistle when one escapes
+	},
 
 	-- If the robber escapes with the item: it is "Stolen" (server memory only, nothing saved) and waits at the Tanod post.
 	RecoverySeconds = 240,

@@ -8,6 +8,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+local MessagingService = game:GetService("MessagingService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.Packages.ProfileStore)
@@ -27,8 +29,9 @@ local MAX_VALUE_DEPTH = 8 -- deepest table we accept in Set (also stops circular
 -- Docs/03 §10.5 (same shape as Types.PlayerData). Changing a field changes saved data: ask the team first
 -- (CLAUDE.md §6.6). Adding a field later is safe: Reconcile() fills it in for existing players.
 local TEMPLATE = {
-	version = 14, -- 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
+	version = 24, -- 24 (2026-12-09, Ace OK, fresh starts): added `resetEpoch` (Reconcile fills 0); 23 (2026-12-09, Sean, potions one at a time): added `boosts.Super` (the Super Potion's own timer; Reconcile fills 0); 22 (2026-12-09, Sean, Emerald Vault group gift): added `groupVaultGift` (Reconcile fills false, so players who claimed the old group gift can claim the new extras once); 21 (2026-12-08, Sean, admin-given titles): added `titlesGiven` (Reconcile fills it for old saves); 20 (2026-12-08, Ace OK, intro docs/24): added `intro` (Reconcile fills it; migrate marks it done for players who already played); 19 (2026-12-08, Ace OK, favors docs/23): added `favors` (Reconcile fills it for old saves); 18 (2026-12-08, Sean, Ace OK, cash packs / potion products / boost passes): added `receipts` and `lastOnline` (Reconcile fills them for old saves); 17 (2026-12-08, Sean, Ace OK, playtime rewards + potions): added `playtime`, `potions`, `boosts` (Reconcile fills them for old saves); 16 (2026-12-08, Ace OK, Bayan Life docs/21): added `bayanihan` (Reconcile fills it for old saves); 15 (2026-12-07, Ace OK, notifications docs/19): added settings notifyRare / notifyEvents / notifyChatter (Reconcile fills them for old saves); 14 (2026-12-05, Sean, Ace OK, Music Box + Doorbell passes): added `shopSounds` (Reconcile fills it for old saves); 13 (2026-12-04, Ace OK, Robux Relic + Mythic vouchers): added `vouchers.Relic` and `vouchers.Mythic` (Reconcile fills them for old saves); 12 (2026-11-29, Sean, Ace OK, Don Kritiko): items may carry `mutation` (a Config/Mutations id; old items simply have none, no Reconcile needed); 11 (2026-11-29, Sean, Ace OK, tutorial 2.0): added `stats.cratesBought` and `tutorial.rewarded` (Reconcile fills them for old saves); 10 (2026-11-29, Sean, team OK, titles): added `titleChoice` and `milestonesClaimed` (Reconcile fills them for old saves); 9 (2026-11-28, Sean, group reward): added `groupRewardClaimed`; 8 (2026-11-28, Sean, daily login rewards): added `daily` (Reconcile fills it for old saves); 7 (2026-11-27, decor unequip): added `decorHidden` (Reconcile fills it for old saves); 6 (2026-11-26, Ace OK, Robux skin vouchers): added `vouchers`; 5 (2026-11-26, Ace OK, docs/12 trim + accent paints): added `paints.trim` and `paints.accent` (ProfileStore Reconcile fills them for old saves); 2 (2026-11-25): added `layout`; 3 (2026-11-25, Ace OK, docs/12 Stage 2): added `paints`, `wishlist`, `entitlements`, `vip`; 4 (2026-11-25, Ace OK with the Saved Layouts pass): added `layoutSlots`
 	cash = 100,
+	favors = { day = 0, done = 0, active = "", house = 0 }, -- v19: neighbour favors (FavorService); day = os.time() // 86400
 	xp = 0,
 	level = 1,
 	inventory = {}, -- [uid] = ItemInstance
@@ -38,9 +41,13 @@ local TEMPLATE = {
 	stats = { restored = 0, sold = 0, earned = 0, playSeconds = 0, cratesBought = 0 }, -- cratesBought: crates bought with cash (tutorial step 5)
 	timers = { lastFreeDelivery = 0 },
 	tutorial = { step = 0, done = false, rewarded = false }, -- rewarded: the finish reward was paid (only once)
+	-- v20 (2026-12-08, Ace OK, docs/24): the new-player intro "The Last Lantern" (IntroService). beat = the last beat the server
+	-- accepted (0 = not started), lanternGiven = the LastLantern item was handed over (only once), done = never show it again.
+	intro = { done = false, beat = 0, lanternGiven = false },
 	-- autoSell<Rarity> (Sean, Ace OK 2026-11-25): Config.Economy.AutoSellRarities, all OFF; Reconcile adds them to old saves.
 	settings = {
-		music = true, sfx = true, reduceEffects = false, announcements = true,
+		music = true, sfx = true, reduceEffects = false, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
+		shopClosed = false, -- Ace 2026-12-09: true = no new customers
 		autoSellCommon = false, autoSellUncommon = false, autoSellRare = false, autoSellEpic = false,
 	},
 	-- shelf / pedestal skins (Sean, Ace OK 2026-11-24; SkinService): owned = { [skinId] = true }; shelf / pedestal =
@@ -73,10 +80,31 @@ local TEMPLATE = {
 	daily = { lastDay = 0, streak = 0 },
 	-- community group reward taken (2026-11-28, Sean; GroupRewardService): once per account. Reconcile gives old saves false.
 	groupRewardClaimed = false,
+	groupVaultGift = false, -- v22: the Emerald Vault gift (or its top-up for old claimers) was given
 	-- Restorer titles (v10, 2026-11-29, Sean, team OK; ProgressionService + Config/Titles): the title id the player picked to
 	-- wear ("" = Auto, the newest one), and the milestone boxes already taken: { ["20"] = true, ... } (string keys).
 	titleChoice = "",
 	milestonesClaimed = {},
+	-- titles an admin gave this player (v21, 2026-12-08, Sean; AdminService /title, Shared/Titles.Owns): { [titleId] = true }.
+	-- They count as owned until an admin takes them back (/untitle). Locked titles (Founder, The Architect) can't be given.
+	titlesGiven = {},
+	-- Bayanihan Drive (v16, 2026-12-08, Ace OK, docs/21 section 3.4; BayanihanService): season = the Config.Bayanihan.SeasonKey these points
+	-- belong to ("" = none yet; a new season starts again at 0), points = given this season, day / today = UTC day number and the points
+	-- counted that day (DailyPointCap), claimed = { [milestoneId] = true }.
+	bayanihan = { season = "", points = 0, day = 0, today = 0, claimed = {} },
+	-- Playtime rewards (v17, 2026-12-08, Sean, Ace OK; PlaytimeService + Shared.PlaytimeRules + Config.Playtime): day = the UTC day
+	-- number these seconds belong to (another day = start again at 0), seconds = played that day, claimed = { ["<index>"] = true }.
+	playtime = { day = 0, seconds = 0, claimed = {} },
+	-- Boost potions (v17; PotionService + Config.Potions): how many of each potion are in the bag (earned only, never Robux)...
+	potions = { Money = 0, Xp = 0, Super = 0 },
+	-- ...and the seconds left on each boost (they only run while the player is online).
+	boosts = { Money = 0, Xp = 0, Super = 0 },
+	-- v18 (2026-12-08, Sean, Ace OK): the last purchase ids of cash packs and potion products (MonetizationService saves one in the
+	-- same commit as the cash / potions, so a receipt Roblox sends twice never gives twice). Server only, never sent to the client.
+	receipts = {},
+	-- v18: os.time() when the player last left (set as the session ends). Offline Earnings (Stage C) reads it on the next join.
+	lastOnline = 0,
+	resetEpoch = 0, -- v24: the game-wide fresh start this save has had (DataService.ResetEveryone)
 }
 
 local store = nil
@@ -144,6 +172,15 @@ end
 
 -- Placeholder for future data-version upgrades. Add one `if data.version < N` block per change.
 local function migrate(data)
+	-- v20 intro: Reconcile just gave old saves `intro.done = false`, but players who already played must never see the
+	-- new-player intro (docs/24 section 3). "Already played" = finished the tutorial or restored anything.
+	if (tonumber(data.version) or 0) < 20 and type(data.intro) == "table" then
+		local tutorialDone = type(data.tutorial) == "table" and data.tutorial.done == true
+		local restored = type(data.stats) == "table" and (tonumber(data.stats.restored) or 0) > 0
+		if tutorialDone or restored then
+			data.intro.done = true
+		end
+	end
 	if data.version < TEMPLATE.version then
 		data.version = TEMPLATE.version
 	end
@@ -167,6 +204,43 @@ local function migrate(data)
 end
 
 -- Run every callback in a list. One broken service must not stop the others, so each runs inside pcall.
+-- ===== fresh starts (Ace 2026-12-09): /reset one player, /resetall everyone (also offline, on their next join) =====
+-- Kept: settings and everything bought with Robux or given by an admin. The group gift is not given twice.
+local KEEP = { "settings", "entitlements", "vouchers", "vip", "shopSounds", "receipts", "titlesGiven", "groupRewardClaimed",
+	"groupVaultGift", "potions", "boosts" }
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+local RESET_STORE = if RunService:IsStudio() then "GameReset_DEV" else "GameReset_v1"
+local RESET_TOPIC = "DF_GameReset"
+local globalEpoch: number? = nil -- nil = not read yet, -1 = could not read (no reset this session)
+local resetCallbacks = {}
+
+local function freshData(old: any, epoch: number): any
+	local fresh = deepCopy(TEMPLATE)
+	for _, key in KEEP do
+		if old[key] ~= nil then
+			fresh[key] = deepCopy(old[key])
+		end
+	end
+	-- a theme pass keeps the paints and skins it includes
+	for passId, owned in fresh.entitlements do
+		local pass = Monetization.BY_PASS[passId]
+		if owned == true and pass and pass.grants then
+			for _, id in pass.grants.paints or {} do
+				fresh.paints.owned[id] = true
+			end
+			for _, id in pass.grants.skins or {} do
+				fresh.skins.owned[id] = true
+			end
+		end
+	end
+	fresh.resetEpoch = epoch
+	return fresh
+end
+
+local function hadProgress(data: any): boolean
+	return (tonumber(data.level) or 1) > 1 or (type(data.stats) == "table" and (tonumber(data.stats.restored) or 0) > 0)
+end
+
 local function fire(callbacks: { (Player) -> () }, player: Player)
 	for _, callback in callbacks do
 		local ok, err = pcall(callback, player)
@@ -188,8 +262,23 @@ local function activeProfile(player: any)
 	return profile
 end
 
-local function loadPlayer(player: Player)
+-- Studio only: ServerStorage attribute DevProfileSlot (a short word like "fresh") loads a SEPARATE dev profile, so a
+-- teammate can play as a brand-new player (intro, tutorial) without wiping their normal Studio progress. Remove the
+-- attribute to get the normal Studio profile back. Never used in the live game (the key there never changes).
+local function profileKey(player: Player): string
 	local key = "Player_" .. player.UserId
+	if RunService:IsStudio() then
+		local slot = game:GetService("ServerStorage"):GetAttribute("DevProfileSlot")
+		if type(slot) == "string" and slot ~= "" then
+			warn(`[DataService] Studio test profile slot "{slot}" for {player.Name} (remove ServerStorage.DevProfileSlot for your normal save)`)
+			return key .. "_" .. string.sub(slot, 1, 20)
+		end
+	end
+	return key
+end
+
+local function loadPlayer(player: Player)
+	local key = profileKey(player)
 	-- Cancel: stop waiting for the session if the player already left.
 	-- pcall: StartSessionAsync throws on some problems (e.g. "already loaded in this session"); a throw must end in a
 	-- kick, never in a player stuck with no data.
@@ -224,6 +313,22 @@ local function loadPlayer(player: Player)
 
 	profile:Reconcile() -- fill in any fields added to the template since this player last played
 	migrate(profile.Data)
+	local waited = os.clock()
+	while globalEpoch == nil and os.clock() - waited < 15 do
+		task.wait(0.2)
+	end
+	local freshStart = false
+	if globalEpoch and globalEpoch > (tonumber(profile.Data.resetEpoch) or 0) then
+		freshStart = hadProgress(profile.Data)
+		local fresh = freshData(profile.Data, globalEpoch)
+		for key in profile.Data do
+			profile.Data[key] = nil
+		end
+		for key, value in fresh do
+			profile.Data[key] = value
+		end
+		log(`fresh start for {player.Name} (reset {globalEpoch})`)
+	end
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
@@ -241,6 +346,13 @@ local function loadPlayer(player: Player)
 	profiles[player] = profile
 	log(`profile loaded for {player.Name}: cash={profile.Data.cash} level={profile.Data.level}`)
 	fire(loadedCallbacks, player)
+	if freshStart then
+		task.delay(6, function()
+			if player.Parent == Players then
+				Remotes.Notify:FireClient(player, "Good", "✨ The shop has had a fresh start! Everyone begins again. Your Robux purchases are safe.")
+			end
+		end)
+	end
 end
 
 local function onPlayerAdded(player: Player)
@@ -266,6 +378,7 @@ local function onPlayerRemoving(player: Player)
 	local profile = profiles[player]
 	if profile then
 		fire(releasingCallbacks, player) -- services can read the data one last time
+		profile.Data.lastOnline = os.time() -- v18: when they left (saved with the session end below)
 		releasing[player] = true -- tells OnSessionEnd this is a normal release, not a lost session
 		profile:EndSession() -- saves, then triggers OnSessionEnd, which clears profiles[player]
 		log("session ended for", player.Name)
@@ -275,6 +388,22 @@ local function onPlayerRemoving(player: Player)
 		removed[player] = nil -- no load in flight; if one is, onPlayerAdded clears the flag when it finishes
 	end
 	loading[player] = nil
+end
+
+local rewardDrafts = {}
+
+local function rewardDraft(player: Player)
+	local draft = rewardDrafts[coroutine.running()]
+	return if draft and draft.player == player then draft else nil
+end
+
+function DataService.IsPreparingReward(player: Player): boolean
+	return rewardDraft(player) ~= nil
+end
+
+function DataService.AfterRewardCommit(player: Player, effect: () -> ())
+	local draft = rewardDraft(player)
+	if draft then table.insert(draft.effects, effect) else effect() end
 end
 
 -- ===== Public API for other services (server only) =====
@@ -291,7 +420,8 @@ function DataService.Get(player: Player)
 	if profile == nil then
 		return nil
 	end
-	return deepCopy(profile.Data)
+	local draft = rewardDraft(player)
+	return deepCopy(if draft then draft.data else profile.Data)
 end
 
 -- A copy of one value by path, e.g. GetValue(player, "cash") or GetValue(player, "upgrades.CleaningBrush").
@@ -301,7 +431,8 @@ function DataService.GetValue(player: Player, path: string): any
 	if profile == nil or type(path) ~= "string" or path == "" then
 		return nil
 	end
-	local node: any = profile.Data
+	local draft = rewardDraft(player)
+	local node: any = if draft then draft.data else profile.Data
 	for _, part in string.split(path, ".") do
 		if type(node) ~= "table" then
 			return nil
@@ -309,6 +440,94 @@ function DataService.GetValue(player: Player, path: string): any
 		node = node[part]
 	end
 	return deepCopy(node)
+end
+
+-- Client wire schema. Empty records are presence-only (saved layout slots).
+-- MAP explicitly allows data-defined string keys; fixed records reject unlisted children.
+local MAP = {}
+local CLIENT = {
+	cash = true, xp = true, level = true, rating = true,
+	groupRewardClaimed = true, groupVaultGift = true, titleChoice = true,
+	inventory = { [MAP] = {
+		uid = true, itemId = true, state = true, golden = true, stars = true, slot = true,
+		stepIndex = true, mutation = true, crateId = true, boxId = true, acquiredAt = true,
+		condition = true,
+	} },
+	upgrades = { [MAP] = true },
+	collection = { [MAP] = { found = true, bestStars = true, golden = true } },
+	likes = { day = true, givenToday = { [MAP] = true } },
+	stats = { restored = true, sold = true, earned = true, cratesBought = true },
+	timers = { lastFreeDelivery = true },
+	daily = { lastDay = true, streak = true },
+	tutorial = { step = true, done = true },
+	intro = { done = true, beat = true, lanternGiven = true },
+	settings = {
+		music = true, sfx = true, reduceEffects = true, announcements = true, notifyRare = true, notifyEvents = true, notifyChatter = true,
+		autoSellCommon = true, autoSellUncommon = true, autoSellRare = true, autoSellEpic = true,
+	},
+	skins = { owned = { [MAP] = true }, shelf = true, pedestal = true, cashier = true },
+	paints = { owned = { [MAP] = true }, wall = true, floor = true, trim = true, accent = true },
+	entitlements = { [MAP] = true },
+	vouchers = { Epic = true, Legendary = true, Relic = true, Mythic = true },
+	vip = { title = true, pet = true, petColor = true, auraStyle = true },
+	shopSounds = { music = true, doorbell = true },
+	layoutSlots = { ['1'] = {}, ['2'] = {}, ['3'] = {}, ['4'] = {} }, decorHidden = { [MAP] = true }, milestonesClaimed = { [MAP] = true },
+	titlesGiven = { [MAP] = true },
+	bayanihan = { season = true, points = true, day = true, today = true, claimed = { [MAP] = true } },
+	playtime = { day = true, seconds = true, claimed = { [MAP] = true } },
+	potions = { Money = true, Xp = true, Super = true },
+	boosts = { Money = true, Xp = true, Super = true },
+	favors = { day = true, done = true, active = true, house = true },
+}
+local warnedMissingClientRoots = {}
+
+local function childRule(rule: any, key: any): any
+	if type(rule) == "table" and type(key) == "string" then
+		return rule[key] or rule[MAP]
+	end
+	return nil
+end
+
+local function project(rule: any, value: any): any
+	if rule == true then
+		local kind = type(value)
+		return if kind == "boolean" or kind == "string" or kind == "number" then value else nil
+	end
+	if type(rule) ~= "table" or type(value) ~= "table" then
+		return nil
+	end
+	local copy = {}
+	for key, field in value do
+		local child = childRule(rule, key)
+		if child then copy[key] = project(child, field) end
+	end
+	return copy
+end
+
+local function clientSnapshot(data: any): any
+	local snapshot = project(CLIENT, data)
+	for key, rule in CLIENT do
+		if snapshot[key] == nil then
+			if DEBUG and not warnedMissingClientRoots[key] then
+				warnedMissingClientRoots[key] = true
+				warn("[DataService] Client snapshot missing field: " .. key)
+			end
+			snapshot[key] = project(rule, TEMPLATE[key])
+		end
+	end
+	return snapshot
+end
+
+local function sendClientDelta(player: Player, path: string, value: any)
+	local rule: any = CLIENT
+	for _, key in string.split(path, ".") do
+		rule = childRule(rule, key)
+		if rule == nil then return end
+	end
+	local sanitized = project(rule, value)
+	if value == nil or sanitized ~= nil then
+		Remotes.StateChanged:FireClient(player, path, sanitized)
+	end
 end
 
 -- Set one value by path, e.g. Set(player, "cash", 150) or Set(player, "upgrades.CleaningBrush", 1), then push the
@@ -337,7 +556,8 @@ function DataService.Set(player: Player, path: string, value: any): boolean
 		return false
 	end
 
-	local node = profile.Data
+	local draft = rewardDraft(player)
+	local node = if draft then draft.data else profile.Data
 	for i = 1, #parts - 1 do
 		local nextNode = node[parts[i]]
 		if type(nextNode) ~= "table" then
@@ -355,14 +575,138 @@ function DataService.Set(player: Player, path: string, value: any): boolean
 	end
 
 	node[lastKey] = deepCopy(value) -- store our own copy so the caller can't keep editing it
-	Remotes.StateChanged:FireClient(player, path, deepCopy(value))
+	if draft then
+		draft.roots[root] = true
+		table.insert(draft.deltas, { path, deepCopy(value) })
+	else
+		sendClientDelta(player, path, value)
+	end
 	return true
+end
+
+-- Prepare and validate together. ProfileStore later persists the same in-memory state.
+function DataService.CommitReward(player: Player, prepare)
+	local profile = activeProfile(player)
+	if profile == nil or rewardDrafts[coroutine.running()] then return false, "saveFailed", nil end
+	local draft = {player = player, data = deepCopy(profile.Data), roots = {}, deltas = {}, effects = {}}
+	local worker = coroutine.create(prepare)
+	rewardDrafts[worker] = draft
+	local ok, accepted, reason, result = coroutine.resume(worker)
+	rewardDrafts[worker] = nil
+	if coroutine.status(worker) ~= "dead" then
+		coroutine.close(worker)
+		return false, "saveFailed", nil
+	end
+	if not ok or activeProfile(player) ~= profile then return false, "saveFailed", nil end
+	if accepted ~= true then return false, reason, result end
+	for root in draft.roots do profile.Data[root] = draft.data[root] end
+	for _, delta in draft.deltas do sendClientDelta(player, delta[1], delta[2]) end
+	for _, effect in draft.effects do
+		if not pcall(effect) then warn("[DataService] Reward notification failed") end
+	end
+	return true, reason, result
+end
+
+-- Validate every field before changing cash or ownership on the active profile.
+function DataService.CommitThemePurchase(player: Player, ids: { string }, price: number): (number?, string?)
+	local profile = activeProfile(player)
+	if not profile or not Validate.isInteger(price, 0, 9007199254740991) then
+		return nil, "saveFailed"
+	end
+	local data = profile.Data
+	local owned = type(data.paints) == "table" and data.paints.owned
+	if type(owned) ~= "table" or not Validate.isInteger(data.cash, 0, 9007199254740991) then
+		return nil, "saveFailed"
+	end
+	local grants = {}
+	for _, id in ids do
+		if type(id) ~= "string" or id == "" or string.find(id, ".", 1, true)
+			or (owned[id] ~= nil and type(owned[id]) ~= "boolean") then
+			return nil, "saveFailed"
+		end
+		if owned[id] ~= true then
+			grants[id] = true
+		end
+	end
+	if next(grants) == nil then
+		return nil, "owned"
+	end
+	if data.cash < price then
+		return nil, "cash"
+	end
+	local balance = data.cash - price
+	data.cash = balance
+	for id in grants do
+		owned[id] = true
+	end
+	if price > 0 then
+		sendClientDelta(player, "cash", balance)
+	end
+	for _, id in ids do
+		if grants[id] then
+			sendClientDelta(player, "paints.owned." .. id, true)
+		end
+	end
+	return balance, nil
+end
+
+-- Commit the validated item removals and payout to the same active profile without yielding.
+-- expected is a server-owned snapshot keyed by UID. Recheck the live record before touching it.
+function DataService.CommitItemPayout(player: Player, expected: { [string]: any }, amount: number, sale: boolean): number?
+	local profile = activeProfile(player)
+	if profile == nil or not Validate.isInteger(amount, 1) or next(expected) == nil then
+		return nil
+	end
+	local data = profile.Data
+	local cash, inventory, stats = data.cash, data.inventory, data.stats
+	if not Validate.isInteger(cash, 0) or type(inventory) ~= "table" or type(stats) ~= "table" then
+		return nil
+	end
+	local newCash = cash + amount
+	local previousSold, previousEarned = stats.sold or 0, stats.earned or 0
+	if sale and (not Validate.isInteger(previousSold, 0) or not Validate.isInteger(previousEarned, 0)) then
+		return nil
+	end
+	local sold = if sale then previousSold + 1 else 0
+	local earned = if sale then previousEarned + amount else 0
+	if not Validate.isInteger(newCash, 1, 9007199254740991)
+		or (sale and (not Validate.isInteger(sold, 1, 9007199254740991) or not Validate.isInteger(earned, 1, 9007199254740991))) then
+		return nil
+	end
+	for uid, previous in expected do
+		local item = inventory[uid]
+		if item == nil or item.state ~= previous.state or item.itemId ~= previous.itemId
+			or item.stars ~= previous.stars or item.golden ~= previous.golden
+			or item.mutation ~= previous.mutation or item.slot ~= previous.slot then
+			return nil
+		end
+	end
+
+	for uid in expected do
+		inventory[uid] = nil
+	end
+	data.cash = newCash
+	if sale then
+		stats.sold = sold
+		stats.earned = earned
+	end
+
+	-- Replication follows the complete mutation, even if a client reads state immediately.
+	for uid in expected do
+		DataService.Push(player, "inventory." .. uid, nil)
+	end
+	DataService.Push(player, "cash", newCash)
+	if sale then
+		DataService.Push(player, "stats.earned", earned)
+		DataService.Push(player, "stats.sold", sold)
+	end
+	return newCash
 end
 
 -- Sends a value to the client that is NOT saved data (e.g. the shop rating, worked out by another service).
 function DataService.Push(player: Player, path: string, value: any)
 	if Validate.isPlayer(player) then
-		Remotes.StateChanged:FireClient(player, path, deepCopy(value))
+		sendClientDelta(player, path, value)
 	end
 end
 
@@ -372,6 +716,55 @@ function DataService.AddSnapshotExtra(key: string, fn: (Player) -> any)
 end
 
 -- A fresh copy of the default player data. Only DevTools uses it (to reset a Studio test profile).
+-- Resets one loaded player's progress live (each field is pushed to their client). Then runs the OnReset callbacks.
+function DataService.ResetProgress(player: Player): boolean
+	local profile = activeProfile(player)
+	if profile == nil then
+		return false
+	end
+	local fresh = freshData(profile.Data, math.max(globalEpoch or 0, tonumber(profile.Data.resetEpoch) or 0))
+	for field, value in fresh do
+		if field ~= "version" and not DataService.Set(player, field, value) then
+			return false
+		end
+	end
+	fire(resetCallbacks, player)
+	return true
+end
+
+-- callback(player) after a live reset (PlotService refresh, a message): registered by AdminService.
+function DataService.OnReset(callback: (Player) -> ())
+	table.insert(resetCallbacks, callback)
+end
+
+local function adoptEpoch(epoch: number)
+	if globalEpoch ~= nil and globalEpoch >= epoch then
+		return
+	end
+	globalEpoch = epoch
+	for player, profile in profiles do
+		if (tonumber(profile.Data.resetEpoch) or 0) < epoch then
+			DataService.ResetProgress(player)
+		end
+	end
+end
+
+-- Everyone starts again: saves a new reset number, tells every server. Offline players reset when they next join.
+-- Yields. Returns ok, the new reset number or an error text.
+function DataService.ResetEveryone(): (boolean, any)
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(RESET_STORE):UpdateAsync("epoch", function(old)
+			return (tonumber(old) or 0) + 1
+		end)
+	end)
+	if not ok or type(result) ~= "number" then
+		return false, tostring(result)
+	end
+	adoptEpoch(result)
+	pcall(MessagingService.PublishAsync, MessagingService, RESET_TOPIC, result)
+	return true, result
+end
+
 function DataService.GetTemplate()
 	return deepCopy(TEMPLATE)
 end
@@ -398,12 +791,32 @@ function DataService.Init(_services)
 end
 
 function DataService.Start()
+	task.spawn(function()
+		local ok, value = pcall(function()
+			return DataStoreService:GetDataStore(RESET_STORE):GetAsync("epoch")
+		end)
+		if ok then
+			globalEpoch = tonumber(value) or 0
+		else
+			globalEpoch = -1
+			warn("[DataService] could not read the fresh-start number; no reset this session:", tostring(value))
+		end
+	end)
+	task.spawn(function()
+		pcall(function()
+			MessagingService:SubscribeAsync(RESET_TOPIC, function(message)
+				if type(message.Data) == "number" then
+					adoptEpoch(message.Data)
+				end
+			end)
+		end)
+	end)
 	-- ProfileStore reports problems through these signals. Saving keeps retrying by itself; we just make it visible.
 	ProfileStore.OnError:Connect(function(message, storeName, profileKey)
-		warn(`[DataService] ProfileStore error ({storeName}/{profileKey}): {message}`)
+		warn("[DataService] ProfileStore operation failed")
 	end)
 	ProfileStore.OnOverwrite:Connect(function(storeName, profileKey)
-		warn(`[DataService] ProfileStore: {storeName}/{profileKey} was changed by something other than ProfileStore`)
+		warn("[DataService] ProfileStore detected an external write")
 	end)
 	ProfileStore.OnCriticalToggle:Connect(function(isCritical)
 		if isCritical then
@@ -414,28 +827,41 @@ function DataService.Start()
 	end)
 
 	-- A client asks once for its full data after joining. We wait (with a limit) for the profile to load.
+	local initialStateInFlight: { [Player]: boolean } = {}
 	Remotes.GetInitialState.OnServerInvoke = function(player)
 		if not Validate.rateLimit(player, "GetInitialState", 2) then
 			return nil
 		end
-		local waited = 0
-		while not DataService.IsLoaded(player) do
-			if player.Parent ~= Players or waited >= INITIAL_STATE_TIMEOUT then
-				return nil
-			end
-			task.wait(0.25)
-			waited += 0.25
+		if initialStateInFlight[player] then
+			return nil
 		end
-		local snapshot = DataService.Get(player)
-		if snapshot then
-			for key, fn in snapshotExtras do -- derived values such as "rating"
-				local ok, value = pcall(fn, player)
-				if ok then
-					snapshot[key] = value
+		initialStateInFlight[player] = true
+		local ok, result = pcall(function()
+			local waited = 0
+			while not DataService.IsLoaded(player) do
+				if player.Parent ~= Players or waited >= INITIAL_STATE_TIMEOUT then
+					return nil
+				end
+				task.wait(0.25)
+				waited += 0.25
+			end
+			local snapshot = DataService.Get(player)
+			if snapshot then
+				for key, fn in snapshotExtras do -- derived values such as "rating"
+					local ok, value = pcall(fn, player)
+					if ok then
+						snapshot[key] = value
+					end
 				end
 			end
+			return if snapshot then clientSnapshot(snapshot) else nil
+		end)
+		initialStateInFlight[player] = nil
+		if not ok then
+			warn("[DataService] Initial state request failed")
+			return nil
 		end
-		return snapshot
+		return result
 	end
 
 	Players.PlayerAdded:Connect(function(player)

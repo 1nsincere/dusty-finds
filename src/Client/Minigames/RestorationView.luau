@@ -11,6 +11,7 @@ local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local ClientState = require(script.Parent.Parent.ClientState)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
+local Grime = require(ReplicatedStorage.Shared.Config.Grime)
 local PointerInput = require(script.Parent.PointerInput)
 local ToolRig = require(script.Parent.ToolRig) -- the tool in the player's view: cloth, scraper, buffing pad (visual only)
 
@@ -30,6 +31,12 @@ local FP_FOV = 62
 local FIT_PITCH = 38 -- degrees looking down at the item
 local FIT_MARGIN = 1.05 -- 1 = item just touches the safe area; a little air round it
 local SAFE_HEIGHT = 0.64 -- share of the screen height the item may use (the first guess)
+-- Focus on the item (Sean, 2026-12-06): how much of the screen height the item fills from the bench's eye line. 0.5 = half:
+-- close enough that the room is not the main thing on screen, not so close that it feels cramped. Raise it to zoom in.
+local FOCUS_HEIGHT = 0.5
+local MIN_FOCUS_DISTANCE = 2.5 -- studs: tiny items never put the eyes right on top of them
+-- Soft background blur while restoring (a DepthOfFieldEffect on this player's camera only; off with Settings > Reduce effects)
+local FOCUS_BLUR = 0.35 -- 0..1, how blurry the room behind the item gets
 -- the working area in screen-centred units (-1..1): the hint and chips take the top, the progress bar the bottom
 local SAFE_X, SAFE_UP, SAFE_DOWN = 0.92, 0.88, 0.45 -- (2026-11-25: the HUD is a column on the LEFT now, so the top is free; the Test card takes the bottom)
 
@@ -91,7 +98,11 @@ function RestorationView.FitCamera(model: Model, flat: Vector3, fov: number, asp
 	local maxDistance = math.huge
 	if eyePos and (eyePos - center).Magnitude > 0.5 then
 		direction = (eyePos - center).Unit -- look at the item from where the player's eyes are
-		distance = (eyePos - center).Magnitude
+		-- Focus (Sean, 2026-12-06): the eyes used to stay AT the CameraPoint (~7 studs away), and the fit below only ever pulls
+		-- back, so small items sat small in the middle of the room. Now the eyes move in along the same line until the item
+		-- fills about FOCUS_HEIGHT of the screen (never closer than MIN_FOCUS_DISTANCE, never farther than the CameraPoint).
+		local focusDistance = (radius * 0.84) / (tanV * FOCUS_HEIGHT) * FIT_MARGIN
+		distance = math.min((eyePos - center).Magnitude, math.max(focusDistance, MIN_FOCUS_DISTANCE))
 		local ignore: { Instance } = { model }
 		local character = Players.LocalPlayer.Character
 		if character then
@@ -419,6 +430,15 @@ function RestorationView.new(ctx, onCancel)
 		self.model = source:Clone()
 		assert(self.model, "Item model must be Archivable")
 		self.model.Name = "RestorationItemLocal"
+		-- top rarities wear their own grime (Config.Grime); only this local copy is changed
+		for folderName, texture in Grime[def.rarity] or {} do
+			local folder = self.model:FindFirstChild(folderName)
+			for _, decal in if folder then folder:GetDescendants() else {} do
+				if decal:IsA("Decal") then
+					decal.Texture = texture
+				end
+			end
+		end
 		for _, part in self.model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.CanCollide = false
@@ -486,10 +506,34 @@ function RestorationView.new(ctx, onCancel)
 		camera.FieldOfView = FP_FOV
 		camera.CFrame = firstPersonCFrame()
 		camera.Focus = CFrame.new(anchor.Position)
+		-- blur the room behind the item so the player looks at what they restore (not for Reduce effects: phones, motion)
+		if ClientState.Get("settings.reduceEffects") ~= true then
+			local blur = Instance.new("DepthOfFieldEffect")
+			blur.Name = "RestorationFocusBlur"
+			blur.NearIntensity = 0
+			blur.FarIntensity = FOCUS_BLUR
+			blur.Parent = camera
+			self.blur = blur
+		end
+		local function updateBlur()
+			local blur = self.blur
+			if blur and self.model and self.model.Parent then
+				local center, radius = RestorationView.VisualBounds(self.model)
+				blur.FocusDistance = (camera.CFrame.Position - center).Magnitude
+				blur.InFocusRadius = radius + 1 -- the whole item (and the tray beside it) stays sharp
+			end
+		end
+		updateBlur()
+		local blurAge = 0
 		RunService:BindToRenderStep(self.binding, Enum.RenderPriority.Camera.Value + 1, function()
 			if not self.destroyed and camera == workspace.CurrentCamera and point:IsDescendantOf(workspace) then
 				camera.CFrame = firstPersonCFrame()
 				camera.Focus = CFrame.new(anchor.Position)
+				blurAge += 1
+				if blurAge >= 15 then -- the item changes shape between steps (loose parts): re-aim the blur a few times a second
+					blurAge = 0
+					updateBlur()
+				end
 				for part in self.hidden do -- Roblox resets this on some parts while zooming; keep the body hidden
 					if part.Parent then part.LocalTransparencyModifier = 1 end
 				end
@@ -559,6 +603,7 @@ function RestorationView:Destroy()
 		ContextActionService:UnbindAction(self.binding)
 	end
 	if self.tool then self.tool:Destroy() end
+	if self.blur then self.blur:Destroy() end
 	if self.undoFocus then self.undoFocus() end -- the HUD and the controls come back
 	if self.model then self.model:Destroy() end
 	for part, value in self.hidden or {} do

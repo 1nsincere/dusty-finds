@@ -1,12 +1,16 @@
 -- StorageShelfService.luau (ServerScriptService.Server.Services.StorageShelfService)
 -- Purpose: the storage room shelves. Shows each owner's UNRESTORED items (Dirty / InProgress) on their plot's
--- StorageShelves/Slot1..16, rarest first, so the owner and visitors see what is waiting to be restored. It only writes
+-- StorageShelves/Slot1..16 (+17..32 in the annex), rarest first, so the owner and visitors see what is waiting to be restored. It only writes
 -- attributes (same idea as DisplayService.SyncSlots): ItemId + Golden on each slot part, and More (how many did not fit)
 -- on the StorageShelves folder. StorageShelfController draws the item models for every player.
 -- Read-only on data: it never changes the inventory. No remotes.
 -- Also shows the Storage Racks upgrade IN the room (2026-12-06): it clones ServerStorage.StorageRackLevels.LevelN (props
 -- only, plot-local, origin = Plot.Floor centre) into Plot.StorageRacks: Level0 (messy boxes) only at level 0, Level1..N
 -- once bought, and BigStorage (gold cabinet) with the Big Storage Room pass. Everyone on the server sees them.
+-- And the Stockroom Annex (2026-12-06): Plot.StorageRoom.Annex (walls, arch frame, 2 shelf units, light) stands in the
+-- Back Room behind the storage room, hidden. When the owner owns the Back Room it is shown (each part's look is kept in
+-- its ShownTransparency / ShownCollide attributes), WallBackGate (the plug in the archway) is hidden, and the annex
+-- slots (StorageShelves slots with attribute Annex = true, 17..32) are used too: 16 -> 32 items on the shelves.
 -- Owner: Dev 3 (Sean). Depends on: DataService.GetValue, PlotService.GetPlot, RestorationService.GetSession (the item
 -- on the bench right now is not shown twice), Shared.Config (Items, Rarities), Workspace.Plots.PlotN.StorageShelves,
 -- ServerStorage.StorageRackLevels (Studio-built models).
@@ -34,17 +38,25 @@ local lastKey: { [Player]: string } = {} -- what we wrote last time, to skip ide
 local lastRacks: { [Player]: string } = {} -- which rack models are in the room now, to skip identical rebuilds
 
 local RACKS_FOLDER = "StorageRacks" -- Plot.<this>: the cloned rack models live here (never inside StorageRoom)
+local ANNEX_UPGRADE = "BackRoom" -- Config.Upgrades id: owning it opens the Stockroom Annex
+
+-- Pure rule (tested by Tests/StorageShelfCheck): does this owner get the Stockroom Annex?
+function StorageShelfService.AnnexOpen(upgrades: any): boolean
+	return type(upgrades) == "table" and type(upgrades[ANNEX_UPGRADE]) == "number" and upgrades[ANNEX_UPGRADE] >= 1
+end
 
 -- Pure rule (tested by Tests/StorageShelfCheck): which rack models a shop shows.
--- level = the Storage Racks upgrade level (0 = not bought), bigStorage = owns the Big Storage Room pass.
-function StorageShelfService.RackModels(level: number?, bigStorage: boolean?): { string }
+-- level = the Storage Racks upgrade level (0 = not bought), bigStorage = owns the Big Storage Room pass,
+-- annexOpen = owns the Back Room: the level 4 pallet + hand truck then stand in the annex (Level4Annex) instead of the
+-- room's back-right corner (Level4), so the storage room floor stays clear.
+function StorageShelfService.RackModels(level: number?, bigStorage: boolean?, annexOpen: boolean?): { string }
 	local n = if type(level) == "number" then math.clamp(math.floor(level), 0, 5) else 0
 	local names = {}
 	if n == 0 then
 		table.insert(names, "Level0")
 	end
 	for i = 1, n do
-		table.insert(names, "Level" .. i)
+		table.insert(names, if i == 4 and annexOpen == true then "Level4Annex" else "Level" .. i)
 	end
 	if bigStorage == true then
 		table.insert(names, "BigStorage")
@@ -83,20 +95,47 @@ function StorageShelfService.Pick(inventory: { [string]: any }?, skipUid: string
 	return shown, math.max(0, #list - slotCount)
 end
 
-local function slotsOf(plot: Instance): { BasePart }
+-- withAnnex = false leaves out the annex slots (they stand in a hidden room). Indexes stay 1..n with no gaps because the
+-- annex slots are numbered after the room's own (17..32 after 1..16).
+local function slotsOf(plot: Instance, withAnnex: boolean): { BasePart }
 	local folder = plot:FindFirstChild("StorageShelves")
 	local slots = {}
 	for _, s in (folder and folder:GetChildren() or {}) do
 		local index = s:GetAttribute("SlotIndex")
-		if s:IsA("BasePart") and type(index) == "number" then
+		if s:IsA("BasePart") and type(index) == "number" and (withAnnex or s:GetAttribute("Annex") ~= true) then
 			slots[index] = s
 		end
 	end
 	return slots
 end
 
+-- Shows or hides the Stockroom Annex of one plot. Only writes when it changes (StorageRoom attribute AnnexOpen).
+local function setAnnex(plot: Instance, open: boolean)
+	local room = plot:FindFirstChild("StorageRoom")
+	local annex = room and room:FindFirstChild("Annex")
+	if annex == nil or room:GetAttribute("AnnexOpen") == open then
+		return
+	end
+	room:SetAttribute("AnnexOpen", open)
+	for _, d in annex:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = if open then (d:GetAttribute("ShownTransparency") or 0) else 1
+			d.CanCollide = open and d:GetAttribute("ShownCollide") == true
+		elseif d:IsA("Light") or d:IsA("SurfaceGui") then
+			d.Enabled = open
+		end
+	end
+	local gate = room:FindFirstChild("WallBackGate")
+	if gate and gate:IsA("BasePart") then
+		gate.Transparency = if open then 1 else 0
+		gate.CanCollide = not open
+		gate.CanQuery = not open -- the restore camera and clicks go straight through the open archway
+	end
+end
+
 local function clearPlot(plot: Instance)
-	for _, slot in slotsOf(plot) do
+	setAnnex(plot, false)
+	for _, slot in slotsOf(plot, true) do
 		slot:SetAttribute("ItemId", nil)
 		slot:SetAttribute("Golden", nil)
 	end
@@ -117,7 +156,8 @@ local function syncRacks(player: Player, plot: Instance)
 	if type(upgrades) ~= "table" then
 		return -- data not loaded yet
 	end
-	local names = StorageShelfService.RackModels(upgrades.StorageRacks, type(entitlements) == "table" and entitlements.BigStorage == true)
+	local names = StorageShelfService.RackModels(upgrades.StorageRacks, type(entitlements) == "table" and entitlements.BigStorage == true,
+		StorageShelfService.AnnexOpen(upgrades))
 	local key = table.concat(names, ",")
 	if key == lastRacks[player] then
 		return
@@ -164,18 +204,32 @@ local function sync(player: Player)
 	end
 	lastPlot[player] = plot
 	syncRacks(player, plot)
-	local slots = slotsOf(plot)
+	local upgrades = DataService.GetValue(player, "upgrades")
+	if type(upgrades) ~= "table" then
+		return -- data not loaded yet
+	end
+	local annexOpen = StorageShelfService.AnnexOpen(upgrades)
+	setAnnex(plot, annexOpen)
+	local slots = slotsOf(plot, annexOpen)
 	local session = RestorationService and RestorationService.GetSession(player)
 	local shown, more = StorageShelfService.Pick(DataService.GetValue(player, "inventory"), session and session.uid, #slots)
 	local parts = {}
 	for i, entry in shown do
 		parts[i] = entry.uid .. (if entry.golden then "*" else "")
 	end
-	local key = table.concat(parts, ",") .. "|" .. more
+	local key = table.concat(parts, ",") .. "|" .. more .. "|" .. tostring(annexOpen)
 	if key == lastKey[player] then
 		return
 	end
 	lastKey[player] = key
+	if not annexOpen then
+		for _, slot in slotsOf(plot, true) do -- an annex slot that was filled before must not keep its item
+			if slot:GetAttribute("Annex") == true then
+				slot:SetAttribute("ItemId", nil)
+				slot:SetAttribute("Golden", nil)
+			end
+		end
+	end
 	for index, slot in slots do
 		local entry = shown[index]
 		slot:SetAttribute("ItemId", entry and entry.itemId or nil)

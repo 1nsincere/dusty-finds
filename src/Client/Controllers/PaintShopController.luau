@@ -334,7 +334,18 @@ local function themeCard(theme: any, order: number)
 	local function try()
 		local pv = others.PreviewController
 		if pv and #paintIds > 0 then
-			local ok = pv.TryTheme(theme.name, paintIds, {})
+			-- a skin-set theme previews its whole shop front: one shelf, pedestal and cashier skin of the set (not only the paints)
+			local skinIds = {}
+			if theme.tier == "skinset" then
+				local pieces = Themes.setPieces(theme)
+				for _, kind in Themes.SET_KINDS do
+					local first = pieces[kind] and pieces[kind][1]
+					if first then
+						table.insert(skinIds, first)
+					end
+				end
+			end
+			local ok = pv.TryTheme(theme.name, paintIds, skinIds)
 			if ok then
 				PaintShopController.Close()
 			end
@@ -498,9 +509,14 @@ render = function()
 		hintLabel.Text = if changed then "Your trim is adjusted a little so it stays visible on your wall." else HINT
 	end
 	if tab == "Theme" then
+		local skins = ClientState.Get("skins")
+		local owned = if type(skins) == "table" and type(skins.owned) == "table" then skins.owned else {}
 		for _, theme in Themes.LIST do
-			order += 1
-			themeCard(theme, order)
+			-- Collector Set themes stay secret until earned (the themes screen shows them as "???")
+			if theme.tier ~= "skinset" or Themes.setProgress(theme, owned) >= Themes.SET_PIECES_NEEDED or Themes.ownsAll(theme, state().owned or {}) then
+				order += 1
+				themeCard(theme, order)
+			end
 		end
 	elseif tab == "Premium" then
 		for _, product in Monetization.PRODUCTS do
@@ -616,12 +632,18 @@ local function build()
 	gui, list = screen, scroll
 end
 
-function PaintShopController.Open()
+-- startTab (optional): open on that tab ("Wall", "Premium", "Owned"...), used by the Shop Looks window's Colours tiles
+function PaintShopController.Open(startTab: string?)
 	if gui == nil then
 		build()
 	end
 	OneWindow.CloseOthers(others, PaintShopController) -- one window at a time
 	tab = TABS[1].key
+	for _, t in TABS do
+		if t.key == startTab then
+			tab = t.key
+		end
+	end
 	family = "All"
 	render();
 	(gui :: ScreenGui).Enabled = true
@@ -635,14 +657,28 @@ end
 function PaintShopController.Start()
 	-- the Paint Bar prompt opens the window; walking away closes it
 	task.spawn(function()
-		local c = workspace:WaitForChild("PaintCounter", 60)
-		local prompt = c and c:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if not prompt then
-			warn("[PaintShopController] Workspace.PaintCounter has no ProximityPrompt: the Paint Bar can't be opened")
-			return
+		-- Streaming-safe (Phase 2.1): the Paint Counter only exists on the client once it streams in, and it
+		-- streams back out when the player leaves. Keep waiting for each (re)appearance instead of giving up.
+		while true do
+			local c = workspace:WaitForChild("PaintCounter", 10)
+			local prompt = c and c:FindFirstChildWhichIsA("ProximityPrompt", true)
+			if not prompt then
+				task.wait(5)
+				continue
+			end
+			-- 2026-12-08: the counter opens the Shop Looks window (themes first); its Colours tiles open this window on a tab
+			prompt.Triggered:Connect(function()
+				local looks = others.ShopLooksController
+				if looks and looks.Open then
+					looks.Open("Themes", "PaintCounter")
+				else
+					PaintShopController.Open()
+				end
+			end)
+			log("ready: Paint Bar prompt hooked")
+			-- the prompt streams out with the counter: wait for it to go away, then look for the next one
+			prompt.Destroying:Wait()
 		end
-		prompt.Triggered:Connect(PaintShopController.Open)
-		log("ready: Paint Bar prompt hooked")
 	end)
 	ClientState.OnChanged("paints", function()
 		if PaintShopController.IsOpen() then

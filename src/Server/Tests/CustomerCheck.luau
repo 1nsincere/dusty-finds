@@ -22,7 +22,7 @@ end
 
 local function newData()
 	return {
-		version = 1, cash = 100, xp = 0, level = 1, inventory = {}, upgrades = {}, collection = {},
+		version = 1, cash = 100, xp = 0, level = 10, inventory = {}, upgrades = {}, collection = {},
 		likes = { received = 0, givenToday = {}, rewardedToday = 0, day = 0 },
 		stats = { restored = 0, sold = 0, earned = 0, playSeconds = 0 },
 		timers = { lastFreeDelivery = 0 }, tutorial = { step = 0, done = false },
@@ -33,6 +33,40 @@ end
 local function makeFakeDataService()
 	local store: { [any]: any } = {}
 	local fake = { _store = store }
+	-- the real DataService's reward-commit API (reward durability); a fake has no draft to roll back, so run the step straight through
+	function fake.AfterRewardCommit(_p, effect)
+		effect()
+	end
+	function fake.CommitReward(_p, prepare)
+		local accepted, reason, result = prepare()
+		if accepted ~= true then
+			return false, reason, result
+		end
+		return true, reason, result
+	end
+	-- the real DataService.CommitItemPayout (a sale / disposal: check the items are unchanged, remove them, pay, count the sale)
+	function fake.CommitItemPayout(p, expected, amount, sale)
+		local data = store[p]
+		if data == nil or next(expected) == nil then
+			return nil
+		end
+		for uid, previous in expected do
+			local item = data.inventory[uid]
+			if item == nil or item.state ~= previous.state or item.itemId ~= previous.itemId or item.stars ~= previous.stars
+				or item.golden ~= previous.golden or item.mutation ~= previous.mutation or item.slot ~= previous.slot then
+				return nil
+			end
+		end
+		for uid in expected do
+			data.inventory[uid] = nil
+		end
+		data.cash += amount
+		if sale then
+			data.stats.sold = (data.stats.sold or 0) + 1
+			data.stats.earned = (data.stats.earned or 0) + amount
+		end
+		return data.cash
+	end
 	function fake.Get(p)
 		return store[p] and deepCopy(store[p])
 	end
@@ -128,7 +162,9 @@ function CustomerCheck.run()
 			end,
 			RefreshSlots = function() end,
 		}
-		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub }
+		local busyOwners: { [any]: boolean } = {} -- fake MonetizationService: who owns the Busy Shop pass (Sean 2026-12-08)
+		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub,
+			MonetizationService = { Has = function(p, id) return id == "BusyShop" and busyOwners[p] == true end } }
 		local names = { "EconomyService", "InventoryService", "CollectionBookService", "DisplayService" }
 		for _, name in names do
 			S[name] = require(services[name])
@@ -217,16 +253,22 @@ function CustomerCheck.run()
 
 		-- ===== limits and timing =====
 		local p = newPlayer()
-		check("max customers: 3 by default, 5 with the Showroom", Cust.MaxCustomers(p) == 3 and (function()
+check("max customers: 3 by default, 5 with the Showroom", Cust.MaxCustomers(p) == 3 and (function()
 			fakeDS.Set(p, "upgrades.Showroom", 1)
 			local five = Cust.MaxCustomers(p) == 5
 			fakeDS.Set(p, "upgrades.Showroom", 0)
 			return five
 		end)())
-		check("interval: 30 s with no sign and 1 star", math.abs(Cust.SpawnInterval(p) - 30) < 1e-6)
+		check("interval: 36 s at level 10 with no sign", math.abs(Cust.SpawnInterval(p) - 36) < 1e-6)
+		fakeDS.Set(p, "level", 1)
+		check("pace: a new shop gets a customer every 45 s, 2 at most, with 1.5x patience", math.abs(Cust.SpawnInterval(p) - 45) < 1e-6 and Cust.MaxCustomers(p) == 2 and math.abs(Cust.PatienceMult(p) - 1.5) < 1e-6)
+		fakeDS.Set(p, "level", 10)
 		fakeDS.Set(p, "upgrades.ShopSign", 2)
-		check("interval: Shop Sign level 2 gives 30 x 0.9^2 = 24.3 s", math.abs(Cust.SpawnInterval(p) - 24.3) < 1e-6, Cust.SpawnInterval(p))
+		check("interval: Shop Sign level 2 gives 36 x 0.9^2 = 29.16 s", math.abs(Cust.SpawnInterval(p) - 29.16) < 1e-6, Cust.SpawnInterval(p))
 		fakeDS.Set(p, "upgrades.ShopSign", 0)
+		busyOwners[p] = true
+		check("interval: the Busy Shop pass makes customers come 1.5x as often (36 s -> 24 s)", math.abs(Cust.SpawnInterval(p) - 24) < 1e-6, Cust.SpawnInterval(p))
+		busyOwners[p] = nil
 
 		-- ===== spawning =====
 		local stranger = { UserId = 1, Name = "NoData", DisplayName = "NoData" }
@@ -235,15 +277,35 @@ function CustomerCheck.run()
 		local teacup = shelve(p, "Teacup")
 		local first, reason = Cust.TrySpawn(p, 100, Random.new(5))
 		check("spawn: a customer arrives once something is displayed", first ~= nil and reason == nil and require(ReplicatedStorage.Shared.Config.Customers)[first.typeId] ~= nil)
-		check("spawn: arrivals are spaced by the interval (29 s later is too soon)", select(2, Cust.TrySpawn(p, 129)) == "tooSoon")
-		local second = Cust.TrySpawn(p, 130, Random.new(6))
-		check("spawn: the next one comes after 30 s", second ~= nil and second.id ~= first.id)
-		local third = Cust.TrySpawn(p, 160, Random.new(7))
+		check("spawn: arrivals are spaced by the interval (35 s later is too soon)", select(2, Cust.TrySpawn(p, 135)) == "tooSoon")
+		local second = Cust.TrySpawn(p, 136, Random.new(6))
+		check("spawn: the next one comes after 36 s", second ~= nil and second.id ~= first.id)
+		local third = Cust.TrySpawn(p, 172, Random.new(7))
 		check("spawn: third customer fits (cap 3)", third ~= nil)
-		check("spawn: the 4th is refused while 3 are inside", select(2, Cust.TrySpawn(p, 190)) == "full")
+		check("spawn: the 4th is refused while 3 are inside", select(2, Cust.TrySpawn(p, 208)) == "full")
 		fakeDS.Set(p, "upgrades.Showroom", 1)
-		check("spawn: the Showroom raises the cap to 5", Cust.TrySpawn(p, 190, Random.new(8)) ~= nil)
+		check("spawn: the Showroom raises the cap to 5", Cust.TrySpawn(p, 208, Random.new(8)) ~= nil)
 		fakeDS.Set(p, "upgrades.Showroom", 0)
+
+		-- ===== Keep, the Open / Closed sign, a busy owner (2026-12-09) =====
+		local k = newPlayer()
+		local kept = shelve(k, "Teacup")
+		check("keep: a shelf item can be kept", Disp.SetKeep(k, 1, true) == true)
+		check("keep: not for sale, but shoppers can still look", #Disp.GetAvailable(k) == 0 and #Cust.ForSale(k) == 1)
+		check("keep: nothing for sale means no customers", select(2, Cust.TrySpawn(k, 0)) == "noItems")
+		Disp.RemoveFromSlot(k, "Display", 1)
+		Disp.PlaceDisplay(k, kept, 1)
+		check("keep: putting it back puts it up for sale again", #Disp.GetAvailable(k) == 1)
+		fakeDS.Set(k, "settings.shopClosed", true)
+		check("closed: no customers arrive", select(2, Cust.TrySpawn(k, 0)) == "closed")
+		fakeDS.Set(k, "settings.shopClosed", false)
+		S.RestorationService = { GetSession = function() return {} end }
+		Cust.Init(S)
+		check("restoring: one customer may still come", Cust.TrySpawn(k, 0, Random.new(1)) ~= nil)
+		check("restoring: but only one", select(2, Cust.TrySpawn(k, 100)) == "ownerBusy")
+		check("restoring: the protection ends after 3 minutes", Cust.OwnerBusy(k, 100) == true and Cust.OwnerBusy(k, 181) == false)
+		S.RestorationService = nil
+		Cust.Init(S)
 
 		-- ===== choosing + reservation =====
 		check("choose: unknown customer", select(2, Cust.ChooseItem(p, "nope")) == "noCustomer" and select(2, Cust.ChooseItem(p, nil)) == "noCustomer")

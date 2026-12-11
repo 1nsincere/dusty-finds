@@ -127,12 +127,18 @@ function CornerKeeperController.Init(_controllers) end
 function CornerKeeperController.Start()
 	for boothName, keeperName in BOOTHS do
 		task.spawn(function()
-			local booth = workspace:WaitForChild(boothName, 60)
-			local spot = booth and booth:WaitForChild("KeeperSpot", 10)
-			if spot and spot:IsA("BasePart") then
-				spawnKeeper(spot, keeperName)
-			else
-				log("no Workspace." .. boothName .. ".KeeperSpot: no shopkeeper")
+			-- Streaming-safe (Phase 2.1): a booth only exists on the client once it streams in, so keep
+			-- retrying instead of giving up. The keeper is created locally and parented to workspace, so it
+			-- survives the booth streaming back out: spawn once, then stop.
+			while true do
+				local booth = workspace:WaitForChild(boothName, 10)
+				local spot = booth and booth:WaitForChild("KeeperSpot", 10)
+				if spot and spot:IsA("BasePart") then
+					spawnKeeper(spot, keeperName)
+					return
+				end
+				log("no Workspace." .. boothName .. ".KeeperSpot yet; retrying until it streams in")
+				task.wait(5)
 			end
 		end)
 	end

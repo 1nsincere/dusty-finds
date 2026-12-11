@@ -6,7 +6,8 @@
 -- Shared.Config.Economy (MinStepSeconds), ClientState, RestorationUIController (chips, hint, progress bar, finish card).
 --
 -- MINIGAMES PLUG IN HERE (Dwayne): RestorationController.RegisterMinigame(stepType, function(ctx) ... return cleanup end)
---   ctx = { uid, stepIndex, step, seed, sessionId, benchName, bench (Instance), startedAt, setProgress(0..1), complete(score 0-100) }
+--   ctx = { uid, stepIndex, step, seed, sessionId, benchName, bench (Instance), startedAt, speedMult, setProgress(0..1), complete(score 0-100) }
+--   speedMult: 1, or the Swift Hands pass's stepSpeedMult (1.5): a minigame that has an amount of work divides it by this.
 --   complete() is safe to call as fast as the player is: the runner holds the report until the server minimum time has passed.
 --   call ctx.complete(100) once when the step is finished; return a cleanup function that removes your UI / connections.
 -- A step type with no registered minigame uses the PLACEHOLDER below (hold a button until the bar is full).
@@ -19,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
+local Monetization = require(Shared.Config:WaitForChild("Monetization"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
 local RestorationController = {}
@@ -27,9 +29,10 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
 
-type Session = { uid: string, recipe: { { [string]: any } }, stepIndex: number, sessionId: number?, seed: number?, provisional: boolean? }
+type Session = { uid: string, recipe: { { [string]: any } }, stepIndex: number, sessionId: number?, seed: number?, provisional: boolean?, cancelPending: boolean? }
 local requestedAt = 0 -- when the player pressed Restore (for the "how long did it take" log)
 local session: Session? = nil
+local suppressedSessionId: number? = nil
 local activeBench: string? = nil -- the bench the player asked to restore at (Bench1 / Bench2)
 local cleanup: (() -> ())? = nil
 local minigames: { [string]: (any) -> (() -> ())? } = {}
@@ -74,6 +77,20 @@ local function dropView()
 	end
 end
 
+-- the Swift Hands pass (Sean 2026-12-08, Ace OK): the work and the server's minimum step time are both divided by this
+local function speedMult(): number
+	local owned = ClientState.Get("entitlements")
+	if type(owned) == "table" and owned.SwiftHands == true then
+		return math.max(Monetization.BY_PASS.SwiftHands.stepSpeedMult or 1, 1)
+	end
+	return 1
+end
+
+-- the server's minimum time for a step of this type (Economy.MinStepSeconds, shorter with Swift Hands)
+local function minStepSeconds(stepType: string): number
+	return (Economy.MinStepSeconds[stepType] or 0) / speedMult()
+end
+
 local function endSession()
 	stopStep()
 	dropView()
@@ -83,7 +100,7 @@ end
 
 -- ===== Placeholder minigame: hold the button until the bar is full (real minigames replace it per step type) =====
 local function placeholder(ctx): () -> ()
-	local fillSeconds = math.max((Economy.MinStepSeconds[ctx.step.type] or 3) * 1.3, 2.5) -- never faster than the server's minimum
+	local fillSeconds = math.max((Economy.MinStepSeconds[ctx.step.type] or 3) * 1.3 / speedMult(), 2.5 / speedMult()) -- never faster than the server's minimum
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RestorationWork"
 	gui.ResetOnSpawn = false
@@ -186,6 +203,7 @@ local function startStep()
 		benchName = activeBench, -- "Bench1" / "Bench2"; nil if the session was resumed without asking from this client
 		bench = findBench(activeBench), -- the bench Instance in my shop (nil if not found)
 		startedAt = os.clock(),
+		speedMult = speedMult(),
 		setProgress = function(fraction: number)
 			local view = ui()
 			if view and not reported then
@@ -197,7 +215,7 @@ local function startStep()
 			lastFraction = math.max(lastFraction, fraction)
 		end,
 		complete = function(score: number)
-			if reported or session ~= current or session == nil or session.stepIndex ~= ctx.stepIndex then
+			if reported or session ~= current or session == nil or current.cancelPending or session.stepIndex ~= ctx.stepIndex then
 				return -- one report per step, and only for the step that is still current
 			end
 			reported = true
@@ -214,10 +232,10 @@ local function startStep()
 			-- now moves on early, see ADVANCE_DELAY). So count from the later of the two, with room for the round trip, or a quick step
 			-- would be refused as "too fast", the session re-sent, and the player made to do the step again.
 			local nowT = os.clock()
-			local wait = (Economy.MinStepSeconds[step.type] or 0) + 0.45 - (nowT - math.max(ctx.startedAt, lastReportAt))
+			local wait = minStepSeconds(step.type) + 0.45 - (nowT - math.max(ctx.startedAt, lastReportAt))
 			lastReportAt = nowT + math.max(wait, 0)
 			local function send()
-				if session ~= current or session == nil then
+				if session ~= current or session == nil or current.cancelPending then
 					return -- exited while we waited (moving on to the next step does NOT cancel this report)
 				end
 				Remotes.ReportStepComplete:FireServer(ctx.uid, ctx.stepIndex, score, (session :: Session).sessionId or ctx.sessionId) -- the live id: a step started before the server confirmed has none yet
@@ -235,7 +253,7 @@ local function startStep()
 			local doneIndex = ctx.stepIndex
 			if doneIndex < #current.recipe then
 				task.delay(ADVANCE_DELAY, function()
-					if session ~= current or current.stepIndex ~= doneIndex then
+					if session ~= current or current.cancelPending or current.stepIndex ~= doneIndex then
 						return
 					end
 					current.stepIndex = doneIndex + 1
@@ -284,8 +302,19 @@ local function startStep()
 	end
 end
 
+function RestorationController.ShouldSuppressSession(uid: string, id: number): boolean
+	return id == suppressedSessionId or (session ~= nil and session.uid == uid and session.cancelPending == true)
+end
+
 local function onSession(uid: any, recipe: any, stepIndex: any, seed: any, sessionId: any)
-	if type(uid) ~= "string" or type(recipe) ~= "table" or type(stepIndex) ~= "number" then
+	if type(uid) ~= "string" or type(recipe) ~= "table" or type(stepIndex) ~= "number" or type(sessionId) ~= "number" then
+		return
+	end
+	if sessionId == suppressedSessionId then return end
+	if session and session.uid == uid and session.cancelPending then
+		suppressedSessionId = sessionId
+		Remotes.RequestExitRestore:FireServer(uid, sessionId)
+		endSession()
 		return
 	end
 	-- The view already started when Restore was pressed (see RequestStartRestore): the server's answer just confirms it. Same item and
@@ -306,7 +335,7 @@ end
 -- An accepted step has no message of its own: the server saves item.stepIndex, which arrives through ClientState.
 local function onInventoryChanged()
 	local current = session
-	if current == nil then
+	if current == nil or current.cancelPending then
 		return
 	end
 	local item = ClientState.Get("inventory." .. current.uid)
@@ -359,6 +388,7 @@ end
 
 -- The Restore / Continue button in the Inventory calls this. The server checks the item, the bench and the distance.
 function RestorationController.RequestStartRestore(uid: string)
+	if session then return end
 	local bench = nearestBench()
 	if bench == nil then
 		warn("[RestorationController] no bench found in my shop")
@@ -397,7 +427,14 @@ end
 function RestorationController.Exit()
 	local current = session
 	if current then
-		Remotes.RequestExitRestore:FireServer(current.uid)
+		if current.sessionId == nil then
+			current.cancelPending = true
+			stopStep()
+			dropView()
+			return
+		end
+		suppressedSessionId = current.sessionId
+		Remotes.RequestExitRestore:FireServer(current.uid, current.sessionId)
 	end
 	endSession()
 end
@@ -410,9 +447,11 @@ end
 -- Bench "Restore" prompts: shown only on benches in MY shop, only while nobody is restoring there (server attribute
 -- InUse) and I'm not mid-session. E opens my inventory on the "Needs restoring" tab; picking an item starts restoring.
 local function benchPromptLoop()
+	-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 	local plots = workspace:WaitForChild("Plots", 30)
-	if not plots then
-		return
+	while not plots do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 30)
 	end
 	local myId = Players.LocalPlayer.UserId
 	local hooked: { [ProximityPrompt]: boolean } = {}

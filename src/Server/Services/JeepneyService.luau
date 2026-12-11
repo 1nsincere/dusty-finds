@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local TrafficRules = require(script.Parent.Parent.Lib.TrafficRules)
 
 local JeepneyService = {}
@@ -62,6 +63,7 @@ local function dropOff(jeep, humanoid: Humanoid)
 	if not root then return end
 	local cf = jeep.model:GetPivot()
 	local spot = cf.Position + cf.RightVector * 7 - cf.LookVector * 2
+	MovementTelemetry.MarkDestination(character, Vector3.new(spot.X, jeep.y + 3.5, spot.Z))
 	character:PivotTo(CFrame.lookAt(Vector3.new(spot.X, jeep.y + 3.5, spot.Z), Vector3.new(spot.X, jeep.y + 3.5, spot.Z) + cf.LookVector))
 	log(character.Name, "got off", jeep.model.Name)
 end

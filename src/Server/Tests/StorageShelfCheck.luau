@@ -94,6 +94,8 @@ function StorageShelfCheck.run()
 	check("racks level 5: all five", same(RackModels(5, false), "Level1,Level2,Level3,Level4,Level5"))
 	check("racks: nil / bad level counts as 0", same(RackModels(nil, nil), "Level0") and same(RackModels("x" :: any, nil), "Level0"))
 	check("racks: level above 5 is capped", same(RackModels(9, false), "Level1,Level2,Level3,Level4,Level5"))
+	check("with the annex, the level 4 pallet moves into it", same(RackModels(5, false, true), "Level1,Level2,Level3,Level4Annex,Level5"))
+	check("without the annex, the pallet stays in the room", same(RackModels(4, false, false), "Level1,Level2,Level3,Level4"))
 	check("Big Storage pass adds the cabinet", same(RackModels(2, true), "Level1,Level2,BigStorage") and same(RackModels(0, true), "Level0,BigStorage"))
 	local templates = game:GetService("ServerStorage"):FindFirstChild("StorageRackLevels")
 	local missing = {}
@@ -102,13 +104,48 @@ function StorageShelfCheck.run()
 			table.insert(missing, name)
 		end
 	end
-	if not (templates and templates:FindFirstChild("Level0")) then
-		table.insert(missing, "Level0")
+	for _, extra in { "Level0", "Level4Annex" } do
+		if not (templates and templates:FindFirstChild(extra)) then
+			table.insert(missing, extra)
+		end
 	end
 	check("ServerStorage.StorageRackLevels has every model", #missing == 0, table.concat(missing, ","))
+	-- Stockroom Annex: opens with the Back Room; every shop has the hidden annex, the archway plug and slots 17..32
+	local AnnexOpen = require(script.Parent.Parent.Services.StorageShelfService).AnnexOpen
+	check("annex opens with the Back Room", AnnexOpen({ BackRoom = 1 }) == true)
+	check("annex closed without the Back Room", AnnexOpen({}) == false and AnnexOpen({ BackRoom = 0 }) == false and AnnexOpen(nil) == false)
+	check("annex ignores a bad value", AnnexOpen({ BackRoom = "1" }) == false)
+	local plotProblems = {}
+	for _, plot in (workspace:FindFirstChild("Plots") and workspace.Plots:GetChildren() or {}) do
+		local room = plot:FindFirstChild("StorageRoom")
+		local shelvesFolder = plot:FindFirstChild("StorageShelves")
+		if room and shelvesFolder then
+			if not (room:FindFirstChild("Annex") and room:FindFirstChild("WallBackGate") and room:FindFirstChild("WallBackTop")) then
+				table.insert(plotProblems, plot.Name .. " annex/arch parts")
+			end
+			local own, annexSlots = 0, 0
+			for _, s in shelvesFolder:GetChildren() do
+				local i = s:GetAttribute("SlotIndex")
+				if type(i) == "number" then
+					if s:GetAttribute("Annex") == true then
+						annexSlots += 1
+						if i < 17 or i > 32 then table.insert(plotProblems, `{plot.Name} annex slot index {i}`) end
+					else
+						own += 1
+						if i > 16 then table.insert(plotProblems, `{plot.Name} room slot index {i}`) end
+					end
+				end
+			end
+			if own ~= 16 or annexSlots ~= 16 then
+				table.insert(plotProblems, `{plot.Name} has {own} room + {annexSlots} annex slots`)
+			end
+		end
+	end
+	check("every shop: arch parts + 16 room slots + 16 annex slots (17..32)", #plotProblems == 0, table.concat(plotProblems, "; "))
 	-- the Upgrades config and the props must agree on the top level
 	local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 	check("Storage Racks max level matches the props (5)", Upgrades.StorageRacks.maxLevel == 5, Upgrades.StorageRacks.maxLevel)
+	check("the Back Room upgrade still exists (it opens the annex)", Upgrades.BackRoom ~= nil)
 
 	for _, line in lines do
 		if string.sub(line, 1, 4) == "FAIL" then

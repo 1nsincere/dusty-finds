@@ -4,6 +4,8 @@
 --   * the town-square tree twinkles in waves of warm colours and gets a golden topper,
 --   * a ring of parol lamp-poles around the tree that sway and glow,
 --   * string lights over every shop door.
+-- With the Bayan Life park (docs/21; Workspace.CanalTownWow.BayanPark) the real parols, gift pile and lamps are in the map, so the
+-- client poles and fake gifts are skipped (10 fewer lights). Tree bulbs are picked up as they stream in.
 -- Everything is built on THIS client only (nothing is saved or sent); Reduce effects trims it. Free for everyone and kept subtle.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Shared.ChristmasUi (the season rule + colours), ClientState (settings.reduceEffects).
 
@@ -85,6 +87,11 @@ local function roofed(origin: Vector3): boolean
 	return workspace:Raycast(origin, Vector3.new(0, 90, 0), params) ~= nil
 end
 
+local function bayanPark(): boolean
+	local town = workspace:FindFirstChild("CanalTownWow")
+	return town ~= nil and town:FindFirstChild("BayanPark") ~= nil
+end
+
 -- ===== The tree =====
 local function buildTree()
 	local town = workspace:FindFirstChild("CanalTownWow")
@@ -94,13 +101,24 @@ local function buildTree()
 	end
 	local cf, size = tree:GetBoundingBox()
 	treeCenter = cf.Position
+	if tree:GetAttribute("Season") ~= nil then
+		-- the Bayan park tree: its pivot is the bottom centre and its height is known even before every part has streamed in
+		local pivot = tree:GetPivot().Position
+		size = Vector3.new(size.X, 31 * tree:GetScale(), size.Z)
+		cf = CFrame.new(pivot + Vector3.new(0, size.Y / 2, 0))
+		treeCenter = cf.Position
+	end
 	local n = 0
-	for _, d in tree:GetDescendants() do
+	local function addBulb(d: Instance)
 		if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
 			n += 1
 			table.insert(treeBulbs, { part = d, base = d.Color, i = n })
 		end
 	end
+	for _, d in tree:GetDescendants() do
+		addBulb(d)
+	end
+	tree.DescendantAdded:Connect(addBulb) -- streaming: bulbs arrive when the player comes near
 	-- a golden topper: soft glow + slow star glints at the tip
 	local top = cf.Position + Vector3.new(0, size.Y / 2 - 1, 0)
 	local topper = part(folder :: Folder, "TreeTopper", Vector3.new(1, 1, 1), Color3.new(1, 1, 1), CFrame.new(top), false)
@@ -156,7 +174,7 @@ local function groundY(x: number, z: number, from: number): number
 end
 
 local function buildPoles()
-	if treeCenter == nil then
+	if treeCenter == nil or bayanPark() then
 		return
 	end
 	local count = if lowPower() then 6 else 10
@@ -189,14 +207,19 @@ local function buildStrings()
 			if out.Magnitude > 0.1 then
 				out = out.Unit
 				local side = Vector3.new(-out.Z, 0, out.X)
-				local height, half, beads = door.Position.Y + 11.5, 7.5, 15
+				-- hung from the bottom of the shop sign's frame, on a visible wire, so nothing floats in the doorway
+				local half, beads, last = 8.6, 15, nil :: Vector3?
 				for k = 0, beads do
 					local f = k / beads
-					local sag = math.sin(f * math.pi) * 1.4
-					local pos = door.Position + out * 1.2 + side * (-half + f * half * 2) + Vector3.new(0, height - door.Position.Y - sag, 0)
+					local sag = math.sin(f * math.pi) * 0.7
+					local pos = door.Position + out * 3.5 + side * (-half + f * half * 2) + Vector3.new(0, 9.95 - sag, 0)
 					local b = part(folder :: Folder, "Bead", Vector3.new(0.5, 0.5, 0.5), WARM[k % #WARM + 1], CFrame.new(pos), true)
 					b.Shape = Enum.PartType.Ball
 					table.insert(stringBeads, { part = b, i = k })
+					if last then
+						part(folder :: Folder, "Wire", Vector3.new(0.08, 0.08, (pos - last).Magnitude), Color3.fromRGB(40, 34, 28), CFrame.lookAt((pos + last) / 2, pos), false)
+					end
+					last = pos
 				end
 			end
 		end
@@ -283,7 +306,7 @@ end
 
 -- ===== Extras: gifts + glow under the tree, wreaths on the shop doors, a warm colour grade =====
 local function buildExtras()
-	if treeCenter then
+	if treeCenter and not bayanPark() then
 		local base = Vector3.new(treeCenter.X, groundY(treeCenter.X, treeCenter.Z, treeCenter.Y - 22), treeCenter.Z)
 		local boxColors = { Color3.fromRGB(214, 72, 64), Color3.fromRGB(86, 150, 98), Color3.fromRGB(255, 206, 110), Color3.fromRGB(240, 240, 235) }
 		local rng = Random.new(7)
@@ -319,7 +342,9 @@ local function buildExtras()
 			local out = Vector3.new(approach.Position.X - door.Position.X, 0, approach.Position.Z - door.Position.Z)
 			if out.Magnitude > 0.1 then
 				out = out.Unit
-				local center = door.Position + out * 1.3 + Vector3.new(0, 7, 0)
+				-- flat on the wall beside the door (it used to hang in the open doorway)
+				local beside = Vector3.new(-out.Z, 0, out.X) * 9
+				local center = door.Position - out * 0.6 + beside + Vector3.new(0, 7.4, 0)
 				local face = CFrame.lookAt(center, center + out)
 				for k = 0, 11 do
 					local a = k / 12 * math.pi * 2

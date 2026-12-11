@@ -371,11 +371,14 @@ function DoorbellController.Start()
 				hideCard()
 			end
 		end)
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 30)
-		if plots then
-			for _, plot in plots:GetChildren() do
-				task.spawn(hookBell, plot)
-			end
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 30)
+		end
+		for _, plot in plots:GetChildren() do
+			task.spawn(hookBell, plot)
 		end
 		log("ready")
 	end)

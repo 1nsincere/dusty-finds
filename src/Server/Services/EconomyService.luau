@@ -18,6 +18,9 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("EconomyService", DEBUG)
 
 local DataService = nil
+local PotionService = nil -- optional (tests run without it): the XP Potion boost (Sean 2026-12-08, Ace OK)
+local MonetizationService = nil -- optional (tests run without it): the 2x XP pass (Sean 2026-12-08, Ace OK)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 
 -- Players can leave mid-action, so only fire to real, present players.
 local function notify(player: any, kind: string, text: string)
@@ -56,7 +59,21 @@ function EconomyService.AddCash(player: Player, amount: number, reason: string?)
 		local earned = DataService.GetValue(player, "stats.earned") or 0
 		DataService.Set(player, "stats.earned", earned + amount)
 	end
-	Analytics.CashIn(player, amount, cash + amount, reason)
+	if DataService.IsPreparingReward and DataService.IsPreparingReward(player) then
+		DataService.AfterRewardCommit(player, function() Analytics.CashIn(player, amount, cash + amount, reason) end)
+	else
+		Analytics.CashIn(player, amount, cash + amount, reason)
+	end
+	return true
+end
+
+-- Receives only server-priced inventory sales or disposals. Analytics follow a successful profile commit.
+function EconomyService.CreditItemPayout(player: Player, expected: { [string]: any }, amount: number, sale: boolean): boolean
+	local cash = DataService.CommitItemPayout(player, expected, amount, sale)
+	if cash == nil then
+		return false
+	end
+	Analytics.CashIn(player, amount, cash, if sale then "Sale" else "Dispose")
 	return true
 end
 
@@ -80,10 +97,24 @@ end
 
 -- Adds XP, levels up as often as needed (up to Economy.MaxLevel) and pays $50 x new level for each level.
 -- Returns ok, levelsGained.
-function EconomyService.AddXp(player: Player, amount: number): (boolean, number)
+-- noBoost = true: exactly `amount` (admin / DevTools). Otherwise boosts ADD up: XP Potion +1x (PotionService.XpMult) and the
+-- 2x XP pass +1x (Config.Monetization DoubleXp.xpBonus), so both together = 3x, never 4x.
+function EconomyService.AddXp(player: Player, amount: number, noBoost: boolean?): (boolean, number)
 	if not Validate.isInteger(amount, 0) then
 		log.warn("AddXp refused: bad amount", tostring(amount))
 		return false, 0
+	end
+	if noBoost ~= true then
+		local mult = 1
+		if PotionService then
+			mult += PotionService.XpMult(player) - 1
+		end
+		if MonetizationService and MonetizationService.Has(player, "DoubleXp") then
+			mult += Monetization.BY_PASS.DoubleXp.xpBonus or 0
+		end
+		if mult > 1 then
+			amount = math.floor(amount * mult + 0.5)
+		end
 	end
 	local level = DataService.GetValue(player, "level")
 	local xp = DataService.GetValue(player, "xp")
@@ -110,8 +141,22 @@ function EconomyService.AddXp(player: Player, amount: number): (boolean, number)
 		end
 	end
 
-	DataService.Set(player, "xp", xp)
+	local preparing = DataService.IsPreparingReward and DataService.IsPreparingReward(player)
+	if preparing and not DataService.Set(player, "xp", xp) then return false, 0 end
+	if not preparing then DataService.Set(player, "xp", xp) end
 	if gained > 0 then
+		if preparing then
+			if not DataService.Set(player, "level", level) then return false, 0 end
+			for newLevel = level - gained + 1, level do
+				if not EconomyService.AddCash(player, Economy.LevelUpRewardPerLevel * newLevel, "LevelUp") then return false, 0 end
+			end
+			DataService.AfterRewardCommit(player, function()
+				if typeof(player) == "Instance" then player:SetAttribute("DF_Level", level) end
+				notify(player, "LevelUp", "Level " .. level .. "!")
+				log.info("level up -> " .. level)
+			end)
+			return true, gained
+		end
 		DataService.Set(player, "level", level)
 		if typeof(player) == "Instance" then
 			player:SetAttribute("DF_Level", level) -- the player list shows everyone's shop level
@@ -128,6 +173,8 @@ end
 
 function EconomyService.Init(services)
 	DataService = services.DataService
+	PotionService = services.PotionService
+	MonetizationService = services.MonetizationService
 	log.info("Init")
 end
 

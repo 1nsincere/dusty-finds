@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local TrafficRules = require(script.Parent.Parent.Lib.TrafficRules)
 
 local TricycleService = {}
@@ -71,6 +72,7 @@ local function dropOff(trike, humanoid: Humanoid)
 	local facing = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	task.delay(0.15, function()
 		if character.Parent and humanoid.SeatPart == nil then
+			MovementTelemetry.MarkDestination(character, at)
 			character:PivotTo(CFrame.lookAt(at, at + facing))
 		end
 	end)

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local LostBoxes = require(script.Parent.Parent.Events.LostBoxes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -337,7 +338,7 @@ end
 local function guessPool(def): { string }
 	local ids = {}
 	for id, item in Items do
-		if table.find(def.rarities, item.rarity) then
+		if item.story ~= true and table.find(def.rarities, item.rarity) then -- never the story lantern (docs/24)
 			table.insert(ids, id)
 		end
 	end
@@ -365,7 +366,7 @@ local function scoreRound(g)
 		g.winner = `{entry.player.DisplayName or entry.player.Name} ({UiCash(entry.amount)})`
 	end
 	for _, entry in g.guesses do
-		notify(entry.player, "Info", `💰 It was {UiCash(g.price)}! Your guess {UiCash(entry.amount)}: +{entry.points} pts`)
+		notify(entry.player, "Good", `💰 It was {UiCash(g.price)}! Your guess {UiCash(entry.amount)}: +{entry.points} pts`)
 	end
 end
 
@@ -479,13 +480,17 @@ function EventService.CatchStar(player: any, id: number, now: number?): (boolean
 		player:SetAttribute("GoldenCharms", charms[player])
 	end
 	if charms[player] > before then
-		notify(player, "Info", `🌠 Golden charm! Your next {charms[player]} crate{if charms[player] == 1 then "" else "s"} get double Golden chance.`)
+		notify(player, "Good", `🌠 Golden charm! Your next {charms[player]} crate{if charms[player] == 1 then "" else "s"} get double Golden chance.`)
 	end
 	return true, nil
 end
 
 -- Used by ShipmentService when a crate arrives at this player's delivery spot: uses one golden charm (if any) and returns the
 -- Golden chance multiplier for that crate (1 = no charm).
+function EventService.CharmMultiplier(player: any): number
+	return if (charms[player] or 0) > 0 then Events.List.ShootingStars.goldenMult or 2 else 1
+end
+
 function EventService.UseCharm(player: any): number
 	local n = charms[player] or 0
 	if n <= 0 then
@@ -686,7 +691,7 @@ function EventService.RobberHeadsUp(now: number): boolean
 	if not quiet then
 		workspace:SetAttribute("RobberNightUntil", untilAt)
 		for _, player in Players:GetPlayers() do
-			Remotes.Notify:FireClient(player, "Info", Events.RobberHeadsUp.text)
+			Remotes.Notify:FireClient(player, "Warning", Events.RobberHeadsUp.text)
 		end
 	end
 	info(`robber night {day}: heads-up sent`)
@@ -727,7 +732,7 @@ function EventService.EventHeadsUp(now: number): string?
 	publish() -- EventNextId / EventNextAt: clients show the "coming" info card
 	if not quiet then
 		for _, player in Players:GetPlayers() do
-			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (UiSkin.TOAST.Event, SoundController)
+			Remotes.Notify:FireClient(player, "Event", text) -- the "Event" toast + chime (Config/Notifications KINDS.Event)
 		end
 	end
 	info("heads-up:", text)
@@ -916,7 +921,7 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	if def.respectCrateLevel then
 		local level = DataService.GetValue(player, "level")
 		if type(level) ~= "number" or level < crate.requiredLevel then
-			notify(player, "Info", `📦 You need level {crate.requiredLevel} for the {crate.name}. Leave it for someone else!`)
+			notify(player, "Problem", `📦 You need level {crate.requiredLevel} for the {crate.name}. Leave it for someone else!`)
 			return false, "level"
 		end
 	end
@@ -926,7 +931,7 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	if not ok then
 		box.taken = false
 		if reason == "tooManyBoxes" then
-			notify(player, "Info", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
+			notify(player, "Warning", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
 		end
 		return false, reason
 	end
@@ -982,11 +987,6 @@ function EventService.StartNow(eventId: string, warningSeconds: number?): (boole
 	return true, nil
 end
 
--- Tests (EventCheck works on its own CLONE of this module): a copy of the state, the last Top 3, and a reset with a seeded
--- Random and quiet mode.
-function EventService._state()
-	return table.clone(state), table.clone(stats)
-end
 -- Admin panel (Sean 2026-12-06): ends the running event now. In its warning it is simply called off (nobody scored yet);
 -- once started it ends normally (Top 3 card + XP for what players did so far). Don Kritiko's tour is not cut short.
 function EventService.EndNow(): (boolean, string?)
@@ -1014,6 +1014,11 @@ function EventService.EndNow(): (boolean, string?)
 	return true, nil
 end
 
+-- Tests (EventCheck works on its own CLONE of this module): a copy of the state, the last Top 3, and a reset with a seeded
+-- Random and quiet mode.
+function EventService._state()
+	return table.clone(state), table.clone(stats)
+end
 function EventService._lastResults()
 	return lastResults
 end
@@ -1052,17 +1057,20 @@ function EventService.Start()
 	ShootingStars.Clear()
 	publish()
 	-- Guess the Price: a player's guess for the round on show (validated in SubmitGuess: type, range, one per round, open round)
-	Remotes.RequestGuessPrice.OnServerEvent:Connect(function(player, amount)
-		if not Validate.rateLimit(player, "RequestGuessPrice", 2) then
+	Remotes.RequestGuessPrice.OnServerEvent:Connect(function(player, amount, ...)
+		local def = current()
+		local valid = select("#", ...) == 0 and def ~= nil and def.kind == "Guess"
+			and Validate.isInteger(amount, 0, def.maxGuess)
+		if not RemoteGuard.allow(player, "RequestGuessPrice", 2, valid) then
 			return
 		end
 		local ok, reason = EventService.SubmitGuess(player, amount)
 		if ok then
-			notify(player, "Info", `💰 Guess locked in: {UiCash(amount)}`)
+			notify(player, "Good", `💰 Guess locked in: {UiCash(amount)}`)
 		elseif reason == "already" then
-			notify(player, "Info", "You already guessed this round. Wait for the next one!")
+			notify(player, "Problem", "You already guessed this round. Wait for the next one!")
 		elseif reason == "bad" then
-			notify(player, "Info", "Type a whole number of dollars.")
+			notify(player, "Problem", "Type a whole number of dollars.")
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

@@ -268,18 +268,20 @@ function CustomerUIController.Init(_others) end
 
 function CustomerUIController.Start()
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): keep retrying instead of giving up after one timed wait.
 		local folder = workspace:WaitForChild("Customers", 30)
-		if folder then
-			watchCustomers(folder)
-		else
-			warn("[CustomerUIController] Workspace.Customers not found")
+		while not folder do
+			task.wait(5)
+			folder = workspace:WaitForChild("Customers", 30)
 		end
+		watchCustomers(folder)
 	end)
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): keep retrying instead of giving up after one timed wait.
 		local plots = workspace:WaitForChild("Plots", 30)
-		if not plots then
-			warn("[CustomerUIController] Workspace.Plots not found")
-			return
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 30)
 		end
 		for _, plot in plots:GetChildren() do
 			task.spawn(hidePromptFromVisitors, plot)

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
@@ -152,11 +153,9 @@ function UpgradeService.Start()
 	DataService.OnPlayerLoaded(function(player)
 		UpgradeService.RefundRemovedUpgrades(player)
 	end)
-	Remotes.RequestBuyUpgrade.OnServerEvent:Connect(function(player, upgradeId)
-		if not Validate.rateLimit(player, "RequestBuyUpgrade", 3) then
-			return
-		end
-		if type(upgradeId) ~= "string" then
+	Remotes.RequestBuyUpgrade.OnServerEvent:Connect(function(player, upgradeId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(upgradeId, 96) and Upgrades[upgradeId] ~= nil
+		if not RemoteGuard.allow(player, "RequestBuyUpgrade", 3, valid) then
 			return
 		end
 		-- decor is only sold at its room's counter in the market (and only while the market is open): the Decor tab is not in the normal window
@@ -166,8 +165,8 @@ function UpgradeService.Start()
 				Remotes.Notify:FireClient(player, "Info", "The decor shop is coming soon!")
 				return
 			end
-			if not Hours.marketOpen() then
-				Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+			if not Hours.marketOpenFor(player) then
+				Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 				return
 			end
 			if not isNearDecorStall(player, def.room) then
@@ -177,18 +176,16 @@ function UpgradeService.Start()
 		end
 		local _, reason = UpgradeService.BuyUpgrade(player, upgradeId)
 		if reason == "outOfStock" then
-			Remotes.Notify:FireClient(player, "Info", "That decor is out of stock right now. New stock arrives every few minutes.")
+			Remotes.Notify:FireClient(player, "Problem", "That decor is out of stock right now. New stock arrives every few minutes.")
 		end
 	end)
 
 	-- Unequip / reequip a decor piece the player owns (RequestUnequipDecor): it stays bought (the rating keeps counting
 	-- it), only the models in the shop are hidden (PlotService.applyDecor reads decorHidden). It's the player's own shop,
 	-- so it works from anywhere — no cash and no stall check needed.
-	Remotes.RequestUnequipDecor.OnServerEvent:Connect(function(player, upgradeId)
-		if not Validate.rateLimit(player, "RequestUnequipDecor", 5) then
-			return
-		end
-		if type(upgradeId) ~= "string" then
+	Remotes.RequestUnequipDecor.OnServerEvent:Connect(function(player, upgradeId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(upgradeId, 96) and Upgrades[upgradeId] ~= nil
+		if not RemoteGuard.allow(player, "RequestUnequipDecor", 5, valid) then
 			return
 		end
 		local def = Upgrades[upgradeId]

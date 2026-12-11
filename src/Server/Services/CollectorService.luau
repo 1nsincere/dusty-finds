@@ -43,7 +43,7 @@ function CollectorService.Refresh(player: any, silent: boolean?): (number?, numb
 		local before = lastTier[player]
 		lastTier[player] = tierNumber
 		if not silent and before and tierNumber > before then
-			Remotes.Notify:FireClient(player, "Info", `You are now a {tier.name}! Your aura grows.`)
+			Remotes.Notify:FireClient(player, "Good", `You are now a {tier.name}! Your aura grows.`)
 			log.info(`{player.Name} reached {tier.id} (score {score})`)
 		end
 	end

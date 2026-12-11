@@ -3,20 +3,26 @@
 -- a tip (RequestPurchasePass / RequestPurchaseProduct), checks with Roblox that a pass is really owned, saves it as
 -- data.entitlements, hands out what a pass includes (theme paints + skins), keeps the VIP cosmetic choices (RequestSetVip) and
 -- publishes the cosmetics other players can see (Player attributes DF_VIP, DF_Pet, DF_PetColor, DF_Title, DF_AuraStyle,
--- DF_Glow). The tip jar thanks the player and gives nothing else.
--- Owner: Dev 1 (Ace). Depends on: DataService, Shared.Config.Monetization, MarketplaceService (replaceable for tests), TextService
--- (title filter).
+-- DF_Glow). The tip jar thanks the player and gives nothing else. Cash packs and potion products (Sean 2026-12-08, Ace OK) give
+-- cash / potions through a receipt saved together with its purchase id (data `receipts`), so a repeat never gives twice.
+-- Owner: Dev 1 (Ace). Depends on: DataService, EconomyService (AddCash), PotionService (Give), Shared.Config.Monetization,
+-- MarketplaceService + PolicyService (both replaceable for tests), TextService (title filter).
 --
--- Rules (docs/11): server-authoritative. The CLIENT only asks; the pass is saved only after Roblox says the player owns it.
--- Nothing here changes cash, XP, speed or odds. A pass id of 0 in the config = not created on Roblox yet: refused as comingSoon.
+-- Rules (docs/05 K, changed 2026-12-08): server-authoritative. The CLIENT only asks; the pass is saved only after Roblox says the
+-- player owns it. Nothing sold is random and nothing changes odds. Robux cash can buy crates, so every `cashLinked` product or pass
+-- is refused to players PolicyService marks ArePaidRandomItemsRestricted (and to anyone whose policy isn't known yet); the Player
+-- attribute DF_PaidRandomRestricted tells the store to hide them. A pass id of 0 in the config = not created on Roblox yet:
+-- refused as comingSoon.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Config = require(ReplicatedStorage.Shared.Config.Monetization)
@@ -33,11 +39,45 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("MonetizationService", DEBUG)
 
 local DataService = nil
+local EconomyService = nil -- cash packs (AddCash)
+local PotionService = nil -- potion products (Give)
 local market: any = MarketplaceService -- tests swap this for a fake (SetMarketplace)
 local thanked: { [any]: boolean } = {} -- PurchaseId -> already thanked this session
 
 local playerById = function(userId: number): any
 	return Players:GetPlayerByUserId(userId)
+end
+
+-- ===== Paid random items policy (docs/05 K3) =====
+-- [player] = true (restricted) / false (allowed). Missing = not known yet, treated as restricted (safe side).
+local restricted: { [any]: boolean } = {}
+local policyLookup = function(player: any): any
+	return PolicyService:GetPolicyInfoForPlayerAsync(player)
+end
+
+-- Tests only: replace the PolicyService call (fn(player) -> { ArePaidRandomItemsRestricted = bool }, or error).
+function MonetizationService.SetPolicyLookup(fn: (any) -> any)
+	policyLookup = fn
+end
+
+-- Asks Roblox once (yields). A failed call leaves the player restricted until the next try.
+function MonetizationService.RefreshPolicy(player: any): boolean
+	local ok, info = pcall(policyLookup, player)
+	if ok and type(info) == "table" then
+		restricted[player] = info.ArePaidRandomItemsRestricted == true
+	else
+		log.warn("PolicyService failed, cash-linked products stay hidden for now: " .. tostring(info))
+	end
+	local blocked = restricted[player] ~= false
+	if typeof(player) == "Instance" then
+		player:SetAttribute("DF_PaidRandomRestricted", blocked)
+	end
+	return blocked
+end
+
+-- True = this player must not be offered anything that gives cash (it can buy crates = paid random items).
+function MonetizationService.IsRestricted(player: any): boolean
+	return restricted[player] ~= false
 end
 
 -- Tests only: swap Roblox's purchase API and the player lookup for fakes on their own copy of this service.
@@ -189,6 +229,9 @@ function MonetizationService.PromptPass(player: any, key: any): (boolean, string
 	if MonetizationService.Has(player, pass.id) then
 		return false, "owned"
 	end
+	if pass.cashLinked and MonetizationService.IsRestricted(player) then
+		return false, "restricted"
+	end
 	-- a skin-set theme is only offered once the player owns at least 1 piece of that set (Config.Themes); with all 3 it is free,
 	-- so the shortcut is not offered at all (claim it at the Paint Bar instead)
 	local setTheme = Themes.bySetPass(pass.id)
@@ -249,13 +292,52 @@ local function grantVoucher(player: any, product: any, purchaseId: any): boolean
 	return DataService.Set(player, "vouchers", state)
 end
 
+-- ===== Cash packs and potions =====
+
+local RECEIPTS_KEEP = 30 -- how many recent cash / potion purchase ids are remembered (data `receipts`)
+
+-- Gives a cash pack's cash or a potion product's potions and saves the purchase id IN THE SAME COMMIT, so a receipt Roblox sends
+-- twice never gives twice and a failed save gives nothing (Roblox retries). Returns true when saved (a repeat counts as saved).
+local function grantCashOrPotion(player: any, product: any, purchaseId: any): boolean
+	local seen = DataService.GetValue(player, "receipts")
+	if type(seen) ~= "table" then
+		return false
+	end
+	local pid = tostring(purchaseId)
+	if table.find(seen, pid) then
+		return true
+	end
+	local ok = DataService.CommitReward(player, function()
+		if product.kind == "Cash" then
+			if EconomyService == nil or not EconomyService.AddCash(player, product.cash, "Robux") then
+				return false, "saveFailed"
+			end
+		else
+			-- paid potions may go past the bag limit: a bought potion is never refused
+			if PotionService == nil or not PotionService.Give(player, product.potion, product.count, true) then
+				return false, "saveFailed"
+			end
+		end
+		local list = table.clone(seen)
+		table.insert(list, pid)
+		while #list > RECEIPTS_KEEP do
+			table.remove(list, 1)
+		end
+		if not DataService.Set(player, "receipts", list) then
+			return false, "saveFailed"
+		end
+		return true
+	end)
+	return ok == true
+end
+
 -- Spends one voucher on a skin of that rarity. Returns ok, reason ("unknown", "notRedeemable", "owned", "noVoucher", "noData", "saveFailed").
 function MonetizationService.RedeemVoucher(player: any, skinId: any): (boolean, string?)
 	local skin = type(skinId) == "string" and Skins.BY_ID[skinId] or nil
 	if skin == nil then
 		return false, "unknown"
 	end
-	if skin.pass ~= nil or not table.find(Config.VOUCHER_TIERS, skin.rarity) then
+	if skin.pass ~= nil or skin.group or not table.find(Config.VOUCHER_TIERS, skin.rarity) then -- group: the Emerald Vault set
 		return false, "notRedeemable" -- theme / pass skins and the other rarities are not sold with vouchers
 	end
 	local state = voucherState(player)
@@ -309,6 +391,9 @@ function MonetizationService.PromptProduct(player: any, key: any): (boolean, str
 	if product.productId <= 0 then
 		return false, "comingSoon"
 	end
+	if product.cashLinked and MonetizationService.IsRestricted(player) then
+		return false, "restricted"
+	end
 	if product.paints ~= nil and ownsAllPaints(player, product) then
 		return false, "owned" -- never charge for paints you already have
 	end
@@ -342,6 +427,21 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 	end
 	for _, product in Config.PRODUCTS do
 		if product.productId > 0 and product.productId == info.ProductId then
+			if product.kind == "Cash" or product.kind == "Potion" then
+				local repeatReceipt = table.find(DataService.GetValue(player, "receipts") or {}, tostring(info.PurchaseId)) ~= nil
+				if not grantCashOrPotion(player, product, info.PurchaseId) then
+					return Enum.ProductPurchaseDecision.NotProcessedYet -- not saved: Roblox retries
+				end
+				if not repeatReceipt then
+					Analytics.Event(player, if product.kind == "Cash" then "CashPackBought" else "PotionBought", product.price, product.id)
+					if product.kind == "Cash" then
+						notify(player, `Thank you! +${product.cash} from the {product.name}.`)
+					else
+						notify(player, `Thank you! {product.count}x {product.name} added to Inventory → Items.`)
+					end
+				end
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
 			if product.kind == "Voucher" then
 				if not grantVoucher(player, product, info.PurchaseId) then
 					return Enum.ProductPurchaseDecision.NotProcessedYet -- not saved: Roblox retries
@@ -512,18 +612,23 @@ local REASON_TEXT = {
 	notOwned = "Get that pass at the Collector's Corner to choose it.",
 	badTitle = "That title can't be used. Pick a preset or a short, friendly one.",
 	saveFailed = "Couldn't save that. Try again.",
+	restricted = "That isn't available for your account.",
 }
 
 -- ===== Remotes and Roblox events =====
 
 function MonetizationService.Init(services)
 	DataService = services.DataService
+	EconomyService = services.EconomyService
+	PotionService = services.PotionService
 	log.info("Init")
 end
 
 function MonetizationService.Start()
-	Remotes.RequestPurchasePass.OnServerEvent:Connect(function(player, key)
-		if not Validate.rateLimit(player, "RequestPurchasePass", 2) then
+	-- Both buttons open the same Roblox modal, so they share one per-player request budget.
+	Remotes.RequestPurchasePass.OnServerEvent:Connect(function(player, key, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(key, 96) and Config.BY_PASS[key] ~= nil
+		if not RemoteGuard.allow(player, "PurchasePrompt", 1, valid) then
 			return
 		end
 		local _, reason = MonetizationService.PromptPass(player, key)
@@ -531,8 +636,9 @@ function MonetizationService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestPurchaseProduct.OnServerEvent:Connect(function(player, key)
-		if not Validate.rateLimit(player, "RequestPurchaseProduct", 2) then
+	Remotes.RequestPurchaseProduct.OnServerEvent:Connect(function(player, key, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(key, 96) and Config.BY_PRODUCT[key] ~= nil
+		if not RemoteGuard.allow(player, "PurchasePrompt", 1, valid) then
 			return
 		end
 		local _, reason = MonetizationService.PromptProduct(player, key)
@@ -540,8 +646,9 @@ function MonetizationService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestRedeemVoucher.OnServerEvent:Connect(function(player, skinId)
-		if not Validate.rateLimit(player, "RequestRedeemVoucher", 2) then
+	Remotes.RequestRedeemVoucher.OnServerEvent:Connect(function(player, skinId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(skinId, 96) and Skins.BY_ID[skinId] ~= nil
+		if not RemoteGuard.allow(player, "RequestRedeemVoucher", 2, valid) then
 			return
 		end
 		local ok, reason = MonetizationService.RedeemVoucher(player, skinId)
@@ -555,8 +662,9 @@ function MonetizationService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestSetVip.OnServerEvent:Connect(function(player, field, value)
-		if not Validate.rateLimit(player, "RequestSetVip", 3) then
+	Remotes.RequestSetVip.OnServerEvent:Connect(function(player, field, value, ...)
+		local valid = select("#", ...) == 0 and (field == "title" or field == "pet" or field == "petColor" or field == "auraStyle") and Validate.isString(value, 96)
+		if not RemoteGuard.allow(player, "RequestSetVip", 3, valid) then
 			return
 		end
 		local _, reason = MonetizationService.SetVip(player, field, value)
@@ -564,8 +672,9 @@ function MonetizationService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestSetRide.OnServerEvent:Connect(function(player, passId)
-		if not Validate.rateLimit(player, "RequestSetRide", 3) then
+	Remotes.RequestSetRide.OnServerEvent:Connect(function(player, passId, ...)
+		local valid = select("#", ...) == 0 and Validate.isString(passId, 96) and (passId == "" or (Config.BY_PASS[passId] ~= nil and Config.BY_PASS[passId].kind == "Ride"))
+		if not RemoteGuard.allow(player, "RequestSetRide", 3, valid) then
 			return
 		end
 		local _, reason = MonetizationService.SetRide(player, passId)
@@ -573,8 +682,10 @@ function MonetizationService.Start()
 			notify(player, REASON_TEXT[reason])
 		end
 	end)
-	Remotes.RequestSetShopSound.OnServerEvent:Connect(function(player, kind, choice)
-		if not Validate.rateLimit(player, "RequestSetShopSound", 3) then
+	Remotes.RequestSetShopSound.OnServerEvent:Connect(function(player, kind, choice, ...)
+		local valid = select("#", ...) == 0 and (kind == "music" or kind == "doorbell") and Validate.isString(choice, 96)
+			and (choice == "" or Sounds.findChoice(SHOP_SOUND[kind].list, choice) ~= nil)
+		if not RemoteGuard.allow(player, "RequestSetShopSound", 3, valid) then
 			return
 		end
 		local _, reason = MonetizationService.SetShopSound(player, kind, choice)
@@ -593,6 +704,18 @@ function MonetizationService.Start()
 			task.spawn(MonetizationService.CheckOwnedPasses, player)
 		end)
 	end
+	-- the paid random items policy, asked once per player as they join (the store hides cash-linked items until it is known)
+	local function askPolicy(player)
+		player:SetAttribute("DF_PaidRandomRestricted", true)
+		task.spawn(MonetizationService.RefreshPolicy, player)
+	end
+	Players.PlayerAdded:Connect(askPolicy)
+	for _, player in Players:GetPlayers() do
+		askPolicy(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		restricted[player] = nil
+	end)
 	log.info("Start")
 end
 

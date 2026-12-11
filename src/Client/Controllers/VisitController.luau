@@ -288,12 +288,15 @@ function VisitController.Start()
 		Players.PlayerRemoving:Connect(function()
 			task.defer(redrawIfOpen) -- after the player is really gone from GetPlayers()
 		end)
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 10)
-		if plots then
-			for _, plot in plots:GetChildren() do
-				plot:GetAttributeChangedSignal("OwnerUserId"):Connect(redrawIfOpen)
-				task.spawn(watchLikePrompt, plot)
-			end
+		while not plots do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 10)
+		end
+		for _, plot in plots:GetChildren() do
+			plot:GetAttributeChangedSignal("OwnerUserId"):Connect(redrawIfOpen)
+			task.spawn(watchLikePrompt, plot)
 		end
 		ClientState.OnChanged("likes", refreshAllLikePrompts)
 		workspace:GetAttributeChangedSignal("ShopOpen"):Connect(redrawIfOpen) -- day / night flips the Visit / Doorbell buttons

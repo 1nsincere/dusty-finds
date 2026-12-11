@@ -751,6 +751,12 @@ local function dismount()
 	end
 	if m.track then
 		m.track:Stop(0.2)
+		-- reference hygiene (perf Phase 3.3): unload the stance track after its fade so the
+		-- Animator doesn't keep one loaded track per mount for the rest of the character's life
+		local track = m.track
+		task.delay(0.3, function()
+			track:Destroy()
+		end)
 	end
 	if button then
 		HudKit.SetActive(button, false)

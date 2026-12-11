@@ -2,7 +2,7 @@
 -- Purpose: the SERVER rules of restoration (docs/01 B8, docs/03 §5/§7, docs/Restoration_Contract.md): start a session,
 -- check each reported step (session, order, minimum duration, score 0-100), work out quality stars, finish the item.
 -- Owner: Dev 1 (Ace) for these rules (agreed with Dwayne); the minigames and RestorationController are Dev 2 (Dwayne).
--- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas, EventService (Restoration Contest; optional).
+-- Depends on: DataService, InventoryService, CollectionBookService, EconomyService, PlotService, Shared.Config, Shared.Formulas, EventService (Restoration Contest; optional), MonetizationService (Swift Hands; optional).
 -- Rejections reach the client through `Notify` (Info text) plus a fresh `RestoreSession` (resync). All of it goes through
 -- one function (`reply`), so switching to a dedicated RestoreResult remote later, if the team approves it, is a one-place change.
 
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
@@ -25,6 +26,17 @@ local log = Log.new("RestorationService", DEBUG)
 
 local DataService, InventoryService, CollectionBookService, EconomyService, PlotService = nil, nil, nil, nil, nil
 local EventService = nil -- mini events (Sean, 2026-11-29, Ace OK): the Restoration Contest counts accepted steps. nil in tests.
+local MonetizationService = nil -- the Swift Hands pass (Sean 2026-12-08, Ace OK): shorter minimum step times. nil in tests.
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+
+-- Studio measurement only. The staged ceiling is printed for comparison and never applied.
+local function logAcceptedStep(recipeId: string, stepName: string, stepIndex: number, elapsed: number, minimum: number, clientScore: number)
+	if DEBUG then
+		local timeProgress = math.clamp((elapsed - minimum) / (minimum / 4), 0, 1)
+		local stagedCeiling = math.floor(83 + 17 * timeProgress)
+		print(("[STEPLOG] recipeId=%s step=%s stepIndex=%d elapsedSeconds=%.6f minimumSeconds=%.6f clientScore=%.17g stagedCeiling=%d"):format(recipeId, stepName, stepIndex, elapsed, minimum, clientScore, stagedCeiling))
+	end
+end
 
 -- Tells the Restoration Contest about a step that was just accepted and saved. Best effort: never breaks restoring.
 local function reportToEvent(player: Player, score: number, finished: boolean)
@@ -197,7 +209,15 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 	local recipe = Items[item.itemId].recipe
 	local step = recipe[session.stepIndex]
 	local time = now or os.clock()
-	if time - session.stepStartedAt < (Economy.MinStepSeconds[step.type] or 0) then
+	local minimum = Economy.MinStepSeconds[step.type]
+	if not Validate.isNumber(minimum) or minimum <= 0 then
+		return false, "tooFast", nil
+	end
+	-- the Swift Hands pass: the minigames need less work, so the minimum time is shorter by the same number
+	if MonetizationService and MonetizationService.Has(player, "SwiftHands") then
+		minimum /= math.max(Monetization.BY_PASS.SwiftHands.stepSpeedMult or 1, 1)
+	end
+	if time - session.stepStartedAt < minimum then
 		log.warn(`{player.Name} reported {step.type} in {string.format("%.1f", time - session.stepStartedAt)}s: too fast`)
 		return false, "tooFast", nil
 	end
@@ -214,6 +234,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 			log.warn(`{player.Name}: saving step {session.stepIndex} of {uid} failed`)
 			return false, "saveFailed", nil
 		end
+		logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
 		session.scores = scores
 		session.stepIndex += 1
 		session.stepStartedAt = time
@@ -241,6 +262,7 @@ function RestorationService.ReportStepComplete(player: Player, uid: string, step
 		log.warn(`{player.Name}: finishing {uid} failed to save`)
 		return false, "saveFailed", nil
 	end
+	logAcceptedStep(item.itemId, step.type, stepIndex, time - session.stepStartedAt, minimum, score)
 	endSession(player)
 
 	-- The item is Restored for good (it can't be restored twice), so these are best effort: a failure is logged, never retried.
@@ -269,9 +291,9 @@ end
 -- Leaves the bench; progress so far is already saved in the item.
 -- Events from one client arrive in order, and saving is not yielding, so a step reported before this exit is already
 -- decided (accepted or refused) by the time the exit runs: nothing to wait for.
-function RestorationService.ExitRestore(player: Player, uid: string): boolean
+function RestorationService.ExitRestore(player: Player, uid: string, sessionId: number?): boolean
 	local session = sessions[player]
-	if session == nil or session.uid ~= uid then
+	if session == nil or session.uid ~= uid or (sessionId ~= nil and sessionId ~= session.id) then
 		return false
 	end
 	endSession(player)
@@ -285,12 +307,14 @@ function RestorationService.Init(services)
 	EconomyService = services.EconomyService
 	PlotService = services.PlotService
 	EventService = services.EventService -- nil in tests that only pass the services they need
+	MonetizationService = services.MonetizationService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 
 function RestorationService.Start()
-	Remotes.RequestStartRestore.OnServerEvent:Connect(function(player, uid, benchName)
-		if not Validate.rateLimit(player, "RequestStartRestore", 3) or type(uid) ~= "string" or type(benchName) ~= "string" then
+	Remotes.RequestStartRestore.OnServerEvent:Connect(function(player, uid, benchName, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and type(benchName) == "string" and BENCHES[benchName] == true
+		if not RemoteGuard.allow(player, "RequestStartRestore", 3, valid) then
 			return
 		end
 		-- the bench must be in the player's own plot and close by
@@ -313,19 +337,22 @@ function RestorationService.Start()
 		reply(player, ok, reason)
 	end)
 
-	Remotes.ReportStepComplete.OnServerEvent:Connect(function(player, uid, stepIndex, score, sessionId)
-		if not Validate.rateLimit(player, "ReportStepComplete", 2) or type(uid) ~= "string" then
+	Remotes.ReportStepComplete.OnServerEvent:Connect(function(player, uid, stepIndex, score, sessionId, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and Validate.isInteger(stepIndex, 1, 20)
+			and Validate.isNumber(score, 0, 100) and Validate.isInteger(sessionId, 1, 9007199254740991)
+		if not RemoteGuard.allow(player, "ReportStepComplete", 2, valid) then
 			return
 		end
 		local ok, reason = RestorationService.ReportStepComplete(player, uid, stepIndex, score, sessionId)
 		reply(player, ok, reason)
 	end)
 
-	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid)
-		if not Validate.rateLimit(player, "RequestExitRestore", 3) or type(uid) ~= "string" then
+	Remotes.RequestExitRestore.OnServerEvent:Connect(function(player, uid, sessionId, ...)
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and Validate.isInteger(sessionId, 1, 9007199254740991)
+		if not RemoteGuard.allow(player, "RequestExitRestore", 3, valid) then
 			return
 		end
-		RestorationService.ExitRestore(player, uid)
+		RestorationService.ExitRestore(player, uid, sessionId)
 	end)
 
 	Players.PlayerRemoving:Connect(endSession)

@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Hours = require(ReplicatedStorage.Shared.Hours)
@@ -45,7 +46,9 @@ end
 
 local function tell(text: string)
 	for _, player in Players:GetPlayers() do
-		Remotes.Notify:FireClient(player, "Info", text)
+		if not player:GetAttribute("DF_Newcomer") then -- their game shows daytime: no "closed for the night"
+			Remotes.Notify:FireClient(player, "Info", text)
+		end
 	end
 end
 
@@ -236,6 +239,7 @@ end
 -- Anyone inside a closed shop who is not its owner is walked out to the street (the shutter stops anyone coming in).
 -- Except a doorbell guest the owner let in (Sean, 2026-11-29: this sweep used to walk them straight back out).
 local DoorbellService = nil
+local DataService = nil
 local function emptyClosedShops()
 	for plot in shutters do
 		local ownerId = plot:GetAttribute("OwnerUserId")
@@ -245,9 +249,11 @@ local function emptyClosedShops()
 			local guest = DoorbellService ~= nil and DoorbellService.IsGuest(player, plot)
 			if root and player.UserId ~= ownerId and not guest and HoursService.IsInsideShop(plot, root.Position) then
 				if exit then
-					(player.Character :: Model):PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
+					local character = player.Character :: Model
+					MovementTelemetry.MarkDestination(character, exit.Position + Vector3.new(0, 3, 0))
+					character:PivotTo(CFrame.new(exit.Position + Vector3.new(0, 3, 0)))
 				end
-				Remotes.Notify:FireClient(player, "Info", "This shop is closed. Come back at " .. Hours.format(Hours.SHOP_OPEN) .. ".")
+				Remotes.Notify:FireClient(player, "Problem", "This shop is closed. Come back at " .. Hours.format(Hours.SHOP_OPEN) .. ".")
 			end
 		end
 	end
@@ -257,9 +263,11 @@ end
 local function emptyClosedMarket()
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root and HoursService.IsInsideMarket(root.Position) then
-			(player.Character :: Model):PivotTo(CFrame.new(MARKET_DOOR.exit + Vector3.new(0, 3, 0)))
-			Remotes.Notify:FireClient(player, "Info", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
+		if root and not player:GetAttribute("DF_Newcomer") and HoursService.IsInsideMarket(root.Position) then
+			local character = player.Character :: Model
+			MovementTelemetry.MarkDestination(character, MARKET_DOOR.exit + Vector3.new(0, 3, 0))
+			character:PivotTo(CFrame.new(MARKET_DOOR.exit + Vector3.new(0, 3, 0)))
+			Remotes.Notify:FireClient(player, "Problem", "The Warehouse Market is closed. It opens at " .. Hours.format(Hours.MARKET_OPEN) .. ".")
 		end
 	end
 end
@@ -336,7 +344,45 @@ function HoursService.Breach(plot: Model, seconds: number): boolean
 	return true
 end
 
+-- ===== first-time players: their intro + tutorial play as daytime (Shared.Hours.marketOpenFor / shopOpenFor) =====
+-- The server clock is not touched. Capped per visit, so leaving the tutorial unfinished is not an all-night pass.
+local NEWCOMER_SECONDS = 20 * 60
+local firstSeen: { [Player]: number } = {}
+
+local function refreshNewcomers()
+	for _, player in Players:GetPlayers() do
+		if DataService and DataService.IsLoaded(player) then
+			local data = DataService.Get(player)
+			local tutorial = data and data.tutorial
+			firstSeen[player] = firstSeen[player] or os.clock()
+			local newcomer = tutorial ~= nil and tutorial.done ~= true and tutorial.rewarded ~= true
+				and os.clock() - firstSeen[player] < NEWCOMER_SECONDS
+			player:SetAttribute("DF_Newcomer", if newcomer then true else nil)
+		end
+	end
+end
+
+-- A newcomer's own shutter stays up at night: their customers walk in too (pathfinding is on the server), or the
+-- tutorial's "sell" step could never finish. Put back down once they are no longer new.
+local heldOpen: { [Model]: boolean } = {}
+local function holdNewcomerShutters()
+	for plot, info in shutters do
+		local owner = Players:GetPlayerByUserId(plot:GetAttribute("OwnerUserId") or 0)
+		local hold = shopOpen == false and owner ~= nil and owner:GetAttribute("DF_Newcomer") == true
+		if hold and info.part.CanCollide then
+			heldOpen[plot] = true
+			setShutter(info, false, true)
+		elseif not hold and heldOpen[plot] then
+			heldOpen[plot] = nil
+			if shopOpen == false then
+				setShutter(info, true, false)
+			end
+		end
+	end
+end
+
 function HoursService.Init(services)
+	DataService = services.DataService
 	DoorbellService = services.DoorbellService -- optional: tests may run without it
 	log.info("Init")
 end
@@ -357,8 +403,13 @@ function HoursService.Start()
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			refreshNewcomers()
 			HoursService.Refresh()
+			holdNewcomerShutters()
 		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		firstSeen[player] = nil
 	end)
 	log.info("Start")
 end

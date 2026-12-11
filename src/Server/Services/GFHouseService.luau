@@ -137,12 +137,12 @@ local function hookDoorPrompt(prompt: ProximityPrompt)
 		lastToast[player] = nowTime
 		if isOwner(player) then
 			admit(player)
-			Remotes.Notify:FireClient(player, "Info", "Welcome home! The door is always open for you.")
+			Remotes.Notify:FireClient(player, "Quiet", "Welcome home! The door is always open for you.")
 		elseif inviteOpen() then
 			admit(player)
-			Remotes.Notify:FireClient(player, "Info", string.format("%s invited you in! The door is open for %d more seconds.", HOUSE_NAME, math.ceil(invitedUntil - nowTime)))
+			Remotes.Notify:FireClient(player, "Visitor", string.format("%s invited you in! The door is open for %d more seconds.", HOUSE_NAME, math.ceil(invitedUntil - nowTime)))
 		else
-			Remotes.Notify:FireClient(player, "Info", string.format("%s is a private house. Only its owner can let you in.", HOUSE_NAME))
+			Remotes.Notify:FireClient(player, "Problem", string.format("%s is a private house. Only its owner can let you in.", HOUSE_NAME))
 		end
 	end)
 end
@@ -157,14 +157,14 @@ local function hookInvitePrompt(prompt: ProximityPrompt)
 			if lastToast[player] and nowTime - lastToast[player] < 3 then
 				return
 			end			lastToast[player] = nowTime
-			Remotes.Notify:FireClient(player, "Info", "Only the owner of the house can send invitations.")
+			Remotes.Notify:FireClient(player, "Problem", "Only the owner of the house can send invitations.")
 			return
 		end
 		invitedUntil = os.clock() + INVITE_WINDOW
-		Remotes.Notify:FireClient(player, "Info", string.format("Invitations sent! Guests can knock and enter for the next %d seconds.", INVITE_WINDOW))
+		Remotes.Notify:FireClient(player, "Good", string.format("Invitations sent! Guests can knock and enter for the next %d seconds.", INVITE_WINDOW))
 		for _, other in Players:GetPlayers() do
 			if other ~= player and other.Character and distanceToDoor(other) < NEAR_RADIUS then
-				Remotes.Notify:FireClient(other, "Info", string.format("You have been invited into %s! Knock on the door to come in.", HOUSE_NAME))
+				Remotes.Notify:FireClient(other, "Visitor", string.format("You have been invited into %s! Knock on the door to come in.", HOUSE_NAME))
 			end
 		end
 		log.info("invite window opened by owner")

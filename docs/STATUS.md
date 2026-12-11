@@ -1,5 +1,23 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): remap R1a, first test stair (docs/31-33)
+- Plans written: `docs/31_Remap_Master_Plan.md` (map phases R0-R7), `32_Jeepney_NPC_Plan.md` (J0-J7), `33_Side_Quests_Plan.md` (Q0-Q5).
+- Built in Studio (Edit, MCP, new parts only): `Workspace.Remap.R1_Terrace.Stair320`, 119 parts (BaseParts 36,696 -> 36,815):
+  grand stair at 320 deg from the plaza centre (faces Plot 1/3), water channel, planters, 3 arcade bays each side. Real materials, no meshes. All tagged `Remap`.
+- Fix pass (Ace: overlaps + gap under the top): landing raised to Y 18.45 (above the wall slices, no z-fighting), solid `CoreFill`
+  between the drum wall and the top step, side walls carried back to the plaza, `LandingLip` wedge resting on the park curb. Model now 125 parts.
+- Opened the plaza railing at the stair top: 29 `Phase8.Railings.Balustrade` parts MOVED (not deleted) to
+  `ServerStorage.RemapArchive_20261211.Stair320_Railing`, each with `FromPath` + `FromCFrame` attributes. No script uses them.
+- Townsfolk routes 2 and 12 (`Config/Townsfolk.luau`) bent around the stair foot (raycast-checked: ground and no obstacles).
+  **Script Sync had not pushed this into Studio at the time**: check Studio's copy has the comment "remap test stair".
+- Not tested yet: Play walk up/down, 2 players, phone, `Tests/TownGraphCheck`. (Ace checked the look of Stair320: OK.)
+- R1b: `Stair120` (toward Plot 6 / Plot 4), same design with the fix pass built in, 125 parts; 23 railing parts moved to
+  `RemapArchive_20261211.Stair120_Railing`; townsfolk routes on file lines 51 and 57 bent to walk along Z -104 instead of
+  under the stair (raycast-checked). BaseParts 36,792 -> 36,894.
+- Scanned and REJECTED for a stair: ~50 deg (Plot 5's customer StreetEntry -> Approach walk crosses the foot) and
+  210-235 deg (DistrictE houses, the Depot terrace, LolaNena + House5 favor spots). So the plaza gets 2 new stairs, not 5.
+- Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
+
 ## 2026-12-11 (Sean + Claude): theme game passes created on Roblox (ON SALE)
 - **14 passes created through Open Cloud, ON SALE** (Sean's choice), icon = the existing theme art (converted to 512 PNG,
   `assets/gamepass-icons-v2/png/<id>.png`), name / price / description from `Config/Monetization`. Ids are now in the config:
@@ -234,6 +252,276 @@
   Menu has no Group cell. **NOT yet:** a player who hasn't claimed (sign on, claim from the booth), daytime look with
   players walking past, phone, 2 players. **Save the place** (the booth is a Studio change). **Ace should OK** the
   HudLayoutController change.
+
+## 2026-12-09: fresh starts (Ace)
+- `/reset <who>` (one player) and `/resetall CONFIRM` (everyone: all servers now, offline players on their next join). Owner only (UserId 2515374038) in the live game. Admin panel: Progress tab, "Reset EVERYONE".
+- Kept: settings, entitlements (passes + the paints/skins they include), vouchers, VIP, shop sounds, receipts, admin titles, group gift flags, potions, boosts. Everything else back to the template.
+- Data v24: `resetEpoch`. Reset number in DataStore `GameReset_v1` (Studio: `GameReset_DEV`), MessagingService topic `DF_GameReset`.
+- Tested in Studio: reset one, reset all (live), rejoin without reset keeps progress, rejoin after a reset wipes it + message. testAll 2025 passed, 1 old failure.
+
+## 2026-12-09: calmer customers, Keep, shop sign, extra walkers (Ace)
+
+- Shelf items: **Keep** prompt (F) = shown off, never sold (new item field `keep`; new remote `RequestSetKeep`).
+- Slower customers by level, no star speed-up, patient while you restore (`docs/02_Economy.md` §5).
+- Settings: **Close my shop** (new setting `shopClosed`).
+- /admin NPCs, townsfolk: More / Fewer extra walkers per look (max 5, saved for all servers). "Add NPC" is greyed out.
+- testAll 2025 passed, 1 failed (old ProgressionCheck titles). Untested: phone, 2 players, cross-server, the F key by hand.
+
+## 2026-12-09: townsfolk outfits (Ace)
+
+Written; the NPCs tab and extra walkers were seen in Play, changing a town outfit was not. See `docs/26_NPC_Handoff.md`.
+
+## 2026-12-09: customer outfits + /admin NPCs tab (Ace)
+
+Built and tested solo in Studio; see `docs/26_NPC_Handoff.md`. CustomerQueueCheck 22/22; testAll 2016 passed, 1 failed (ProgressionCheck "titles: the display adds the icon", not from this work). Untested: cross-server, phone, 2 players.
+
+## 2026-12-08 (Ace + Claude, Sean OK): Shop Looks redesign started
+- Caroler card no longer covers windows: it waits while any window is open (`OneWindow.AnyOpen`, DoorVisitorController). Not checked in Play.
+- NEW `Client/Controllers/ShopLooksController.luau` (lazy, in OneWindow): one "Shop Looks" window, tabs My Looks / Themes / Pieces / Colours.
+  Themes: drawn shop-picture cards grouped Free / Coins / Premium / Collector Sets (21 colour-family mixes folded behind a button), one button
+  per card, big showcase that recolours on tap, Try, confetti when a look goes on. Robux cards use RequestPurchasePass (same as Collector's
+  Corner); coin/free buys only at the Paint Bar (server rule), elsewhere a hint. Pieces / Colours tiles open the old Skins / Paint windows on
+  that tab (`SkinShopController.Open(stall, tab)`, `PaintShopController.Open(tab)`). Both counters (Paint Bar, Skins Booth) now open Shop Looks.
+  Seen in Play: opens at Paint Bar, Themes + Premium cards, showcase, Pieces tile opens owned skins. NOT checked: buying, Skins Booth prompt, phone.
+- Shop Looks v2 (same day): 3 tabs (My Looks / Themes / Pieces). Colours tab replaced by a "Change one colour" tool under the showcase
+  (Wall/Floor/Trim/Accent + swatch strip, live repaint, Use / Buy / Premium -> Paint Bar Premium tab). Pieces built in: kind filter,
+  "In stock now" (3D cards, restock timer, Shared.Stock), Yours, Vouchers tile (old window). Bought paints/skins are put on automatically.
+  Try now reopens the window on the same tab + card when the preview ends (new `PreviewController.OnStopped`). Old windows still exist
+  (vouchers, premium colours) and can be reached directly. Seen in Play: Pieces + 3D cards, Try -> back on same card, colour tool repaint.
+  NOT checked: buying a piece/colour (auto-apply), theme Try, phone, 2 players.
+- Cozy Cabin interior (docs/22): `tools/studio/BuildCabinInterior.luau` run in Studio, Decor_Cabin in all 6 plots (53 parts, ShowWithWall=WallCabin).
+  Seen: shows in Play when the Cabin theme is on (53/53); lanterns + plaid rug seen in the shop. NOT seen properly: back room, showroom,
+  upper back room in Play (camera). Needs File > Save in Studio. Dev save now uses the Cabin theme (switch back with /theme).
+- Parol Pasko interior: `tools/studio/BuildPaskoInterior.luau` run, Decor_Pasko in all 6 plots (season only, Pasko + Noche copies).
+  Cabin + Pasko front-corner pieces moved out of the wall pillars (front-left free box only). Seen in Edit: belen. NOT seen in Play.
+  Beach surfboards + palm moved out of the front pillars / counter zone (Studio + builder). Seen in Edit.
+- Spooky Parlor interior: `tools/studio/BuildSpookyInterior.luau` run, Decor_Spooky in all 6 plots (86 parts, all year with WallSpooky).
+  Clash check: only wall/roof touches like the other themes. NOT seen at all yet (Studio viewport stopped drawing): check in Play.
+- Retro Arcade interior: `tools/studio/BuildArcadeInterior.luau` run, Decor_Arcade in all 6 plots (89 parts, all year with WallArcade).
+  Clash check clean (wall/roof touches only). NOT seen yet: check in Play.
+- Banig Weave + Winter Lodge interiors: `BuildBanigInterior.luau` (62 parts) + `BuildWinterInterior.luau` (67 parts) run in all 6 plots.
+  All 7 pass themes now have interiors. Upper Back Room is an open roof deck: Spooky's 2 hanging bats there removed (Lounge rebuilt).
+  Clash checks clean; all 3702 decor parts hidden in Edit. NOT seen yet (Studio viewport blank): check each theme in Play. Save the place!
+- Tests: main suite 1948/1948 GREEN. Still failing, not from today: PlotCheck (5 unanchored town benches, then crashes), DevToolsCheck (giveBox, maxUpgrades), SecurityCoverageCheck (no entry for RequestAdminAction).
+
+## 2026-12-08 (Ace + Claude): favors deliver to random houses + ride suggestion
+- Neighbour gives the job; you deliver to a random house (`Config/Favors.Houses`, 📦 pin). First delivery of the day is short; long ones pay 1.6x and show a quiet "See rides" button.
+- Seen in Play: accept, kept after rejoin, knock + hand over at a far house paid $19.
+- Release blocker: the three ride passes have `passId = 0`, so the ride button stays hidden. Not checked: other 12 house spots, ride button, phone.
+
+## 2026-12-08 (Ace + Claude): Intro "The Last Lantern", step 1 of 8 (docs/24)
+- Data **v20** `intro = { done, beat, lanternGiven }`; old saves that finished the tutorial or restored anything get `done = true` (checked on Ace's save).
+- New story item `LastLantern` (no tier, not sellable), remote `RequestIntroBeat`, `IntroService`, `Config/Intro`, `Tests/IntroCheck` (16/16, in testAll).
+- Step 2: lantern model (`tools/blender/last_lantern.py`, 5,720 tris) + restore checked on the server; robbers skip story items.
+  **Ace:** import `assets/models/LastLantern.glb` + run the wrapper (CONFIG in docs/24 step 2). Your DEV save now has a test lantern (Studio only).
+- **Steps 4-8 done (2026-12-08):** sea opening (boat + your avatar), reflection, light wave (`LightingController.Wave`),
+  name sign writes itself, Collection #001 card, torn page, lantern hangs above your counter (IntroService `KeeperLantern`).
+  First visit skips the title menu (`MainMenuController`, Sean's file: small early return). Bench/pedestal use big gold
+  buttons (ProximityPrompts got hidden in the shop). Stand-in lantern model in `Assets.Items.LastLantern` until the .glb is
+  imported (`tools/studio/BuildLanternStandIn.luau`). Carolers and event info cards skip intro players
+  (`DoorVisitorService`, `EventBannerController.canAutoPop`). `CameraWallController` only guards the Custom camera now
+  (it was pulling the scripted sea shot back to the character). Rejoin after the restore no longer stays black. `introReset(player, beat)` replays any part.
+  Checked: IntroCheck 16/16, ConfigCheck 752/0, full run + ending-only run in Play. **Not yet:** phone, 2 players.
+  **Tutorial 3.0 built (2026-12-08, docs/24 section 9):** `GuideKit` (footprints, outline, spotlight, Lola bubble) +
+  rewritten `TutorialController` + `subSteps` in `Shared/Tutorial`. Fixed: the intro lantern no longer skips tutorial steps
+  1-2. IntroCheck 20/20, TutorialCheck 28/0, ConfigCheck 752/0. Seen in Play: HUD-tile spotlight, in-window spotlight,
+  footprints, Lola bubble, finish. **Not yet:** a full 6-step walk on a fresh account, phone, 2 players.
+- **Step 3 (playable, tested in Play):** `IntroController` runs the story for saves with `intro.done = false`:
+  opening words -> Lagoon pier (x -10, by the Pantalan jeepney stop), Lola Idang gives the lantern -> fade to your own shop
+  workbench, restore it (gold guide trail + prompt) -> walk to the new **Puso ng Bayan** pedestal in front of the plaza tree,
+  place it (server checks you're within 12 studs) -> town relights -> tutorial starts. "Hold to skip intro" bottom right.
+  The dark town is client only (`LightingController.SetBlackout` + a colour grade). Test: DevTools `introReset`, then rejoin.
+  Fixed during the test: the pier's `ViewSeat` was seating the player (moves then never reached the server).
+  **Ace:** File > Save (workspace.Intro lives only in the place). Not yet: phone, 2 players, the real restore minigames on a
+  fresh lantern (my test lantern was already restored), reflection / light wave / sea / torn page (steps 4-8).
+
+## 2026-12-08 (Ace + Claude): ALAS join logo
+- Look "B · Signature" (Figma): the world goes black and white, the "Alas" signature writes itself, an underline swipes, then "the Architect" and a typed "has joined the game"; film grain, black ink-smoke aura on the character. The old Architect card is skipped for Ace's account.
+- 2026-12-09: the 4 images are uploaded and in `Config/Alas.Images`; all load, and the logo was seen in Play. The signature PNG is cropped at the A's tail, so the controller fades that end (the fade itself is not viewed yet).
+- `AlasArrivalController`, `Config/Alas`, remote `AlasArrived`, small change in `GroupRewardService` (Sean's file). Seen only by players in that server when Ace joins. Sounds not auditioned; phone and 2-player NOT tested.
+
+## 2026-12-09 (Ace + Claude): cinematic intro pass (docs/24)
+- New `Client/IntroCinematic`: one 12 s unbroken shot (banca, your avatar paddling, town's last light dies). Replaces the opening text + boat.
+- New `Client/IntroStage`: no HUD, no people / vehicles until the lantern is placed, night until then, sunrise after. This client only.
+- 2026-12-09: next NPC work (outfits, Collector / Kid browsing) is written up in docs/26_NPC_Handoff.md. Not built.
+- 2026-12-09: Collector Set themes show as ??? until all 3 pieces are owned. Legendary / Relic / Mythic / Secret items have their own grime on the restore screen (Config/Grime).
+- 2026-12-09: shop UI split: FURNITURE SKINS (My Skins / Skins Shop / Vouchers) and SHOP THEMES. Vouchers no longer opens the old skins window; My Skins button and both booths open the new screen. Not checked: phone, buying, Try, the booth prompt itself.
+- 2026-12-09: 34 items got real dirt / rust textures and 32 hidden spots were moved to the front (place only, save it). Customers point at rare items, chat in pairs, cheer big sales.
+- 2026-12-09: customers browse only STOCKED shelves, face each item and comment (rarer items pull harder). Playtested solo in Studio (not with 2 players or a bigger shop).
+- 2026-12-09: fixed: a new player's shop shutter stayed down at night, so customers got "route blocked" and the tutorial sell step stalled.
+- 2026-12-09: no music during intro + tutorial (SoundController, fades back after). Fixed the tutorial highlight sitting 58 px high inside full-screen windows (it pointed at My Shop instead of Warehouse).
+- Lantern restore fix (place only): real dirt / rust textures, spots on the surface, Cage / Bail / Flame click-through. Checked: spots visible, cursor ray hits them. NOT checked: a full wipe / scrape / polish by hand.
+- Real LastLantern model wrapped into `Assets.Items` (**save the place**). Restore minigames on it NOT tried.
+- First-time players get daytime, server clock untouched: `HoursService` sets player attribute `DF_Newcomer` (tutorial not done / not rewarded, max 20 min per visit); `Hours.marketOpenFor/shopOpenFor` let them buy and get customers; new `NewcomerDayController` shows 8 AM, opens shutters, then a timelapse to real time. Checked in Play at a forced 10 PM. NOT checked: buying and customers during that window, the timelapse look, 2 players, HoursCheck.
+- Seen in Play: close-up, town reveal, pier, plaza wave, people returning, sunrise. NOT checked: sound, phone, 2 players, tests, bubble hiding after the last fix.
+
+## 2026-12-08 (Ace + Claude): new-player intro planned (docs/24, "The Last Lantern")
+- PLAN ONLY, Ace builds it. Ace OK'd: data v20 `intro` field, item `LastLantern` (unsellable), remote `RequestIntroBeat`. Seasonal via `Config/Intro`.
+
+## 2026-12-08 (Ace + Claude): docs/23 steps 1b, 2, 3 (decline, customer habits, favors)
+- Decline: `Client/DeclineConfirm`, remote `RequestDeclineCustomer`, `CustomerService.Decline`. Habits: `Config/Customers.habit`, `CustomerNpcService`. Favors: `Config/Favors`, `FavorService`, `FavorController`, remote `RequestDropFavor`, **data v19 `favors`**.
+- Seen in Play: neighbour accept + deliver + pay, decline frees the item, a mess spawning by itself, customers complaining at it.
+- NOT checked: the confirm card and favor chip on screen, drop button, daily limit, rejoin, habits other than the mess reaction, neighbour looks, 2 players, phone, automated tests.
+- v1 differences from the plan: no parcel to carry and fast travel stays on; favors start at the neighbour's door only (not at your counter).
+
+## 2026-12-08 (Ace + Claude): shop messes + Spotless bonus (docs/23 step 1)
+- New `Config/Messes`, `Services/MessService`; hooks in CustomerService (dirty shelf cannot sell, tip bonus), RobberService (`ShowSweep`), AdminService (`/mess`), Main.
+- Checked in Play: `/mess` spawns one, 3 sweeps clear it, walis shows. NOT checked: how it looks, sales really blocked, natural spawn, Spotless, 2 players, phone, tests.
+
+## 2026-12-08 (Ace + Claude): floating sweep + Pasko parol (Studio, save the place!)
+- Big Pasko parol moved back to the upstairs wall on a visible bracket; the tree star seated.
+- The floating circle in every doorway was ChristmasController's wreath: now flat on the wall beside the door; its door string lights now hang on a wire under the sign. (Position checked in Play; not viewed up close. The sweep below does not cover client-built parts.)
+- Automated sweep (shop front, interior polish, storage, every `Decor_*` and `ThemeInterior`) found only the tree star. Limit: merged (union) parts are judged by their bounding box, so one loose piece inside a union can be missed.
+
+## 2026-12-08 (Ace + Claude): shop sign makeover (Studio, save the place!)
+- Stock: `ShopProps.SignFrame` (wood + brass frame, "DUSTY FINDS" crest), warmer sign wood, cream name. `ShopProps.ChalkBoard` replaces the blank door board. Street stand got legs and a knob (PlotService).
+- Themes: `Facade.Decor_<theme>.SignTrim` (medallions on the columns + bead line), gated like the rest of that theme's decor.
+- WELCOME mat turned to read from the entrance; the empty delivery frame removed.
+- Checked in Edit: stock sign, chalk board, mat, Beach trim. Not checked: the other themes' trim, Shop Sign upgrade effects with the frame, Play, tests.
+
+## 2026-12-08 (Ace + Claude): shop polish round 2 (Studio, save the place!)
+- Storage room: walls raised, plank ceiling (`ShopProps.StorageCeiling`, `StorageRoom.Annex.AnnexCeiling`). Stock upper walls: rail, posts, beams (`ShopProps.UpperBeams`, hidden with the Showroom). Checkout rug, welcome mat, delivery frame. Back Room neon strips -> ceiling domes (template). Softer shop light + `DayNight.INDOOR`.
+- Not done: pedestal / shelf trim (they move and take skins; needs a default skin model). Backup: `ServerStorage.PolishBackup_20261208b`.
+- Not tested in Play; Back Room, Showroom and annex views not checked.
+
+## 2026-12-08 (Ace + Claude): shop polish round 1; decor sets switched off (save the place!)
+- `tools/studio/BuildShopPolish.luau`: brass brackets for the 4 shelf lamps, framed "THE COLLECTION" arches (`ShopProps.VaultDisplay`, hidden with the Back Room), Beach main lamps now wall lanterns (no ceiling in the stock shop).
+- Decor (Cozy / Kitchen) hidden: `Economy.ClosedUpgradeTabs = { Decor = true }`; `DecorSlots` also hidden in Studio. Bought levels stay saved. PlotService now switches a hidden piece's lights off.
+- Not tested in Play; tests not re-run. Open polish list: warmer-but-less-orange lighting, bare upper walls, Storage room, Back Room ceiling light strips, pedestals / shelves, entrance.
+
+## 2026-12-08 (Ace + Claude): theme interiors, pilot = Beach House (save the place!)
+- Decided: Beach House pilot, then the other pass themes; interiors are free with the theme.
+- `Plot<n>.ThemeInterior.Decor_Beach` (built by `tools/studio/BuildBeachInterior.luau`): main shop (rope frieze, rattan lamps, runner, surfboards, palm), Back Room (net valance, buoy, oars, crates, lamps), Showroom (ship's wheel chandelier, sail banners, runner), Upper Back Room (hammock, palms, surfboards, net trophy).
+- `SeasonService` now also draws `ThemeInterior`; a Model with `NeedsRoom = <expansion>` shows only when that room is built.
+- Later the same day: the Upper Back Room lounge moved to the right side and corners (it covered pedestals; net trophy dropped). The jar cabinets (ground nook + upstairs) were removed from all shops; backup `ServerStorage.CabinetAndLoungeBackup_20261208`. PlotCheck updated.
+- Seen in Edit: main shop and Back Room (before the net was reshaped). Not seen: Showroom, Upper Back Room. Not tested: Play, phone. The Paint Bar TRY preview does not show interiors.
+
+## 2026-12-08 (Ace + Claude): theme shop-front decor no longer floats (Studio only, save the place!)
+- Cause: the decor was placed for the older shop front. Hanging pieces were 1-5 studs in the air, street pieces hovered or sank into the porch.
+- `tools/studio/FixDecorPlacement.luau` re-seated all 16 `Facade.Decor_*` folders on all 6 plots (1164 parts); the Cosmic door arch got 2 posts. Old copies: `ServerStorage.DecorBackup_20261208`.
+- If `BuildSetDecor.luau` is re-run, remove the Facade attribute `DecorSeated` and run the fix for the set folders again (it moves every folder, so first restore the non-set ones from the backup).
+- Checked by Edit-mode screenshots on Plot1 (12 of 16; not Gilded, Machuca, Runic, Sakura / Perlas). Not tested: Play, night, phone.
+
+## 2026-12-08 (Ace + Claude): Bayan Life, part 3: Italian visitors, real pond, canal bridges, plaza details
+- **Italian visitors** (`Config/Cast.luau` Marco = travel vlogger, Giulia = exchange student, `foreigner = true`; `Config/ParkLife` Visitors / Convos):
+  - Each beat one visitor chats with a Pinoy at chat spot 1 and the other eats at the karinderya; they swap every beat.
+  - Their chats play scripted two-way `Convos`, the old-school "foreigner meets Pinoy" vibe: "Ciao! Excuse me, the museum?" -> "Ah... straight, then... left? Nosebleed!", "How are you?" -> "I'm fine, thank you, and you?", sweet spaghetti with hotdog.
+  - Tested: Marco "Filipinos are so friendly!" -> "Kain ka muna? Eat first, sir!".
+- **Pond (Studio only, save the place!)**: `tools/blender/pond_life.py` -> asset 84631889387125 -> `tools/studio/BuildPondLife.luau` -> `BayanPark.Pond`:
+  - The moat glass is now deeper teal over a dark pebble bed (`Park.PondBed`). The old colours are kept as attributes on `Park.Moat`.
+  - Lily pad patches with lotus flowers, reed clumps with cattails, mossy stones by the walls.
+  - 5 koi that ParkLifeController swims round the moat on the client (server clock, only within 120 studs). Tested: the koi move.
+  - Ripples ON: `assets/textures/pond_ripples.png` -> decal 123177288489067 / image 92183615107254, set as the `RippleImage` attribute on `BayanPark.Pond`. Two faint layers (tiles 26 + 17 studs, transparency 0.8 + 0.88) drift opposite ways. Tested in Play: both drift, image loads.
+- **Loading Skip fix (2026-12-08):** MainMenuController.Start called `WaitForChild("PlayerModule", 10)` (this game has no PlayerModule), so Start froze 10 s on every join and the loading screen (which waits for DF_ClientReady / the menu) sat on "Opening the doors..." even after Skip. Now it uses FindFirstChild (and a background late-check). Joins: all steps done ~4-5 s instead of ~13 s; Skip closes the screen in under a second once steps are done. `Main.local.luau` now prints `[Main] slow Start: X took N s` in Studio for any controller Start over 0.25 s.
+- **Phone pass (2026-12-08), Galaxy A06 emulator (705x338):** HUD fits, no clipping; park readable day and night. Reduce effects ON: park 19 slots (vs 33), 7 shown, townsfolk 8; 0 errors. Note: Studio emulator still reports a keyboard, so real phones hit reduced mode automatically but Studio needs the Reduce effects switch. 2-player test NOT done yet (needs a human: Test > Clients and Servers).
+- **Map pass, part 1 (2026-12-08), Studio only (save the place):** sea all around the town + quay wall + invisible barrier (`tools/studio/BuildSeaAround.luau`, folder `CanalTownWow.Sea`); pier view (lighthouse, islets, boats, 3 benches); water surface lowered 4 -> 2 (top voxel at 0.5 occupancy) so it no longer cuts through road bridges, canals filled wall to wall; arch mouths at 3 canal ends (`BuildCanalMouths.luau`); 17 InfillShop awnings lowered below their signs (old height in `OldY`). NOT yet play-tested (swimming, phone fps). Still to do: awkward buildings, too many small lights, plot-sign check.
+- **Map pass, part 2 (2026-12-08), Studio only:** windows added on blank backs/sides (folders `BackWindows`, ~6,000 light parts, no script file yet); wall lamps 95 -> 30 (rest in `ServerStorage.WallLampsBackup_20261208`); 4 floating flower balls grounded; piers were never solid (fixed) + steps over the sea wall. Needs a real-phone fps check.
+  - Tried terrain water first: it looked blotchy because the moat sits on the plaza slab (no depth), so it was removed again.
+- **Canal-style park bridges** (`tools/studio/BuildParkBridges.luau`):
+  - The 4 flat bridges are now copies of the canal bridge art (`BridgesArt.Bridge7`): stone humpback, rail, lamps, flower boxes. They live in `BayanPark.Bridges`.
+  - Invisible arch-shaped walk planks + side walls in `Park.BridgeWalk`.
+  - The old deck / ramp / parapet parts were MOVED to `ServerStorage.ParkBridgesBackup_20261208`.
+  - ParkLife NPC paths now have 2 points down each arch, so they walk over the hump; the kids' tag path takes the last point instead of a fixed 3-point path.
+  - Tested: the player walks over (Y 20.8 -> 25.4 -> 21.1), and NPCs measured on the deck at Y 25.9.
+- **Plaza details** (`tools/blender/plaza_details.py` -> asset 114900803720193 -> `tools/studio/BuildPlazaDetails.luau` -> `CanalTownAssembly.PlazaDetails`, 22 parts, no lights / particles / textures):
+  - 2 barangay tarpaulins: Kap Luz's "Maligayang Pasko at Manigong Bagong Taon!" (change the text after Jan 6) and Tanod Berto's park rules.
+  - A chalk piko on the ground (1 part + SurfaceGui), softdrink crates, a sleeping aspin, a curled cat, an old bike with a basket.
+- **Not tested yet**: phone / reduced mode for parts 2-3, 2-player, night look.
+
+## 2026-12-08 (Ace + Claude, Sean agreed): Bayan Life, part 2: plaza food carts, plaza life, organic park layout
+- **Food carts redone in Blender (Studio only, save the place!)**: `tools/blender/food_carts.py` -> asset 116763500123508 -> `tools/studio/BuildFoodCarts.luau`. Six one-of-a-kind carts replace the template carts, with the same model names in `Workspace.CanalTownAssembly.FoodCarts.<Name>Cart`, so TownTalk's cart vendors keep working (`FoodSign` SurfaceGui faces the customers):
+  - Fishball: steel kariton, wok, sauces, LPG tank, beach umbrella, steam.
+  - Taho: buckets on a pingga, steam.
+  - Halo-halo: glass case, ice shaver.
+  - Banana cue: nipa roof, caramel pan, ember glow.
+  - Ihaw-ihaw: grill, smoke, tin roof.
+  - Pandesal: bread bike with a horn and a basket of turon.
+  - Each cart has an invisible hitbox. The old carts and their `_Food` props were MOVED to `ServerStorage.FoodCartsBackup_20261208` (not deleted).
+- **New cart layout (no more mirrored ring)**:
+  - A hawker nook of Ihaw-ihaw, Banana cue and Fishball in the south-east, all facing one spot.
+  - Pandesal by the museum path, Halo-halo on the west side, Taho by the north entrance.
+  - `Config/TownPoints.luau` cart positions updated to match.
+- **Plaza life props** (`tools/blender/plaza_life.py` -> asset 102698919842403 -> `tools/studio/BuildPlazaLife.luau` -> `CanalTownAssembly.PlazaLife`):
+  - Karinderya: 2 tables between the nook carts with 6 monobloc chairs (real Seats `EatSeat1..6`).
+  - Banderitas strings on bamboo poles over the nook, the north entrance and the west side. The lowest flag is 8.7 studs up, so tall avatars clear it.
+  - 6 clay plant pots.
+- **Park island layout made organic** (`tools/studio/LayoutBayanPark.luau` updated; the live park was moved to match, nothing rebuilt):
+  - Benches in pairs and singles, two facing the water.
+  - Shade trees at different sizes (0.88-1.18) and spacing.
+  - Kiosks turned 7-12 degrees.
+- **Plaza NPCs** (ParkLifeController + `Config/ParkLife`):
+  - One buyer at each food cart (market hours).
+  - Up to 6 diners who walk the ring path past a cart and sit and eat at the tables (new `eat` lines).
+  - Reduced mode / phones: 3 cart buyers and 3 diners.
+  - Each slot now talks at its own moment (diners were all saying the same line at once).
+- **Bug fixed in `NpcKit`**: animations were loaded before the body was in the world, so every park NPC (part 1 too) was stiff (track Length 0). Tracks now load on the first Play after parenting. Tested: 31/32 tracks playing, 9 people sitting.
+- **Sizes for every avatar**: cart counters about 3.2 studs, chair seat 1.55, table 2.6, flags 8.7+ above the ground.
+- **Tested in Play**: carts and signs, nook, diners sitting at the tables, cast names and bubbles, banderitas, no errors in Output.
+- **NPC lines rewritten (team ask)**: `Config/Cast.luau` + `Config/ParkLife.Lines` now talk like real Pinoys (Taglish): teens use Gen Z slang (et = te/sis, paldo, sana all, awit, omsim, charot, lods, G), Tita Baby asks "kailan ka mag-aasawa?", Lola Nena says "kumain ka na ba, iho?", Kuya Jun "barya lang po sa umaga". Carol lyrics unchanged.
+- **Seat fix**: when a player sits on a bench or karinderya chair, the NPC for that seat stands beside it (idle) instead of sitting inside the player, and says "Ay, may nakaupo na pala." (ParkLifeController `seat` / `aside`). Tested on EatSeat1: diner stood 2.7 studs aside with the line. Benches use the same code but were not tested by hand.
+- **testAll**: TownGraphCheck 32/0 (all 6 new cart stops within reach) and every other check shown 0 failed.
+- **Not tested**: phone / reduced mode, 2-player, night look of the cart glow / steam.
+
+## 2026-12-08 (Ace + Claude): Bayan Life, part 1 (docs/21): new park, park cast, carolers, Bayanihan Drive
+- **Park redesign (Studio only, save the place!)**: `Workspace.CanalTownWow.BayanPark` built from the Blender kit (`tools/blender/pasko_park.py` -> `ServerStorage.BayanParkKit`, `tools/studio/BuildPaskoParkKit.luau`, `tools/studio/LayoutBayanPark.luau`): 8 benches, 4 lamps, 4 arches with parols, 3 kiosks (Bibingka, Puto & Tsokolate, Pamasko), 4 shade trees, the Chismis Board, poinsettias, a 3-stage gift pile, and a new layered tree (1.25x) + parol. Pasko pieces carry `Season = "Pasko"`: `SeasonService.RefreshWorld` moves them to `ServerStorage.SeasonDressing` out of season. Backup of the old park: `ServerStorage.ParkBackup_20261208`. ChristmasController skips its old poles / gifts when the new park exists.
+- **Park life**: new `Config/Cast.luau` (12 named townspeople with friends, looks, lines) + `Config/ParkLife.luau`; new `Client/NpcKit.luau` (shared light rigs, bubbles, name tags) and `ParkLifeController` (lazy: loads near the park). Deterministic from the server clock (80 s beats, nothing networked): people walk in through the arches, sit, chat with friends, buy at the kiosks (vendors behind the counters in market hours), pose for photos, read the board, kids play tag. Bodies only within 230 studs, animation within 120, bubbles within 45; phones / Reduce effects get about half.
+- **Carolers**: new `DoorVisitorService` + `DoorVisitorController`. In the Pasko season, game hours 14-19, the kids sing at one shop at a time (owner must be near the door, once per shop per game day). Owner card: give a little ($20 + $10 x level), give pamasko (x3), give a dusty Common / Uncommon find (server picks the cheapest), or "Pasensya na po" (no penalty). **New remote `RequestDoorVisitorChoice`** (docs/03 §6, SecurityCoverageCheck). Workspace attributes `CarolersOut / CarolersVisit / CarolersOwner / CarolersAnswer`.
+- **Bayanihan Drive**: new `BayanihanService` + `Config/Bayanihan.luau`. Points per gift (1 / 4 cash, 3 / 6 item), cap 30 a day each, personal milestones (5 / 20 / 50: **placeholder** toasts until the Blender cosmetics exist). Server gift pile: stage 2 at 1/3, stage 3 at 2/3 of the goal (40, x1.5 after each); full = **Noche Buena** (announcement, +50 XP to everyone online, `Workspace.NocheBuena` for 60 s).
+- **Data change (Ace OK)**: template v16 adds `bayanihan` (DataService, client snapshot, Types, docs/03).
+- **DevTools**: `Invoke("carolers", player)` sends the carolers now; `Invoke("bayanihan", player, n)` adds points.
+- Tested in Play 2026-12-08: park cast walks in and acts (9 people at once), carolers walk up and sing, card shows the right amounts, "Give a little" took $70 and gave +1 point, the pile stages showed at 15 and 27 points, the daily cap stopped at 30, the visit ended by itself; no errors.
+- **Not tested yet**: Noche Buena (needs 2+ players because of the daily cap), the item gift (the test save had no Dirty Common / Uncommon), 2-player Start Server (the second player seeing the carolers), phone layout of the card, Low graphics tier fps, out-of-season (SeasonOverride) check.
+- **Chismis Board (added)**: `Server/Lib/TownNews.luau` keeps the last 6 headlines in the Workspace attribute `ChismisNews` (JSON, memory only). Posts from ShipmentService (Relic/Mythic/Secret + Legendary finds), CriticService (Critic's Choice, Sean's file: one line), RobberService (robber bonked away), BayanihanService (Noche Buena), DoorVisitorService (carolers got a pamasko). `ChismisBoardController` (lazy, with ParkLife) draws a SurfaceGui on `ChismisBoard.Face` only within 120 studs: header, town gift pile bar, 4 pinned notes; empty slots get cast gossip from `Config.ParkLife.Board.Filler` (rotates every 10 min, same for everyone). Tested in Play: board shows, bar 5/40, two posts + two gossip notes, no errors. Not tested: top donors (left out on purpose, needs an opt-out setting).
+- **Still to do (docs/21)**: the New Year pack (by Dec 30), cast names on shop customers, real milestone rewards (Blender), the base (non-Pasko) park landmark after Jan 6. Plaza carts + plaza life done in part 2.
+
+
+## 2026-12-07 (Ace + Claude): notifications overhaul (docs/19), all 6 phases
+- **New `Shared/Config/Notifications.luau`**: every Notify kind has a tier (T0 quiet 3 s, T1 4 s, T2 8 s + tap to close, T3 plate, T4 takeover), a look (colour, lip, icon), a sound and a Settings switch. Plate themes per rarity + `Critic` + `Event`. Two fonts only: Nunito (text) + Merriweather (plate / card titles).
+- **`NotificationDock` rewritten**: toasts by tier; plates (Legendary brass + glint, Mythic red lacquer + embers, Relic bronze + dust wipe, Secret black lacquer + pearl band, Don Kritiko, Event), queued by rank (a rich restock never loses its best); a history of the last 30; T0 / T1 wait while restoring (`DF_Restoring`).
+- **`HudController`**: uses the kind and the Announcement theme (it ignored the rarity before); Epic / Rare announcements become toasts; plays the sound when the notification really shows (SoundController no longer plays Notify / Announcement sounds itself).
+- **New `AlertController`** (takeovers): robber = Tanod "BABALA!" notice with URGENT stamp, slow red edge pulse and a "Your shop" arrow while you are away; Don Kritiko = invitation card with wax seal. Last orders of a mini event = an Event plate + a tick for the last 10 s. Sean's EventInfoCard stays the event START moment (Ace's call).
+- **New `NotificationBellController`**: a bell at the start of the top chip row (unread count) opens "Today's ledger".
+- **Settings (data change, Ace OK)**: `notifyRare`, `notifyEvents`, `notifyChatter` (DataService template v15, SettingsService, Types, SettingsController "NOTIFICATIONS" section). Robber, Don Kritiko and event start always show.
+- **Server retags** (no new remotes): RobberService (`Robber` takeover, `Danger`, `Good`, `Problem`: fixes the dead robber siren), CriticService (`Critic` takeover for the owner, Critic plates for everyone else and for the verdict / Critic's Choice), EventService, SkinService (ONE restock plate with the best skin + up to 2 more; wishlist = `Skins`), DoorbellService, GFHouse, VipLounge, "market closed" lines (`Problem`), Collector / Daily (`Good`), Legendary finds carry `{ find, userId }`.
+- **Sounds**: new SFX in Config/Sounds (notify*, plate*, criticArrive, notifyTick) from ids the game already uses, pitched. **Nobody has listened yet: Ace / Sean audition and swap ids.**
+- **DevTools `notifytest`**: `game.ServerStorage.DevTools:Invoke("notifytest", player, "all" | "toasts" | "plates" | "takeovers" | <kind>)`.
+- Tested in Play (2026-12-07): toasts (Problem, Danger, Epic with shine), Relic and Mythic plates (wrap fixed), robber and Don Kritiko takeovers, the ledger; testAll 1886 passed, 0 failed; no errors in Output.
+- Not tested yet: phone (Device Emulator), Reduce effects, 2-player Start Server, the robber arrow while away from the shop, the 3 switches turned off, a real restock / critic visit / last orders.
+- Left for Ace (Sean's note): `Main.server.luau` starts `LeaderboardService` twice (lines 54-55).
+
+
+## 2026-12-07 (Ace + Claude): reveal cutscene v2 "The Last Seal", all 4 stages (docs/20)
+- **Stage 1, seals** (`src/Client/RevealCutscene.luau`): the player **holds** (mouse, touch, Space / E, gamepad A) to break each seal of the climb. The hold after the real rarity **opens the case**; it looks the same as a seal, so the player never knows which hold is the last.
+  - First-ever find: one press per seal (0.5 / 0.7 / 0.9 / 1.1 s), then a 1.0 s open hold. Repeats and 4+ finds: one quick 0.35 s hold per case.
+  - A seal breaks by itself after 7 s without a press. Skipping is a **SKIP button** (bottom right) or gamepad B.
+- **Stage 2, stamp + false ending**: Relic "AUTHENTIC." and Mythic "UNPRECEDENTED." stamps on the title card. Secret: everything goes quiet and dark, a heartbeat, a red crack, one more hold; its title line "I have never seen this before." types out.
+- **Stage 3, brag moment**:
+  - `DiscoveryController.openBox` (**Sean's file, please review**): Relic / Mythic / Secret items skip the tap show and card ("saved for last" toast); after the rest of the box, one `RevealCutscene.Play` opens them all, then their cards show.
+  - `ShipmentService`: their server banner is held until the cutscene ends. New remote **`RequestAnnounceFind(uid)`** (Remotes.luau, docs/03 §6, SecurityCoverageCheck): only a uid held for that player, once, 5/s. Fallback: it goes out after 120 s or when the player leaves. Legendary stays instant.
+  - New `src/Client/Controllers/FindBeamController.luau` (in Main ORDER): a rarity-coloured light beam from the finder's shop roof, for everyone (Announcement 3rd arg `{ find = true, userId, itemId }`).
+- **Stage 4, the Appraiser**: an old appraiser on a tall stool at the bench, posed from code. He leans in with each seal; in the long version a short reaction shot: Relic = glasses off, Mythic = jumps up and the stool tips, Secret = also backs away.
+- Tested in Play on 2026-12-07:
+  - A real box (Mythic Music Box via DevTools giveItem): the cutscene started from the box prompt; no banner during the cutscene; the banner, card and beam came after.
+  - Stamps for Relic and Mythic, and the Secret line, show.
+  - Appraiser: Relic, Mythic and Secret reactions are seen; all ran to "done"; the camera came back; no errors.
+- Not tested yet: a phone (Device Emulator), Reduce effects, 2-player Start Server (the beam on the other client), a box with 2+ specials.
+- Script Sync is linked again (2026-12-07); Studio matches disk.
+- Test leftovers on the DEV profile: a few extra Music Box / Orrery items from testing. StorageRacks was set back to 0.
+
+## 2026-12-05 (Ace + Claude): skin-set theme shop-front decor (part 2 of 2, all 9 done)
+- `Facade.Decor_Set<Set>` is on all 6 plots for every set, with 10–16 merged parts per plot each. They were built from Parts with UnionAsync, like Decor_Arcade, by `tools/studio/BuildSetDecor.luau`. Re-running it is safe: old folders move to ServerStorage.DecorArchive.
+  - Gilded: gilt urns with topiaries, velvet valances and drapes, sconces, red carpet with rope stanchions
+  - Celestial: marble pillars with glowing orbs, hanging star garlands, crescent moons, clouds
+  - Machuca: encaustic tile rug, palm pots, scalloped teal valances, lanterns
+  - Runic: standing stones with glowing runes, violet braziers, rune banners
+  - Galleon: anchor, barrels and crate, ship's wheels, brass lanterns, rope swags
+  - Cosmic: ringed planet and moon, constellation arch around the door, comets
+  - Sakura: cherry trees, paper lanterns, blossom garland, petal path
+  - Perlas: giant clams with glowing pearls, capiz lanterns, pearl strands
+  - Bakunawa: serpent posts with ember eyes, eclipse moons, ember braziers, blood banners
+- Each Model has only `ShowWithWall = WallSet<Set>`, with no RequiresPass, because a free claim has no pass. `Config/Seasons` has `Set<Set>` entries with `always = true`.
+- Play-tested on Plot1 with DevTools useTheme, one set at a time: each shows its own decor and none of the others. SeasonCheck 17/0.
+- **Save the place**: the decor and texture holders are Studio-only. Ace's test profile was left with the Bakunawa theme on.
 
 ## 2026-12-06 late (Sean + Claude): Admin Panel 2.0 + dev announcements to every server
 - **/admin** opens a new premium panel (walnut + gold, fits any screen) with tabs: 📢 Announce, 🎉 Events, 📦 Items,
@@ -602,7 +890,7 @@
 - Tested in Play (Studio MCP, 1 player, 992 x 392 viewport): opened from the HUD Passes button, all 3 tabs, VIP owned and not owned, picked and cleared a pet (server saved it, ✓ shown), owned theme card, no errors in Output. Test passes given with DevTools `givePass` were taken back.
 - **Not yet:** looked at by eye (the MCP screenshot doesn't show GUI), phone (Device Emulator), 2 players, a real Buy (all passIds are still 0).
 
-## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2: decor still to do)
+## 2026-12-05 (Ace + Claude): skin-set theme wall textures (part 1 of 2)
 - 9 new Blender wall finishes, neutral and tinted by each theme's wall paint (`tools/blender/textures.py` `set_finish()`, run with `finishes.py`, `DF_FINISH_KEYS=...`):
   - Gilded: raised gilt panels
   - Celestial: marble with 8-point stars
@@ -1453,3 +1741,9 @@ Changed from the earlier proposal: `Wheels` -> `Wheel`, `Limbs` -> `Leg`, `ArmL`
 - New finish textures `arcadegrid` and `logwall` (assets/textures/finishes/, tools/blender/textures.py). Config/Finishes.luau ids are "" until uploaded (walls stay plain tint meanwhile). Paints: WallArcade=arcadegrid, WallCabin=logwall, WallPasko/WallNoche=pearl (existing).
 - Config: Skins.luau Arcade/Cabin got models + effects, NEW Pasko skin entry; Monetization ThemePasko now grants ShelfPasko/PedestalPasko/CashierPasko (pass contents changed); Seasons Arcade/Cabin `always = true`.
 - TODO in Studio: import the 3 GLBs and build templates in ReplicatedStorage.Assets.Skins; build Facade.Decor_Arcade / Decor_Cabin, expand Decor_Pasko; ShellTextures holders arcadegrid/logwall; then Play test and rerun testAll.
+
+## Performance pass (2026-12-06)
+See docs/18_Performance_Handoff.md. Phases 1-3.1 done; two live bugs fixed (loading screen syntax, lazy triggers). Studio and Git are out of sync for Main/LoadingScreen.
+
+## Robber upgrade (2026-12-06)
+See docs/14 section 8: freeze-after-bonk fixed (network ownership), re-breach on flee, escape precomputed, stuck-escape puff, bandit look, sneaking, lock-pick, speech, sounds, splash dive. RobberCheck 46 + testAll GREEN.

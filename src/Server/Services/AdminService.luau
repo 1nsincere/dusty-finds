@@ -7,9 +7,12 @@
 -- Targets: me | all | others | a name (start of username or display name, case-insensitive) | #userId (exactly one player).
 -- Admin panel buttons (Sean 2026-12-06): RequestAdminAction runs the same COMMANDS (no second money / item system), starts or
 -- ends a mini event (EventService) and sends dev announcements (AnnounceService). Same Admins check as the chat commands.
+-- /npcoutfit (Ace 2026-12-09): customer outfits on every server (NpcOutfitService); the panel's NPCs tab uses it.
+-- /title and /untitle (Sean 2026-12-08): give / take a saved title (`titlesGiven`; locked titles never), used by the panel's Give tab.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
@@ -152,7 +155,7 @@ end }
 COMMANDS.xp = { usage = "/xp <who> <amount>  (level-ups + rewards happen)", run = function(admin, a)
 	local amount = whole(a[2], 1, 1e9)
 	if not amount then return tell(admin, COMMANDS.xp.usage) end
-	local n = each(admin, a[1], function(p) return (S.EconomyService.AddXp(p, amount)) end)
+	local n = each(admin, a[1], function(p) return (S.EconomyService.AddXp(p, amount, true)) end)
 	tell(admin, string.format("+%d XP for %d player(s)", amount, n))
 end }
 
@@ -234,6 +237,50 @@ COMMANDS.box = { usage = "/box <who> <crateId>", run = function(admin, a)
 	tell(admin, string.format("%s box to %d player(s)", crateId, n))
 end }
 
+COMMANDS.sbox = { usage = "/sbox <who> [relic|mythic|secret]  (Sovereign box with a GUARANTEED special pull inside; rest roll normally)", run = function(admin, a)
+	if not game:GetService("RunService"):IsStudio() then
+		return tell(admin, "This command is only available in Studio.")
+	end
+	local crateId = "SovereignChest"
+	local specials = { "Relic", "Mythic", "Secret" }
+	local word = a[2] and (string.upper(string.sub(a[2], 1, 1)) .. string.lower(string.sub(a[2], 2))) or ""
+	if #a > 2 or (word ~= "" and table.find(specials, word) == nil) then
+		return tell(admin, COMMANDS.sbox.usage)
+	end
+	-- item ids of one rarity inside this crate's pool (specials are never Golden, like real special pulls)
+	local function specialPool(rarity: string): { string }
+		local ids = {}
+		for _, id in Crates[crateId].pool or {} do
+			if Items[id] and Items[id].rarity == rarity then
+				table.insert(ids, id)
+			end
+		end
+		table.sort(ids)
+		return ids
+	end
+	local n = each(admin, a[1], function(p)
+		local rarity = if word ~= "" then word else specials[math.random(1, #specials)]
+		local pool = specialPool(rarity)
+		if #pool == 0 then
+			return false
+		end
+		return S.DataService.CommitReward(p, function()
+			local boxId = HttpService:GenerateGUID(false)
+			if not S.InventoryService.Add(p, pool[math.random(1, #pool)], { state = "Unopened", crateId = crateId, boxId = boxId }) then
+				return false, "saveFailed"
+			end
+			for _ = 2, Crates[crateId].itemCount do
+				local itemId, golden = S.ShipmentService.RollItem(crateId)
+				if not itemId or not S.InventoryService.Add(p, itemId, { state = "Unopened", golden = golden, crateId = crateId, boxId = boxId }) then
+					return false, "saveFailed"
+				end
+			end
+			return true
+		end)
+	end)
+	tell(admin, string.format("Sovereign box with a guaranteed special to %d player(s)", n))
+end }
+
 COMMANDS.maxupgrades = { usage = "/maxupgrades <who>", run = function(admin, a)
 	local n = each(admin, a[1], function(p)
 		for id, def in Upgrades do
@@ -248,6 +295,16 @@ end }
 -- WP8 testing: /robber [who] [night|day]  (who = me | a name | all; sends a test robber to THEIR shop, stocks their shelves if empty)
 -- Examples: /robber (you), /robber Sean, /robber Sean night, /robber all, /robber night, /robber day.
 -- "night" also sets the clock to 20:00 for everyone (shops closed, the robber breaches the shutter); "day" puts the real clock back.
+COMMANDS.mess = { usage = "/mess [who]  (drops a test mess in front of a stocked shelf)", run = function(admin, a)
+	local why = nil
+	local n = each(admin, a[1] or "me", function(p)
+		local ok, reason = S.MessService.Spawn(p)
+		why = reason or why
+		return ok
+	end)
+	tell(admin, string.format("Mess added for %d player(s)%s", n, if why then ` ({why}: noShelf = put an item on a shelf, full = sweep first)` else ""))
+end }
+
 COMMANDS.robber = { usage = "/robber [who] [night|day]  (a test robber visits that player's shop; me / a name / all)", run = function(admin, a)
 	local who, mode = a[1], string.lower(a[2] or "")
 	if who and (string.lower(who) == "night" or string.lower(who) == "day") then
@@ -402,23 +459,26 @@ COMMANDS.kick = { usage = "/kick <who> [reason]", run = function(admin, a)
 	tell(admin, string.format("Kicked %d player(s)", n))
 end }
 
-COMMANDS.reset = { usage = "/reset <who>  (wipes progress: cash, level, XP, items, upgrades, collection, stats)", run = function(admin, a)
-	-- Fresh-start defaults from DataService's template. Keeps `version` and `settings` (music/sfx are
-	-- preferences, not progress). Each Set pushes the change to the player's client, so their HUD updates live.
-	local template = S.DataService.GetTemplate()
+COMMANDS.reset = { usage = "/reset <who>  (fresh start: progress wiped; settings and Robux purchases kept)", run = function(admin, a)
 	local n = each(admin, a[1], function(p)
-		for field, value in template do
-			if field ~= "version" and field ~= "settings" then
-				if not S.DataService.Set(p, field, value) then
-					return false
-			end
-			end
-		end
-		S.PlotService.RefreshSlots(p)
-		Remotes.Notify:FireClient(p, "Info", "Your progress was reset by an admin.")
-		return true
+		return S.DataService.ResetProgress(p)
 	end)
 	tell(admin, string.format("Reset progress for %d player(s)", n))
+end }
+
+local OWNER_ID = 2515374038 -- Ace (Shared.Config.Admins): the only one who can reset everyone in the live game
+COMMANDS.resetall = { usage = "/resetall CONFIRM  (EVERY player, every server, offline ones on their next join. Owner only)", run = function(admin, a)
+	if admin.UserId ~= OWNER_ID and not RunService:IsStudio() then
+		tell(admin, "Only the game owner can reset everyone.")
+		return
+	end
+	if a[1] ~= "CONFIRM" then
+		tell(admin, "This wipes EVERY player's progress and can't be undone. Type /resetall CONFIRM to do it.")
+		return
+	end
+	tell(admin, "Resetting everyone...")
+	local ok, result = S.DataService.ResetEveryone()
+	tell(admin, if ok then `Done: fresh start #{result}. Online players reset now, everyone else when they join.` else "Could not save the reset: " .. tostring(result))
 end }
 
 -- ===== Looks: skins, paints, themes, passes (2026-12-05: piece-by-piece control so every unlock state can be tested) =====
@@ -654,6 +714,52 @@ COMMANDS.unpass = { usage = "/unpass <who> <passId|all>  (takes the pass flag ba
 	tell(admin, string.format("Took %s from %d player(s)", if #ids > 1 then #ids .. " passes" else "the " .. ids[1] .. " pass", n))
 end }
 
+-- Sean 2026-12-08: give / take a TITLE. Saved in `titlesGiven` (stays after rejoining) and counts as owned (Shared/Titles.Owns),
+-- so they can wear it from the Titles menu. Locked titles (Founder, The Architect, Lead Developer) can never be given.
+-- Name = a title id or its text, spaces and case ignored ("contentcreator", "Content Creator", "vip").
+local function titleOf(words: { string }): { [string]: any }?
+	local TitleHelpers = require(Shared:WaitForChild("Titles"))
+	local key = string.lower((string.gsub(table.concat(words, ""), "%s", "")))
+	if key == "" then
+		return nil
+	end
+	for _, group in { require(Config:WaitForChild("Titles")).Special, require(Config:WaitForChild("Titles")).Level, TitleHelpers.Achievement } do
+		for _, def in group do
+			if string.lower(def.id) == key or string.lower((string.gsub(def.text, "%s", ""))) == key then
+				return def
+			end
+		end
+	end
+	return nil
+end
+COMMANDS.title = { usage = "/title <who> <titleId|name>  (gives a title they keep, e.g. /title me ContentCreator, /title Bob vip)", run = function(admin, a)
+	local def = titleOf({ table.unpack(a, 2) })
+	if def == nil then return tell(admin, COMMANDS.title.usage) end
+	if def.locked then return tell(admin, `🔒 {def.text} belongs to one account only and can't be given.`) end
+	local n = each(admin, a[1], function(p)
+		if not S.DataService.Set(p, "titlesGiven." .. def.id, true) then
+			return false
+		end
+		S.ProgressionService.Refresh(p)
+		Remotes.Notify:FireClient(p, "Good", `🏷️ You got the title {def.text}! Wear it from the Titles menu.`)
+		return true
+	end)
+	tell(admin, `Gave the {def.text} title to {n} player(s)`)
+end }
+COMMANDS.untitle = { usage = "/untitle <who> <titleId|name>  (takes a given title back; they go back to Auto if they wore it)", run = function(admin, a)
+	local def = titleOf({ table.unpack(a, 2) })
+	if def == nil then return tell(admin, COMMANDS.untitle.usage) end
+	local n = each(admin, a[1], function(p)
+		if S.DataService.GetValue(p, "titlesGiven." .. def.id) ~= true then
+			return false -- never given (level / achievement titles they earned stay theirs)
+		end
+		S.DataService.Set(p, "titlesGiven." .. def.id, nil)
+		S.ProgressionService.Refresh(p)
+		return true
+	end)
+	tell(admin, `Took the {def.text} title from {n} player(s)`)
+end }
+
 -- Sean 2026-11-29: give AND put on a whole shop theme in one go: its 4 paints (walls, floor, trim, accent) and, for a pass theme,
 -- the pass with its matching shelf / pedestal / counter skins. Name = a Config/Themes id or part of it ("arcade", "RetroArcade").
 COMMANDS.theme = { usage = "/theme <who> <theme>  (gives + uses a whole shop look, e.g. /theme me arcade; ids in Config/Themes)", run = function(admin, a)
@@ -854,14 +960,25 @@ COMMANDS.crates = { usage = "/crates  (list every crate id with its price and un
 	for _, r in rows do tell(admin, string.format("%s  $%d  (Lv %d)", r.id, r.price, r.level)) end
 end }
 
+COMMANDS.npcoutfit = { usage = "/npcoutfit <add|replace|remove|list> <Kid|Teen|Grandpa|Collector|Town+look> [number] [username]  (customer and townsfolk outfits on every server; townsfolk: /npcoutfit add TownVendor, remove TownVendor 1)", run = function(admin, a)
+	if S.NpcOutfitService == nil then
+		return tell(admin, "Customer outfits are not available.")
+	end
+	local message = S.NpcOutfitService.Command(admin, a)
+	if message then
+		tell(admin, message)
+	end
+end }
+
 -- which tab of the panel a command lives in
 local CATEGORY: { [string]: string } = {}
 for cat, names in {
-	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset" },
-	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "lockall", "skins" },
-	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "stars", "clearitems", "items", "crates" },
+	Progress = { "preset", "unlockall", "cash", "setcash", "level", "xp", "maxupgrades", "reset", "resetall" },
+	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
+	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
-	Events = { "robber", "time" },
+	Events = { "robber", "mess", "time" },
+	NPCs = { "npcoutfit" },
 } do
 	for _, n in names do CATEGORY[n] = cat end
 end
@@ -894,50 +1011,6 @@ local function run(admin: Player, name: string, text: string)
 		tell(admin, "Error: " .. tostring(err))
 	end
 	log.info(admin.Name, "ran", text)
-end
-
-function AdminService.Init(services)
-	S = services
-	log.info("Init")
-end
-
--- Welcome toast for admins: sent once their client HUD is up (delay), so it isn't lost during loading.
-local function welcomeAdmin(player: Player)
-	if Admins[player.UserId] == nil then
-		return
-	end
-	task.delay(8, function()
-		if player.Parent then
-			Remotes.Notify:FireClient(player, "Info", "⚡ You have the power! Type /admin in chat to see your commands.")
-		end
-	end)
-end
-
-function AdminService.Start()
-	-- Admins get a welcome notification when they join.
-	Players.PlayerAdded:Connect(welcomeAdmin)
-	for _, player in Players:GetPlayers() do
-		welcomeAdmin(player)
-	end
-	-- Server-created TextChatCommands: Triggered fires here on the server with the speaker; the text is not posted to chat.
-	local folder = TextChatService:FindFirstChild("AdminCommands") or Instance.new("Folder")
-	folder.Name = "AdminCommands"
-	folder.Parent = TextChatService
-	for name in COMMANDS do
-		local alias = "/" .. name
-		local existing = folder:FindFirstChild(name)
-		local command = existing or Instance.new("TextChatCommand")
-		command.Name = name
-		command.PrimaryAlias = alias
-		command.Parent = folder
-		command.Triggered:Connect(function(source: TextSource, text: string)
-			local admin = Players:GetPlayerByUserId(source.UserId)
-			if admin then
-				run(admin, name, text)
-			end
-		end)
-	end
-	log.info("Start: admin commands for", #(function() local t = {} for id in Admins do table.insert(t, id) end return t end)(), "admin(s)")
 end
 
 -- ===== Admin panel buttons (RequestAdminAction) =====
@@ -1016,7 +1089,51 @@ local function onAdminAction(admin: Player, action: any, a1: any, a2: any, a3: a
 	end
 end
 
-return AdminService
+function AdminService.Init(services)
+	S = services
+	log.info("Init")
+end
+
+-- Welcome toast for admins: sent once their client HUD is up (delay), so it isn't lost during loading.
+local function welcomeAdmin(player: Player)
+	if Admins[player.UserId] == nil then
+		return
+	end
+	task.delay(8, function()
+		if player.Parent then
+			Remotes.Notify:FireClient(player, "Info", "⚡ You have the power! Type /admin in chat to see your commands.")
+		end
+	end)
+end
+
+function AdminService.Start()
+	S.DataService.OnReset(function(p)
+		S.PlotService.RefreshSlots(p)
+		Remotes.Notify:FireClient(p, "Info", "✨ Your progress was reset. Fresh start!")
+	end)
+	-- Admins get a welcome notification when they join.
+	Players.PlayerAdded:Connect(welcomeAdmin)
+	for _, player in Players:GetPlayers() do
+		welcomeAdmin(player)
+	end
+	-- Server-created TextChatCommands: Triggered fires here on the server with the speaker; the text is not posted to chat.
+	local folder = TextChatService:FindFirstChild("AdminCommands") or Instance.new("Folder")
+	folder.Name = "AdminCommands"
+	folder.Parent = TextChatService
+	for name in COMMANDS do
+		local alias = "/" .. name
+		local existing = folder:FindFirstChild(name)
+		local command = existing or Instance.new("TextChatCommand")
+		command.Name = name
+		command.PrimaryAlias = alias
+		command.Parent = folder
+		command.Triggered:Connect(function(source: TextSource, text: string)
+			local admin = Players:GetPlayerByUserId(source.UserId)
+			if admin then
+				run(admin, name, text)
+			end
+		end)
+	end
 	Remotes.RequestAdminAction.OnServerEvent:Connect(function(player, action, a1, a2, a3)
 		local ok, err = pcall(onAdminAction, player, action, a1, a2, a3)
 		if not ok then
@@ -1026,3 +1143,7 @@ return AdminService
 	Players.PlayerRemoving:Connect(function(player)
 		actionWindow[player.UserId] = nil
 	end)
+	log.info("Start: admin commands for", #(function() local t = {} for id in Admins do table.insert(t, id) end return t end)(), "admin(s)")
+end
+
+return AdminService

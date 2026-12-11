@@ -115,6 +115,34 @@ function PaintCheck.run()
 				refunded += amount
 			end,
 		}
+		-- the real DataService.CommitThemePurchase (validate, take the cash, grant every paint): this fake keeps its cash in
+		-- fakeEconomy, so it spends there and writes the ownership straight into the store
+		function fakeDS.CommitThemePurchase(p, ids, price)
+			local data = store[p]
+			if type(data) ~= "table" or failSet then
+				return nil, "saveFailed"
+			end
+			local owned = data.paints.owned
+			local grants = {}
+			for _, id in ids do
+				if owned[id] ~= true then
+					table.insert(grants, id)
+				end
+			end
+			if #grants == 0 then
+				return nil, "owned"
+			end
+			if price > 0 and not fakeEconomy.Spend(p, price) then
+				return nil, "cash"
+			end
+			for _, id in grants do
+				owned[id] = true
+			end
+			return cash, nil
+		end
+		function fakeDS.AfterRewardCommit(_p, effect)
+			effect()
+		end
 		local Paint = require(paintCopy)
 		Paint.Init({ DataService = fakeDS, EconomyService = fakeEconomy })
 		local p = { UserId = 888, Name = "PaintMock" }

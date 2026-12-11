@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local TownNews = require(script.Parent.Parent.Lib.TownNews)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Critic = require(ReplicatedStorage.Shared.Config.Critic)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
@@ -146,7 +147,7 @@ end
 local function notifyOthers(except: Player?, text: string)
 	for _, player in Players:GetPlayers() do
 		if player ~= except then
-			notify(player, "Info", text)
+			Remotes.Announcement:FireClient(player, text, "Critic") -- a Don Kritiko plate (docs/19)
 		end
 	end
 end
@@ -312,7 +313,7 @@ local function buildBody(at: Vector3): Model?
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if player ~= judging.owner or judging.greeted or not (root and hrp) then
 			if player ~= judging.owner then
-				notify(player, "Info", `🎩 {Critic.Name} only greets the owner of the shop he is judging.`)
+				notify(player, "Problem", `🎩 {Critic.Name} only greets the owner of the shop he is judging.`)
 			end
 			return
 		end
@@ -321,7 +322,7 @@ local function buildBody(at: Vector3): Model?
 		end
 		judging.greeted = true
 		say((string.gsub(Critic.Thanks, "{name}", player.DisplayName)))
-		notify(player, "Event", `🎩 {Critic.Name} tips his hat to you! (+{Critic.Weights.greet} pts)`)
+		notify(player, "Good", `🎩 {Critic.Name} tips his hat to you! (+{Critic.Weights.greet} pts)`)
 	end)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -457,8 +458,13 @@ local function visitShop(owner: Player, runId: number)
 	end
 	judging.owner, judging.greeted = owner, false
 	Workspace:SetAttribute("CriticShopName", owner.DisplayName)
-	notify(owner, "Event", `🎩 {Critic.Name} is at YOUR shop! Go greet him (+{Critic.Weights.greet} pts)!`)
-	notifyOthers(owner, `🎩 {Critic.Name} is visiting {owner.DisplayName}'s shop!`)
+	notify(owner, "Critic", `🎩 {Critic.Name} is at YOUR shop! Go greet him (+{Critic.Weights.greet} pts)!`)
+	-- everyone else: a Don Kritiko plate (docs/19); the owner gets the takeover card above
+	for _, other in Players:GetPlayers() do
+		if other ~= owner then
+			Remotes.Announcement:FireClient(other, `🎩 {Critic.Name} is visiting {owner.DisplayName}'s shop!`, "Critic")
+		end
+	end
 	local deadline = os.clock() + Critic.ShopTimeoutSeconds
 	appearAt(approach, door)
 	say(Critic.Greeting)
@@ -673,7 +679,8 @@ function CriticService.TourEnded(winnerUserId: number?)
 		label.Parent = gui
 		gui.Parent = anchor
 	end
-	Remotes.Announcement:FireAllClients(`⭐ {winner.DisplayName}'s shop is {Critic.Name}'s CHOICE!`, "Legendary")
+	Remotes.Announcement:FireAllClients(`⭐ {winner.DisplayName}'s shop is {Critic.Name}'s CHOICE!`, "Critic")
+	TownNews.Post(`{winner.DisplayName}'s shop got {Critic.Name}'s Choice!`, "critic")
 	log.info(winner.Name, "is Critic's Choice")
 end
 

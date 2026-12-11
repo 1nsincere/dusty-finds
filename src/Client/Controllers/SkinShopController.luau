@@ -1031,7 +1031,8 @@ local function build()
 	gui, window, list = screen, w, scroll
 end
 
-function SkinShopController.Open(stallName: string?)
+-- startTab (optional): open on that tab ("Shelf", "Voucher", "Owned"...), used by the Shop Looks window's Pieces tiles
+function SkinShopController.Open(stallName: string?, startTab: string?)
 	if type(stallName) == "string" then
 		activeStall = stallName
 	end
@@ -1051,6 +1052,11 @@ function SkinShopController.Open(stallName: string?)
 	for _, s in STALLS do
 		if s.model == activeStall then
 			tab = s.startTab -- the stall you walked up to decides the first tab (the centre stall opens on Shelves)
+		end
+	end
+	for _, t in TABS do
+		if t.key == startTab then
+			tab = t.key
 		end
 	end
 	render();
@@ -1091,9 +1097,12 @@ local function syncSparkle(emitter: Instance)
 end
 
 local function watchSparkles()
+	-- Streaming-safe (Phase 2.1): the Plots folder only exists on the client once a plot streams in, so
+	-- keep retrying instead of giving up after one timed wait (the hook below covers plots that stream in later).
 	local plots = workspace:WaitForChild("Plots", 30)
-	if not plots then
-		return
+	while not plots do
+		task.wait(5)
+		plots = workspace:WaitForChild("Plots", 30)
 	end
 	local function hook(d: Instance)
 		if d:IsA("ParticleEmitter") and d.Name == "SkinSparkle" then
@@ -1125,13 +1134,17 @@ function SkinShopController.Start()
 	-- the stall's prompt opens the window; walking away closes it
 	for _, s in STALLS do
 		task.spawn(function()
-			local stall = workspace:WaitForChild(s.model, if s.model == "SkinStall" then 60 else 20)
-			local counter = stall and stall:WaitForChild("Counter", 10)
-			local prompt = counter and counter:FindFirstChildWhichIsA("ProximityPrompt", true)
-			if not prompt then
-				warn(`[SkinShopController] Workspace.{s.model}.Counter has no ProximityPrompt: that stall can't be opened`)
-				return
-			end
+			-- Streaming-safe (Phase 2.1): stalls stream in and back out; wait for each (re)appearance and
+			-- hook the prompt again instead of giving up after one timed wait.
+			while true do
+				local stall = workspace:WaitForChild(s.model, if s.model == "SkinStall" then 60 else 20)
+				local counter = stall and stall:WaitForChild("Counter", 10)
+				local prompt = counter and counter:FindFirstChildWhichIsA("ProximityPrompt", true)
+				if not prompt then
+					warn(`[SkinShopController] Workspace.{s.model}.Counter not streamed in yet; retrying until it is`)
+					task.wait(5)
+					continue
+				end
 			-- the centre Shelves & Pedestals stall can be closed for now (Config/Stock.ShelfStallOpen = false)
 			local closed = s.model == "ShelfStall" and StockConfig.ShelfStallOpen == false
 			if closed then
@@ -1152,19 +1165,31 @@ function SkinShopController.Start()
 					end
 					return
 				end
-				SkinShopController.Open(s.model)
+				-- both booths open the Furniture Skins screen (the old window below is only a fallback)
+				local looks = others.ShopLooksController
+				if looks and looks.Open then
+					looks.Open("Pieces", s.model)
+				else
+					SkinShopController.Open(s.model)
+				end
 			end)
 			log("ready: stall prompt hooked: " .. s.model)
+			-- the prompt streams out with the stall: wait for it to go away, then look for the next one
+			prompt.Destroying:Wait()
+			end
 		end)
 	end
 	task.spawn(watchSparkles)
 	-- a floating "Fresh stock in m:ss" sign over the stall (so you can see the restock from the market floor without opening the window)
 	task.spawn(function()
-		local stall = workspace:WaitForChild("SkinStall", 60)
-		local counter = stall and stall:WaitForChild("Counter", 10)
-		if not (counter and counter:IsA("BasePart")) then
-			return
-		end
+		-- Streaming-safe (Phase 2.1): the stall streams in and back out; re-create the sign each time it appears.
+		while true do
+			local stall = workspace:WaitForChild("SkinStall", 60)
+			local counter = stall and stall:WaitForChild("Counter", 10)
+			if not (counter and counter:IsA("BasePart")) then
+				task.wait(5)
+				continue
+			end
 		local board = Instance.new("BillboardGui")
 		board.Name = "RestockSign"
 		board.Adornee = counter
@@ -1184,7 +1209,7 @@ function SkinShopController.Start()
 		label.Parent = board
 		Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
 		local acc = 0
-		RunService.Heartbeat:Connect(function(dt)
+		local beat = RunService.Heartbeat:Connect(function(dt)
 			acc += dt
 			if acc < 0.5 then
 				return
@@ -1193,6 +1218,10 @@ function SkinShopController.Start()
 			local left = math.max(0, math.floor(Stock.secondsLeft(now())))
 			label.Text = string.format("Fresh stock in %d:%02d", left // 60, left % 60)
 		end)
+		-- the sign streams out with the counter: stop the timer, then wait for the stall to come back
+		counter.Destroying:Wait()
+		beat:Disconnect()
+		end
 	end)
 	-- live data: re-draw when skins or cash change; timer and restock while open
 	ClientState.OnChanged("skins", function()

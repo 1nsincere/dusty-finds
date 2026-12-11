@@ -155,10 +155,11 @@ function StorageShelfController.Start()
 	folder.Name = "StorageShelfItems"
 	folder.Parent = workspace
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): Plots only exists on the client once a plot streams in; keep retrying.
 		local plots = workspace:WaitForChild("Plots", 30)
-		if plots == nil then
-			warn("[StorageShelfController] Workspace.Plots not found")
-			return
+		while plots == nil do
+			task.wait(5)
+			plots = workspace:WaitForChild("Plots", 30)
 		end
 		plots.ChildAdded:Connect(hookPlot)
 		for _, plot in plots:GetChildren() do

@@ -178,6 +178,13 @@ function SoundController.Play(name: string, at: Instance?)
 		s.Ended:Once(function()
 			s:Destroy()
 		end)
+		-- safety net: a clip that never ends on its own (failed load, or its host model was pooled
+		-- away instead of destroyed) must not linger; if it is still playing, Ended will handle it
+		task.delay(30, function()
+			if s.Parent ~= nil and not s.IsPlaying then
+				s:Destroy()
+			end
+		end)
 	end
 	s:Play()
 end
@@ -239,6 +246,20 @@ function SoundController.Start()
 		return s
 	end
 	musicA, musicB = musicPlayer("MusicA"), musicPlayer("MusicB")
+	-- no music during the intro and tutorial (DF_Newcomer). A child group, so the Settings music switch still works.
+	local hush = Instance.new("SoundGroup")
+	hush.Name = "DF_music_hush"
+	hush.Parent = groups.music
+	musicA.SoundGroup, musicB.SoundGroup = hush, hush
+	local player = game:GetService("Players").LocalPlayer
+	local function applyHush(seconds: number)
+		local volume = if player:GetAttribute("DF_Newcomer") then 0 else 1
+		game:GetService("TweenService"):Create(hush, TweenInfo.new(seconds), { Volume = volume }):Play()
+	end
+	player:GetAttributeChangedSignal("DF_Newcomer"):Connect(function()
+		applyHush(4) -- fades back in gently when the tutorial ends
+	end)
+	applyHush(0)
 	-- ambience loops
 	local function loop(name: string, id: number, volume: number): Sound
 		local s = Instance.new("Sound")
@@ -307,22 +328,8 @@ function SoundController.Start()
 		SoundController.Play("boxOpen")
 		task.delay(0.35, SoundController.Play, "reveal")
 	end)
-	Remotes.Announcement.OnClientEvent:Connect(function()
-		SoundController.Play("reveal")
-	end)
-	Remotes.Notify.OnClientEvent:Connect(function(kind)
-		if kind == "LevelUp" then
-			SoundController.Play("levelUp")
-		elseif kind == "Upgrade" then
-			SoundController.Play("purchase")
-		elseif kind == "Delivery" then
-			SoundController.Play("delivery")
-		elseif kind == "Robber" then -- the sneaky visitor warning: an audible alarm with the toast
-			SoundController.Play("robberAlert")
-		elseif kind == "Event" then -- a mini event is coming (EventService heads-up): a chime, for players who miss the toast
-			SoundController.Play("eventWarning")
-		end
-	end)
+	-- Notify / Announcement sounds (2026-12-07, docs/19): HudController plays them when the notification actually shows
+	-- (Config/Notifications says which), so a muted or hidden notification stays silent too.
 
 	-- every UI button clicks
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -334,8 +341,14 @@ function SoundController.Start()
 	-- a customer walking in rings the shop door bell (3D, so only people nearby hear it); the shop owner's Custom Doorbell
 	-- pick (DF_ShopBell, MonetizationService) if they have one, else the classic bell
 	task.spawn(function()
+		-- Streaming-safe (Phase 2.1): the Customers folder is server-created and only replicates when
+		-- customers are near; keep retrying instead of giving up after one timed wait.
 		local customers = workspace:WaitForChild("Customers", 30)
-		if customers then
+		while not customers do
+			task.wait(5)
+			customers = workspace:WaitForChild("Customers", 30)
+		end
+		do
 			customers.ChildAdded:Connect(function(model)
 				task.wait(0.2)
 				local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChildWhichIsA("BasePart")

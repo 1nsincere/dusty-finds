@@ -38,6 +38,40 @@ end
 local function makeFakeDataService()
 	local store: { [any]: any } = {}
 	local fake = {}
+	-- the real DataService's reward-commit API (reward durability); a fake has no draft to roll back, so run the step straight through
+	function fake.AfterRewardCommit(_p, effect)
+		effect()
+	end
+	function fake.CommitReward(_p, prepare)
+		local accepted, reason, result = prepare()
+		if accepted ~= true then
+			return false, reason, result
+		end
+		return true, reason, result
+	end
+	-- the real DataService.CommitItemPayout (a sale / disposal: check the items are unchanged, remove them, pay, count the sale)
+	function fake.CommitItemPayout(p, expected, amount, sale)
+		local data = store[p]
+		if data == nil or next(expected) == nil then
+			return nil
+		end
+		for uid, previous in expected do
+			local item = data.inventory[uid]
+			if item == nil or item.state ~= previous.state or item.itemId ~= previous.itemId or item.stars ~= previous.stars
+				or item.golden ~= previous.golden or item.mutation ~= previous.mutation or item.slot ~= previous.slot then
+				return nil
+			end
+		end
+		for uid in expected do
+			data.inventory[uid] = nil
+		end
+		data.cash += amount
+		if sale then
+			data.stats.sold = (data.stats.sold or 0) + 1
+			data.stats.earned = (data.stats.earned or 0) + amount
+		end
+		return data.cash
+	end
 	function fake.Get(p)
 		return store[p] and deepCopy(store[p])
 	end
@@ -140,7 +174,9 @@ function SystemsCheck.run()
 				return nil
 			end,
 		}
-		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub }
+		local passOwned: { [any]: { [string]: boolean } } = {} -- fake MonetizationService: the 2x Cash / 2x XP passes (Sean 2026-12-08)
+		local monetizationStub = { Has = function(p, id) return passOwned[p] ~= nil and passOwned[p][id] == true end }
+		local S: { [string]: any } = { DataService = fakeDS, PlotService = plotStub, MonetizationService = monetizationStub }
 		for _, name in { "EconomyService", "InventoryService", "CollectionBookService", "UpgradeService", "ShipmentService" } do
 			S[name] = require(services[name])
 		end
@@ -305,6 +341,19 @@ function SystemsCheck.run()
 		local cashBefore = cash(cs)
 		check("Sale: Dirty and Restored (not on a shelf) items can't be bought by customers", select(2, Inventory.CompleteSale(cs, notDisplayed)) == "notDisplayed" and select(2, Inventory.CompleteSale(cs, restoredOnly)) == "notDisplayed" and Inventory.Get(cs, restoredOnly) ~= nil and cash(cs) == cashBefore)
 		check("Sale: unknown uid refused", select(2, Inventory.CompleteSale(cs, "nope")) == "noItem")
+		-- the 2x Cash pass: + the price once more (adds, never multiplies the other boosts)
+		local doubler = newPlayer()
+		passOwned[doubler] = { DoubleCash = true }
+		local _, _, saleDouble = Inventory.CompleteSale(doubler, displayedDuck(doubler), { random = fixedRandom(0.99, 0.2) })
+		check("Sale: with the 2x Cash pass a $12 sale pays $24 (pass = +$12)", saleDouble and saleDouble.pass == 12 and saleDouble.total == 24, saleDouble and saleDouble.total)
+		check("Sale: without the pass there is no pass bonus", sale.pass == 0)
+		-- the 2x XP pass: AddXp doubles (noBoost = admin XP stays exact)
+		local xpPlayer = newPlayer()
+		passOwned[xpPlayer] = { DoubleXp = true }
+		Economy.AddXp(xpPlayer, 5)
+		local xpAfter = fakeDS.GetValue(xpPlayer, "xp")
+		Economy.AddXp(xpPlayer, 5, true)
+		check("XP: with the 2x XP pass 5 XP becomes 10; admin XP (noBoost) stays 5", xpAfter == 10 and fakeDS.GetValue(xpPlayer, "xp") == 15, xpAfter)
 
 		-- ===== CollectionBookService =====
 		local c = newPlayer()

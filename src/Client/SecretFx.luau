@@ -601,6 +601,7 @@ end
 
 -- The kitsune sound: ONE loop + ONE chime for the whole shop, moved to the nearest lit piece (19 loops would stack into noise).
 local foxAudio: { at: Attachment, hum: Sound, chime: Sound }? = nil
+local foxLastNear: number? = nil -- os.clock() of the last in-range update (sound hygiene, perf Phase 3.3)
 local foxChimeModel: Model? = nil
 local foxChimeCycle: number? = nil
 
@@ -633,12 +634,22 @@ end
 local function updateFoxSound(nearest: Fx?, dist: number)
 	local cfg = Sounds.SECRET.kitsune
 	if nearest == nil or nearest.auraMarker == nil or dist > cfg.range then
-		if foxAudio and foxAudio.hum.IsPlaying then
-			foxAudio.hum:Stop()
+		if foxAudio then
+			if foxAudio.hum.IsPlaying then
+				foxAudio.hum:Stop()
+			end
+			-- reference hygiene (perf Phase 3.3): after a long stay away, release the fox sounds so
+			-- their audio memory frees; foxSounds() rebuilds them instantly if the player returns
+			if foxLastNear and os.clock() - foxLastNear > 30 then
+				foxAudio.at:Destroy()
+				foxAudio = nil
+				foxLastNear = nil
+			end
 		end
 		foxChimeModel = nil
 		return
 	end
+	foxLastNear = os.clock()
 	local a = foxSounds()
 	a.at.WorldPosition = nearest.auraMarker.Position
 	if not a.hum.IsPlaying then

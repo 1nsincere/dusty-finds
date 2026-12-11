@@ -20,14 +20,18 @@ local CLIENT_TO_SERVER = {
 	"RequestPlaceDisplay",
 	"RequestPlaceExhibit",
 	"RequestRemoveFromSlot",
-	"RequestCheckout",
+	"RequestSetKeep", -- (slotIndex, keep) my shelf item: true = shown but never sold, false = for sale (DisplayService)
+	"RequestDropFavor", -- () give up my active neighbour favor (FavorService, docs/23)
+	"RequestDeclineCustomer", -- (slotIndex) owner turns away the customer who wants that shelf item, then takes it back (docs/23)
+
 	"RequestQuickSell",
 	"RequestBuyUpgrade",
 	"RequestUnequipDecor", -- decor: (upgradeId) toggle a decor piece you own between shown in the shop and stored away (server checks you own it; it stays bought)
-	"RequestLikeShop",
+
 	"RequestVisit",
 	"RequestSaveSettings",
 	"RequestTutorialStep",
+	"RequestIntroBeat", -- intro (docs/24): (beat) "I finished beat N" (0 = skip); IntroService accepts only saved beat + 1 and checks the real condition
 	"RequestGiveChange", -- cashier: (amount) the change the owner counted out for the customer at the till
 	"RequestCloseCashier", -- cashier: owner closed the till window (the customer keeps waiting / auto-checks out)
 	"RequestTravel", -- travel menu: (placeId) teleport to a Config.Travel place (server checks id, cooldown, state)
@@ -53,10 +57,14 @@ local CLIENT_TO_SERVER = {
 	"RequestKickVisitor", -- doorbell: (visitorUserId) owner sends a guest back out of their shop
 	"RequestClaimDaily", -- daily reward: () claim today's login reward (DailyRewardService works out the day, streak and reward from saved data)
 	"RequestClaimGroupReward", -- group reward: () claim the one-time community group reward (GroupRewardService checks membership with Roblox)
+	"RequestClaimPlaytimeReward", -- playtime rewards: (index 1..#Config.Playtime.Rewards) (PlaytimeService: the server counts the minutes; reached, not taken today, box pile / potion bag has room)
+	"RequestDrinkPotion", -- potions: (kind "Money"|"Xp"|"Super") drink one from the bag (PotionService: owned, boost not already at the 60 min cap)
 	"RequestGuessPrice", -- mini events: (amount) my guess for this Guess the Price round (EventService: integer 0..maxGuess, one per round, only while a round is open)
 	"RequestSetTitle", -- titles: (titleId or "" for Auto) the Restorer title to wear (ProgressionService: known id, owned by level / attribute)
 	"RequestClaimMilestone", -- titles: (level) take a milestone box (ProgressionService: a milestone, reached, not taken, delivery spot has room)
 	"RequestAdminAction", -- admin panel: (action, ...) a panel button (AdminService: sender must be in Config/Admins, known action, typed args, 5 per second)
+	"RequestDoorVisitorChoice", -- carolers at my door: (visitId, choice "Small"|"Big"|"Item"|"Decline") (DoorVisitorService: my shop, that visit, not answered yet; the server picks the item and the amount)
+	"RequestAnnounceFind", -- reveal cutscene: (uid) my Relic / Mythic / Secret reveal is over, tell the server now (ShipmentService: only a find it is holding back for me, once; it announces anyway after 120 s)
 }
 
 -- Server -> Client notifications
@@ -73,6 +81,7 @@ local SERVER_TO_CLIENT = {
 	"DoorbellPrompt", -- doorbell: { type = "request", visitorName, visitorUserId } / { type = "admitted", ... } (owner's card shows Send out) / { type = "cancel" } (request expired, visit ended)
 	"EventEnded", -- mini events: { eventId, name, hotCategory?, top = { { userId, name, score, count } x up to 3 }, you = { rank, score, count }? } (EventService; how score / count show: Config/Events results)
 	"FounderArrived", -- the Founder joined: { userId, name } to everyone (GroupRewardService, Sean 2026-11-29); FounderArrivalController shows the grand welcome
+	"AlasArrived", -- Ace joined this server: { userId } to everyone in it (GroupRewardService); AlasArrivalController shows the ALAS logo
 	"CriticVerdict", -- Don Kritiko judged MY shop: { stars, score, parts, review, mutations = { { itemId, mutation, name, mult } } } (CriticService)
 	"DevAnnouncement", -- a dev announcement for everyone: { id, userId, name, displayName, text (filtered), style, title } (AnnounceService; all servers via MessagingService)
 }

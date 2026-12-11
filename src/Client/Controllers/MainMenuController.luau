@@ -262,8 +262,25 @@ end
 
 local function setControls(enabled: boolean)
 	if controls == nil then
+		-- never WaitForChild here: this runs inside Start, and this game has no PlayerModule, so the old
+		-- WaitForChild("PlayerModule", 10) froze Start for 10 s on EVERY join. The loading screen (and its Skip) waits
+		-- for the menu, so everyone sat 10 extra seconds on "Opening the doors" (found 2026-12-08).
+		local scripts = player:FindFirstChild("PlayerScripts")
+		local moduleScript = scripts and scripts:FindFirstChild("PlayerModule")
+		if moduleScript == nil then
+			if not enabled then
+				-- it may still be copying in: if it shows up while the menu is open, switch the controls off then
+				task.spawn(function()
+					local late = scripts and scripts:WaitForChild("PlayerModule", 10)
+					if late and open and controls == nil then
+						setControls(false)
+					end
+				end)
+			end
+			return
+		end
 		local ok, module = pcall(function()
-			return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+			return require(moduleScript):GetControls()
 		end)
 		controls = if ok then module else false
 	end
@@ -944,6 +961,13 @@ function MainMenuController.Init(controllers)
 end
 
 function MainMenuController.Start()
+	-- A first-time player goes straight into the new-player intro (docs/24, IntroController): no title menu on the very first
+	-- visit. From the next visit on (intro.done) the menu shows as usual.
+	local intro = ClientState.Get("intro")
+	if type(intro) == "table" and intro.done == false then
+		log("first visit: no menu, the intro plays")
+		return
+	end
 	open = true
 	hideOtherScreens()
 	setControls(false)

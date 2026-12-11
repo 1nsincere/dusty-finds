@@ -1,5 +1,5 @@
 -- Items.luau (ReplicatedStorage.Shared.Config.Items)
--- Purpose: all 60 item definitions: 30 Phase 1 (tiers 1-2) + 30 Phase 2 (tier 3; see the item-mix comment) (docs/02_Economy.md §4, shape from docs/03_Architecture.md §10.1).
+-- Purpose: all 60 item definitions: 30 Phase 1 (tiers 1-2) + 30 Phase 2 (tier 3; see the item-mix comment), plus the story item LastLantern (docs/24) (docs/02_Economy.md §4, shape from docs/03_Architecture.md §10.1).
 -- Owner: Dev 1 (Ace). Depends on: nothing (rarity and category names must match Rarities.luau / Economy.Categories).
 -- Recipe step parameters come from the "(...)" notes in docs/02, e.g. "Reassemble (wheel)" -> parts = { "Wheel" }.
 -- Only TinRobot has layers / greenZone / flavor because docs/03 §10.1 gives those; Dev 2 tunes the rest.
@@ -168,6 +168,16 @@ local Items = {
 			{ type = "Polish" },
 			{ type = "Test", style = "Wind" },
 		},
+	},
+
+	-- ===== Story item (docs/24, Ace OK 2026-12-08): given once by IntroService, never rolled, never sold =====
+	-- story = true: no tier on purpose, so crates, the Collection book tiers and the leaderboard book total skip it; every
+	-- sell / display / event / achievement path checks `story == true` and skips it too.
+	LastLantern = {
+		id = "LastLantern", name = "The Last Lantern", rarity = "Rare", category = "Decor", baseValue = 100,
+		model = "LastLantern", story = true, sellable = false,
+		flavor = "It once lit the whole town.",
+		recipe = { { type = "Wipe" }, { type = "Scrape" }, { type = "Polish" } },
 	},
 
 	-- ===== Item mix (Ace's decision, 2026-11-16): new items replace the hardest builds. Names for Epic and Legendary are proper names. =====

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Log = require(script.Parent.Parent.Lib.Log)
 local Validate = require(script.Parent.Parent.Lib.Validate)
+local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local SettingsService = {}
@@ -15,7 +16,11 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("SettingsService", DEBUG)
 
 -- The keys a client may change (they match `settings` in the data template). Add a key here AND in the template.
-local KNOWN_KEYS = { music = true, sfx = true, reduceEffects = true, announcements = true }
+local KNOWN_KEYS = {
+	music = true, sfx = true, reduceEffects = true, announcements = true,
+	shopClosed = true, -- the Open / Closed sign (Ace 2026-12-09)
+	notifyRare = true, notifyEvents = true, notifyChatter = true, -- notification switches (docs/19, Ace OK 2026-12-07)
+}
 -- auto sell: one key per allowed rarity, built from config so the list lives in one place (Economy.AutoSellRarities)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 for _, rarity in Economy.AutoSellRarities do
@@ -29,22 +34,30 @@ local lastTick: { [any]: number } = {} -- [Player] = clock time of the last play
 -- Saves some or all settings. `settings` = { music = false, ... }: partial is fine.
 -- All-or-nothing: if any key is unknown or any value is not a boolean, nothing is saved.
 -- Returns ok, reason (notTable, empty, badKey, badValue, saveFailed).
-function SettingsService.Save(player: any, settings: any): (boolean, string?)
+local function settingsError(settings: any): string?
 	if type(settings) ~= "table" then
-		return false, "notTable"
+		return "notTable"
 	end
 	local count = 0
 	for key, value in settings do
 		count += 1
 		if type(key) ~= "string" or not KNOWN_KEYS[key] then
-			return false, "badKey"
+			return "badKey"
 		end
 		if type(value) ~= "boolean" then
-			return false, "badValue"
+			return "badValue"
 		end
 	end
 	if count == 0 then
-		return false, "empty"
+		return "empty"
+	end
+	return nil
+end
+
+function SettingsService.Save(player: any, settings: any): (boolean, string?)
+	local reason = settingsError(settings)
+	if reason then
+		return false, reason
 	end
 	for key, value in settings do
 		if not DataService.Set(player, "settings." .. key, value) then
@@ -88,13 +101,14 @@ function SettingsService.Init(services)
 end
 
 function SettingsService.Start()
-	Remotes.RequestSaveSettings.OnServerEvent:Connect(function(player, settings)
-		if not Validate.rateLimit(player, "RequestSaveSettings", 2) then
+	Remotes.RequestSaveSettings.OnServerEvent:Connect(function(player, settings, ...)
+		local valid = select("#", ...) == 0 and settingsError(settings) == nil
+		if not RemoteGuard.allow(player, "RequestSaveSettings", 2, valid) then
 			return
 		end
 		local ok, reason = SettingsService.Save(player, settings)
 		if not ok then
-			log.warn(`{player.Name}: settings refused ({reason})`)
+			log.warn("settings save refused:", reason)
 		end
 	end)
 
