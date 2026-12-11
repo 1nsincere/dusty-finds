@@ -38,6 +38,10 @@ function PlotCheck.run()
 	local serviceCopy = ServerScriptService.Server.Services.PlotService:Clone()
 	serviceCopy.Parent = services
 	serviceCopy.Source = string.gsub(serviceCopy.Source, 'workspace:FindFirstChild%("Plots"%)', 'workspace:FindFirstChild("PlotsCheckCopy")')
+	-- the mock players below are tables, and Add/RemovePersistentPlayer only take a real Player ("Unable to cast value to
+	-- Object"), so the test copy skips those two streaming calls for mocks (the real PlotService is unchanged)
+	serviceCopy.Source = string.gsub(serviceCopy.Source, "plot:(%a+)PersistentPlayer%(player%)",
+		'if typeof(player) == "Instance" then plot:%1PersistentPlayer(player) end')
 	kit.Parent = ServerScriptService
 
 	-- Decor is switched off in Config until the decor shop (Economy.ClosedUpgradeTabs). The decor checks below test the
@@ -111,17 +115,18 @@ function PlotCheck.run()
 			return n == 6
 		end)())
 		-- an unanchored part falls out of the world in Play (seen once: every shop and the whole town vanished)
-		check("every part in Workspace.Plots and Workspace.Environment is Anchored", (function()
+		-- a Seat (or any part) welded to an anchored part can't fall, so only parts not held by anything anchored count
+		check("every part in Workspace.Plots and Workspace.Environment is Anchored (or welded to an anchored part)", (function()
 			local loose = {}
 			for _, root in { workspace:FindFirstChild("Plots"), workspace:FindFirstChild("Environment") } do
 				for _, d in root:GetDescendants() do
-					if d:IsA("BasePart") and not d.Anchored then
+					if d:IsA("BasePart") and not d.Anchored and not d:IsGrounded() then
 						table.insert(loose, d:GetFullName())
 					end
 				end
 			end
 			if #loose > 0 then
-				return false, `{#loose} loose, e.g. {loose[1]}`
+				return false, `{#loose} loose: {table.concat(loose, ", ", 1, math.min(#loose, 10))}`
 			end
 			return true
 		end)())
