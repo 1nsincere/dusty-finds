@@ -40,6 +40,9 @@ Titles.Special = {
 	{ id = "Developer", text = "Lead Developer", display = "LEAD DEVELOPER", attribute = "DF_Developer", hidden = true, style = "Developer", locked = true }, -- MonetizationService
 	-- Content Creator (Sean 2026-12-08): for YouTubers / streamers who make videos of the game. Admin-given only (no attribute).
 	{ id = "ContentCreator", text = "Content Creator", display = "CONTENT CREATOR", hidden = true, style = "ContentCreator" },
+	-- OG (Sean 2026-12-09): for the original players. Admin-given only (Give tab or /title <who> OG), kept forever.
+	-- Drawn like VIP (plain coloured text + icon, no plaque): "◆ OG" in copper.
+	{ id = "OG", text = "OG", icon = "◆", hidden = true, style = "OG" },
 	-- Leaderboard titles (Sean 2026-12-09): worn while you are in the top Titles.LeaderTop of that board (`board` = its
 	-- LeaderboardType). LeaderboardService sets the attribute to your PLACE (1-5) every refresh, so it goes away when you drop
 	-- out. Shown with the place: "📖 #1 Collector" (`rankText`); "Top Collector" where the place isn't known. Earned on the
