@@ -1,5 +1,19 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude): Duet's Track A + Tanod merged (ead14af), Studio test results
+- Studio matches disk for all 7 changed server files (hash check).
+- **A4-1 Robux save confirm: PASSED in Play.**
+  - `receiptSaveFail` on + `fakeReceipt CashPouch test-1` gave NotProcessedYet and the "simulated failure" warning.
+  - Off + the same test-1 gave PurchaseGranted with no second payout.
+  - test-2 gave PurchaseGranted after 2.6 s with no warning, so the installed ProfileStore has `OnAfterSave`.
+  - Cash went $1,095 → $11,095 (+5,000 twice: test-1 once, test-2 once).
+- **Not tested yet (review list):**
+  - Tanod reclaim messages: the robber reached the shop but stole nothing in 3 minutes, probably because the test profile
+    slot "fresh1" has empty shelves. Put items on the shelves first.
+  - A1-1 night visit refusal (needs 2 players).
+  - SecurityCoverageCheck and MonetizationCheck from the Edit command bar: the run timed out over MCP, so run them from
+    the Studio command bar.
+
 ## 2026-12-11 (Claude, Ace OK'd): R3 West Garden Hill + kiosk pocket plaza
 - Archived to `ServerStorage.RemapArchive_20261211` (FromPath / FromCFrame):
   - `R3_WestHill`: 7 DistrictE buildings (InfillHouse at (-250,5), (-225,5), (-250,24), (-238,24), (-225,24), (-233,36)
