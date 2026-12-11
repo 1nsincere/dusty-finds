@@ -70,15 +70,17 @@ Robux cash or potion packs all go through `DataService.CommitReward`. Milestones
 tutorial (`TutorialService.luau:34`) mark "claimed" before they grant. Likes are saved per day and capped. Favors keep
 their PerDay limit. A Tanod claim charges once per item. No double-claim found.
 
-## A4. Robux (report only, Ace decides)
+## A4. Robux
 
 - Repeat receipts don't grant twice: the purchase id is saved with the grant (`receipts`, last 30; vouchers keep their
   own list). Tips and paints are safe to repeat.
 - **A4-1:** `PurchaseGranted` is returned once the in-memory profile holds the grant, not after ProfileStore has written
   it. If the server crashes in that gap, Roblox has charged and the grant is lost. The usual fix is to wait for the
-  profile save before returning `PurchaseGranted`.
+  profile save before returning `PurchaseGranted`. **Fixed 2026-12-11 (Ace OK):** `DataService.ConfirmSaved` waits for a
+  ProfileStore save holding the grant; otherwise `NotProcessedYet`. See STATUS 2026-12-11.
 
 ## A5. Server load
 
 Every per-player table in `Server/` is cleared on PlayerRemoving. Every `while true` loop waits. `thanked` in
-MonetizationService (one entry per purchase id, per server) is never cleared, but it is tiny.
+MonetizationService (one entry per purchase id, per server) was never cleared (A5-1); since 2026-12-11 it is kept per
+player and cleared on PlayerRemoving.

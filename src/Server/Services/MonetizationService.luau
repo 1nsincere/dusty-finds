@@ -44,7 +44,18 @@ local DataService = nil
 local EconomyService = nil -- cash packs (AddCash)
 local PotionService = nil -- potion products (Give)
 local market: any = MarketplaceService -- tests swap this for a fake (SetMarketplace)
-local thanked: { [any]: boolean } = {} -- PurchaseId -> already thanked this session
+local thanked: { [any]: { [any]: boolean } } = {} -- [player][PurchaseId] -> already thanked (cleared when the player leaves)
+
+-- First thank-you for this purchase id on this server? Marks it, so a retried receipt doesn't thank twice.
+local function firstThanks(player: any, purchaseId: any): boolean
+	local mine = thanked[player] or {}
+	thanked[player] = mine
+	if mine[purchaseId] then
+		return false
+	end
+	mine[purchaseId] = true
+	return true
+end
 
 local playerById = function(userId: number): any
 	return Players:GetPlayerByUserId(userId)
@@ -483,8 +494,7 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 				if not grantPaints(player, product) then
 					return Enum.ProductPurchaseDecision.NotProcessedYet
 				end
-				if not thanked[info.PurchaseId] then
-					thanked[info.PurchaseId] = true
+				if firstThanks(player, info.PurchaseId) then
 					Analytics.Event(player, "PremiumPaint", product.price, product.id)
 					notify(player, `Thank you! {product.name} is yours. Find it in the Paint Bar (Owned).`)
 				end
@@ -504,8 +514,7 @@ function MonetizationService.HandleReceipt(info: any): Enum.ProductPurchaseDecis
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
-			if not thanked[info.PurchaseId] then -- a tip saves nothing, so there is nothing to wait for
-				thanked[info.PurchaseId] = true
+			if firstThanks(player, info.PurchaseId) then -- a tip saves nothing, so there is nothing to wait for
 				Analytics.Event(player, "TipJar", product.price, product.id)
 				notify(player, `Thank you so much for supporting Dusty Finds! ({product.name})`)
 			end
@@ -757,6 +766,7 @@ function MonetizationService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		restricted[player] = nil
+		thanked[player] = nil
 	end)
 	log.info("Start")
 end
