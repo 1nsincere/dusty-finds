@@ -14,6 +14,9 @@
 - R1b: `Stair120` (toward Plot 6 / Plot 4), same design with the fix pass built in, 125 parts; 23 railing parts moved to
   `RemapArchive_20261211.Stair120_Railing`; townsfolk routes on file lines 51 and 57 bent to walk along Z -104 instead of
   under the stair (raycast-checked). BaseParts 36,792 -> 36,894.
+- R1b: `ArcadeRing`, 18 arcade bays (108 parts, a PointLight on every other bay) on the bare plaza wall at 10-26, 42-63,
+  79, 157, 210-236 and 346 deg. Each spot checked: real Plaza18 wall face, street at 8.5, nothing in the way, no walker line
+  within 3.8 studs. Arch panels sit 0.2-0.7 in front of the wall so no wall slice shows through.
 - Scanned and REJECTED for a stair: ~50 deg (Plot 5's customer StreetEntry -> Approach walk crosses the foot) and
   210-235 deg (DistrictE houses, the Depot terrace, LolaNena + House5 favor spots). So the plaza gets 2 new stairs, not 5.
 - Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
