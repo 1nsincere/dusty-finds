@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude, Ace away): Q4 fishing spots 1-8 (decor only, docs/33 §3)
+- `Workspace.Remap.Q4_Spots.FishingSpot_1..8` (attribute FishingSpot = true), 13 Parts each, 104 in total, tagged "Remap":
+  stool, rod on a rest, reel, line and bobber over the water, bucket and tackle box. No prompts, no scripts.
+- Places, picked to be spread out (45+ studs apart) and 6+ studs from walker routes:
+  - east canal walk: (-264, -340), (-264, -184), (-264, 92)
+  - west walk: (24, -190), (78, -4)
+  - north quay: (210, 26), (258, 26), (306, 26)
+- Collidable parts stay inland of the canal's invisible RailCollider and the coping (Cap). Only the rod, line and bobber
+  (CanCollide off) reach over the water.
+- Playtest: the walkway stays passable next to spots 2 and 4, 0 errors. Place saved (version 1324).
+- Still to do: the other 5 fishing spots from the plan (piers and the basin) and the photo spots.
+
 ## 2026-12-11 (Claude, Ace away): R2d softer town edge, 5 stairs down the east ledge
 - The east edge of town (retaining wall at X 160, Z -290..296) was a 4.5-stud drop (Y 8.5 → rim Y 4) with a railing on
   top. Only about 3 places had steps (around Z -200, -24, 100), and Lookout Hill was hard to reach.
