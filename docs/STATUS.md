@@ -1,5 +1,23 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude, Ace OK'd): R3 West Garden Hill + kiosk pocket plaza
+- Archived to `ServerStorage.RemapArchive_20261211` (FromPath / FromCFrame):
+  - `R3_WestHill`: 7 DistrictE buildings (InfillHouse at (-250,5), (-225,5), (-250,24), (-238,24), (-225,24), (-233,36)
+    and InfillShop (-248,38)).
+  - `R3_KioskPlaza`: the 3 middle Kiosks of the Z -47 row (X -223 / -214 / -205).
+  - None of them is a favor address or near a walker route.
+- `Remap.R3_Districts.WestGardenHill`, 66 Parts, same style as Lookout Hill:
+  - 3 tiers centred around (-238, 18), r 16 / 10 / 5.2, tops Y 11.55 / 14.55 / 17.55.
+  - Stairs: east from the street, then 120° and 60° so the climb spirals.
+  - Garden lantern pavilion on top (green clay-tile roof, 4 paper lanterns, hanging lamp; attribute PhotoSpot), a bench
+    on tier 2 facing the plaza, shrubs, boulders, 2 lamps and the sign "Burol ng Hardin / Garden Hill".
+- `Remap.R3_Districts.KioskPocketPlaza`, 26 Parts: shade tree in a stone planter, 2 benches facing the street, a red food cart
+  with a yellow umbrella, and a lamp. Kept inside Z -52..-44.5; the walker route is at Z -42..-38.
+- Playtest: street → tier 1 → 2 → 3 → pavilion (feet Y 17.5) and back down, all walked. Walker street past the plaza is clear.
+  TownGraph 32/0, PlotCheck 79/0, 0 new errors. Place saved (version 1327).
+- docs/31: the West Gardens hill spots from the concept were out of date ((-225,118) is the Depot terrace, (-215,45) was
+  houses). Corrected there.
+
 ## 2026-12-11 (Claude): R2 north lagoon piers + fishing spots 9-11; canal quay stairs already existed
 - Canal quays (doc 31 R2): all 8 bridges already have stairs down to the canal walk (Step/Cheek parts), so nothing needed building.
 - North lagoon: the 3 piers (`CanalTownWow.Lagoon`, X -120 / -80 / -10) had a 2-stud gap (Z -360..-362) between the top

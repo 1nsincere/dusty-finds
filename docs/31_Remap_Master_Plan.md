@@ -110,6 +110,15 @@ Each phase: Claude posts the exact list of instances it will create/move, Ace sa
   away from Plot 6's box and from avenues. Re-check position against the real ground before filling (the concept used Blender coords).
 - Every new slope has stairs or a ramp no steeper than about 30 deg so phones can walk it.
 
+- **Built so far (2026-12-11):**
+  - Lookout Hill (east, `Remap.R2_East`).
+  - West Garden Hill at (-238, 18) (`Remap.R3_Districts`, after archiving 7 DistrictE buildings).
+  - The concept's west hill spots were out of date: (-225,118) is the raised Depot terrace (Y 18) and (-215,45) was
+    infill houses.
+  - Canal quay stairs already existed at all 8 bridges.
+  - The north "fishing village" is the lagoon (Z -361..-394) with 3 existing piers: landings, bangkas and fishing spots
+    were added (`Remap.R2_North`).
+
 ### R3 notes
 - Candidates for thinning: repeated HouseA-E clusters in the west (24 buildings in 4 cells around X -240..-180, Z -60..120).
 - Before archiving a house, check it is not a `Config/Favors.Houses` delivery address (then move the address with it, doc 33 Q1).
