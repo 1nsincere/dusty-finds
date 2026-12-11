@@ -20,6 +20,9 @@
   cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
   (it used to leave the player stuck with no chip and every neighbour "busy").
 - Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+- **New read-only tool `tools/studio/CheckFavorAddresses.luau`** (docs/33 Q1): paste in the Command Bar; prints OK / FAIL for
+  every `Config/Favors` house and neighbour spot (collidable ground within 1.2 studs, 6 studs of head room, nothing within
+  1 stud at knee 1.5 / chest 3.5 height). Changes nothing. Not run yet.
 - **Crates: duplicate `YardSale` removed** (the second copy had no `pool` and won, so Yard Sale rolled every tier 1 item and its Epic was a
   50/50 Kettle / Sir Clank). Now the curated pool is used: its Epic is always the Brass Baron Kettle (small live odds change, Ace OK).
 
