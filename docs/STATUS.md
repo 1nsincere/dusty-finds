@@ -1,5 +1,17 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Claude): R2 north lagoon piers + fishing spots 9-11; canal quay stairs already existed
+- Canal quays (doc 31 R2): all 8 bridges already have stairs down to the canal walk (Step/Cheek parts), so nothing needed building.
+- North lagoon: the 3 piers (`CanalTownWow.Lagoon`, X -120 / -80 / -10) had a 2-stud gap (Z -360..-362) between the top
+  step and the deck. Players dipped into it and a slow walker could fall in.
+  - `Remap.R2_North.PierLandings`: 3 WoodPlanks landings, top Y 5.1, flush with the top step.
+  - `Remap.R2_North.Bangka_1/2`: 2 moored outrigger boats, CanCollide off so nobody gets stuck.
+- `Remap.Q4_Spots.FishingSpot_9..11`: one mid-pier on each pier, facing the side so the end-of-pier view benches stay free.
+- Playtest: all 3 piers walked out and back with no dip at the landing. One client error that was already there:
+  `Failed to load sound rbxassetid://112573959280971: Asset is not approved for the requester` (needs the right
+  group/owner to approve or re-upload). Place saved (version 1326).
+- Fishing spots so far: 11 of 13 (still to do: 2 at the basin).
+
 ## 2026-12-11 (Claude, Ace away): Q4 fishing spots 1-8 (decor only, docs/33 §3)
 - `Workspace.Remap.Q4_Spots.FishingSpot_1..8` (attribute FishingSpot = true), 13 Parts each, 104 in total, tagged "Remap":
   stool, rod on a rest, reel, line and bobber over the water, bucket and tackle box. No prompts, no scripts.
