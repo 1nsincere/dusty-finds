@@ -1,5 +1,18 @@
 # STATUS: what's real right now
 
+## 2026-12-11 (Ace + Claude): remap R1a, first test stair (docs/31-33)
+- Plans written: `docs/31_Remap_Master_Plan.md` (map phases R0-R7), `32_Jeepney_NPC_Plan.md` (J0-J7), `33_Side_Quests_Plan.md` (Q0-Q5).
+- Built in Studio (Edit, MCP, new parts only): `Workspace.Remap.R1_Terrace.Stair320`, 119 parts (BaseParts 36,696 -> 36,815):
+  grand stair at 320 deg from the plaza centre (faces Plot 1/3), water channel, planters, 3 arcade bays each side. Real materials, no meshes. All tagged `Remap`.
+- Fix pass (Ace: overlaps + gap under the top): landing raised to Y 18.45 (above the wall slices, no z-fighting), solid `CoreFill`
+  between the drum wall and the top step, side walls carried back to the plaza, `LandingLip` wedge resting on the park curb. Model now 125 parts.
+- Opened the plaza railing at the stair top: 29 `Phase8.Railings.Balustrade` parts MOVED (not deleted) to
+  `ServerStorage.RemapArchive_20261211.Stair320_Railing`, each with `FromPath` + `FromCFrame` attributes. No script uses them.
+- Townsfolk routes 2 and 12 (`Config/Townsfolk.luau`) bent around the stair foot (raycast-checked: ground and no obstacles).
+  **Script Sync had not pushed this into Studio at the time**: check Studio's copy has the comment "remap test stair".
+- Not tested yet: Play walk up/down, 2 players, phone, `Tests/TownGraphCheck`.
+- Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
+
 ## 2026-12-09: fresh starts (Ace)
 - `/reset <who>` (one player) and `/resetall CONFIRM` (everyone: all servers now, offline players on their next join). Owner only (UserId 2515374038) in the live game. Admin panel: Progress tab, "Reset EVERYONE".
 - Kept: settings, entitlements (passes + the paints/skins they include), vouchers, VIP, shop sounds, receipts, admin titles, group gift flags, potions, boosts. Everything else back to the template.
