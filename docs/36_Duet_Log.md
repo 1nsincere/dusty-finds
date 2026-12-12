@@ -216,7 +216,7 @@ camera and 29 R$ for the Payong ("Build both with those"). This replaces the ear
 |---|---|---|---|
 | C1 | Two gear passes, kind `"Gear"`: `PayongPass` (Payong, 29 R$) and `CameraPass` (Selfie Camera, 49 R$), both `passId = 0` | `Shared/Config/Monetization.luau` | 0 already means "not created yet": the Collector's Corner card says Coming soon, `PromptPass` refuses it before anything else, and the join-time check skips it (`passId > 0`). So a placeholder can't reach Roblox. No purchase or receipt code changed. |
 | C2 | Gears given to pass owners: `giveTo = "Pass"` + `pass = "<pass id>"` in Config/Gears; the Payong is no longer for everyone | `Shared/Config/Gears.luau`, `Server/Services/GearService.luau` (`PickWanted`, `GearPassIds`, the phone model) | Buying, DevTools and taking a pass back all end in `PublishCosmetics`, which already refreshes the gear (the `OnPassesChanged` hook). Ownership is the usual `data.entitlements.<passId>`, so **no data template change**. Gear ids (`Payong`, `Camera`) stay different from pass ids, as GearCheck requires. |
-| C3 | The Selfie Camera view | `Client/Controllers/PhoneCameraController.luau` (new), `Client/Main.local.luau` (+1 line) | Hold the phone: Selfie = the camera 5.5 studs in front of your face, a little high, looking at you; it follows your head, so walking, jumps and emotes stay in frame. Rear = from where the phone is, looking where you look. Flip (🔄, key V) and Snap (📸, key C) buttons, 64 and 80 px, above the hotbar. Snap = white flash + a white photo frame for about 2 s (the buttons step aside). Roblox's own camera keeps running underneath (drag to turn the phone around you, shift lock works); the controller puts its place back every frame before the controls read it, so walking never fights the view. A solid wall between you and the phone stops it. No first-person zoom while held (it would fade your avatar out). Normal camera back when you put it away, die, respawn, sit (jeepney, tricycle, bench; the phone view returns when you stand) or a cutscene / the cashier takes the camera. A teleport cuts instead of sweeping across the map. |
+| C3 | The Selfie Camera view | `Client/Controllers/PhoneCameraController.luau` (new), `Client/Main.local.luau` (+1 line) | Hold the phone: Selfie = the camera 5.5 studs in front of your face, a little high, looking at you; it follows your head, so walking, jumps and emotes stay in frame. Rear = from where the phone is, looking where you look. Flip (🔄, key V) and Snap (📸, key C) buttons, 64 and 80 px, above the hotbar. Snap = white flash + a white photo frame for about 2 s (the buttons step aside). In selfie, left / right are mirrored so D walks right on screen (user, 2026-12-12; `mirrorSelfie` in Config/Gears; Rear stays normal). Roblox's own camera keeps running underneath (drag to turn the phone around you, shift lock works); the controller puts its place back every frame before the controls read it, so walking never fights the view. A solid wall between you and the phone stops it. No first-person zoom while held (it would fade your avatar out). Normal camera back when you put it away, die, respawn, sit (jeepney, tricycle, bench; the phone view returns when you stand) or a cutscene / the cashier takes the camera. A teleport cuts instead of sweeping across the map. |
 | C4 | Face tracking | (nothing to build) | Roblox's optional "animate my avatar with my camera" moves the face by itself. The controller never hides or moves the head, and the selfie frames the face, so it shows when a player has it on. Nothing needs it. |
 | C5 | Store, tests, dev commands | `Client/Controllers/CollectorsCornerController.luau` (a `🎒 GEARS` section + the Gear kind's emoji and ribbon word, display only), `Server/Tests/GearCheck.luau`, `Server/Services/DevTools.luau` (`gearPasses`) | GearCheck: the phone Tool (Handle, welded, can't drop), both passes (kind, price 29 / 49, point at their gear, whole-number id), a placeholder id 0 is refused as "comingSoon", who gets which gear (no pass = no Payong now; ride, Payong, Camera order; a DevTools grant), and buying one / losing the other in SyncTools. |
 | C6 | Docs | `docs/03_Architecture.md`, `docs/11_Monetization_Plan.md` §4.5, `docs/STATUS.md`, this log | Every place that said the Payong is free now says 29 R$. |
@@ -233,10 +233,12 @@ the dashboard (29 and 49 R$; Roblox charges the dashboard price). Optional: add 
 2. Equip the Selfie Camera from the hotbar. Expected: the view swings in front of you, facing you; a "● SELFIE" pill at
    the top, white corner marks, and Flip / Snap buttons above the hotbar. Output `[PhoneCameraController] phone out`,
    then `view on (Selfie)`. You don't see the phone in your own hand (on purpose); player 2 does (step 10).
-3. Walk (W walks toward the camera, which stays ahead of you), jump, and play an emote (`/e wave` or the emote menu): your
+3. Walk (W walks toward the camera, which stays ahead of you; D walks to the right of the screen and A to the left), jump, and play an emote (`/e wave` or the emote menu): your
    face and arms stay in frame and the camera follows smoothly. Right-drag with the mouse to swing the phone around you.
 4. Press V (or tap Flip): a quick dark blink and "● REAR": the view is now from in front of your face, looking forward;
-   drag to look around and up / down. Output `flip: Rear`. Press V again for the selfie.
+   drag to look around and up / down. Output `flip: Rear`. Here D walks right and A left, as normal. Press V again for the selfie.
+   At the start of Play, Output shows `[PhoneCameraController] selfie controls mirrored`; a warning "can't mirror selfie
+   controls" instead means Roblox's player scripts changed, and selfie left / right are not mirrored.
 5. Press C (or tap Snap): a white flash, the buttons hide, a white photo frame with "📸 Snap! Keep it with a
    screenshot" (just "📸 Snap!" after the first), gone after about 2 s, then the buttons come back.
 6. In selfie, back into a wall (and inside your shop): the camera stops in front of the wall, never behind it.
@@ -266,8 +268,7 @@ the dashboard (29 and 49 R$; Roblox charges the dashboard price). Optional: add 
    `DevTools:Invoke("testAll", player)` MonetizationCheck still has 0 failed.
 
 **What could still be wrong:** Claude couldn't play it. Most likely: the phone's angle in the hand (`model.grip` in
-Config/Gears); the follow feel (`follow`, `selfieDistance`, `selfieHeight` in Config/Gears `camera`); in selfie, D walks to
-your own right, which shows on the screen as left (the view isn't mirrored like a phone's selfie preview); on a small phone
+Config/Gears); the follow feel (`follow`, `selfieDistance`, `selfieHeight` in Config/Gears `camera`); on a small phone
 the "● SELFIE" pill might sit under a HUD chip. If the normal camera ever turns by itself while the phone is out, tell me:
 that would be the frame-by-frame hand-back to Roblox's camera.
 
@@ -292,8 +293,8 @@ that would be the frame-by-frame hand-back to Roblox's camera.
 9. **ANSWERED 2026-12-12 (user: "Leave it for now"): no server speed check; logged as accepted risk D-Sec2 in
    docs/06.** **G1 speed:** ride and payong speed stay client-side, like Sprint (docs/11 §2 exception); the server checks the pass and
    MovementTelemetry watches speeds. Tell me if you want a server speed check for rides.
-10. **Selfie Camera, left / right in selfie:** D walks to your own right, which looks like screen-left (like a normal
+10. **ANSWERED 2026-12-12 (user: "Mirror it"): done, selfie left / right are mirrored (Rear stays normal).** **Selfie Camera, left / right in selfie:** D walks to your own right, which looks like screen-left (like a normal
     camera, not a phone's mirrored preview). Keep it, or mirror left / right while in selfie?
-11. **Collector's Corner GEARS section:** I added a "🎒 GEARS" row and the Gear kind's emoji and ribbon word in Sean's
+11. **ANSWERED 2026-12-12 (user: "keep Gears"): kept.** **Collector's Corner GEARS section:** I added a "🎒 GEARS" row and the Gear kind's emoji and ribbon word in Sean's
     window (3 display lines) so the two passes don't land under EXTRAS. OK to keep?
-12. **Gear pass icons:** the two passes show the 🎒 emoji until icon art is uploaded and added to `PASS_ICONS`.
+12. **The user makes the icons; `PASS_ICONS` left as is until then.** **Gear pass icons:** the two passes show the 🎒 emoji until icon art is uploaded and added to `PASS_ICONS`.

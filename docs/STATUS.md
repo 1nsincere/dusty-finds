@@ -2,7 +2,7 @@
 
 ## 2026-12-12 (Claude, cloud): Selfie Camera gear (49 R$ pass) + the Payong becomes a 29 R$ pass (not tested in Studio yet)
 
-- **Selfie Camera:** new `Client/Controllers/PhoneCameraController.luau`. Hold the phone and the view becomes a phone camera that follows you: Selfie (in front, facing you) or Rear (looking forward). Flip / Snap buttons (keys V / C), flash + photo frame. Normal camera back when put away, dead, respawned, seated or in a cutscene.
+- **Selfie Camera:** new `Client/Controllers/PhoneCameraController.luau`. Hold the phone and the view becomes a phone camera that follows you: Selfie (in front, facing you) or Rear (looking forward). Flip / Snap buttons (keys V / C), flash + photo frame. Selfie left / right are mirrored (D walks right on screen). Normal camera back when put away, dead, respawned, seated or in a cutscene.
 - **Passes:** `PayongPass` 29 R$ and `CameraPass` 49 R$ in `Config/Monetization` (kind "Gear"), **pass ids are placeholders (0 = Coming soon)**. The Payong is no longer free. Gears go to pass owners (`Config/Gears` `giveTo = "Pass"`).
 - **Tests / tools:** GearCheck extended; DevTools `gearPasses(player, on)`; `gear(player, "Camera")`.
 - **Not tested yet; steps, the pass-id edit and NEEDS ACE 10-12:** `docs/36_Duet_Log.md`, "Selfie Camera gear + the Payong as a pass".

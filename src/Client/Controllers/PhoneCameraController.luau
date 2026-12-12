@@ -9,6 +9,9 @@
 -- How it keeps Roblox's camera working: Roblox's CameraModule keeps running (mouse / touch drag still turns it, shift lock
 --   still works). Each frame I put its own CFrame back before it and the controls read it (RESTORE_STEP), then draw the phone view
 --   on top after it (VIEW_STEP). So walking stays relative to the normal camera and the view never fights it.
+-- Selfie controls are mirrored left / right (Config mirrorSelfie, user 2026-12-12): the selfie camera faces me, so without it D
+--   would walk me to screen-left. Done by wrapping the PlayerModule's ControlModule.moveFunction (Roblox's own hook for this),
+--   only while the selfie view is on; Rear and the normal camera are never touched. If that hook is missing, a warning and no mirror.
 -- Face tracking: Roblox's optional "use my camera to animate my avatar" moves the avatar's face by itself. This controller
 --   never hides or moves the head, and the selfie frames the face, so it shows when a player has it on. Nothing needs it.
 
@@ -376,6 +379,33 @@ snap = function()
 	end)
 end
 
+-- ===== Mirrored selfie controls =====
+
+-- Wraps Roblox's ControlModule.moveFunction once. It is called every frame with the move input in camera space (X = right)
+-- when `relative` is true; in selfie I flip X so left / right match the screen. Everything else passes through unchanged.
+local function installMirror()
+	if CAM.mirrorSelfie ~= true then
+		return
+	end
+	local ok, controls = pcall(function()
+		local scripts = player:WaitForChild("PlayerScripts", 10)
+		local module = scripts and scripts:WaitForChild("PlayerModule", 10)
+		return if module and module:IsA("ModuleScript") then (require(module) :: any):GetControls() else nil
+	end)
+	if not ok or type(controls) ~= "table" or type(controls.moveFunction) ~= "function" then
+		warn("[PhoneCameraController] can't mirror selfie controls (no PlayerModule moveFunction); selfie left / right stay as they are")
+		return
+	end
+	local original = controls.moveFunction
+	controls.moveFunction = function(who, direction, relative, ...)
+		if relative and viewing and mode == "Selfie" and typeof(direction) == "Vector3" then
+			direction = Vector3.new(-direction.X, direction.Y, direction.Z)
+		end
+		return original(who, direction, relative, ...)
+	end
+	log("selfie controls mirrored")
+end
+
 -- ===== Taking the phone out / putting it away =====
 
 local function start(phone: Tool)
@@ -469,6 +499,7 @@ function PhoneCameraController.Start()
 	if player.Character then
 		task.spawn(watchCharacter, player.Character)
 	end
+	task.spawn(installMirror)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not viewing then
 			return

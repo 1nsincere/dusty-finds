@@ -53,6 +53,7 @@ Gears.BY_ID = {
 			selfieDistance = 5.5, -- studs in front of your head (an arm-and-a-bit: face, shoulders and emotes in view)
 			selfieHeight = 0.9, -- studs above your head: a slightly high selfie angle
 			selfieAim = -0.4, -- the camera looks this far below the head's centre, so your shoulders show too
+			mirrorSelfie = true, -- in selfie, left / right follow the screen (D walks right on screen), like a phone's preview (user 2026-12-12)
 			rearForward = 1.6, -- studs in front of your head for the back camera (where the phone is)
 			rearHeight = 0.2,
 			follow = 12, -- how tightly the camera follows you (higher = tighter, lower = smoother and floatier)
