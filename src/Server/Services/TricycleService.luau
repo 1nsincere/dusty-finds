@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local TrafficRules = require(script.Parent.Parent.Lib.TrafficRules)
+local SafeDrop = require(script.Parent.Parent.Lib.SafeDrop)
 
 local TricycleService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -67,8 +68,12 @@ local function dropOff(trike, humanoid: Humanoid)
 	-- the kerb spot is fixed at the moment the rider leaves; it is applied a moment later because the rider's own client
 	-- moves the character out of the seat in the same frame and would overwrite an instant teleport
 	local cf = trike.model:GetPivot()
-	local spot = cf.Position + cf.RightVector * 5 - cf.LookVector * 1
-	local at = Vector3.new(spot.X, cf.Position.Y + 3.2, spot.Z)
+	-- open ground at road level (not inside a wall, a terrace or off a skyway edge); kerb side first
+	local at = SafeDrop.find(trike.model, character, 5, 1)
+	if at == nil then
+		local spot = cf.Position + cf.RightVector * 5 - cf.LookVector * 1
+		at = Vector3.new(spot.X, cf.Position.Y + 3.2, spot.Z)
+	end
 	local facing = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	task.delay(0.15, function()
 		if character.Parent and humanoid.SeatPart == nil then

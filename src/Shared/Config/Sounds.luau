@@ -7,7 +7,9 @@
 local Sounds = {}
 
 -- Mix levels (multiplied with each sound's own volume). The Settings switches turn music / sfx fully off.
-Sounds.MIX = { music = 0.18, ambience = 0.22, sfx = 0.6 }
+-- 2026-12: music 0.10 -> 0.06 (Ace + Claude): "hidden layer" level — you feel the vibe, you don't notice the song.
+-- Loud vocal covers also get their own per-track vol below, so no single track jumps out of the mix.
+Sounds.MIX = { music = 0.06, ambience = 0.22, sfx = 0.6 }
 
 -- Music: a cozy shop playlist by day, a calmer one at night (follows the LightingController clock). Shuffled, crossfaded.
 Sounds.MUSIC = {
@@ -29,24 +31,41 @@ Sounds.MUSIC = {
 	},
 	-- Pasko (Dec 1 - Jan 6, ChristmasUi.IsActive): chill lo-fi / R&B / cafe-jazz Christmas instead of day / night / shop (SoundController.wanted).
 	-- Slow and soft on purpose, shop mix the mellowest. Picked by title from Roblox's free Creator Store audio (APM / Distrokid); swap ids freely.
+	-- 2026-12: rebuilt (Claude + Ace). Recognizable Christmas classics (APM / Distrokid covers) blended with the
+	-- normal day / night / shop tracks, so the season comes and goes instead of feeling like an all-Christmas template.
+	-- A track may carry its own vol (0..1): loud vocal covers are tamed individually so they sit at the same
+	-- perceived level as the quiet lo-fi tracks. Omit vol for tracks that are fine as they are.
 	pasko_day = {
-		{ id = 115237719996243, name = "Under the Mistletoe With You" },
-		{ id = 90250680490564, name = "Under the Mistletoe" },
-		{ id = 135219113135729, name = "Beneath the Mistletoe" },
-		{ id = 107334581245934, name = "Jingle Bells (Cozy Holiday Downtempo)" },
-		{ id = 140347288034746, name = "Winter Glow" },
+		{ id = 1839945406, name = "Jingle Bells (Jazz Piano)", vol = 0.7 },
+		{ id = 126581776407944, name = "Here Comes Santa Claus", vol = 0.55 },
+		{ id = 1838667168, name = "We Wish You A Merry Christmas (Instrumental)", vol = 0.7 },
+		{ id = 1835649208, name = "Feliz Navidad", vol = 0.55 },
+		{ id = 9038476117, name = "Last Christmas", vol = 0.55 },
+		{ id = 1841342574, name = "Santa Claus is Coming", vol = 0.55 },
+		-- normal day vibes mixed in
+		{ id = 121736147160985, name = "Lofi Bakery R&B" },
+		{ id = 71518458210800, name = "Cat Coffee Lofi" },
+		{ id = 1839578771, name = "Charming View Ukulele" },
 	},
 	pasko_night = {
-		{ id = 114345950506411, name = "Velvet Nights and Mistletoe" },
-		{ id = 98330263452784, name = "Midnight Mistletoe" },
-		{ id = 131776091118541, name = "Midnight Mistletoe Groove" },
-		{ id = 130154964917297, name = "3 AM Christmas Eve" },
+		{ id = 1840798025, name = "Silent Night" },
+		{ id = 1840028720, name = "Wishing You a Merry Christmas (Solo Piano)" },
+		{ id = 1838667447, name = "Carol Of The Bells (Bells Only)" },
+		{ id = 1836686862, name = "Xmas Winter" },
+		-- normal night vibes mixed in
+		{ id = 130654070538280, name = "Quiet Bakery R&B" },
+		{ id = 85570715947607, name = "Desert Calm" },
+		{ id = 126675971380853, name = "Violin Cat Hush" },
 	},
 	pasko_shop = {
-		{ id = 114345950506411, name = "Velvet Nights and Mistletoe" },
-		{ id = 112573959280971, name = "Cozy Chrismas Jazz Ambience" },
-		{ id = 102084294061422, name = "Mistletoe Morning Brew" },
-		{ id = 103592770429525, name = "coffee mistletoe" },
+		{ id = 1846489582, name = "Jingle Bells", vol = 0.55 },
+		{ id = 1839945368, name = "Deck the Halls (Jazz Swing)", vol = 0.7 },
+		{ id = 9047799692, name = "We Wish You A Merry Xmas (Instrumental)", vol = 0.7 },
+		{ id = 140633727133993, name = "Christmas Café Swing", vol = 0.75 },
+		-- normal shop jazz mixed in
+		{ id = 93549862426122, name = "Get it Down Smoothly" },
+		{ id = 102651414325854, name = "Sax Tocando MPB N° 17" },
+		{ id = 9044636195, name = "Salute-In-Jazz" },
 	},
 	-- mini event music (Sean 2026-11-29, Config/Events.Moods): plays for everyone while an event is on, then the normal music returns.
 	-- All APM Music (Roblox-licensed), picked by their descriptions.
@@ -90,6 +109,20 @@ Sounds.AMBIENCE = {
 	day = { id = 9117064941, volume = 0.8 },
 	night = { id = 9112764040, volume = 0.9 },
 	waves = { id = 78025480791776, volume = 0.9, position = Vector3.new(-50, 2, -380), range = 140 },
+}
+
+-- Town life (2026-12, Claude + Ace): rare, quiet, DISTANT one-shots that make the town feel alive without anyone
+-- consciously noticing. One sound every TOWN_GAP seconds on average (never two at once), through the ambience
+-- group (so the Settings music switch mutes them too), muffled to 30% indoors like the ambience.
+-- when = "day" / "night" / "morning" (a morning-only sound, e.g. the rooster). start = skip into the clip; stopAfter = cut.
+-- Volumes are LOW on purpose: the goal is "the vibe is there", not "a sound happened". Swap ids freely.
+Sounds.TOWN_GAP = { 40, 100 } -- seconds between one-shots (random in this range)
+Sounds.TOWN = {
+	{ id = 9114295857, name = "kids", volume = 0.2, when = "day", start = 2, stopAfter = 12 }, -- distant kids playing (Pro Sound Effects)
+	{ id = 9120749869, name = "chimes", volume = 0.25, when = "day", stopAfter = 4 }, -- a soft wind chime (Pro Sound Effects)
+	{ id = 118653062220935, name = "rooster", volume = 0.2, when = "morning" }, -- a far-off rooster: Filipino town mornings
+	{ id = 8678449977, name = "dog", volume = 0.18, when = "night", stopAfter = 6 }, -- a distant dog barking
+	{ id = 9112759347, name = "nightTown", volume = 0.15, when = "night", start = 3, stopAfter = 12 }, -- far-off street life at night
 }
 
 -- Effects. pitch = { min, max } gives a little variation so repeats don't sound robotic.

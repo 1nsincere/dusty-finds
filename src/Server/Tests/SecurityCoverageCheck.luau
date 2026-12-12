@@ -16,6 +16,7 @@ local COVERAGE = {
 	RequestRemoveFromSlot = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestDeclineCustomer = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestSetKeep = { handler = "DisplayService", status = "guarded", followup = "docs/34 A1" },
+	RequestAcceptFavor = { handler = "FavorService", status = "guarded", followup = "6" },
 	RequestDropFavor = { handler = "FavorService", status = "guarded", followup = "6" },
 	RequestHireStaff = { handler = "StaffService", status = "guarded", followup = "5" },
 	RequestFireStaff = { handler = "StaffService", status = "guarded", followup = "6" },

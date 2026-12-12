@@ -21,6 +21,7 @@ local CLIENT_TO_SERVER = {
 	"RequestPlaceExhibit",
 	"RequestRemoveFromSlot",
 	"RequestSetKeep", -- (slotIndex, keep) my shelf item: true = shown but never sold, false = for sale (DisplayService)
+	"RequestAcceptFavor", -- (neighbourId) take that neighbour's favor at a favor board; only near a board (FavorService, docs/33)
 	"RequestDropFavor", -- () give up my active neighbour favor (FavorService, docs/23)
 	"RequestHireStaff", -- (slot) hire the candidate in slot 1..3 of TODAY's Hiring Board (StaffService, docs/17; cash only)
 	"RequestFireStaff", -- (role) "Restorer" | "Merchandiser": let go of my hired staff, no refund (StaffService)

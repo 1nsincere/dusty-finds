@@ -1,8 +1,10 @@
 -- FavorService.luau (ServerScriptService.Server.Services.FavorService)
 -- Purpose: neighbour favors (docs/23 step 3). Talk to a neighbour to accept; take a matching restored item to the random
--- house they name and hand it over there for cash + XP. One active favor, a few per day. Talking uses server ProximityPrompts; only dropping is a remote.
--- Owner: Dev 1 (Ace). Depends on: Config.Favors, DataService, InventoryService, EconomyService, Shared.Formulas.
+-- house they name and hand it over there for cash + XP. One active favor, a few per day. Talking uses server ProximityPrompts.
+-- A favor can also be accepted at a favor board (parts tagged "FavorBoard"): remote RequestAcceptFavor, only near a board.
+-- Owner: Dev 1 (Ace). Depends on: Config.Favors, DataService, InventoryService, EconomyService, Shared.FavorRules.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,7 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Favors = require(Shared.Config.Favors)
 local Items = require(Shared.Config.Items)
-local Formulas = require(Shared.Formulas)
+local FavorRules = require(Shared.FavorRules)
 local Remotes = require(Shared.Remotes)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
 local StolenItems = require(script.Parent.Parent.Lib.StolenItems)
@@ -135,29 +137,11 @@ local function publish(player: Player)
 	player:SetAttribute("DF_FavorsLeft", if rec then math.max(0, Favors.PerDay - rec.done) else nil)
 end
 
-local function matches(def, item): boolean
-	local info = Items[item.itemId]
-	if not info or item.state ~= "Restored" or (item.stars or 0) < def.minStars or info.sellable == false then
-		return false -- sellable = false: the story lantern (docs/24) is a keepsake, never handed over
-	end
-	if def.category and info.category ~= def.category then
-		return false
-	end
-	return def.rarities == nil or table.find(def.rarities, info.rarity) ~= nil
-end
-
 -- the CHEAPEST matching item, so a favor never takes a treasure by accident
 local function pick(player: Player, def): (string?, any, number)
-	local bestUid, bestItem, bestPrice = nil, nil, math.huge
-	for uid, item in DataService.GetValue(player, "inventory") or {} do
-		if matches(def, item) and not StolenItems.Is(player, uid) then -- a robber has it: it can't be sold, so not given either
-			local price = Formulas.sellPrice(item.itemId, item.stars, item.golden)
-			if price < bestPrice then
-				bestUid, bestItem, bestPrice = uid, item, price
-			end
-		end
-	end
-	return bestUid, bestItem, bestPrice
+	return FavorRules.cheapest(def, DataService.GetValue(player, "inventory"), function(uid)
+		return StolenItems.Is(player, uid) -- a robber has it: it can't be sold, so not given either
+	end)
 end
 
 function FavorService.Talk(player: Player, id: string)
@@ -191,6 +175,29 @@ function FavorService.Talk(player: Player, id: string)
 	say(player, if rec.active == def.id
 		then `{def.name}: "Hatid mo sa bahay na may 📦, ha."`
 		else `{def.name}: "Busy ka pa kay {if other then other.name else "someone"}. Mamaya na lang."`)
+end
+
+local function nearBoard(player: Player): boolean
+	local character = player.Character
+	local body = character and character:FindFirstChild("HumanoidRootPart")
+	if not body then
+		return false
+	end
+	for _, board in CollectionService:GetTagged("FavorBoard") do
+		if board:IsA("BasePart") and board:IsDescendantOf(Workspace) and (board.Position - body.Position).Magnitude <= Favors.BoardReach then
+			return true
+		end
+	end
+	return false
+end
+
+-- Accept from a favor board: the same rules as talking to the neighbour (tutorial, PerDay, one at a time), checked in Talk.
+function FavorService.AcceptAtBoard(player: Player, id: string)
+	if nearBoard(player) then
+		FavorService.Talk(player, id)
+	else
+		say(player, "Go back to a favor board to take a request.")
+	end
 end
 
 function FavorService.Deliver(player: Player, house: number)
@@ -350,6 +357,12 @@ function FavorService.Start()
 	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
 		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
 			FavorService.Drop(player)
+		end
+	end)
+	Remotes.RequestAcceptFavor.OnServerEvent:Connect(function(player, id, ...)
+		local valid = select("#", ...) == 0 and type(id) == "string" and byId(id) ~= nil
+		if RemoteGuard.allow(player, "RequestAcceptFavor", 2, valid) then
+			FavorService.AcceptAtBoard(player, id)
 		end
 	end)
 	DataService.OnPlayerLoaded(publish) -- on join, and at once for players already loaded

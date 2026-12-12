@@ -4,6 +4,8 @@
 -- Owner: Dev 3 (Sean). Depends on: ClientState, UiTheme, Shared.Remotes (RequestSaveSettings),
 -- StarterGui.Settings (Window.{Title,CloseButton,Toggles}, ToggleTemplate → Label, Switch), HUD.TopRight.Settings,
 -- InventoryController / ShopController / DiscoveryController (one window open at a time).
+-- GRAPHICS section (2026-12-12, docs/38 §3.5): Auto/High/Medium/Low/Lowest chips set the LocalPlayer attribute DF_GfxTier for
+-- this visit only (GraphicsController follows it); not saved until a data field is approved.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +35,7 @@ local TOGGLES = {
 	{ key = "notifyEvents", icon = "🎪", title = "Event reminders", desc = "Heads-ups, last orders and the countdown", color = Color3.fromRGB(255, 138, 61), section = "NOTIFICATIONS" },
 	{ key = "notifyChatter", icon = "💬", title = "Visitors & chatter", desc = "Guests, small shop news", color = Color3.fromRGB(63, 167, 255), section = "NOTIFICATIONS" },
 }
-local ROW_HEIGHT, SECTION_HEIGHT, ROW_GAP = 58, 24, 6
+local ROW_HEIGHT, SECTION_HEIGHT, ROW_GAP = 58, 24, 8
 -- Auto sell (Sean, Ace OK 2026-11-25): one chip per rarity in Economy.AutoSellRarities, key "autoSell<Rarity>", all OFF
 -- until the player taps one. The server does the selling (ShipmentService) and reads the saved value, not this screen.
 local AUTO_SELL_ROW_HEIGHT = 84
@@ -56,6 +58,13 @@ end
 local SWITCH_COOLDOWN = 0.6
 -- If the server doesn't confirm (refused or rate limited), show its real value again after this.
 local CONFIRM_TIMEOUT = 2
+
+-- Adaptive window (2026-12, Claude + Ace): wide screens (PC / tablets) get a roomier 640-wide window at FULL
+-- scale — the old portrait panel shrank to ~70% and read as a skinny strip with tiny text — while phones keep
+-- the shrink-to-fit portrait window. Toggles is a ScrollingFrame now: a too-short screen scrolls instead of shrinking.
+local WIDE_VIEWPORT = 720 -- px of viewport width at which the wide layout kicks in
+local wideUi = false -- set in Start: slightly bigger text in the wide layout
+local builtHeight = 0 -- content height measured while building; fitWindow needs it on viewport changes
 
 local player = Players.LocalPlayer
 local others = nil
@@ -97,10 +106,13 @@ local function drawSwitch(key: string)
 	end
 	-- a sliding pill: a teal track with the knob on the right when ON, a grey one with the knob on the left when OFF
 	switch.Text = ""
-	switch.BackgroundColor3 = if on then UiTheme.Teal else UiTheme.Disabled
+	local switchTween = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(switch, switchTween, {
+		BackgroundColor3 = if on then UiTheme.Teal else UiTheme.Disabled,
+	}):Play()
 	local knob = switch:FindFirstChild("Knob") :: Frame?
 	if knob then
-		TweenService:Create(knob, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(knob, switchTween, {
 			Position = if on then UDim2.new(1, -29, 0.5, 0) else UDim2.new(0, 3, 0.5, 0),
 		}):Play()
 	end
@@ -139,7 +151,7 @@ local function buildSection(parent: Instance, order: number, title: string)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.new(1, 0, 0, SECTION_HEIGHT)
 	label.FontFace = Skin.FONT_TITLE
-	label.TextSize = 15
+	label.TextSize = if wideUi then 17 else 15
 	label.TextColor3 = Skin.COLORS.accent
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = title
@@ -169,7 +181,7 @@ local function buildToggleRow(template: Instance, parent: Instance, order: numbe
 	local label = row:FindFirstChild("Label") :: TextLabel
 	label.Text = toggle.title
 	label.TextScaled = false
-	label.TextSize = 18
+	label.TextSize = if wideUi then 20 else 18
 	label.AnchorPoint = Vector2.new(0, 0)
 	label.Position = UDim2.fromOffset(58, 8)
 	label.Size = UDim2.new(1, -150, 0, 22)
@@ -180,7 +192,7 @@ local function buildToggleRow(template: Instance, parent: Instance, order: numbe
 	desc.Position = UDim2.fromOffset(58, 31)
 	desc.Size = UDim2.new(1, -150, 0, 18)
 	desc.FontFace = Skin.FONT_BODY
-	desc.TextSize = 13
+	desc.TextSize = if wideUi then 15 else 13
 	desc.TextColor3 = Skin.COLORS.textDim
 	desc.TextXAlignment = Enum.TextXAlignment.Left
 	desc.TextTruncate = Enum.TextTruncate.AtEnd
@@ -216,6 +228,14 @@ local function buildToggleRow(template: Instance, parent: Instance, order: numbe
 	knob.ZIndex = switch.ZIndex + 2
 	knob.Parent = switch
 	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+	-- hover wash: a gentle lighten while the pointer is over the row
+	local baseColor = row.BackgroundColor3
+	row.MouseEnter:Connect(function()
+		row.BackgroundColor3 = baseColor:Lerp(Color3.new(1, 1, 1), 0.08)
+	end)
+	row.MouseLeave:Connect(function()
+		row.BackgroundColor3 = baseColor
+	end)
 	row.Parent = parent
 	return row
 end
@@ -267,7 +287,86 @@ local function buildAutoSellRow(template: Instance, parent: Instance, order: num
 	row.Parent = parent
 end
 
--- Phones: the window got taller with the auto sell row, so shrink it to fit a short screen (never grow it).
+-- GRAPHICS (docs/38 §3.5): Auto or a fixed quality tier for this session. It only sets the LocalPlayer attribute
+-- DF_GfxTier that GraphicsController already follows: no remote, nothing saved (saving needs a data field: Ace to decide).
+local GRAPHICS_ROW_HEIGHT = 78
+local GFX_CHOICES = {
+	{ value = "Auto", text = "Auto" },
+	{ value = "High", text = "High" },
+	{ value = "Medium", text = "Medium" },
+	{ value = "Low", text = "Low" },
+	{ value = "UltraLow", text = "Lowest" },
+}
+local function buildGraphicsRow(parent: Instance, order: number)
+	local row = Instance.new("Frame")
+	row.Name = "Graphics"
+	row.LayoutOrder = order
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, GRAPHICS_ROW_HEIGHT)
+	local now = Instance.new("TextLabel")
+	now.Name = "Now"
+	now.BackgroundTransparency = 1
+	now.Position = UDim2.fromOffset(12, 2)
+	now.Size = UDim2.new(1, -24, 0, 22)
+	now.FontFace = Skin.FONT_BODY
+	now.TextSize = 14
+	now.TextColor3 = Skin.COLORS.textDim
+	now.TextXAlignment = Enum.TextXAlignment.Left
+	now.Parent = row
+	local chips = Instance.new("Frame")
+	chips.Name = "Chips"
+	chips.BackgroundTransparency = 1
+	chips.Position = UDim2.fromOffset(10, 30)
+	chips.Size = UDim2.new(1, -20, 0, 40)
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.Padding = UDim.new(0, 6)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = chips
+	local buttons = {}
+	local function draw()
+		local chosen = player:GetAttribute("DF_GfxTier")
+		chosen = if type(chosen) == "string" then chosen else "Auto"
+		for value, button in buttons do
+			local on = value == chosen
+			button.BackgroundColor3 = if on then Skin.COLORS.accent else Skin.COLORS.cream
+			button.TextColor3 = if on then Color3.fromRGB(40, 26, 14) else Skin.COLORS.ink
+		end
+		local current = player:GetAttribute("DF_GfxCurrent")
+		now.Text = `Quality for this visit · now {if current == "UltraLow" then "Lowest" else tostring(current or "High")}`
+	end
+	for index, choice in GFX_CHOICES do
+		local button = Instance.new("TextButton")
+		button.Name = choice.value
+		button.LayoutOrder = index
+		button.Size = UDim2.new(1 / #GFX_CHOICES, -6, 1, 0)
+		button.FontFace = Skin.FONT_TITLE
+		button.TextSize = 15
+		button.Text = choice.text
+		button.AutoButtonColor = true
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = button
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Skin.COLORS.ink
+		stroke.Thickness = 2
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = button
+		button.Parent = chips
+		buttons[choice.value] = button
+		button.Activated:Connect(function()
+			player:SetAttribute("DF_GfxTier", choice.value)
+		end)
+	end
+	chips.Parent = row
+	row.Parent = parent
+	player:GetAttributeChangedSignal("DF_GfxTier"):Connect(draw)
+	player:GetAttributeChangedSignal("DF_GfxCurrent"):Connect(draw)
+	draw()
+end
+
+-- Window fitting: wide screens get the 640-wide window at full scale (a too-short screen scrolls the settings);
+-- phones keep the portrait window that shrinks to fit (capped at 0.5, then scrolls too).
 local function fitWindow(window: GuiObject)
 	local scale = window:FindFirstChild("FitScale") :: UIScale?
 	if scale == nil then
@@ -279,8 +378,17 @@ local function fitWindow(window: GuiObject)
 	if camera == nil then
 		return
 	end
-	local usable = camera.ViewportSize.Y - GuiService:GetGuiInset().Y - 16
-	scale.Scale = math.clamp(usable / math.max(window.Size.Y.Offset, 1), 0.5, 1)
+	local vp = camera.ViewportSize
+	local usable = vp.Y - GuiService:GetGuiInset().Y - 16
+	local needed = 58 + builtHeight + 22
+	if vp.X >= WIDE_VIEWPORT then
+		scale.Scale = 1
+		window.Size = UDim2.fromOffset(640, math.min(needed, usable))
+	else
+		local s = math.clamp(usable / math.max(needed, 1), 0.5, 1)
+		scale.Scale = s
+		window.Size = UDim2.fromOffset(420, math.min(needed, math.floor(usable / s)))
+	end
 end
 
 function SettingsController.IsOpen(): boolean
@@ -337,6 +445,8 @@ function SettingsController.Start()
 			return
 		end
 		local window = settingsGui.Window
+		local startCam = workspace.CurrentCamera
+		wideUi = startCam ~= nil and startCam.ViewportSize.X >= WIDE_VIEWPORT
 		local template = settingsGui:FindFirstChild("ToggleTemplate")
 			-- SOUND / COMFORT sections of switches, then the auto sell chips (a titled section of its own)
 			local order, lastSection = 0, nil
@@ -361,6 +471,11 @@ function SettingsController.Start()
 			order += 1
 			buildAutoSellRow(template, window.Toggles, order)
 			contentHeight += SECTION_HEIGHT + ROW_GAP + AUTO_SELL_ROW_HEIGHT
+			order += 1
+			buildSection(window.Toggles, order, "GRAPHICS")
+			order += 1
+			buildGraphicsRow(window.Toggles, order)
+			contentHeight += SECTION_HEIGHT + ROW_GAP + GRAPHICS_ROW_HEIGHT + ROW_GAP
 			-- HELP: replay the new-player tutorial (TutorialController.Replay: hints only, no reward, nothing saved)
 			order += 1
 			buildSection(window.Toggles, order, "HELP")
@@ -371,7 +486,7 @@ function SettingsController.Start()
 			replay.Size = UDim2.new(1, 0, 0, 44)
 			replay.BackgroundColor3 = Skin.COLORS.accent
 			replay.FontFace = Skin.FONT_TITLE
-			replay.TextSize = 18
+			replay.TextSize = if wideUi then 20 else 18
 			replay.TextColor3 = Color3.fromRGB(40, 26, 14)
 			replay.Text = "📖  Replay tutorial"
 			replay.AutoButtonColor = true
@@ -391,8 +506,22 @@ function SettingsController.Start()
 			if listLayout then
 				listLayout.Padding = UDim.new(0, ROW_GAP)
 			end
-			-- the window is exactly as tall as its content (title bar 58 + content + a little air), then shrinks on short screens
-			window.Size = UDim2.fromOffset(420, 58 + contentHeight + 22)
+			-- the window is sized by fitWindow (wide layout / shrink-to-fit); the Toggles canvas carries the full
+			-- content height so a too-short screen scrolls instead of cutting rows off
+			builtHeight = contentHeight
+			local scroll = window:FindFirstChild("Toggles")
+			if scroll and scroll:IsA("ScrollingFrame") then
+				scroll.CanvasSize = UDim2.fromOffset(0, contentHeight)
+				scroll.ScrollBarThickness = 6
+				scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+				if scroll:FindFirstChild("EdgePad") == nil then
+					local pad = Instance.new("UIPadding")
+					pad.Name = "EdgePad"
+					pad.PaddingLeft = UDim.new(0, 14)
+					pad.PaddingRight = UDim.new(0, 14)
+					pad.Parent = scroll
+				end
+			end
 		fitWindow(window)
 		local camera = workspace.CurrentCamera
 		if camera then

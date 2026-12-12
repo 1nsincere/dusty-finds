@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
+local SafeDrop = require(script.Parent.Parent.Lib.SafeDrop)
 local TrafficRules = require(script.Parent.Parent.Lib.TrafficRules)
 
 local JeepneyService = {}
@@ -85,10 +86,15 @@ local function dropOff(jeep, humanoid: Humanoid)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local cf = jeep.model:GetPivot()
-	local spot = cf.Position + cf.RightVector * 7 - cf.LookVector * 2
-	local y = cf.Position.Y + 3.5 -- the jeep's height right now (it may be on a ramp)
-	MovementTelemetry.MarkDestination(character, Vector3.new(spot.X, y, spot.Z))
-	character:PivotTo(CFrame.lookAt(Vector3.new(spot.X, y, spot.Z), Vector3.new(spot.X, y, spot.Z) + cf.LookVector))
+	-- open ground at road level: never inside the Depot terrace wall or off a skyway edge (SafeDrop tries the kerb side first)
+	local at = SafeDrop.find(jeep.model, character, 7, 2)
+	if at == nil then
+		local spot = cf.Position + cf.RightVector * 7 - cf.LookVector * 2
+		at = Vector3.new(spot.X, cf.Position.Y + 3.5, spot.Z) -- old fallback: the jeep's height right now
+	end
+	local facing = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+	MovementTelemetry.MarkDestination(character, at)
+	character:PivotTo(CFrame.lookAt(at, at + facing))
 	log(character.Name, "got off", jeep.model.Name)
 end
 
