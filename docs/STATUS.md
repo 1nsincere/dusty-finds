@@ -1,5 +1,34 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Sean): staff are bought at the jeepney stops, equipped from the HUD
+- **Buying:** on some nights (19:00 game time, 40% chance, never more than 3 quiet nights in a row) new staff sit at ONE of three stops
+  (Tulay, Timog, Depot): 2 or 3 people, two on the bench and the third on a suitcase. Everyone gets a notification with the stop. They stay
+  until the next stock. Walk up, read the card, hold the button. Each player can buy each person once. `StaffRules.stock / stockNight`, `StaffStop`.
+- **HUD Staff window:** only "Working now" (shifts left, minutes to the end) and "My staff" (Equip). No hiring board, no "Let go": an equipped
+  staff member works until the shift ends, then goes back to the list with one shift less; after 3 they leave. At most 6 staff, one per role working.
+- **Data v26:** `staff.owned` and `staff.stock` added (Reconcile; people hired before keep working). **Ace: please check this one.**
+- **Remotes:** `RequestHireStaff` / `RequestFireStaff` replaced by `RequestBuyStaff(slot)` / `RequestEquipStaff(id)` (docs/03 section 6).
+- **Looks:** `StaffLook` dresses the Townsfolk bodies in uniforms made from parts: Common canvas, Rare blue, Epic purple, Legendary black + gold.
+- **Merchandiser:** stands at the END of a shelf when done, not in front of it (`besideShelf` in StaffNpcs).
+- Admin: `/staffstock` brings new staff right now.
+- **Tested in Play (1 player):** StaffCheck 73/0, SecurityCoverageCheck and StorageShelfCheck pass; bought with E ($250), equipped, role lock, shift end,
+  a full Merchandiser trip, the Depot and Tulay stops. **Not tested:** 2 players, touch, a natural night change, 3 people at Timog.
+
+## 2026-12-12 (Claude, Sean): staff walk and carry, storage shelves split in two, Staff button visible
+- **Storage room shelves:** "To restore" (slots 1-8, annex 25-32) shows dirty items, "Ready to sell" (slots 9-16, annex 17-24) shows
+  restored items not on a shelf or pedestal yet. Each half has a sign (with "+N more"). Works without staff too. `StorageShelfService` + controller.
+- **Restorer:** fetches from "To restore", works at the bench, carries the item to "Ready to sell". **Merchandiser:** takes items from there to the
+  empty shelf spot. Idle staff stroll. `StaffNpcs` only draws it; `StaffService` decides item, spot and time (plot attributes StaffRestorerJob,
+  StaffRestorerCarry, StaffMerchandiserTrip), so a stuck NPC never holds an item back. No new remotes, no data change.
+- **Hours:** staff work all day, plus a night rush while shops are closed: refill wait x0.25, restore 75 s instead of 150 s (`Config/Staff`).
+  Legendary Merchandiser delay 5 -> 8 s (the walk needs it). Second-floor spots get 8 s more.
+- **Fixed:** the Staff button was hidden behind the money plate (now a tile beside Upgrades). A staff restore no longer fires `ItemRestored`
+  (it opened the result card and, from the code, ended a restore the player was doing by hand). Staff window text, outlines, close icon.
+- **Tested in Play (1 player, 1096x404 view):** full Merchandiser trips and Restorer jobs at night, shelves, signs, window. StaffCheck 67/0,
+  StorageShelfCheck 33/0, RestorationCheck 55/0, SecurityCoverageCheck 115/0, DisplayCheck 36/0.
+- **Not tested:** 2 players / visitors, real touch, day speed by eye, second-floor trips, the annex, restoring by hand while the Restorer finishes.
+- **Open:** hire prices are still first guesses (docs/17 §4).
+
 ## 2026-12-12 (Claude, Sean): favor boards are usable request boards, moved to the shop fronts
 - **Window:** walk to any of the 7 boards, "View requests" (E / tap). One card per neighbour: what they want, "You have X: $N or more",
   and Accept / Drop / "One at a time" / "Bukas na!". Closes on accept or past `Favors.BoardReach` (18 studs).

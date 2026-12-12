@@ -50,6 +50,12 @@ local TILES = {
 		art = "Upgrades", label = "Upgrades", pos = UDim2.fromOffset(12, 154),
 		colors = { face = Color3.fromRGB(255, 184, 46), lip = Color3.fromRGB(201, 122, 10) },
 	},
+	-- Staff (2026-12-12): opens the hiring window (StaffController). Beside Upgrades, under Menu: without a place here the
+	-- button sat in the corner behind the money plate
+	Staff = {
+		art = "Invite", label = "Staff", pos = UDim2.fromOffset(80, 154),
+		colors = { face = Color3.fromRGB(145, 104, 255), lip = Color3.fromRGB(90, 58, 196) },
+	},
 	Travel = { art = "Travel", label = "Travel", tile = "Travel", pos = UDim2.new(1, -74, 0, 76) },
 	Visit = { art = "Visit", label = "Visit Shops", tile = "Visit", pos = UDim2.new(1, -74, 0, 146) },
 	Sprint = { art = "Sprint", label = "Sprint", tile = "Sprint", pos = UDim2.new(1, -172, 1, -76) },

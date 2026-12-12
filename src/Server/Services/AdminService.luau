@@ -975,7 +975,11 @@ COMMANDS.staff = { usage = "/staff <who> <Restorer|Merchandiser> <Common|Rare|Ep
 	end)
 	tell(admin, `Gave a {rarity} {role} to {n} player(s)`)
 end }
-COMMANDS.unstaff = { usage = "/unstaff <who>  (lets both hired staff go, no refund)", run = function(admin, a)
+COMMANDS.staffstock = { usage = "/staffstock  (new staff at a random jeepney stop right now, this server only)", run = function(admin)
+	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
+	tell(admin, `New staff at the {S.StaffService.NewStock()} jeepney stop`)
+end }
+COMMANDS.unstaff = { usage = "/unstaff <who>  (takes both working staff away, no refund)", run = function(admin, a)
 	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
 	local n = each(admin, a[1], function(p)
 		local a1 = S.StaffService.Fire(p, "Restorer")
@@ -1011,7 +1015,7 @@ for cat, names in {
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
-	Events = { "robber", "mess", "time", "staff", "unstaff", "shift" },
+	Events = { "robber", "mess", "time", "staff", "unstaff", "shift", "staffstock" },
 	NPCs = { "npcoutfit" },
 } do
 	for _, n in names do CATEGORY[n] = cat end

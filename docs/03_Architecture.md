@@ -70,7 +70,7 @@ Workspace
 │       ├── DeliveryPoint (Part)  -- where boxes appear
 │       ├── SupplyBoard (Part) → Prompt
 │       ├── StorageRoom (Model: walls with a doorway, STORAGE sign, 2 shelf units, MoreSign with SurfaceGui label More; Dev 3, built in the back corner around Benches/Bench1)
-│       ├── StorageShelves/ (Slot1..16: invisible Parts, attribute SlotIndex; StorageShelfService sets ItemId + Golden, the folder gets More = items that did not fit)
+│       ├── StorageShelves/ (Slot1..16: invisible Parts, attribute SlotIndex; StorageShelfService sets ItemId + Golden + Ready (the "Ready to sell" half), the folder gets More / MoreReady = items that did not fit)
 │       └── CustomerPath/ (StreetEntry, Approach, Door, Browse1..3, CounterSpot, Exit: invisible marker Parts; customers fade in at StreetEntry and walk Approach -> Door, and leave the same way)
 ├── Street (Part)                -- in front of the plots; default SpawnLocation sits on it
 └── scenery…
@@ -142,7 +142,7 @@ src/Server/                                  (ServerScriptService.Server)
 │   ├── CollectionBookService.luau [Dev 1] found/stars/golden tracking, page rewards
 │   ├── TutorialService.luau     [Dev 3] RequestTutorialStep: saves tutorial.step / tutorial.done after checking the step against saved data (Shared.Tutorial)
 │   ├── IntroService.luau        [Dev 1] RequestIntroBeat: the new-player intro (docs/24): data.intro, gives the LastLantern once, checks each beat
-│   ├── StorageShelfService.luau [Dev 3] storage room shelves: each owner's Dirty / InProgress items, rarest first, as StorageShelves slot attributes (read-only on data, no remotes; the item on the bench is skipped)
+│   ├── StorageShelfService.luau [Dev 3] storage room shelves: each owner's Dirty / InProgress items ("To restore" half) and Restored items not on display ("Ready to sell" half), rarest first, as StorageShelves slot attributes (read-only on data, no remotes; the item on the bench or in a staff NPC's hands is skipped)
 │   ├── SkinService.luau [Dev 3] shelf / pedestal / cashier skins: buy at Workspace.SkinStall (RequestBuySkin, stock from Shared.Stock), use an owned skin (RequestApplySkin), draws every shop's Shelves / ExhibitSlots (colour, material, SkinTrims rims with attribute Piece, SkinLight, SkinSparkle); data field `skins` (owned, shelf, pedestal, cashier); kinds Shelf / Pedestal / Cashier (cashier skins drawn over ShopProps.CashCounter, first design pending); announces Legendary+ restocks
 │   ├── PaintService.luau [Dev 1] wall / floor / trim / accent paints: buy at Workspace.PaintCounter (RequestBuyPaint, always in stock, Config.Paints), use an owned paint (RequestApplyPaint), draws every shop (Walls folder, Facade.Shell Shop_Walls / Shop_Floor; originals kept in attributes); data field `paints` (owned, wall, floor, trim, accent; data version 5, 2026-11-26)
 │   ├── SeasonService.luau [Dev 1] seasonal shop decor (Config.Seasons, Facade.Decor_<Season> models; RequiresPass attribute = only owners of that pass see it; Studio override Workspace.SeasonOverride); no remotes, no saved data
@@ -166,7 +166,7 @@ src/Client/                                  (StarterPlayerScripts.Client)
 │   ├── ShopController.luau         [Dev 3] upgrades + supply board UI
 │   ├── CollectionController.luau   [Dev 3]
 │   ├── CustomerUIController.luau   [Dev 3] wish bubbles over customers (BillboardGui "WishBubble" in PlayerGui: wish, then chosen item), hides Checkout prompt from visitors
-│   ├── StorageShelfController.luau [Dev 3] draws the unrestored items on every shop's storage shelves (still dirty) + the "+N more" sign; owners and visitors
+│   ├── StorageShelfController.luau [Dev 3] draws the items on every shop's storage shelves (dirty on one half, clean on the other) + the two signs with "+N more"; owners and visitors
 │   ├── TownsfolkController.luau    [Dev 3] ambient townspeople (client-only decoration, shared clock: same people in the same place for every player); routes in Config/Townsfolk, looks in ReplicatedStorage.Assets.Townsfolk
 │   ├── SettingsController.luau     [Dev 3]
 │   ├── VisitController.luau        [Dev 3] 👥 Visit window: players on this server, Visit / Go home (RequestVisit) + hides Counter.LikePrompt where a like cannot work
@@ -279,8 +279,8 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RequestDoorVisitorChoice` | `visitId: string, choice: "Small"|"Big"|"Item"|"Decline"` | Dev 1 (`DoorVisitorService`) | Carolers at my door (docs/21, 2026-12-08): only the CURRENT visit (`Workspace.CarolersVisit`), only its owner, only once; choice from the fixed list; the server works out the cash (Config.Bayanihan BaseCash + level x PerLevel, x tier) and picks the item itself (cheapest Dirty, non-golden, not-stolen Common / Uncommon); not enough cash = refused with a toast, visit stays open; 2/s via RemoteGuard |
 | `RequestCloseCashier` | — | Dev 1 | closes the player's own till only; rate limit 4/s |
 | `RequestTravel` | `placeId` | Dev 1 | known id in Config.Travel (string ≤ 32); 4 s cooldown; alive, not seated, no restoration session; rate limit 2/s; server picks the landing spot |
-| `RequestHireStaff` | `slot` | Dev 3 + Dev 1 | integer 1..3, no extra args; the server rebuilds TODAY's board from the UTC day and the player's level (`Shared/StaffRules.board`) and takes price and rarity from it, never from the client; role slot free; `EconomyService.Spend` (cash only); refunded if the save fails; rate limit 1/s (docs/17) |
-| `RequestFireStaff` | `role` | Dev 3 + Dev 1 | exactly `"Restorer"` or `"Merchandiser"`; someone hired in that role; no refund; rate limit 1/s (docs/17) |
+| `RequestBuyStaff` | `slot` | Dev 3 + Dev 1 | integer 1..3, no extra args; the server works out who sits there from its own stock id (`Shared/StaffRules.stock`) and takes price and rarity from it, never from the client; not bought by this player yet; within `Staff.BuyReach` of that stop's bench; level; at most `Staff.MaxOwned`; `EconomyService.Spend` (cash only); refunded if the save fails; rate limit 1/s (docs/17) |
+| `RequestEquipStaff` | `id` | Dev 3 + Dev 1 | string ≤ 40, letters / digits / dashes only; one of the player's own `staff.owned`; role free (no unequip: a shift runs until it ends); rate limit 1/s (docs/17) |
 | `RequestBuySkin` | `skinId` | Dev 3 | known id in Config.Skins; data loaded; not owned yet; in stock in the current restock (Shared.Stock, server clock); within Config.Stock.BuyMaxStuds of Workspace.SkinStall.Counter; Spend price (refund if the save fails); rate limit 2/s |
 | `RequestApplySkin` | `kind, skinId` | Dev 3 | kind "Shelf" / "Pedestal"; skinId "" (classic) or a known skin of that kind that the player owns; rate limit 4/s |
 | `RequestBuyPaint` | `paintId` | Dev 1 | known id in Config.Paints; data loaded; not owned yet; within Config.Paints.BuyMaxStuds of Workspace.PaintCounter; Spend price (refund if the save fails); rate limit 2/s |

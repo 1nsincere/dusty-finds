@@ -1,9 +1,10 @@
 -- StorageShelfController.luau (StarterPlayerScripts.Client.Controllers.StorageShelfController)
 -- Purpose: draws the items on every shop's storage room shelves (StorageShelves/Slot1..16), for owners AND visitors.
 -- The server (StorageShelfService) decides what goes where through slot attributes (ItemId, Golden) and the folder's
--- More attribute; this only draws. Items look as they really are: still dirty and rusty, missing parts still missing
--- (only the restoration helpers, ghost sockets and spare parts on the tray, are removed). Shown as a "+N more" sign
--- when there are more unrestored items than slots. Purely visual: no prompts, no remotes.
+-- More / MoreReady attributes; this only draws. Items look as they really are: on the "To restore" half still dirty and rusty,
+-- missing parts still missing; on the "Ready to sell" half (slot attribute Ready) clean and complete. Each half has a sign
+-- ("TO RESTORE", "READY TO SELL", with "+N more" when the shelf is full). MakeItem is also used by StaffNpcs (what they carry).
+-- Purely visual: no prompts, no remotes.
 -- Owner: Dev 3 (Sean). Depends on: Workspace.Plots.PlotN.{StorageShelves, StorageRoom.MoreSign}, ReplicatedStorage.Assets.Items
 -- (Item Model Contract: Base + DirtSpots/RustSpots/Sockets/LooseParts), Shared.Config.Items, UiTheme (rarity colours).
 
@@ -28,13 +29,24 @@ local function log(...)
 	end
 end
 
--- The real item model if there is one (still dirty: helpers removed), else a small rarity-coloured crate.
-local function makeVisual(itemId: string, golden: boolean): Instance
+-- The real item model if there is one, else a small rarity-coloured crate. clean = false: as found (dirt, rust, missing parts);
+-- clean = true: restored (loose parts in their sockets, no dirt or rust; same as DisplayController's shelf items).
+local function makeVisual(itemId: string, golden: boolean, clean: boolean): Instance
 	local models = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Items")
 	local template = models and models:FindFirstChild(itemId)
 	if template and template:IsA("Model") then
 		local model = template:Clone()
-		for _, helper in { "Sockets", "LooseParts" } do -- ghost sockets and the spare parts tray: restoration-only
+		local sockets, loose = model:FindFirstChild("Sockets"), model:FindFirstChild("LooseParts")
+		if clean and sockets and loose then
+			for _, piece in loose:GetChildren() do
+				local socket = sockets:FindFirstChild(piece.Name)
+				if socket and socket:IsA("BasePart") and piece:IsA("BasePart") then
+					piece.CFrame = socket.CFrame
+					piece.Parent = model
+				end
+			end
+		end
+		for _, helper in if clean then { "Sockets", "LooseParts", "DirtSpots", "RustSpots" } else { "Sockets", "LooseParts" } do -- restoration-only
 			local f = model:FindFirstChild(helper)
 			if f then
 				f:Destroy()
@@ -64,6 +76,28 @@ local function makeVisual(itemId: string, golden: boolean): Instance
 	return block
 end
 
+-- An item small enough to hold or put on a bench (not parented). Used by StaffNpcs.
+function StorageShelfController.MakeItem(itemId: string, golden: boolean, clean: boolean): Model
+	local visual = makeVisual(itemId, golden, clean)
+	local model: Model
+	if visual:IsA("Model") then
+		model = visual
+	else
+		model = Instance.new("Model")
+		visual.Parent = model
+	end
+	local _, size = model:GetBoundingBox()
+	local fit = math.min(1, 1.7 / math.max(size.X, size.Y, size.Z, 0.01))
+	if fit < 0.999 then
+		model:ScaleTo(model:GetScale() * fit)
+	end
+	-- pivot = the middle of the bottom, so it stands where it is put
+	local box, boxSize = model:GetBoundingBox()
+	model.PrimaryPart = nil
+	model.WorldPivot = box * CFrame.new(0, -boxSize.Y / 2, 0)
+	return model
+end
+
 local function clear(slot: BasePart)
 	local old = visuals[slot]
 	if old then
@@ -78,7 +112,7 @@ local function render(slot: BasePart)
 	if type(itemId) ~= "string" or folder == nil then
 		return
 	end
-	local visual = makeVisual(itemId, slot:GetAttribute("Golden") == true)
+	local visual = makeVisual(itemId, slot:GetAttribute("Golden") == true, slot:GetAttribute("Ready") == true)
 	-- stand on the slot, facing the room (the slot part looks into the room)
 	local top = slot.CFrame * CFrame.new(0, slot.Size.Y / 2, 0)
 	if visual:IsA("Model") then
@@ -100,17 +134,40 @@ local function render(slot: BasePart)
 	visuals[slot] = visual
 end
 
-local function updateMoreSign(plot: Instance, shelves: Instance)
+-- The two shelf signs. StorageRoom.MoreSign stands on the side shelf ("To restore"); the "Ready to sell" one is a copy made here,
+-- on top of the front shelf, facing the room.
+local readySigns: { [Instance]: BasePart } = {}
+
+local function writeSign(sign: BasePart?, title: string, more: any)
+	local label = sign and sign:FindFirstChild("More", true)
+	if sign and label and label:IsA("TextLabel") then
+		sign.Transparency = 0
+		label.TextScaled = true
+		label.Text = if type(more) == "number" and more > 0 then `{title} (+{more} more)` else title
+	end
+end
+
+local function updateSigns(plot: Instance, shelves: Instance)
 	local room = plot:FindFirstChild("StorageRoom")
 	local sign = room and room:FindFirstChild("MoreSign")
-	local label = sign and sign:FindFirstChild("More", true)
-	if not (sign and sign:IsA("BasePart") and label and label:IsA("TextLabel")) then
+	if not (room and sign and sign:IsA("BasePart")) then
 		return
 	end
-	local more = shelves:GetAttribute("More")
-	local show = type(more) == "number" and more > 0
-	sign.Transparency = if show then 0 else 1
-	label.Text = if show then `+{more} more` else ""
+	writeSign(sign, "TO RESTORE", shelves:GetAttribute("More"))
+	local top = room:FindFirstChild("ShelfFront_Board4")
+	local ready = readySigns[plot]
+	if ready == nil and top and top:IsA("BasePart") then
+		local copy = sign:Clone()
+		copy.Name = "ReadySign"
+		-- the two shelves face each other, so this sign looks the opposite way
+		local out = -sign.CFrame.LookVector
+		local pos = top.Position + Vector3.new(0, top.Size.Y / 2 + copy.Size.Y / 2, 0) + out * 0.9
+		copy.CFrame = CFrame.lookAt(pos, pos + out)
+		copy.Parent = folder
+		readySigns[plot] = copy
+		ready = copy
+	end
+	writeSign(ready, "READY TO SELL", shelves:GetAttribute("MoreReady"))
 end
 
 local function hookSlot(slot: Instance)
@@ -121,6 +178,9 @@ local function hookSlot(slot: Instance)
 		render(slot)
 	end)
 	slot:GetAttributeChangedSignal("Golden"):Connect(function()
+		render(slot)
+	end)
+	slot:GetAttributeChangedSignal("Ready"):Connect(function()
 		render(slot)
 	end)
 	slot.AncestryChanged:Connect(function()
@@ -141,10 +201,23 @@ local function hookPlot(plot: Instance)
 		for _, slot in shelves:GetChildren() do
 			hookSlot(slot)
 		end
-		shelves:GetAttributeChangedSignal("More"):Connect(function()
-			updateMoreSign(plot, shelves)
-		end)
-		updateMoreSign(plot, shelves)
+		local function refresh()
+			updateSigns(plot, shelves)
+		end
+		shelves:GetAttributeChangedSignal("More"):Connect(refresh)
+		shelves:GetAttributeChangedSignal("MoreReady"):Connect(refresh)
+		local room = plot:WaitForChild("StorageRoom", 30) -- the sign and the shelf board can stream in later than the slots
+		if room then
+			room.ChildAdded:Connect(function(child)
+				if child.Name == "MoreSign" then
+					child:WaitForChild("SurfaceGui", 10)
+					refresh()
+				elseif child.Name == "ShelfFront_Board4" then
+					refresh()
+				end
+			end)
+		end
+		refresh()
 	end)
 end
 

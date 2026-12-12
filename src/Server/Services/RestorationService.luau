@@ -184,7 +184,7 @@ end
 -- The end of every restore (by hand or by staff): works out the stars from `scores`, saves the item as Restored, then pays XP,
 -- the collection record and the stats. xpScale 1 = normal XP (staff restores pass a smaller share). `afterSave` runs once the
 -- item is saved as Restored (the hand restore ends its session there). Returns ok, reason, result.
-local function finishItem(player: Player, uid: string, item: { [string]: any }, scores: { number }, xpScale: number, afterSave: (() -> ())?): (boolean, string?, { [string]: any }?)
+local function finishItem(player: Player, uid: string, item: { [string]: any }, scores: { number }, xpScale: number, afterSave: (() -> ())?, byStaff: boolean?): (boolean, string?, { [string]: any }?)
 	local sum = 0
 	for _, s in scores do
 		sum += s
@@ -225,7 +225,8 @@ local function finishItem(player: Player, uid: string, item: { [string]: any }, 
 
 	Analytics.Step(player, Analytics.STEP.RestoredItem)
 	Analytics.Event(player, "RestoreFinished", stars, item.itemId)
-	if Validate.isPlayer(player) then
+	-- staff restores never fire this: it opens the result card and ends the restore the player is doing by hand right now
+	if not byStaff and Validate.isPlayer(player) then
 		Remotes.ItemRestored:FireClient(player, uid, stars, value)
 	end
 	reportToEvent(player, scores[#scores], true)
@@ -323,7 +324,7 @@ function RestorationService.FinishForStaff(player: Player, uid: string, score: n
 	for i = 1, #Items[item.itemId].recipe do
 		scores[i] = math.clamp(score, 0, 100)
 	end
-	return finishItem(player, uid, item, scores, xpShare, nil)
+	return finishItem(player, uid, item, scores, xpShare, nil, true)
 end
 
 -- Leaves the bench; progress so far is already saved in the item.
