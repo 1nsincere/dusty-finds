@@ -271,6 +271,29 @@ function commands.givePass(player: Player, passId: any, on: any)
 	return S.MonetizationService.Grant(player, passId, true)
 end
 
+-- rideGears(player, on): grants (on = true, default) or takes back (false) all three ride passes for testing, then lists the
+-- ride gears now in the Backpack (RideGearService). Same as givePass for each ride; nothing is bought.
+function commands.rideGears(player: Player, on: any)
+	if S.RideGearService == nil then
+		return false, "RideGearService is not running"
+	end
+	for _, id in S.RideGearService.RideIds() do
+		commands.givePass(player, id, on)
+	end
+	S.RideGearService.Refresh(player)
+	local names = {}
+	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		if holder then
+			for _, child in holder:GetChildren() do
+				if S.RideGearService.RideOf(child) then
+					table.insert(names, child.Name)
+				end
+			end
+		end
+	end
+	return true, "ride gears: " .. (if #names > 0 then table.concat(names, ", ") else "none")
+end
+
 -- useSkin(player, skinId): grants a skin and puts it in use (e.g. "ShelfArcade", "CashierClassic"); for testing skin looks in Play
 function commands.useSkin(player: Player, skinId: any)
 	if type(skinId) ~= "string" then
@@ -513,6 +536,7 @@ local ALL_CHECKS = {
 	{ "PaintCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PaintCheck") end }, -- Dev 1: paints (buy / apply / draw) + skin wishlist
 	{ "HoursCheck", function() return script.Parent.Parent.Tests:FindFirstChild("HoursCheck") end }, -- Dev 1: game clock, opening hours, shutters
 	{ "DoorbellCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DoorbellCheck") end }, -- Dev 1: a guest is walked out when the owner leaves
+	{ "RideGearCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RideGearCheck") end }, -- Dev 3 / Dev 1: ride passes as gears (Tools, sync)
 	{ "StaffCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StaffCheck") end }, -- Dev 3 / Dev 1: staff rules (docs/17): board, accuracy, refusals, bonus
 	{ "VipLoungeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("VipLoungeCheck") end }, -- Dev 1: VIP Lounge gate (collision groups)
 	{ "SeasonCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SeasonCheck") end }, -- Dev 1: seasons (dates) + seasonal decor visibility

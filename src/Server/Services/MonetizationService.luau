@@ -114,6 +114,14 @@ function MonetizationService.Has(player: any, passId: string): boolean
 	return type(entitlements) == "table" and entitlements[passId] == true
 end
 
+-- Services that follow pass ownership (RideGearService: the ride gears in the Backpack). Each callback runs after every
+-- PublishCosmetics, which ends every pass change (join-time check, a purchase, a pass taken back). Callbacks must be safe to
+-- call often and with test players that are not real Players.
+local passListeners: { (any) -> () } = {}
+function MonetizationService.OnPassesChanged(callback: (any) -> ())
+	table.insert(passListeners, callback)
+end
+
 -- What other players can see (attributes replicate to everyone). Called whenever a pass or a VIP choice changes.
 function MonetizationService.PublishCosmetics(player: any)
 	if not Validate.isPlayer(player) then
@@ -155,6 +163,9 @@ function MonetizationService.PublishCosmetics(player: any)
 	local bell = shopSounds.doorbell
 	set("DF_ShopMusic", if MonetizationService.Has(player, "MusicBox") and Sounds.findChoice(Sounds.MUSIC_BOX, music) then music else nil)
 	set("DF_ShopBell", if MonetizationService.Has(player, "Doorbell") and Sounds.findChoice(Sounds.DOORBELLS, bell) then bell else nil)
+	for _, callback in passListeners do
+		task.spawn(callback, player) -- spawned: a listener's error never stops a grant
+	end
 end
 
 -- Saves the pass and gives what it includes. Safe to call twice. `silent` = no thank-you (the join-time re-check).
