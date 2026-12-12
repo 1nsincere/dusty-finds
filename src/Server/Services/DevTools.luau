@@ -294,6 +294,30 @@ function commands.rideGears(player: Player, on: any)
 	return true, "ride gears: " .. (if #names > 0 then table.concat(names, ", ") else "none")
 end
 
+-- gearPasses(player, on): grants (on = true, default) or takes back (false) the gear passes (Payong, Selfie Camera) for
+-- testing, then lists the Config.Gears gear now in the Backpack. Same as givePass for each; nothing is bought.
+function commands.gearPasses(player: Player, on: any)
+	if S.GearService == nil then
+		return false, "GearService is not running"
+	end
+	for _, id in S.GearService.GearPassIds() do
+		commands.givePass(player, id, on)
+	end
+	S.GearService.Refresh(player)
+	local names = {}
+	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		if holder then
+			for _, child in holder:GetChildren() do
+				local id = S.GearService.GearOf(child)
+				if id and S.GearService.RideOf(child) == nil then
+					table.insert(names, child.Name)
+				end
+			end
+		end
+	end
+	return true, "gears: " .. (if #names > 0 then table.concat(names, ", ") else "none")
+end
+
 -- gear(player, gearId, on): gives (on = true, default) or takes back (false) a Config.Gears gear (e.g. "Payong") for this
 -- session, even if its giveTo isn't "Everyone". A gear given to everyone can't be taken back this way.
 function commands.gear(player: Player, gearId: any, on: any)
@@ -301,7 +325,7 @@ function commands.gear(player: Player, gearId: any, on: any)
 		return false, "GearService is not running"
 	end
 	if type(gearId) ~= "string" or not S.GearService.GrantForTesting(player, gearId, on ~= false) then
-		return false, "gearId must be a Config.Gears id, e.g. \"Payong\""
+		return false, "gearId must be a Config.Gears id, e.g. \"Payong\" or \"Camera\""
 	end
 	return true, nil
 end

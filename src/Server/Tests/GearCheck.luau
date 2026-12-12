@@ -1,7 +1,8 @@
 -- GearCheck.luau (ServerScriptService.Server.Tests.GearCheck)
--- Purpose: tests the gears (GearService): each ride pass makes a Tool with no Handle that can't be dropped, the Payong is a
--- held Tool with its parts welded on, and SyncTools gives exactly the wanted gears, removes the others and duplicates, and
--- never touches other tools. Uses loose Folders as a pretend Backpack and character, so no real player is touched.
+-- Purpose: tests the gears (GearService): each ride pass makes a Tool with no Handle that can't be dropped, the Payong and the
+-- Selfie Camera are held Tools with their parts welded on, each sold by its own gear pass (placeholder pass id 0 = never
+-- prompted), and SyncTools gives exactly the wanted gears, removes the others and duplicates, and never touches other tools.
+-- Uses loose Folders as a pretend Backpack and character and a pretend pass list, so no real player is touched.
 -- Owner: Dev 3 (Sean) / Dev 1 (Ace). Depends on: Services.GearService, Shared.Config.Monetization, Shared.Config.Gears.
 -- Run while Playing (Server): require(game.ServerScriptService.Server.Tests.GearCheck).run()   Also part of DevTools testAll.
 
@@ -52,27 +53,81 @@ function GearCheck.run()
 		check(`gear id {id} is not also a pass id (one attribute holds both)`, Config.BY_PASS[id] == nil)
 		check(`gear {id} has a config entry with a name`, Gears.BY_ID[id] ~= nil and type(Gears.BY_ID[id].name) == "string")
 	end
-	local payong = GearService.MakeTool("Payong")
-	check("Payong: makes a Tool", payong ~= nil and payong:IsA("Tool"))
-	if payong then
-		local handle = payong:FindFirstChild("Handle")
-		check("Payong: held in the hand (a Handle part)", payong.RequiresHandle == true and handle ~= nil and handle:IsA("BasePart"))
-		check("Payong: can't be dropped", payong.CanBeDropped == false)
-		check("Payong: tagged as a gear, not a ride", GearService.GearOf(payong) == "Payong" and GearService.RideOf(payong) == nil)
-		local loose = 0
-		for _, child in payong:GetChildren() do
-			if child:IsA("BasePart") then
-				if child.CanCollide or not child.Massless then
-					loose += 1
-				end
-				if child ~= handle and child:FindFirstChildOfClass("WeldConstraint") == nil then
-					loose += 1
+	-- the held gears: the Payong and the Selfie Camera (phone)
+	for _, gearId in { "Payong", "Camera" } do
+		local held = GearService.MakeTool(gearId)
+		check(`{gearId}: makes a Tool`, held ~= nil and held:IsA("Tool"))
+		if held then
+			local handle = held:FindFirstChild("Handle")
+			check(`{gearId}: held in the hand (a Handle part)`, held.RequiresHandle == true and handle ~= nil and handle:IsA("BasePart"))
+			check(`{gearId}: can't be dropped`, held.CanBeDropped == false)
+			check(`{gearId}: tagged as a gear, not a ride`, GearService.GearOf(held) == gearId and GearService.RideOf(held) == nil)
+			local loose, parts = 0, 0
+			for _, child in held:GetChildren() do
+				if child:IsA("BasePart") then
+					parts += 1
+					if child.CanCollide or not child.Massless then
+						loose += 1
+					end
+					if child ~= handle and child:FindFirstChildOfClass("WeldConstraint") == nil then
+						loose += 1
+					end
 				end
 			end
+			check(`{gearId}: every part is welded, massless and can't collide`, loose == 0 and parts >= 2, `{loose} loose of {parts}`)
+			held:Destroy()
 		end
-		check("Payong: every part is welded, massless and can't collide", loose == 0, loose)
-		payong:Destroy()
 	end
+
+	-- the gear passes (user 2026-12-12): Payong 29 R$, Selfie Camera 49 R$, each unlocks its gear
+	local PRICES = { PayongPass = 29, CameraPass = 49 }
+	for passId, price in PRICES do
+		local pass = Config.BY_PASS[passId]
+		check(`{passId}: is a pass of kind Gear`, pass ~= nil and pass.kind == "Gear")
+		if pass then
+			check(`{passId}: costs {price} R$`, pass.price == price, pass.price)
+			check(`{passId}: unlocks a gear that says it is sold by this pass`, type(pass.gear) == "string" and Gears.BY_ID[pass.gear] ~= nil
+				and Gears.BY_ID[pass.gear].giveTo == "Pass" and Gears.BY_ID[pass.gear].pass == passId, pass.gear)
+			check(`{passId}: passId is a whole number, 0 or more`, type(pass.passId) == "number" and pass.passId >= 0 and pass.passId % 1 == 0, pass.passId)
+			check(`{passId}: no Tool for the pass id itself`, GearService.MakeTool(passId) == nil)
+			if pass.passId == 0 then
+				-- a placeholder id is never shown to Roblox: the prompt is refused before anything else is looked at
+				local MonetizationService = require(ServerScriptService.Server.Services.MonetizationService)
+				local ok, why = MonetizationService.PromptPass({ UserId = 0 }, passId)
+				check(`{passId}: placeholder id 0 is never prompted ("Coming soon")`, ok == false and why == "comingSoon", why)
+			end
+		end
+	end
+	for _, id in Gears.ORDER do
+		local gear = Gears.BY_ID[id]
+		if gear and gear.giveTo == "Pass" then
+			local pass = Config.BY_PASS[gear.pass]
+			check(`gear {id}: its pass exists and points back at it`, pass ~= nil and pass.kind == "Gear" and pass.gear == id, gear.pass)
+		end
+	end
+	local gearPasses = GearService.GearPassIds()
+	check("GearPassIds lists the Payong and Camera passes, in hotbar order",
+		#gearPasses == 2 and gearPasses[1] == "PayongPass" and gearPasses[2] == "CameraPass", table.concat(gearPasses, ","))
+
+	-- who gets which gear (PickWanted with a pretend pass list)
+	local function owning(list: { string }): (string) -> boolean
+		local set = {}
+		for _, id in list do
+			set[id] = true
+		end
+		return function(passId: string): boolean
+			return set[passId] == true
+		end
+	end
+	local function joined(list: { string }): string
+		return table.concat(list, ",")
+	end
+	check("no passes: no gear at all (the Payong is no longer free)", joined(GearService.PickWanted(owning({}))) == "", joined(GearService.PickWanted(owning({}))))
+	check("Payong pass only: just the Payong", joined(GearService.PickWanted(owning({ "PayongPass" }))) == "Payong")
+	check("Camera pass only: just the Camera", joined(GearService.PickWanted(owning({ "CameraPass" }))) == "Camera")
+	local both = GearService.PickWanted(owning({ "CameraPass", "PayongPass", ids[1] }))
+	check("a ride and both gear passes: ride first, then Payong, then Camera", joined(both) == `{ids[1]},Payong,Camera`, joined(both))
+	check("a DevTools test grant gives the gear without the pass", joined(GearService.PickWanted(owning({}), { Camera = true })) == "Camera")
 	check("a pass that isn't a ride makes no Tool", GearService.MakeTool("VIP") == nil)
 	check("an unknown id makes no Tool", GearService.MakeTool("NoSuchPass") == nil)
 
@@ -139,6 +194,17 @@ function GearCheck.run()
 
 	added, removed = GearService.SyncTools({ backpack, character }, backpack, { ids[1], "Payong" })
 	check("a ride and the Payong together", added == 1 and removed == 0 and (count(backpack)) == 2, `{added}/{removed}`)
+
+	-- the Camera pass bought: the phone is added; the Payong pass taken back: the umbrella goes, even from the hand
+	for _, child in backpack:GetChildren() do
+		if GearService.GearOf(child) == "Payong" then
+			child.Parent = character
+		end
+	end
+	added, removed = GearService.SyncTools({ backpack, character }, backpack, { ids[1], "Camera" })
+	local _, byNow = count(backpack)
+	check("Camera bought, Payong taken back: phone added, held umbrella removed", added == 1 and removed == 1
+		and byNow.Camera == 1 and (count(character)) == 0, `{added}/{removed}`)
 
 	GearService.SyncTools({ backpack, character }, backpack, {})
 	check("owning no ride: no gear left", (count(backpack)) == 0 and (count(character)) == 0)
