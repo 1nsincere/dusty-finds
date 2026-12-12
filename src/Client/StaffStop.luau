@@ -1,11 +1,14 @@
 -- StaffStop.luau (StarterPlayerScripts.Client.StaffStop)
--- Purpose: the staff for sale (docs/17): 2 or 3 people at one jeepney stop: two on the bench, the third on a suitcase. Walk up to one: a card shows their
--- role, rarity, price and what they do; hold the button to hire them (RequestBuyStaff(slot)). Someone you hired gets up and
+-- Purpose: the staff for sale (docs/17): 2 or 3 people at one jeepney stop: two on the bench, the third on a suitcase. Walk up to one: a card at
+-- the bottom of the screen shows their role, rarity, price and what they do; hold E (or its button) to hire them (RequestBuyStaff(slot)). Someone you hired gets up and
 -- is gone for you; other players still see them. Who sits where comes from Workspace.StaffStockId (StaffService) and
 -- Shared.StaffRules.stock: the server checks the same list, the distance, the level and the cash again.
 -- Owner: Dev 3 (Sean). Depends on: StaffLook, NpcKit, StaffRules, Config.Staff, ClientState, Remotes. Started by StaffController.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
@@ -16,6 +19,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local HudKit = require(script.Parent:WaitForChild("HudKit"))
 local NpcKit = require(script.Parent:WaitForChild("NpcKit"))
 local StaffLook = require(script.Parent:WaitForChild("StaffLook"))
+local WindowKit = require(script.Parent:WaitForChild("WindowKit"))
 
 local StaffStop = {}
 
@@ -34,7 +38,6 @@ local C = Skin.COLORS
 local folder: Folder
 local shownKey = "" -- stock id + who is still there, to rebuild only when it changes
 local people: { any } = {}
-local describe: (string, string) -> string
 local rng = Random.new()
 
 local function log(...)
@@ -78,7 +81,10 @@ local function benchOf(stop: string): BasePart?
 	return if seat and seat:IsA("BasePart") then seat else nil
 end
 
+local hideCard: (any) -> ()
+
 local function clear()
+	hideCard(nil)
 	for _, p in people do
 		p.body.model:Destroy()
 		p.spot:Destroy()
@@ -89,28 +95,117 @@ local function clear()
 	table.clear(people)
 end
 
--- The card over someone's head while their button shows.
-local function buildCard(spot: BasePart, c: any): BillboardGui
-	local level = tonumber(ClientState.Get("level")) or 1
-	local open = StaffRules.unlocked(c.rarity, level)
-	local gui = make("BillboardGui", {
-		Name = "StaffCard", Size = UDim2.fromOffset(250, 118), StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0), AlwaysOnTop = true, LightInfluence = 0,
-		MaxDistance = 30, Enabled = false, Adornee = spot,
-	}, spot)
-	local card = make("Frame", { Name = "Card", BackgroundColor3 = C.walnut, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
-	make("UIStroke", { Color = StaffLook.COLOR[c.rarity], Thickness = 3 }, card)
-	local function text(name: string, y: number, h: number, value: string, color: Color3, size: number, font: any)
-		make("TextLabel", {
-			Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, h), FontFace = font, Text = value,
-			TextColor3 = color, TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-		}, card)
+-- ===== the hire card: one card at the bottom of the screen for the person I stand next to. It replaces Roblox's own prompt
+-- button (ProximityPromptStyle.Custom), so the key hint, the hold bar and the info can never cover each other. =====
+
+local CARD = Vector2.new(520, 118)
+local cardGui: ScreenGui
+local card: Frame? = nil
+local cardPrompt: ProximityPrompt? = nil
+
+function hideCard(prompt: ProximityPrompt?)
+	if card and (prompt == nil or prompt == cardPrompt) then
+		card:Destroy()
+		card, cardPrompt = nil, nil
 	end
-	text("Title", 7, 22, `{string.upper(c.rarity)} {string.upper(c.role)}`, StaffLook.COLOR[c.rarity], 20, Skin.FONT_TITLE)
-	text("What", 31, 56, describe(c.role, c.rarity), C.text, 15, Skin.FONT_TEXT)
-	text("Price", 90, 22, if open then `${c.price} · {Staff.ShiftsPerHire} shifts` else `🔒 Level {Staff.UnlockLevel[c.rarity]} needed`,
-		if open then C.money else Color3.fromRGB(255, 133, 110), 18, Skin.FONT_TITLE)
-	return gui
+end
+
+local function keyHint(): string
+	local input = UserInputService.PreferredInput
+	if input == Enum.PreferredInput.Touch then
+		return "Hold the button"
+	elseif input == Enum.PreferredInput.Gamepad then
+		return "Hold X"
+	end
+	return "Hold E"
+end
+
+local function showCard(prompt: ProximityPrompt, c: any)
+	hideCard(nil)
+	local color = StaffLook.COLOR[c.rarity]
+	local f = make("Frame", {
+		Name = "HireCard", AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = C.walnut, BorderSizePixel = 0, Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.fromOffset(CARD.X, CARD.Y),
+	}, cardGui)
+	card, cardPrompt = f, prompt
+	make("UICorner", { CornerRadius = UDim.new(0, 18) }, f)
+	make("UIStroke", { Color = color, Thickness = 3 }, f)
+	local scale = make("UIScale", { Scale = 1 }, f)
+	local screen = cardGui.AbsoluteSize
+	local fit = math.clamp(math.min(screen.Y / 420, (screen.X - 24) / CARD.X), 0.6, 1.25)
+	scale.Scale = fit
+	if not HudKit.Reduced() then
+		scale.Scale = fit * 0.85
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
+	end
+	StaffLook.Portrait(f, c.role, c.rarity, 94, UDim2.fromOffset(12, 12))
+	make("TextLabel", {
+		Name = "Role", BackgroundTransparency = 1, Position = UDim2.fromOffset(118, 10), Size = UDim2.fromOffset(250, 26), FontFace = Skin.FONT_TITLE,
+		Text = string.upper(c.role), TextColor3 = C.text, TextSize = 23, TextXAlignment = Enum.TextXAlignment.Left,
+	}, f)
+	make("TextLabel", {
+		Name = "Rarity", BackgroundTransparency = 1, Position = UDim2.fromOffset(118, 35), Size = UDim2.fromOffset(250, 18), FontFace = Skin.FONT_TITLE,
+		Text = `{string.upper(c.rarity)} · {Staff.ShiftsPerHire} SHIFTS`, TextColor3 = color, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+	}, f)
+	StaffLook.Chips(f, c.role, c.rarity, UDim2.fromOffset(118, 59), UDim2.fromOffset(250, 52))
+
+	local open = StaffRules.unlocked(c.rarity, tonumber(ClientState.Get("level")) or 1)
+	local button = make("TextButton", {
+		Name = "Hire", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 18), Size = UDim2.fromOffset(128, 54), FontFace = Skin.FONT_TITLE, Text = "",
+		TextSize = 20, AutoButtonColor = false,
+	}, f)
+	local hint = make("TextLabel", {
+		Name = "Hint", AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Position = UDim2.new(1, -14, 0, 80), Size = UDim2.fromOffset(128, 22),
+		FontFace = Skin.FONT_TEXT, Text = "", TextColor3 = C.textDim, TextSize = 15,
+	}, f)
+	local function update()
+		local poor = (tonumber(ClientState.Get("cash")) or 0) < c.price
+		WindowKit.Chunky(button, if open and not poor then WindowKit.BUTTON.Gold else WindowKit.BUTTON.Disabled, 22)
+		button.Text = if open then `Hire ${c.price}` else `🔒 Level {Staff.UnlockLevel[c.rarity]}`
+		hint.Text = if not open then "Level up to hire" elseif poor then "Not enough cash" else keyHint()
+	end
+	update()
+	local cash = ClientState.OnChanged("cash", update)
+	local input = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(update)
+
+	-- the hold bar fills the button itself
+	local face = button:WaitForChild("DfFace")
+	local fill = make("Frame", { Name = "Hold", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, face)
+	make("UICorner", { CornerRadius = UDim.new(0, 12) }, fill)
+	local tween: Tween? = nil
+	local function hold(on: boolean)
+		if tween then
+			tween:Cancel()
+		end
+		tween = TweenService:Create(fill, TweenInfo.new(if on then prompt.HoldDuration else 0.12, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(if on then 1 else 0, 1) })
+		tween:Play()
+	end
+	local began = prompt.PromptButtonHoldBegan:Connect(function()
+		hold(true)
+	end)
+	local ended = prompt.PromptButtonHoldEnded:Connect(function()
+		hold(false)
+	end)
+	-- mouse and touch hold the same prompt
+	local function press(i: InputObject): boolean
+		return i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1
+	end
+	button.InputBegan:Connect(function(i)
+		if press(i) then
+			prompt:InputHoldBegin()
+		end
+	end)
+	button.InputEnded:Connect(function(i)
+		if press(i) then
+			prompt:InputHoldEnd()
+		end
+	end)
+	f.Destroying:Connect(function()
+		began:Disconnect()
+		ended:Disconnect()
+		input:Disconnect()
+		cash.Disconnect()
+	end)
 end
 
 -- A travel suitcase on the ground beside the shelter; returns it and the middle of its top, or nil if there is no free ground.
@@ -183,22 +278,20 @@ local function seat(c: any, index: number, bench: BasePart): any
 		Name = "StaffSpot" .. c.slot, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one * 0.5,
 		CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0) + look * 1),
 	}, folder)
-	local card = buildCard(spot, c)
-	local open = StaffRules.unlocked(c.rarity, tonumber(ClientState.Get("level")) or 1)
 	local prompt = make("ProximityPrompt", {
-		Name = "Hire", ObjectText = `{c.rarity} {c.role}`, ActionText = if open then `Hire for ${c.price}` else `Needs level {Staff.UnlockLevel[c.rarity]}`, HoldDuration = 0.6, MaxActivationDistance = 9,
-		RequiresLineOfSight = false, KeyboardKeyCode = Enum.KeyCode.E, UIOffset = Vector2.new(0, 60),
+		Name = "Hire", Style = Enum.ProximityPromptStyle.Custom, ObjectText = `{c.rarity} {c.role}`, ActionText = `Hire for ${c.price}`, HoldDuration = 0.6,
+		MaxActivationDistance = 9, RequiresLineOfSight = false, KeyboardKeyCode = Enum.KeyCode.E, GamepadKeyCode = Enum.KeyCode.ButtonX,
 	}, spot)
+	local glow: Highlight? = nil -- an outline shows who the card is about
 	prompt.PromptShown:Connect(function()
-		card.Enabled = true
-		if body.tag then
-			body.tag.Enabled = false -- the card says it all
-		end
+		showCard(prompt, c)
+		glow = make("Highlight", { Name = "Chosen", FillTransparency = 1, OutlineColor = StaffLook.COLOR[c.rarity], DepthMode = Enum.HighlightDepthMode.Occluded, Adornee = body.model }, body.model)
 	end)
 	prompt.PromptHidden:Connect(function()
-		card.Enabled = false
-		if body.tag then
-			body.tag.Enabled = true
+		hideCard(prompt)
+		if glow then
+			glow:Destroy()
+			glow = nil
 		end
 	end)
 	prompt.Triggered:Connect(function()
@@ -242,12 +335,11 @@ local function refresh()
 	log(#people, "people at", (stock :: any).stop)
 end
 
--- describeFn(role, rarity) -> one line saying what they do (StaffController's, so both places say the same).
-function StaffStop.Start(describeFn: (string, string) -> string)
-	describe = describeFn
+function StaffStop.Start()
 	if not NpcKit.LoadLooks() then
 		return
 	end
+	cardGui = make("ScreenGui", { Name = "StaffHire", ResetOnSpawn = false, DisplayOrder = 4 }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	folder = Instance.new("Folder")
 	folder.Name = "StaffStop"
 	folder.Parent = workspace

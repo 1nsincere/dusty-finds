@@ -3,8 +3,13 @@
 -- Common = canvas work clothes and a flat cap, Rare = blue shop uniform, Epic = purple and silver, Legendary = black and gold
 -- with a top hat and a soft glow. Restorers wear an apron with a brush, Merchandisers a vest with a price tag. The pins on the chest
 -- count the rarity (1-4). The same role + rarity is always the same person, on the bench (StaffStop) and in the shop (StaffNpcs).
--- Owner: Dev 3 (Sean). Depends on: NpcKit, HudKit (Reduced = no sparkles). Client only, visual only.
+-- Also the pieces both staff screens share (hire card and Staff window): Portrait, Chips, ShiftDots.
+-- Owner: Dev 3 (Sean). Depends on: NpcKit, HudKit (Reduced = no sparkles), UiSkin, Config.Staff, StaffRules. Client only, visual only.
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Skin = require(Shared:WaitForChild("Config"):WaitForChild("UiSkin"))
+local Staff = require(Shared.Config:WaitForChild("Staff"))
+local StaffRules = require(Shared:WaitForChild("StaffRules"))
 local HudKit = require(script.Parent:WaitForChild("HudKit"))
 local NpcKit = require(script.Parent:WaitForChild("NpcKit"))
 
@@ -191,6 +196,86 @@ function StaffLook.Make(role: string, rarity: string, name: string?): any
 		dress(body.model, role, rarity, person.skin)
 	end
 	return body
+end
+
+-- ===== shared UI pieces =====
+
+local make = HudKit.make
+local C = Skin.COLORS
+
+-- Head and shoulders of this staff member in a rounded frame with their rarity colour. dim = not working / empty look.
+function StaffLook.Portrait(parent: Instance, role: string, rarity: string, size: number, position: UDim2): Frame
+	local color = StaffLook.COLOR[rarity] or StaffLook.COLOR.Common
+	local frame = make("Frame", { Name = "Portrait", BackgroundColor3 = color, BorderSizePixel = 0, Position = position, Size = UDim2.fromOffset(size, size) }, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, frame)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(235, 235, 235), Color3.fromRGB(95, 95, 95)) }, frame)
+	make("UIStroke", { Color = color, Thickness = 2.5 }, frame)
+	local view = make("ViewportFrame", {
+		Name = "View", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(170, 165, 160),
+		LightColor = Color3.fromRGB(255, 244, 225), LightDirection = Vector3.new(-0.5, -1, 0.8),
+	}, frame)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, view)
+	local body = if NpcKit.LoadLooks() then StaffLook.Make(role, rarity) else nil
+	local head = body and body.model:FindFirstChild("Head")
+	if body and head then
+		body.model:PivotTo(CFrame.new())
+		body.model.Parent = view
+		local tall = if rarity == "Legendary" then 0.45 else 0.1 -- room for the top hat
+		local at = head.Position + Vector3.new(0, tall - 0.35, 0)
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		camera.CFrame = CFrame.lookAt(at + Vector3.new(-1.6, 0.5, -(6.4 + tall * 2.5)), at) -- the body looks along -Z
+		camera.Parent = view
+		view.CurrentCamera = camera
+	end
+	return frame
+end
+
+-- What they do, in a few words each, built from Config.Staff so it can never disagree with the server.
+function StaffLook.Facts(role: string, rarity: string): { string }
+	if role == "Restorer" then
+		local range = StaffRules.accuracyRange(rarity, "Common")
+		local best = "Common"
+		for _, name in { "Uncommon", "Rare", "Epic", "Legendary" } do
+			if StaffRules.canRestore(rarity, name) then
+				best = name
+			end
+		end
+		return { `✨ {range[1]}-{range[2]}% clean`, `📦 Up to {best}`, `⭐ {math.floor(Staff.Restorer.XpShare * 100 + 0.5)}% XP` }
+	end
+	local def = Staff.Merchandiser[rarity]
+	return { `⏱️ Refills in {def.delay}s`, `📦 Up to {def.maxRarity}`, `💰 +{math.floor(def.saleBonus * 100 + 0.5)}% sales` }
+end
+
+-- The facts as a row of small pills (wraps to a second line when there is no room).
+function StaffLook.Chips(parent: Instance, role: string, rarity: string, position: UDim2, size: UDim2): Frame
+	local row = make("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = position, Size = size }, parent)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), Wraps = true, SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	for i, text in StaffLook.Facts(role, rarity) do
+		local chip = make("TextLabel", {
+			Name = "Chip" .. i, LayoutOrder = i, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 23), BackgroundColor3 = C.ink,
+			BackgroundTransparency = 0.25, FontFace = Skin.FONT_TEXT, Text = text, TextColor3 = C.cream, TextSize = 14,
+		}, row)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, chip)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, chip)
+	end
+	return row
+end
+
+-- One dot per shift of a hire: gold = still to work, dark = done.
+function StaffLook.ShiftDots(parent: Instance, left: number, position: UDim2)
+	local row = make("Frame", { Name = "Shifts", BackgroundTransparency = 1, Position = position, Size = UDim2.fromOffset(150, 16) }, parent)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder,
+	}, row)
+	for i = 1, Staff.ShiftsPerHire do
+		local dot = make("Frame", { Name = "Dot" .. i, LayoutOrder = i, BackgroundColor3 = if i <= left then C.gold else C.ink, BorderSizePixel = 0, Size = UDim2.fromOffset(12, 12) }, row)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+	end
+	make("TextLabel", {
+		Name = "Text", LayoutOrder = 10, AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 16), FontFace = Skin.FONT_TEXT,
+		Text = ` {left} shift{if left == 1 then "" else "s"} left`, TextColor3 = C.textDim, TextSize = 15,
+	}, row)
 end
 
 return StaffLook
