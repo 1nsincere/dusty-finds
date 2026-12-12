@@ -272,26 +272,38 @@ function commands.givePass(player: Player, passId: any, on: any)
 end
 
 -- rideGears(player, on): grants (on = true, default) or takes back (false) all three ride passes for testing, then lists the
--- ride gears now in the Backpack (RideGearService). Same as givePass for each ride; nothing is bought.
+-- ride gears now in the Backpack (GearService). Same as givePass for each ride; nothing is bought.
 function commands.rideGears(player: Player, on: any)
-	if S.RideGearService == nil then
-		return false, "RideGearService is not running"
+	if S.GearService == nil then
+		return false, "GearService is not running"
 	end
-	for _, id in S.RideGearService.RideIds() do
+	for _, id in S.GearService.RideIds() do
 		commands.givePass(player, id, on)
 	end
-	S.RideGearService.Refresh(player)
+	S.GearService.Refresh(player)
 	local names = {}
 	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
 		if holder then
 			for _, child in holder:GetChildren() do
-				if S.RideGearService.RideOf(child) then
+				if S.GearService.RideOf(child) then
 					table.insert(names, child.Name)
 				end
 			end
 		end
 	end
 	return true, "ride gears: " .. (if #names > 0 then table.concat(names, ", ") else "none")
+end
+
+-- gear(player, gearId, on): gives (on = true, default) or takes back (false) a Config.Gears gear (e.g. "Payong") for this
+-- session, even if its giveTo isn't "Everyone". A gear given to everyone can't be taken back this way.
+function commands.gear(player: Player, gearId: any, on: any)
+	if S.GearService == nil then
+		return false, "GearService is not running"
+	end
+	if type(gearId) ~= "string" or not S.GearService.GrantForTesting(player, gearId, on ~= false) then
+		return false, "gearId must be a Config.Gears id, e.g. \"Payong\""
+	end
+	return true, nil
 end
 
 -- useSkin(player, skinId): grants a skin and puts it in use (e.g. "ShelfArcade", "CashierClassic"); for testing skin looks in Play
@@ -536,7 +548,7 @@ local ALL_CHECKS = {
 	{ "PaintCheck", function() return script.Parent.Parent.Tests:FindFirstChild("PaintCheck") end }, -- Dev 1: paints (buy / apply / draw) + skin wishlist
 	{ "HoursCheck", function() return script.Parent.Parent.Tests:FindFirstChild("HoursCheck") end }, -- Dev 1: game clock, opening hours, shutters
 	{ "DoorbellCheck", function() return script.Parent.Parent.Tests:FindFirstChild("DoorbellCheck") end }, -- Dev 1: a guest is walked out when the owner leaves
-	{ "RideGearCheck", function() return script.Parent.Parent.Tests:FindFirstChild("RideGearCheck") end }, -- Dev 3 / Dev 1: ride passes as gears (Tools, sync)
+	{ "GearCheck", function() return script.Parent.Parent.Tests:FindFirstChild("GearCheck") end }, -- Dev 3 / Dev 1: ride passes as gears (Tools, sync)
 	{ "StaffCheck", function() return script.Parent.Parent.Tests:FindFirstChild("StaffCheck") end }, -- Dev 3 / Dev 1: staff rules (docs/17): board, accuracy, refusals, bonus
 	{ "VipLoungeCheck", function() return script.Parent.Parent.Tests:FindFirstChild("VipLoungeCheck") end }, -- Dev 1: VIP Lounge gate (collision groups)
 	{ "SeasonCheck", function() return script.Parent.Parent.Tests:FindFirstChild("SeasonCheck") end }, -- Dev 1: seasons (dates) + seasonal decor visibility

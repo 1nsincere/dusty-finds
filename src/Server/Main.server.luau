@@ -43,7 +43,7 @@ local ORDER = {
 	"StorageShelfService", -- Sean: storage room shelves show each owner's unrestored items (slot attributes, no remotes)
 	"SkinService", -- Sean: shelf / pedestal skins: buy at the stall (RequestBuySkin), use (RequestApplySkin), draw on every shop
 	"MonetizationService", -- Dev 1: Robux: passes + tip jar (prompt, ownership check, entitlements, theme grants), VIP choices, public cosmetics attributes
-	"RideGearService", -- Dev 3 / Dev 1: ride passes as gears: a Tool per owned ride in the Backpack; equip = ride (MonetizationService.SetRide)
+	"GearService", -- Dev 3 / Dev 1: ride passes as gears: a Tool per owned ride in the Backpack; equip = ride (MonetizationService.SetRide)
 	"OfflineEarningsService", -- Sean 2026-12-08: the Offline Earnings pass pays for time away on join (lastOnline); no remotes
 	"CollectorService", -- Dev 1: collector score + tier (DF_CollectorScore / DF_CollectorTier player attributes), tier-up message; nothing saved
 	"PaintService", -- Dev 1: wall / floor / trim / accent paints: buy at the Paint Bar (RequestBuyPaint), use (RequestApplyPaint), draw on every shop

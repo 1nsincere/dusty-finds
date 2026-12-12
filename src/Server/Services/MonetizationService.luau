@@ -114,7 +114,7 @@ function MonetizationService.Has(player: any, passId: string): boolean
 	return type(entitlements) == "table" and entitlements[passId] == true
 end
 
--- Services that follow pass ownership (RideGearService: the ride gears in the Backpack). Each callback runs after every
+-- Services that follow pass ownership (GearService: the ride gears in the Backpack). Each callback runs after every
 -- PublishCosmetics, which ends every pass change (join-time check, a purchase, a pass taken back). Callbacks must be safe to
 -- call often and with test players that are not real Players.
 local passListeners: { (any) -> () } = {}
