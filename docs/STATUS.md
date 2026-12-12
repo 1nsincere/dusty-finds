@@ -1,5 +1,13 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Sean): choose the staff you hire, "Show me" pin
+- **Hire card:** one prompt and one card per stop instead of one per person. Choose by portrait, by clicking the person, keys 1-3 or D-pad, then hold E
+  or the Hire button. The chosen person is outlined. `StaffStop`.
+- **Finding the stop:** red dot on the HUD Staff button for a stock you have not looked at, "Show me" in the Staff window puts one pin with the distance on
+  screen until you arrive (`StaffGuide`), and a "STAFF FOR HIRE" sign over the stop. New workspace attribute `StaffStockAt` (StaffService).
+- **Tested in Play (1 player):** dot, window, pin (also behind the camera, gone on arrival), choosing by portrait / person / key 3, level lock, a real hire;
+  StaffCheck 73/0, SecurityCoverageCheck 115/0. **Not tested:** real touch, gamepad, 2 players.
+
 ## 2026-12-12 (Claude, Sean): staff are bought at the jeepney stops, equipped from the HUD
 - **Buying:** on some nights (19:00 game time, 40% chance, never more than 3 quiet nights in a row) new staff sit at ONE of three stops
   (Tulay, Timog, Depot): 2 or 3 people, two on the bench and the third on a suitcase. Everyone gets a notification with the stop. They stay

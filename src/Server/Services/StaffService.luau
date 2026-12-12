@@ -178,6 +178,15 @@ function StaffService.StockId(): number
 	return stockId
 end
 
+local function benchOf(stop: string): BasePart?
+	local town = workspace:FindFirstChild("TownT2")
+	local transit = town and town:FindFirstChild("Transit")
+	local stops = transit and transit:FindFirstChild("JeepStops")
+	local shed = stops and stops:FindFirstChild("Shed_" .. stop)
+	local seat = shed and shed:FindFirstChild("BenchSeat")
+	return if seat and seat:IsA("BasePart") then seat else nil
+end
+
 local function refreshStock(announce: boolean)
 	local night = StaffRules.stockNight(workspace:GetServerTimeNow())
 	if night ~= stockNight then
@@ -188,13 +197,16 @@ local function refreshStock(announce: boolean)
 		return
 	end
 	stockId = id
-	workspace:SetAttribute("StaffStockId", id)
 	local stock = StaffRules.stock(id)
+	local bench = benchOf(stock.stop)
+	-- the place first: a client far away has not streamed the stop in, but its guide pin needs to know where it is
+	workspace:SetAttribute("StaffStockAt", if bench then bench.Position else nil)
+	workspace:SetAttribute("StaffStockId", id)
 	log("new stock", id, "at", stock.stop, #stock.list, "people")
 	if announce then
 		for _, player in Players:GetPlayers() do
 			if not player:GetAttribute("DF_Newcomer") then
-				say(player, `🧳 New staff arrived! Find them on the bench at the {stock.stop} jeepney stop.`, "Event")
+				say(player, `🧳 New staff arrived! They wait at the {stock.stop} jeepney stop. Tap Staff, then Show me.`, "Event")
 			end
 		end
 	end
@@ -209,11 +221,7 @@ end
 
 local function nearBench(player: Player, stop: string): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local town = workspace:FindFirstChild("TownT2")
-	local transit = town and town:FindFirstChild("Transit")
-	local stops = transit and transit:FindFirstChild("JeepStops")
-	local shed = stops and stops:FindFirstChild("Shed_" .. stop)
-	local seat = shed and shed:FindFirstChild("BenchSeat")
+	local seat = benchOf(stop)
 	return root ~= nil and seat ~= nil and (root.Position - seat.Position).Magnitude <= Staff.BuyReach
 end
 

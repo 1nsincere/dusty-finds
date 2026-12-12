@@ -1,9 +1,10 @@
 -- StaffController.luau
 -- Purpose: the Staff window (docs/17), opened from the HUD button: who is working now (shifts left, how far this shift is) and the staff
 -- I bought, each with an Equip button. An equipped one works until the shift ends: there is no way to take them off.
--- Nothing is sold here: new staff sit at a jeepney stop (StaffStop, started here); the footer says which one.
+-- Nothing is sold here: new staff sit at a jeepney stop (StaffStop, started here). The footer says which one and its Show me button
+-- puts a pin on it (StaffGuide); a red dot on the HUD button = new staff you have not looked at yet.
 -- The server decides everything: this window only fires RequestEquipStaff(id). Also starts StaffNpcs (the working staff in every shop).
--- Owner: Dev 3 (Sean) with Dev 1 (Ace). Depends on: StaffStop, StaffLook, StaffNpcs, Config.Staff, Config.UiSkin, Remotes, ClientState, HudSkinController, WindowKit, HudKit, OneWindow.
+-- Owner: Dev 3 (Sean) with Dev 1 (Ace). Depends on: StaffStop, StaffGuide, StaffLook, StaffNpcs, Config.Staff, Config.UiSkin, Remotes, ClientState, HudSkinController, WindowKit, HudKit, OneWindow.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,7 @@ local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local WindowKit = require(script.Parent.Parent:WaitForChild("WindowKit"))
 local HudKit = require(script.Parent.Parent:WaitForChild("HudKit"))
 local OneWindow = require(script.Parent.Parent:WaitForChild("OneWindow"))
+local StaffGuide = require(script.Parent.Parent:WaitForChild("StaffGuide"))
 local StaffLook = require(script.Parent.Parent:WaitForChild("StaffLook"))
 local StaffStop = require(script.Parent.Parent:WaitForChild("StaffStop"))
 
@@ -28,6 +30,9 @@ local ownedHolder: Frame
 local workingHolder: Frame
 local countLabel: TextLabel
 local footer: TextLabel
+local showMe: TextButton
+local dot: Frame? = nil -- on the HUD Staff button
+local seenStock: any = nil -- the stock the player already knows about (this session)
 
 local make = HudKit.make
 
@@ -119,8 +124,21 @@ end
 
 -- Redraws the cards when somebody was bought, equipped or went home; between that only the bars move.
 local function refresh()
-	if gui == nil or not gui.Enabled then
-		return -- Open() draws it
+	if gui == nil then
+		return
+	end
+	local stop, left = StaffStop.Where()
+	if gui.Enabled then
+		seenStock = workspace:GetAttribute("StaffStockId")
+	end
+	if dot then
+		dot.Visible = stop ~= nil and seenStock ~= workspace:GetAttribute("StaffStockId")
+	end
+	if stop == nil and StaffGuide.IsOn() then
+		StaffGuide.Hide()
+	end
+	if not gui.Enabled then
+		return -- Open() draws the rest
 	end
 	local working = {}
 	local count, key = 0, ""
@@ -157,7 +175,8 @@ local function refresh()
 		key ..= entry.id .. tostring(entry.data.shiftsLeft) .. ";"
 	end
 
-	local stop, left = StaffStop.Where()
+	showMe.Visible = stop ~= nil
+	showMe.Text = if StaffGuide.IsOn() then "Hide pin" else "Show me"
 	footer.Text = if stop then `🧳 {left} for hire at the {stop} jeepney stop` else "New staff arrive at a jeepney stop on some nights"
 	countLabel.Text = `{count + #list} / {Staff.MaxOwned}`
 	if key ~= drawn then
@@ -226,10 +245,27 @@ local function build()
 	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, ownedHolder)
 
 	footer = make("TextLabel", {
-		Name = "Footer", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -32, 0, 34),
-		FontFace = Skin.FONT_TEXT, TextColor3 = C.textDim, TextSize = 15, TextWrapped = true,
-		Text = "",
+		Name = "Footer", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 22, 1, -10), Size = UDim2.new(1, -170, 0, 36),
+		FontFace = Skin.FONT_TEXT, TextColor3 = C.text, TextSize = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
 	}, window)
+	showMe = make("TextButton", {
+		Name = "ShowMe", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -12), Size = UDim2.fromOffset(118, 34), FontFace = Skin.FONT_TITLE, Text = "Show me",
+		TextSize = 18, AutoButtonColor = false,
+	}, window)
+	WindowKit.Chunky(showMe, WindowKit.BUTTON.Primary, 18)
+	showMe.Activated:Connect(function()
+		if StaffGuide.IsOn() then
+			StaffGuide.Hide()
+		else
+			StaffGuide.Show()
+			StaffController.Close() -- out of the way, the pin is on the screen
+		end
+	end)
+	StaffGuide.OnChanged(refresh)
+	StaffStop.OnSeen(function()
+		seenStock = workspace:GetAttribute("StaffStockId")
+		refresh()
+	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -271,6 +307,15 @@ function StaffController.Start()
 		local skin = others.HudSkinController
 		local button = skin and skin.HudButton("Staff", Skin.ICONS.Visit)
 		if button then
+			-- the same red dot as on the Menu tile
+			local mark = make("Frame", {
+				Name = "StaffDot", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(235, 64, 52), BorderSizePixel = 0, Position = UDim2.new(1, -6, 0, 6),
+				Size = UDim2.fromOffset(16, 16), Visible = false, ZIndex = 20,
+			}, button)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, mark)
+			make("UIStroke", { Color = C.ink, Thickness = 2 }, mark)
+			dot = mark
+			refresh()
 			button.Activated:Connect(function()
 				if StaffController.IsOpen() then
 					StaffController.Close()
