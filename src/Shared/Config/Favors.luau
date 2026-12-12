@@ -4,6 +4,7 @@
 
 local Favors = {
 	Enabled = true,
+	ShowNeighbours = false, -- 2026-12-12 (Sean): the neighbours don't stand around town for now; requests are taken at the boards
 	PerDay = 3,
 	PayMultiplier = 1.3, -- x the item's shelf price: walking there is worth it
 	FarStuds = 220, -- a house this far from the neighbour counts as a long delivery

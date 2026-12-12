@@ -308,7 +308,8 @@ local function refreshWindow()
 			Name = "Have", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 54), Size = UDim2.new(1, -156, 0, 20),
 			FontFace = Skin.FONT_TEXT, TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left,
 			Text = if uid then `✓ You have {Items[item.itemId].name or item.itemId}: ${math.floor(price * Favors.PayMultiplier + 0.5)} or more`
-				else "Nothing in your inventory fits yet",
+				elseif mine then "Restore one, then deliver it"
+				else "Restore one first, then come back",
 			TextColor3 = if uid then C.money else C.textDim,
 		}, card)
 
@@ -322,6 +323,8 @@ local function refreshWindow()
 			text, style = "Bukas na!", WindowKit.BUTTON.Disabled
 		elseif busy then
 			text, style = "One at a time", WindowKit.BUTTON.Disabled
+		elseif uid == nil then
+			text, style = "No item yet", WindowKit.BUTTON.Disabled -- the server refuses it too
 		else
 			action = function()
 				Remotes.RequestAcceptFavor:FireServer(def.id)

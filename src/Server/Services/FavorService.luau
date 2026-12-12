@@ -156,6 +156,8 @@ function FavorService.Talk(player: Player, id: string)
 			say(player, `{def.name}: "Finish learning your shop first, ha."`)
 		elseif rec.done >= Favors.PerDay then
 			say(player, `{def.name}: "You've helped enough today. Balik ka bukas!"`)
+		elseif pick(player, def) == nil then
+			say(player, `You need {def.want} first. Restore one and keep it in your inventory.`)
 		else
 			local house = pickHouse(player, def, rec.day, rec.done)
 			if not house then
@@ -191,7 +193,7 @@ local function nearBoard(player: Player): boolean
 	return false
 end
 
--- Accept from a favor board: the same rules as talking to the neighbour (tutorial, PerDay, one at a time), checked in Talk.
+-- Accept from a favor board: the same rules as talking to the neighbour (tutorial, PerDay, one at a time, has the item), checked in Talk.
 function FavorService.AcceptAtBoard(player: Player, id: string)
 	if nearBoard(player) then
 		FavorService.Talk(player, id)
@@ -366,11 +368,13 @@ function FavorService.Start()
 		end
 	end)
 	DataService.OnPlayerLoaded(publish) -- on join, and at once for players already loaded
-	local folder = Instance.new("Folder")
-	folder.Name = "FavorNeighbours"
-	folder.Parent = Workspace
-	for _, def in Favors.Neighbours do
-		spawnNeighbour(def, folder)
+	if Favors.ShowNeighbours then
+		local folder = Instance.new("Folder")
+		folder.Name = "FavorNeighbours"
+		folder.Parent = Workspace
+		for _, def in Favors.Neighbours do
+			spawnNeighbour(def, folder)
+		end
 	end
 	buildHouses()
 	Players.PlayerRemoving:Connect(function(player)
