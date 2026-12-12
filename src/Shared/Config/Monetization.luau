@@ -106,6 +106,13 @@ Monetization.PASSES = {
 	{ id = "Hoverboard", kind = "Ride", name = "Hoverboard", price = 299, passId = 2114362792,
 		ride = { style = "Hover", speed = 41, lift = 1.6, trail = { Color3.fromRGB(145, 104, 255), Color3.fromRGB(120, 240, 255) } },
 		blurb = "Float above the street at 41 speed, the fastest ride, with a glowing violet trail. Tap the Ride button to hop on." },
+	-- Gear passes (user, 2026-12-12; docs/36 Camera + Payong): cheap toys held in the hotbar (GearService). Cosmetic and fun only,
+	-- nothing that earns. `gear` = the Config.Gears id the pass unlocks. passId 0 = not created yet ("Coming soon", never prompted):
+	-- paste the Creator Dashboard ids here (the one edit), and set the same Robux price on the dashboard.
+	{ id = "PayongPass", kind = "Gear", name = "Payong", price = 29, passId = 0, gear = "Payong", -- PLACEHOLDER passId: real id from the Creator Dashboard
+		blurb = "A red umbrella that glides you down from bridges and rooftops like a small paraglider. Everyone sees it." },
+	{ id = "CameraPass", kind = "Gear", name = "Selfie Camera", price = 49, passId = 0, gear = "Camera", -- PLACEHOLDER passId: real id from the Creator Dashboard
+		blurb = "A phone camera that follows you live: flip between selfie and rear view, then snap with a flash. Looks only." },
 	{ id = "VIP", kind = "VIP", name = "VIP", price = 349, passId = 0, buff = "10% off cash buys",
 		blurb = "10% off everything you buy with cash, plus your own pet, title, aura style and nameplate colour." },
 	-- Boost passes (Sean 2026-12-08, Ace OK; docs/05 K): on the Cash & Boosts tab. Boosts ADD up, they never multiply each other.

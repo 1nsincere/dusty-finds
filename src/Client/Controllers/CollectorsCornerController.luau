@@ -51,6 +51,7 @@ local KIND = {
 	Bell = { emoji = "🔔", color = Color3.fromRGB(255, 196, 61) },
 	Ride = { emoji = "🛹", color = Color3.fromRGB(46, 196, 182) },
 	Boost = { emoji = "⚡", color = Color3.fromRGB(255, 196, 61) },
+	Gear = { emoji = "🎒", color = Color3.fromRGB(255, 138, 61) },
 }
 -- Each pass's own colour, taken from its icon art (the tile's main colour, measured 2026-12-08), so the card's border, glow
 -- and ribbon match the picture. Display only. A pass missing here falls back to its KIND colour.
@@ -72,7 +73,7 @@ local ACCENT = {
 }
 -- the word on each card's top ribbon, by kind
 local KIND_WORD = {
-	Boost = "BOOST", Convenience = "HANDY", Effect = "EFFECT", Pet = "PET", Sound = "MUSIC", Bell = "SOUND", Ride = "RIDE",
+	Boost = "BOOST", Convenience = "HANDY", Effect = "EFFECT", Pet = "PET", Sound = "MUSIC", Bell = "SOUND", Ride = "RIDE", Gear = "GEAR",
 	Theme = "THEME", SetTheme = "THEME", Bundle = "BUNDLE", VIP = "VIP",
 }
 -- the passes that live on the Themes tab; every other (not hidden, not VIP) pass is on the Passes tab
@@ -429,6 +430,7 @@ local SECTIONS = {
 	{ title = "🧪 POTIONS", products = "Potion" },
 	{ title = "💵 CASH", products = "Cash" },
 	{ title = "🛹 RIDES", passes = { "Hoverboard", "Skateboard", "RollerSkates" } },
+	{ title = "🎒 GEARS", passes = { "CameraPass", "PayongPass" } }, -- 2026-12-12: cheap hotbar toys
 	{ title = "✨ EXTRAS", passes = { "Companion", "GlowPack", "MusicBox", "Doorbell" }, rest = true },
 }
 local BANNER_PERKS = {

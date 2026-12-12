@@ -4,8 +4,10 @@
 --     given on each spawn and right after buying the pass. Equipping it hops on that ride (MonetizationService.SetRide, which
 --     checks the pass); putting it away steps off. RideController draws the ride from DF_Ride, as with the HUD tile. No Handle:
 --     nothing is held, the ride is under the feet.
---   * Other gears (Config.Gears), e.g. the Payong: given to everyone (giveTo "Everyone") or only through DevTools `gear`.
---     Their feel is client-side (PayongController glides), like Sprint and the rides: a player's own movement is theirs.
+--   * Other gears (Config.Gears): the Payong and the Selfie Camera, each sold as a cheap game pass (giveTo "Pass", kind "Gear"
+--     in Config.Monetization), given on each spawn and right after buying, like the ride gears. Also giveTo "Everyone" or only
+--     through DevTools `gear`. Their feel is client-side (PayongController glides, PhoneCameraController moves the view), like
+--     Sprint and the rides: a player's own movement and camera are theirs.
 -- Owner: Dev 3 (Sean) for the gear feel, Dev 1 (Ace) for the server. Depends on: MonetizationService (Has, SetRide,
 --   OnPassesChanged), Shared.Config.Monetization (PASSES, PASS_ICONS), Shared.Config.Gears, Shared.Remotes (Notify).
 -- No remote: the client equips from the hotbar (number key, click or tap), Roblox moves the Tool into the character, and the
@@ -127,6 +129,28 @@ local function buildPayong(tool: Tool, gear: any)
 	tool.Grip = PAYONG_GRIP
 end
 
+-- The placeholder phone (Selfie Camera): a dark body (the Handle) standing up in the hand, a light screen on the side facing
+-- you, an orange case edge, and a lens on the back. 4 parts, welded to the body. Held with Roblox's default grip; if it sits
+-- at a wrong angle in Play, change `model.grip` in Config.Gears (no code change).
+local function buildPhone(tool: Tool, gear: any)
+	local colors = gear.model
+	local body = gearPart(tool, "Handle", Vector3.new(0.55, 1.05, 0.1), colors.body, Enum.Material.SmoothPlastic)
+	local function attach(part: BasePart, offset: CFrame)
+		part.CFrame = body.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = body, part
+		weld.Parent = part
+	end
+	local case = gearPart(tool, "Case", Vector3.new(0.6, 1.1, 0.07), colors.case, Enum.Material.SmoothPlastic)
+	attach(case, CFrame.new(0, 0, 0.02))
+	local screen = gearPart(tool, "Screen", Vector3.new(0.48, 0.92, 0.02), colors.screen, Enum.Material.Glass)
+	attach(screen, CFrame.new(0, 0, -0.06))
+	local lens = gearPart(tool, "Lens", Vector3.new(0.05, 0.14, 0.14), colors.lens, Enum.Material.Glass)
+	lens.Shape = Enum.PartType.Cylinder
+	attach(lens, CFrame.new(-0.15, 0.38, 0.08) * CFrame.Angles(0, math.rad(90), 0))
+	tool.Grip = if typeof(colors.grip) == "CFrame" then colors.grip else CFrame.new(0, -0.3, 0)
+end
+
 -- A new gear Tool for `id` (not parented): a ride pass id or a Config.Gears id. nil for anything else.
 function GearService.MakeTool(id: string): Tool?
 	if isRide(id) then
@@ -156,6 +180,8 @@ function GearService.MakeTool(id: string): Tool?
 	tool.RequiresHandle = true
 	if id == "Payong" then
 		buildPayong(tool, gear)
+	elseif id == "Camera" then
+		buildPhone(tool, gear)
 	end
 	tool:SetAttribute(GearService.ATTRIBUTE, id)
 	return tool
@@ -200,19 +226,39 @@ function GearService.SyncTools(containers: { Instance }, target: Instance, wante
 	return added, removed
 end
 
--- The gear this player should have: owned rides (slowest first), then Config.Gears for everyone or given by DevTools.
-function GearService.Wanted(player: Player): { string }
+-- The gear wanted for someone who owns the passes `has` says yes to, plus `testing` (DevTools `gear`). Pure, so GearCheck can
+-- run it without a real player: owned rides (slowest first), then Config.Gears in ORDER (for everyone, owned pass, or testing).
+function GearService.PickWanted(has: (string) -> boolean, testing: { [string]: boolean }?): { string }
 	local out = {}
 	for _, id in RIDE_IDS do
-		if MonetizationService.Has(player, id) then
+		if has(id) then
 			table.insert(out, id)
 		end
 	end
-	local mine = granted[player]
 	for _, id in Gears.ORDER do
 		local gear = Gears.BY_ID[id]
-		if gear and (gear.giveTo == "Everyone" or (mine and mine[id])) then
+		local owned = gear ~= nil and gear.giveTo == "Pass" and type(gear.pass) == "string" and has(gear.pass)
+		if gear and (gear.giveTo == "Everyone" or owned or (testing ~= nil and testing[id] == true)) then
 			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+-- The gear this player should have (see PickWanted).
+function GearService.Wanted(player: Player): { string }
+	return GearService.PickWanted(function(passId: string): boolean
+		return MonetizationService.Has(player, passId)
+	end, granted[player])
+end
+
+-- The pass ids that unlock a Config.Gears gear (giveTo "Pass"), in hotbar order. DevTools `gearPasses` grants these.
+function GearService.GearPassIds(): { string }
+	local out = {}
+	for _, id in Gears.ORDER do
+		local gear = Gears.BY_ID[id]
+		if gear and gear.giveTo == "Pass" and type(gear.pass) == "string" then
+			table.insert(out, gear.pass)
 		end
 	end
 	return out
