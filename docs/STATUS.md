@@ -1,5 +1,327 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
+
+**Italian extras** (`tools/blender/italian_extras.py` → `assets/models/ItalianExtras.glb`, model asset 102719239520665): flat colours, no baked textures.
+- **Car:** `Remap.Q4_Spots.PhotoSpot_Cinquecento` (attribute PhotoSpot), a pastel-blue retro city car with a picnic basket on the rear rack and a "Foto!" chalkboard. It is parked by the R1 arcade at (16, 8.6, 24), along the ring. Template: `ServerStorage.VehicleBodies.CinquecentoProp`. That makes 18 photo spots.
+- **Vespas:** `Transit.Tricycles.Vespa1/2/3` (red West, mint Pantalan, yellow West). They need no new code.
+  - TricycleService drives them like the trikes: attribute `Route`, an empty `Seats` folder, no Sakay prompt.
+  - VehicleDressController gives them a rider at 0.85 scale and rolling `ScooterWheel`s (in `Assets.VehicleWheels`).
+  - The body template is `VehicleBodies.ScooterBody`; recolour its `Body` MeshPart per scooter.
+- The route counts are now West 4 and Pantalan 3, so spacing on each loop is tighter.
+
+**R6 overpass** (`Workspace.Remap.R6_Overpass`, 97 parts):
+- **Shape:** an 11° ramp up from Z -125, a deck 7 studs above Main (top 11.05) from Z -89 to Z 52 over the canal bridge, and a ramp down to Z 88. The deck spans X 188.6-207.4.
+- **Dressing:** cream parapets with a teal rail and red/gold/teal stripes, 4 pier pairs, 5 parapet lamps (`DeckLamp_Lamp`, toggled by LightingController), and a gantry reading "TULAY · DUSTY FINDS SKYWAY".
+- **Waypoints:** 8 jeep and 4 trike waypoints were inserted at the ramp ends, and every jeep and trike point in the stretch was lifted to the surface. Waypoints were renumbered (sorted by name).
+- **Moved to make room:**
+  - 4 Main street lamps in the stretch went to `RemapArchive_20261211.R6_Overpass`, because their arms would cut through jeeps on the deck.
+  - The jeep Tulay stop moved to the ground at Z 104.6, with its sign and shed.
+  - The trike "West" stop and its kerb pull-in moved from the deck (Z -38) to the ground at Z 106. That trike WP_104-108 bulge was straightened.
+  - The Timog shed moved back 2.6, because the jeep's rear swing reached it.
+- **Play test:** jeeps, Apes and Vespas all crossed. Every root stayed within 0.1 of the deck/ramp surface, there were no stalls beyond normal stops, and there were 0 errors.
+- **Known:** a jeep's bumper dips slightly into the ground at each ramp end, because the rigid model tilts. Riders who jump off on the deck land on the parapet and drop to the street.
+
+**R7 status:** boats (`CanalTownWow.Boats`, R2 bangkas, backdrop sailboats), the north piers and the seawall already existed. This pass only hooked the new lights into the day/night cycle (shed lights renamed `LampLight`). There are 978 lights in the town, with 66 shadowed (all shop interiors, kept on purpose). No new performance work.
+
+**Not tested yet:** 2 players, touch/phone (doc 32 asks for a phone ride over the overpass), riding a jeep over the deck.
+
+## 2026-12-12 (Claude, Ace OK): Grand Loop live (jeeps down Main to a new Timog turn), rolling wheels + drivers, sideways fix (place v1348)
+
+**Sideways fix:** Import 3D gave every Ape/jeep MeshPart a ~57° yaw. Each part's rotation is now the same as its Root's, so they drive nose first. The templates in `ServerStorage.VehicleBodies` are fixed too.
+
+**Wheels + drivers (client only):** new `Client/Controllers/VehicleDressController.luau`, listed in `Main.local.luau`. Wheel meshes live in `ReplicatedStorage.Assets.VehicleWheels` (`ApeWheel`, `JeepWheel`; made by `tools/blender/vehicle_wheels.py`, asset 138819844500826).
+- Each vehicle has `Wheel_*` attachments on Root (attribute `Radius`), a `Driver` attachment, and the attribute `WheelKind`.
+- The wheels roll by the distance the vehicle moved. The driver is a seated NpcKit person.
+- Within 220 studs it updates every frame, out to 450 every 0.25 s, and past 450 it hides the wheels and driver.
+- The old baked wheel meshes are in `VehicleBodies.LiveWheels_Removed`.
+
+**Jeep width 0.9:** the jeep bodies, seats, BoardingPoint and attachments were squeezed to 0.9 in X (now 8.93 wide; attribute `BodyScaleX`).
+
+**Grand Loop (docs/32 option B):** `Transit` attribute `JeepPathFolder = "WaypointsLoop"`. To undo, clear the attribute and the jeeps go back to `Waypoints`.
+- `Transit.WaypointsLoop` holds 235 waypoints (`LoopPath_###`) on a 1899-stud loop.
+- The route keeps the old loop, branches off at the roundabout, goes south down Main on lane X 193.5, U-turns around the new Timog paving at (205,136), comes back up X 202.5, and rejoins the north road.
+- Stops: the old bay, Lungsod (194,-148), Timog (204,144), Tulay (202,45). Yellow signs are in `Transit.JeepStops`. The log now prints the stop name.
+- `Transit.Roads.TimogPlaza` is a new cobblestone slab. The garden Tree and Garden that stood there are in `ServerStorage.RemapArchive_20261211.TimogPlaza`.
+- The Ramp_Sidewalk parts were lowered 0.35 (attribute `OrigY`). Nine StreetLightPH on Main moved 1 stud out to the sidewalk (attribute `MovedForLoop`) because the lamp posts sat 0.2 studs into the lanes.
+- A sweep with a box the size of a jeep finds nothing in the way from the roundabout to the plaza and back. The KidsPark rail and the TipidMart awning hits are on the old loop, which already had them.
+
+**Tested in Play:** both jeeps ran full laps with all 4 stops and no stalls (the longest pause was the 8 s stop) and 0 errors. The client dressed 6 vehicles (20 wheels, 6 drivers).
+
+**Drivers really drive (v1349+):** Ape drivers are scaled to 0.8 so they fit the cab (`DRIVER_SCALE`; a vehicle attribute `DriverScale` overrides it).
+- In a client PreSimulation pass the controller adds a driving pose on top of the sit animation: arms forward 38°, elbows bent 25°, written to `AnimationConstraint.Transform` (Avatar Joint Upgrade joints).
+- The hands move up and down on the wheel in turns (up to ±14°). The pose is skipped when the Animator is throttled.
+- The jeep `Driver` attachment moved to (-1.7, 0.7, -4.2) because the old spot put an arm out through the window.
+
+**Stop sheds (R5):** `JeepStops.Shed_Tulay` (211,45) and `Shed_Timog` (208.5,152.7) each have a red roof, cream back with a teal/gold stripe, a "SAKAYAN · name" fascia, a bench and a warm night bulb. Lungsod has no shed: the sidewalk there is only 2 studs wide before a garden hedge.
+
+**Not tested yet:** 2 players, touch, riding a jeep through the Timog turn. The DF04 (yellow) Ape body map still shows grey, probably still loading; check it again.
+
+## 2026-12-12 (Claude, Ace OK): Ape taxis replace the tricycles, jeepney v2 livery (place v1343)
+- **Ape (Italian three-wheeler, Piaggio Calessino style)**: `tools/blender/ape.py` (new) -> `assets/models/ApeCalessino.glb`, uploaded by
+  Open Cloud (model 129937840196530, v1 99441535605990 not used). 4 colourways on one mesh: DF-01 mint/red stripes, DF-02 red/cream,
+  DF-03 sky/cream, DF-04 yellow/green; body maps 112270907985482 / 71085856891809 / 73301672111139, sign atlases 101949460754915 /
+  110864933547770 / 126945283350763. Bodies `ServerStorage.VehicleBodies.ApeBody_DF01..04`; swapped into `Transit.Tricycles.Tricycle1..4.Body`
+  (old trike bodies in `VehicleBodies.Previous_Trike`, Ape v1 in `.Previous_Ape_v1`). **No code change**: TricycleService, routes, stops,
+  Sakay prompt and drop-off are the same. Seats moved onto the rear bench (Seat1/2) and the front bench (Seat3); canopy raised to 6.6 so a
+  tall avatar (height 1.15, head 1.1) clears it: head top 6.24 (rear) / 6.18 (front) vs canopy underside 6.46.
+  Tested in Play: all 4 drive both routes, stops fire, sit in each seat, 0 errors.
+- **Jeepney v2** (`tools/blender/jeepney.py`): woven-stripe livery panel (Jeepney1 teal/marigold/cream/red, Jeepney2 deep red/gold/cream/blue),
+  9 amber roof bulbs over the windshield, chrome roof rail, mirrors tucked 0.25 in. Same cabin and seats. Model 79168527677583, Jeepney2 body
+  map 139830267810991. Bodies `VehicleBodies.JeepneyBodyV2` / `_Red`; old ones in `.Previous_Jeep_v1`. Play: drives the loop (27.5 studs in 4 s), sits in Seat5, body stays on the root, 0 new errors.
+- **Grand Loop B (spur down Main) does not fit:** the jeepney is 22.8 long, so a U-turn needs ~35 studs of clear width. Main (X 190-206) ends
+  at the seawall (Z 298) with ~24 studs of space, and the side streets are 6-wide garden paths. Needs Ace: build a turning plaza in the
+  DistrictG garden east of Main (X 206-242, Z 120-152: hedges, one tree, Path_N), or keep the jeep on the north loop.
+
+## 2026-12-11 (Claude): Grand Loop J0 scan (read-only, nothing built)
+- West and south legs are blocked by houses and hills; Main road X 190-206 is clear but only 16 wide and the jeepney is 9.9 wide, so it
+  fits one-way only. Details and options A/B/C at the end of docs/32. Needs Ace: pick an option before any road is built.
+
+## 2026-12-11 (Claude, Ace OK): Temporary Staff built (docs/17 stages 1-5), tested in Play
+- Data template v25: `staff = { restorer, merchandiser }` each `{ rarity, shiftsLeft, secondsIntoShift }` (Reconcile fills old saves).
+  Remotes `RequestHireStaff(slot)` and `RequestFireStaff(role)` (docs/03 §6, SecurityCoverageCheck updated). All numbers in `Config/Staff`.
+- New: `Shared/Config/Staff`, `Shared/StaffRules` (board, accuracy, refusals), `Server/Services/StaffService` (in Main ORDER before
+  TravelService), `Tests/StaffCheck` (58 checks, in testAll), `Client/Controllers/StaffController` (HUD "Staff" button, window with
+  today's board + my staff, phone height via WindowKit.Fit, in OneWindow). Admin: `/staff <who> <role> <rarity>`, `/unstaff`, `/shift`.
+- Changed: `RestorationService` (the end of a restore is now `finishItem`, shared with `FinishForStaff`; RestorationCheck still 55/0),
+  `InventoryService.SalePrice` (+ the Merchandiser's 2-8%), `DataService` (template, client snapshot), `AdminService`, `DevTools`.
+- Play test: hired from the real remote (cash -$250), Restorer finished a RubberDuck at score 89 (2 stars, +5 XP = half), Merchandiser
+  listed 2 restored items (never the story lantern or the 3-star Epic), shifts counted 3→2→1→left, both left after the last shift,
+  Let go works, window redraws live. CustomerCheck 68/0, DisplayCheck 36/0, 0 errors.
+- Not done: staff NPC standing at the bench (docs/17 stage 3 "simple NPC", stage 6 looks, toasts exist as text, sounds), the
+  Legendary Merchandiser's "matches the next customer's wish", touch + 2-player test, balance pass of prices (docs/02).
+- Needs Ace: the data template change (v25) and 2 new remotes were done on your "yes lets do it"; tell me if you want any undone.
+
+## 2026-12-11 (Claude): Q4 photo spots 1-9 built; basin fishing spots skipped
+- `Remap.Q4_Spots.PhotoSpot_1..9` (attribute PhotoSpot, 7 parts each): 2 Slate footprints, wood posts, marble top beam,
+  Neon accent. Sites: Lookout Hill tier 1, museum stair base, Depot terrace, west walk (faces plot 2 mural), plaza north,
+  east edge, north quay (faces canal), kiosk pocket plaza, terrace stair 120 landing. Each checked: flat ground, clear box,
+  6.5+ studs from walker routes, 25+ apart. With the 7 landmark PhotoSpot attributes that is 16 of ~17. Place saved (v1334).
+- Skipped: pier ends (view benches already there) and the canal east walk (no valid spot within 30 studs).
+- Basin fishing spots (12, 13) NOT built: walker route 27 follows the middle of the 6-stud basin ring, so no spot is 6+
+  studs off it. Needs Ace: skip them, or bend route 27 (Townsfolk config).
+- Playtest: teleported onto each pad (stood on the floor at pad height) and walked 9 studs forward through the frame
+  opening: all 9 pass. 0 script errors. Only noise: the unapproved sound asset 114345950506411 ("not approved for the
+  requester", same kind as the earlier one) and MovementTelemetry jump lines from my teleports. Not tested: touch, 2 players.
+
+## 2026-12-11 (Claude, /goal run): Q2 favor boards built and PLAYTESTED (passed)
+- Playtest: all 7 boards show the right district first, "near here" tag, "1 more today". Pressed E on Ma'am Cora: Plot 1
+  board turned to "📦 Your favor: deliver to the marked house", the other three say "finish your current favor first".
+  0 errors. Not tested: 2 players, touch, the Drop button, delivery updating the board.
+- Config/Favors: new `DistrictNames` table + `district` on each neighbour (AteJoy Plaza, Bunso Salvage, LolaNena Gardens,
+  MaamCora City). Houses list unchanged.
+- FavorService.publish sets read-only attribute `DF_FavorsLeft` (PerDay - done). FavorController fills a SurfaceGui on
+  every part tagged `FavorBoard` (attribute District): own district first, my status per neighbour. No new remote.
+- Studio: `Remap.R4_Commons.FavorBoards` (7 boards: Plot1-6 + Plaza, Wood/Plaster/ClayRoofTiles, panel tagged), spots
+  raycast-checked 2.5+ studs off walker and customer routes. Place saved (version 1332).
+- To test: Play, walk to a board (e.g. Plot 1 at (31, 8.5, 73)), text shows; accept a favor, board line turns "📦 Your favor".
+- Q1 findings: north doors usable at (73, 0.4, -360.2) and (183, 0.4, -360.2) (not added yet). West TerraceHouse doors
+  (X -320) have only a 1-stud ledge (Y 16) in front: not usable as addresses. East addresses: wait for the overpass stairs.
+- Grand Loop route picked (not built): N leg on today's Z -344 lane; NE ramp along X 185 (Z -332..-280) over the open
+  ground west of the trike lanes; R6 deck Y 17.5 over the east trike road (X 188-208, Z -245..175, pillars at X 185.5 and
+  210.5); ramp down Z 175..265 (no trikes there); S and W legs on new sea causeways outside the quay (road Z 320-332 /
+  X -362..-350, promenade on the land side = R7 seawall), barriers moved out (archive old Sea.Barrier + Horizon.EdgeW).
+  Warehouse pokes out to Z 316, so the south road stays at Z 320+.
+
+## 2026-12-11 (Claude): R4 shop landmarks, one per plot (docs/31 §4 "plot commons", adapted)
+- Scan: the full "paved square in front of every shop door" doesn't fit. Walker routes cross the fronts of Plots 1, 5 and 6
+  (Plot 5 has no clear 8x8 anywhere within 44 studs), and the customer path runs diagonally StreetEntry → Approach → Door.
+  So each plot gets one landmark where it fits, kept 5+ studs off the customer path and clear of walker lines (Plot 6's
+  arch spans the walker path, posts outside it).
+- `Workspace.Remap.R4_Commons.Landmark_Plot1..6` (attributes PhotoSpot = true and Plot), 98 Parts, real materials:
+  1. Giant parol on a pole beside the door: wedge-built 5-point star, glowing core with a light, ring, ribbon tails.
+  2. Mural wall in the open square at (62, -51): sea, sun, houses and a bangka in paint panels, 2 benches, 2 planters.
+  3. Crate tower at (44, 210): 7 banded crates, a lamp on top, an "ANTIK" tag, a bench.
+  4. Mini lighthouse at (-210, -193): striped tower, glass lantern with a light, a bench.
+  5. Banyan tree beside the door: trunk in the strip by the shop, canopy, hanging roots and lanterns overhead
+     (CanCollide off).
+  6. Lantern arch over the walkers' path: red posts, green clay-tile roof, 4 paper lanterns.
+- Not done (needs Ace "go", docs/33 Q2): favor boards (config `district` field). Avenues: next.
+- **Coloured paths:** `Remap.R4_Commons.Paths.PlotN_Path`, 150 Slate stepping stones (1.8 wide, 0.05 above the ground,
+  CanCollide off, every 3.2 studs).
+  - Each runs from the plot's `CustomerPath.StreetEntry` to the nearest plaza entrance, along a PathfindingService route.
+  - Colour per shop: 1 terracotta, 2 teal, 3 gold, 4 blue, 5 green, 6 plum.
+  - Stones go only on flat street ground (Y 8.3-8.75, flat within 0.08), never on stairs, water or objects.
+  - Plaza entrances found by a ring scan: east ramp 2°, SE stair 40°, west ramp 182°, NW stair 240°, N stair 270°.
+  - Paths go 1 and 3 → SE stair, 2 → east ramp, 4 and 6 → NW stair, 5 → N stair. Place saved (version 1330).
+- Playtest: at every plot, walked StreetEntry → Approach → Door → Exit → street; walked under the Plot 6 arch.
+  TownGraph 32/0, PlotCheck 79/0, 0 new errors. Place saved (version 1329).
+
+## 2026-12-11 (Claude): Duet's Track A + Tanod merged (ead14af), Studio test results
+- Studio matches disk for all 7 changed server files (hash check).
+- **A4-1 Robux save confirm: PASSED in Play.**
+  - `receiptSaveFail` on + `fakeReceipt CashPouch test-1` gave NotProcessedYet and the "simulated failure" warning.
+  - Off + the same test-1 gave PurchaseGranted with no second payout.
+  - test-2 gave PurchaseGranted after 2.6 s with no warning, so the installed ProfileStore has `OnAfterSave`.
+  - Cash went $1,095 → $11,095 (+5,000 twice: test-1 once, test-2 once).
+- **Not tested yet (review list):**
+  - Tanod reclaim messages: the robber reached the shop but stole nothing in 3 minutes, probably because the test profile
+    slot "fresh1" has empty shelves. Put items on the shelves first.
+  - A1-1 night visit refusal (needs 2 players).
+  - SecurityCoverageCheck and MonetizationCheck from the Edit command bar: the run timed out over MCP, so run them from
+    the Studio command bar.
+
+## 2026-12-11 (Claude, Ace OK'd): R3 West Garden Hill + kiosk pocket plaza
+- Archived to `ServerStorage.RemapArchive_20261211` (FromPath / FromCFrame):
+  - `R3_WestHill`: 7 DistrictE buildings (InfillHouse at (-250,5), (-225,5), (-250,24), (-238,24), (-225,24), (-233,36)
+    and InfillShop (-248,38)).
+  - `R3_KioskPlaza`: the 3 middle Kiosks of the Z -47 row (X -223 / -214 / -205).
+  - None of them is a favor address or near a walker route.
+- `Remap.R3_Districts.WestGardenHill`, 66 Parts, same style as Lookout Hill:
+  - 3 tiers centred around (-238, 18), r 16 / 10 / 5.2, tops Y 11.55 / 14.55 / 17.55.
+  - Stairs: east from the street, then 120° and 60° so the climb spirals.
+  - Garden lantern pavilion on top (green clay-tile roof, 4 paper lanterns, hanging lamp; attribute PhotoSpot), a bench
+    on tier 2 facing the plaza, shrubs, boulders, 2 lamps and the sign "Burol ng Hardin / Garden Hill".
+- `Remap.R3_Districts.KioskPocketPlaza`, 26 Parts: shade tree in a stone planter, 2 benches facing the street, a red food cart
+  with a yellow umbrella, and a lamp. Kept inside Z -52..-44.5; the walker route is at Z -42..-38.
+- Playtest: street → tier 1 → 2 → 3 → pavilion (feet Y 17.5) and back down, all walked. Walker street past the plaza is clear.
+  TownGraph 32/0, PlotCheck 79/0, 0 new errors. Place saved (version 1327).
+- docs/31: the West Gardens hill spots from the concept were out of date ((-225,118) is the Depot terrace, (-215,45) was
+  houses). Corrected there.
+
+## 2026-12-11 (Claude): R2 north lagoon piers + fishing spots 9-11; canal quay stairs already existed
+- Canal quays (doc 31 R2): all 8 bridges already have stairs down to the canal walk (Step/Cheek parts), so nothing needed building.
+- North lagoon: the 3 piers (`CanalTownWow.Lagoon`, X -120 / -80 / -10) had a 2-stud gap (Z -360..-362) between the top
+  step and the deck. Players dipped into it and a slow walker could fall in.
+  - `Remap.R2_North.PierLandings`: 3 WoodPlanks landings, top Y 5.1, flush with the top step.
+  - `Remap.R2_North.Bangka_1/2`: 2 moored outrigger boats, CanCollide off so nobody gets stuck.
+- `Remap.Q4_Spots.FishingSpot_9..11`: one mid-pier on each pier, facing the side so the end-of-pier view benches stay free.
+- Playtest: all 3 piers walked out and back with no dip at the landing. One client error that was already there:
+  `Failed to load sound rbxassetid://112573959280971: Asset is not approved for the requester` (needs the right
+  group/owner to approve or re-upload). Place saved (version 1326).
+- Fishing spots so far: 11 of 13 (still to do: 2 at the basin).
+
+## 2026-12-11 (Claude, Ace away): Q4 fishing spots 1-8 (decor only, docs/33 §3)
+- `Workspace.Remap.Q4_Spots.FishingSpot_1..8` (attribute FishingSpot = true), 13 Parts each, 104 in total, tagged "Remap":
+  stool, rod on a rest, reel, line and bobber over the water, bucket and tackle box. No prompts, no scripts.
+- Places, picked to be spread out (45+ studs apart) and 6+ studs from walker routes:
+  - east canal walk: (-264, -340), (-264, -184), (-264, 92)
+  - west walk: (24, -190), (78, -4)
+  - north quay: (210, 26), (258, 26), (306, 26)
+- Collidable parts stay inland of the canal's invisible RailCollider and the coping (Cap). Only the rod, line and bobber
+  (CanCollide off) reach over the water.
+- Playtest: the walkway stays passable next to spots 2 and 4, 0 errors. Place saved (version 1324).
+- Still to do: the other 5 fishing spots from the plan (piers and the basin) and the photo spots.
+
+## 2026-12-11 (Claude, Ace away): R2d softer town edge, 5 stairs down the east ledge
+- The east edge of town (retaining wall at X 160, Z -290..296) was a 4.5-stud drop (Y 8.5 → rim Y 4) with a railing on
+  top. Only about 3 places had steps (around Z -200, -24, 100), and Lookout Hill was hard to reach.
+- Built `Workspace.Remap.R2_TownEdge.EdgeStair_Z{-262,-150,62,146,216}`, 55 Parts tagged "Remap": 4 cobblestone treads
+  each (0.9-stud rises), wall-matching cheeks and newel posts, and a lamp.
+- Railing gaps: the 4 long Balustrade parts were archived to `ServerStorage.RemapArchive_20261211.TownEdge_Railing`
+  (FromPath / FromCFrame) and replaced by trimmed copies with a 7.2-stud gap at each stair (attribute RemapSplitFrom).
+- Checks: walkers 50+ studs away, trikes 26+. Playtest: all 5 walked down and back up with no jump, 0 errors.
+  Place saved (version 1323).
+
+## 2026-12-11 (Claude, Ace away, Ace OK'd decisions): R2c museum front walls + Q1 Ma'am Cora address
+- R2c: `Workspace.Remap.R2_Museum.FrontWalls`, 89 Parts tagged "Remap", real materials, on the two blank limestone
+  walls each side of the museum's grand stair (face Z 82.3).
+  - East wall: pilasters, 3 arched niches (flower trough or wall lantern), cornice, 2 green museum banners.
+  - West wall: route 20 walks along Z 80 (2.3 studs off the wall), so it got a flat version (nothing sticks out more
+    than 0.4) plus banners and a cornice.
+  - Arch tops, banners and cornice show above the plaza balustrade. Nothing archived. Place saved (version 1321).
+- Q1 (docs/33): Config/Favors Houses 14 (38, -252.8) and 15 (129.8, -221.5), DistrictD doors 77 and 88 studs from
+  Ma'am Cora. Added at the end (saves store the house number). Ground, headroom, knee and chest checks pass.
+  Playtest: Ma'am Cora's favor gave House 14; knock, "Give your Pocket Watch (2★) for $520?", knock, "Delivered! +$520",
+  0 errors. ConfigCheck 762/0, TownGraph 32/0.
+
+## 2026-12-11 (Ace + Duet Claude): Track B bugs, Track F tests, Track D phone check (log: docs/36_Duet_Log.md)
+- **Fixed: a doorbell guest stayed inside a closed shop after its owner left** (B2-1). The sweep now walks them out and
+  tells them why (`DoorbellService.OwnerChanged`). New test `Tests/DoorbellCheck` (in `testAll`).
+- RobberCheck tests the Tanod claim-all order (`StolenItems.List`). 4 outdated "Known broken" entries are marked.
+- Track D (phone GUI) is report only: the Travel window skips OneWindow, and some Close / Skip buttons are under 44 px.
+  Questions for Ace are at the bottom of docs/36. Not tested in Studio yet. No config, data or remote changes.
+
+## 2026-12-11 (Ace + Duet Claude): security sweep (docs/34 Track A)
+- All 53 client→server remotes have a server handler that checks argument types and rate-limits. No remote accepts an
+  Instance, and every money, item and XP grant is decided on the server, with no double-claim found.
+- **Fixed: `RequestVisit` worked at night.** The Visit menu shows a Doorbell instead, but a hand-fired request still put
+  the player at a closed shop's Spawn (skipping the doorbell, and coming straight back after a kick). `ShopSocialService.Visit`
+  now refuses other shops while `ShopOpen` isn't true.
+- **Fixed: `SecurityCoverageCheck` failed** on `RequestAdminAction` and `RequestSetKeep` (no rows). Both rows are added,
+  and the check now reads each handler and fails if no `RemoteGuard.allow` / `Validate.rateLimit` follows its connect.
+- **Fixed (A4-1): Robux receipts answered PurchaseGranted before the grant was saved.** A crash in between meant Robux
+  charged and the grant lost. Cash packs, potions, vouchers and premium paints now wait (up to 20 s) for a ProfileStore save
+  that holds the grant (`DataService.ConfirmSaved`); if it doesn't land, or the player leaves, the answer is NotProcessedYet
+  and Roblox retries. The retry can't pay twice: the purchase id is already in `receipts` / `vouchers.seen` (no new data
+  field), and owning a paint twice changes nothing. Tips save nothing, so they aren't held. Test: `MonetizationCheck`, or
+  DevTools `receiptSaveFail` + `fakeReceipt`. Needs checking: the installed ProfileStore has `profile:Save()` and
+  `profile.OnAfterSave` (if not, it warns once per receipt and behaves as before).
+- Accepted risk (A1-3, docs/06): restoration step scores come from the client; only a minimum time is checked.
+- Report only: the cashier's right change is known to the client (A1-4).
+- The full remote-by-remote table is in `docs/35_Security_Audit.md`. Not tested in Studio yet.
+
+## 2026-12-11 (Ace + Claude): Tanod reclaim is clearer (Task 6 fixes 1, 2, 3, 4, 7, 8), RobberService only
+- The escape message now gives the **fee and the time left**, and says waiting brings the item back for free.
+- **One press claims every waiting item the player can afford** (soonest first) and lists what is left, with each fee, the
+  time until it comes back free, and the player's cash.
+- **"Nothing waiting" says why**: the item already came back free, was bonked back or was claimed (remembered 10 min), or
+  nothing of theirs is missing (also the answer after a rejoin or a server restart, when the item is normal again).
+- An item whose window just ran out is handed back (free) before a claim charges anything, so there's no 5 s gap.
+- Every silent fail now has a message (fee couldn't be taken, item no longer in the inventory).
+- Prompt: `HoldDuration` 0 (a phone tap claims), "Claim lost items" / "Tanod: small fee, or wait for free", 0.5 s per-player
+  cooldown. The prompt is shared by everyone, so it can't show a player's own fee; the messages carry it.
+- Not done (Ace: later): a stolen item still looks normal in the Inventory, the 3rd bonk returns it to the Inventory
+  rather than the shelf, a friend's bonk gives no message. Not tested in Studio yet. No config, data or remote changes.
+
+## 2026-12-11 (Ace + Claude): remap R2a, Lookout Hill "Burol ng Tanaw" (docs/31 R2)
+- Scan: the west has no room for hills (streets, houses, walker routes). The museum already sits on its Y 26 terrace and
+  every bridge already has a canal-walk stair. The flat part of the map is the east rim (Y 4); its only open space is the
+  lawn between garden paths P1/P2, south of the picnic tables and north of the GF House fence.
+- Built in Studio (Edit, saved by hand): `Workspace.Remap.R2_East.LookoutHill`, 77 anchored Parts tagged "Remap", real
+  materials. 3 offset grass tiers with slate walls, centres (276,-250) r24 top 8 / (281,-253) r15 top 12 / (285,-255) r8
+  top 16. Winding cobblestone stairs (W, NW, SW), 1-stud rises. 6 lamps, a bahay kubo lookout with a hanging lantern,
+  railing, a bench facing the sea, a PhotoFrame model (attribute PhotoSpot), boulders, shrubs, and a "Burol ng Tanaw /
+  Lookout Hill" sign. Nothing was archived. A preflight aborts if a part would hit anything but the lawn.
+- Playtest: walked from the street (246,-233) up all stairs to the kubo deck (Y 16), no jumps, 0 errors.
+- Next: R2b garden terraces, R2c museum terrace dressing, R2d softer town edge (each scanned and shown first).
+- Merged Duet Task 5: LeaderboardService was listed twice in Main.server (two refresh loops); now Init/Start once.
+  PlotCheck no longer crashes on its fake players: 79 passed, 0 failed, after anchoring the Volcano and the 5 ViewBench
+  seats in Studio (Ace OK). Duet's work list is in docs/34_Duet_Workbook.md.
+- Tanod (asked 2026-12-11 "retrieving doesn't work"): not reproduced. Robbed, escaped by canal, claimed at the Depot
+  booth for $5 and the item came back. Waiting on Ace for exact steps.
+
+## 2026-12-11 (Ace + Claude): playtest of favors Q0 + rejoin fix, jeep J1, remap R1 (PASSED)
+- Script Sync had stopped (red X on Server and Client). Fixed: Server kept the disk files (merged FavorService,
+  JeepneyService, TrafficRules); Client kept Studio's newer UI edits (ShopLooks polish, EventBanner + NotificationDock
+  YieldTo, AdminPanel OG colour, AlertController, RevealCutscene), now on disk. All 282 scripts match.
+- Favors: a stuck Ma'am Cora save with no house was repaired on join (House 6, chip and pin back). X drops it. Ate Joy
+  gives House 4, and the same house after a drop and retake. After Stop and Play the chip comes back (House 4). No errors.
+- Jeep: path folder Waypoints, 2 jeeps level (pitch 0) at their old heights 3.45 / 3.34, so flat roads behave as before.
+- Tests: Config 762/0, TownGraph 32/0, Progression 55/0, Systems 166/0, Customer 68/0. PlotCheck 2 fails, pre-existing
+  (6 unanchored backdrop parts: SunsetPeaks.Volcano and 5 ViewBench seats). Both remap stairs climbable to the plaza.
+- Not tested yet: Start Server with 2 players (one rejoins); a delivery to the 📦 house; the CheckFavorAddresses tool.
+
+## 2026-12-11 (Ace + Claude): jeepney follows the path's height (docs/32 J1) + path folder attribute (J3)
+- `JeepneyService`: each jeep rides at the path's Y plus its own height above the waypoint nearest where it is parked in
+  Studio (Ace's choice; today 1.95 and 1.84 above Y 1.5), tilts along slopes of 1 deg or more (flatter stays on the flat
+  heading), and riders who get off land at the jeep's current height.
+- `Transit` string attribute `JeepPathFolder` picks the waypoint folder (default `Waypoints`), read once at Start.
+- `TrafficRules.playerBlocking` measures along the ground (flat facing), so a tilted vehicle still stops for players. Tricycles
+  already tilt on sloped bits of their routes, so they get the same fix there.
+- Today's path is flat (all 98 waypoints at Y 1.5, Ace checked), so nothing should look different. Not tested in Studio yet.
+
+## 2026-12-11 (Ace + Claude): favors Q0 review (docs/33 Q0), 6 fixes in FavorService
+- **Ma'am Cora's first favor of the day did nothing** (error in Output): every address is over `FarStuds` (220) from her,
+  so the "short first delivery" list was empty and `NextInteger(1, 0)` failed. Now it falls back to her closest address
+  (House 6, ~265 studs, so it pays the far rate). Q1 should add an address near her.
+- **The story lantern could be handed over** to Lola Nena (Decor 2★) or Ma'am Cora (Rare): favors now skip `sellable = false` items.
+- **A stolen item could be handed over** (a robber's grab puts it back to Restored while it is stolen): favors now skip it.
+- Ace's extras (same day): dropping and retaking the **same neighbour on the same day gives the same house** (the pick is
+  seeded by player + day + neighbour + deliveries done, so no free re-roll and no data change); a **0.5 s per-player
+  cooldown** on the Talk and Knock prompts; an active favor whose neighbour id is **no longer in Config/Favors is cleared**
+  (it used to leave the player stuck with no chip and every neighbour "busy").
+- Not tested in Studio yet: the Q0 checklist (Play, 2 players, phone) is still to do. No config, data or remote changes.
+- **Chip / pin after a rejoin (Ace's playtest):** `publish` was already hooked to "profile loaded", but on the old code it
+  crashed on a save with `active = "MaamCora"` and no house (Output: "[DataService] a callback errored"), so no chip and no
+  drop. Now publish repairs a missing house (or clears the favor if none fits), the join hook and the drop remote are
+  connected before the NPCs are built, and an NPC model with no root part is skipped with a warning instead of stopping Start.
+- **New read-only tool `tools/studio/CheckFavorAddresses.luau`** (docs/33 Q1): paste in the Command Bar; prints OK / FAIL for
+  every `Config/Favors` house and neighbour spot (collidable ground within 1.2 studs, 6 studs of head room, nothing within
+  1 stud at knee 1.5 / chest 3.5 height). Changes nothing. Not run yet.
+- **Crates: duplicate `YardSale` removed** (the second copy had no `pool` and won, so Yard Sale rolled every tier 1 item and its Epic was a
+  50/50 Kettle / Sir Clank). Now the curated pool is used: its Epic is always the Brass Baron Kettle (small live odds change, Ace OK).
+
 ## 2026-12-11 (Ace + Claude): remap R1a, first test stair (docs/31-33)
 - Plans written: `docs/31_Remap_Master_Plan.md` (map phases R0-R7), `32_Jeepney_NPC_Plan.md` (J0-J7), `33_Side_Quests_Plan.md` (Q0-Q5).
 - Built in Studio (Edit, MCP, new parts only): `Workspace.Remap.R1_Terrace.Stair320`, 119 parts (BaseParts 36,696 -> 36,815):
@@ -14,6 +336,12 @@
 - R1b: `Stair120` (toward Plot 6 / Plot 4), same design with the fix pass built in, 125 parts; 23 railing parts moved to
   `RemapArchive_20261211.Stair120_Railing`; townsfolk routes on file lines 51 and 57 bent to walk along Z -104 instead of
   under the stair (raycast-checked). BaseParts 36,792 -> 36,894.
+- R1b: `ArcadeRing`, 18 arcade bays (108 parts, a PointLight on every other bay) on the bare plaza wall at 10-26, 42-63,
+  79, 157, 210-236 and 346 deg. Each spot checked: real Plaza18 wall face, street at 8.5, nothing in the way, no walker line
+  within 3.8 studs. Arch panels sit 0.2-0.7 in front of the wall so no wall slice shows through.
+- R1b: `OldStairDress`, 40 parts: lantern posts at the top corners of all 3 old stairs (PlazaW 0, PlazaS 90, PlazaE 180 deg;
+  one PointLight per stair) and brick planters at the foot of PlazaW and PlazaE. PlazaS planters skipped: walker lines there.
+  **R1 is built; still to playtest** (Play walk, 2 players, phone, `Tests/TownGraphCheck`).
 - Scanned and REJECTED for a stair: ~50 deg (Plot 5's customer StreetEntry -> Approach walk crosses the foot) and
   210-235 deg (DistrictE houses, the Depot terrace, LolaNena + House5 favor spots). So the plaza gets 2 new stairs, not 5.
 - Undo: delete the Stair320 model, move the 22 railing parts back (attributes), revert Townsfolk.luau.
@@ -307,7 +635,7 @@ Built and tested solo in Studio; see `docs/26_NPC_Handoff.md`. CustomerQueueChec
 ## 2026-12-08 (Ace + Claude): favors deliver to random houses + ride suggestion
 - Neighbour gives the job; you deliver to a random house (`Config/Favors.Houses`, 📦 pin). First delivery of the day is short; long ones pay 1.6x and show a quiet "See rides" button.
 - Seen in Play: accept, kept after rejoin, knock + hand over at a far house paid $19.
-- Release blocker: the three ride passes have `passId = 0`, so the ride button stays hidden. Not checked: other 12 house spots, ride button, phone.
+- ~~Release blocker: the three ride passes have `passId = 0`~~ (fixed: RollerSkates, Skateboard and Hoverboard have real passIds in `Config/Monetization`, checked 2026-12-11), so the ride button can show on far deliveries. Not checked: other 12 house spots, ride button, phone.
 
 ## 2026-12-08 (Ace + Claude): Intro "The Last Lantern", step 1 of 8 (docs/24)
 - Data **v20** `intro = { done, beat, lanternGiven }`; old saves that finished the tutorial or restored anything get `done = true` (checked on Ace's save).
@@ -1583,12 +1911,12 @@ Plot `DecorSlots` names are approved as decor IDs for `NeonSign`, `PendantLamps`
 ## 🐞 Known broken
 - (fixed, Dev 1, 2026-11-20: DisplayController hooks slots on DescendantAdded + late plots, cleans up on unload; tested: spawn in town, walk in, place) **Shelf items and slot prompts missing when plot slots stream in late:** `DisplayController.hookPlot` only hooks slots that exist when it starts. With streaming, a player who spawns away from their shop gets no shelf visuals or "Place item" prompts there (seen 2026-11-19 on Plot1: 0 `SlotPrompt`s). Fix idea: also hook `DisplaySlots`/`ExhibitSlots` `ChildAdded` and plots added later.
 - (fixed, Dev 1) Rating is now sent to the client: `rating` (1-5) is in the `GetInitialState` snapshot and pushed as `StateChanged("rating", stars)` after upgrades and exhibit changes. Dev 3: read `ClientState.Get("rating")` and `ClientState.OnChanged("rating", fn)`. → **done by Dev 3** (HUD stars live, see Done).
-- Expansions can't be bought from the UI yet (Dev 3 waits for Dev 1): the Upgrades screen shows "Coming soon" for Back Room / Showroom because the rooms aren't cloned into the plot (docs/08 §7). When they are, remove `Expansions` from `COMING_SOON_TABS` in `ShopController.luau`.
-- **Dirty items can't be sold, and production restoration isn't integrated yet** (team decision, not a bug): the tested isolated Wipe prototype does not unblock the production loop. A player whose inventory fills with Dirty items is stuck, and the server's "inventory full… sell" toast has no way out yet. Fixed for real by production restoration integration; until then test with DevTools `giveItem(..., "Restored", stars)`. Decide as a team if Dirty items should ever be sellable (e.g. a low "scrap" price).
+- (outdated, checked 2026-12-11: fixed 2026-11-16, see below) Expansions can't be bought from the UI yet (Dev 3 waits for Dev 1): the Upgrades screen shows "Coming soon" for Back Room / Showroom because the rooms aren't cloned into the plot (docs/08 §7). When they are, remove `Expansions` from `COMING_SOON_TABS` in `ShopController.luau`.
+- (outdated, checked 2026-12-11: RestorationService is live and Dirty items can be disposed for cash, `InventoryService` dispose) **Dirty items can't be sold, and production restoration isn't integrated yet** (team decision, not a bug): the tested isolated Wipe prototype does not unblock the production loop. A player whose inventory fills with Dirty items is stuck, and the server's "inventory full… sell" toast has no way out yet. Fixed for real by production restoration integration; until then test with DevTools `giveItem(..., "Restored", stars)`. Decide as a team if Dirty items should ever be sellable (e.g. a low "scrap" price).
 - (fixed, Dev 1) DevTools `resetProfile` now calls `DisplayService.SyncSlots`, so the shelf attributes are cleared (test added). Was: DevTools `resetProfile` leaves stale slot attributes: after a reset the slot part still has `ItemId`/`Golden`/`Stars` (seen: Pedestal 1 kept `TinRobot`), so the shelf shows an item that no longer exists until the player rejoins. Fix: call `DisplayService.SyncSlots(player)` at the end of `resetProfile` (and `giveItem` if it ever places items). Real gameplay is fine (remove/sale/release all sync).
-- DevTools `resetProfile` leaves stale slot attributes (Dev 1, small): after a reset the slot part still has `ItemId`/`Golden`/`Stars` (seen: Pedestal 1 kept `TinRobot`), so the shelf shows an item that no longer exists until the player rejoins. Fix: call `DisplayService.SyncSlots(player)` at the end of `resetProfile` (and `giveItem` if it ever places items). Real gameplay is fine (remove/sale/release all sync).
+- (outdated, checked 2026-12-11: duplicate of the fixed entry above; `resetProfile` calls `SyncSlots`) DevTools `resetProfile` leaves stale slot attributes (Dev 1, small): after a reset the slot part still has `ItemId`/`Golden`/`Stars` (seen: Pedestal 1 kept `TinRobot`), so the shelf shows an item that no longer exists until the player rejoins. Fix: call `DisplayService.SyncSlots(player)` at the end of `resetProfile` (and `giveItem` if it ever places items). Real gameplay is fine (remove/sale/release all sync).
 - (fixed, Dev 3, 2026-11-16) Expansions are buyable: `COMING_SOON_TABS` is empty now that PlotService clones the rooms. (Ace's PlotService expansion code is on main, merged 2026-11-16.)
-- **Dirty items can't be sold, and restoration isn't built yet** (team decision, not a bug): a player whose inventory fills with Dirty items is stuck, and the server's "inventory full… sell" toast has no way out yet. Fixed for real by Dev 2's restoration; until then test with DevTools `giveItem(..., "Restored", stars)`. Decide as a team if Dirty items should ever be sellable (e.g. a low "scrap" price).
+- (outdated, checked 2026-12-11: same as above) **Dirty items can't be sold, and restoration isn't built yet** (team decision, not a bug): a player whose inventory fills with Dirty items is stuck, and the server's "inventory full… sell" toast has no way out yet. Fixed for real by Dev 2's restoration; until then test with DevTools `giveItem(..., "Restored", stars)`. Decide as a team if Dirty items should ever be sellable (e.g. a low "scrap" price).
 - (fixed, Dev 1) `Formulas.inventoryCapacity(storageLevel)` exists and the server uses it. Dev 3: switch `InventoryController.capacity()` to it and delete the copy. → **done by Dev 3**.
 - (decided, Dev 1) `RequestBuyCrate` stays open from anywhere: it only costs cash (server-checked price, rate limit 3/s, max 3 waiting boxes) and the box still arrives at the player's own door, so the HUD 📦 button is fine. Opening boxes, quick sell and claiming the free delivery keep their distance checks.
 - (fixed, Dev 1) Buying a level-locked crate now shows "Reach level N to order that crate."

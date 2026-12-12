@@ -71,6 +71,12 @@ type Visit = {
 }
 
 local visits: { [Player]: Visit } = {} -- one robber per shop at a time
+-- How each player's recently stolen items came back ("free" = the window ran out, "bonk", "claimed"), so the Tanod can say WHY
+-- nothing is waiting (Ace 2026-12-11, Task 6). Memory only, like StolenItems.
+local recentBack: { [Player]: { { name: string, how: string, at: number } } } = {}
+local RECENT_SECONDS = 600 -- how long the Tanod remembers a return
+local CLAIM_COOLDOWN = 0.5 -- the prompt has no hold now (phone taps), so one claim per half second per player
+local lastClaim: { [Player]: number } = {}
 local escapeCache: { [Instance]: Vector3 | boolean } = {} -- per plot: the canal bank to run to (false = none in reach)
 local lastPlannedNight: number? = nil
 local folder: Folder? = nil
@@ -140,6 +146,31 @@ end
 local function itemName(itemId: string): string
 	local item = Items[itemId]
 	return if item then item.name else itemId
+end
+
+-- 245 -> "4:05" (the time left before a stolen item comes back for free)
+local function clock(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+local function rememberBack(player: Player, name: string, how: string)
+	local list = recentBack[player] or {}
+	recentBack[player] = list
+	table.insert(list, { name = name, how = how, at = os.clock() })
+	while #list > 5 do
+		table.remove(list, 1)
+	end
+end
+
+-- Hands back every stolen item whose window ran out (free), with one message. Used by the sweep and before a claim, so the Tanod
+-- never says "nothing waiting" in the few seconds before the sweep's own message.
+local function returnExpired(player: Player)
+	for _, back in StolenItems.TakeExpired(player) do
+		rememberBack(player, itemName(back.itemId), "free")
+		notify(player, `Your {itemName(back.itemId)} found its way back to your inventory, for free.`, "Good")
+		log.info(player.Name, "stolen item expired, returned:", back.itemId)
+	end
 end
 
 local function pathPoint(plot: Instance, name: string): Vector3?
@@ -725,7 +756,19 @@ local function runVisit(visit: Visit)
 		ranTo = flee(visit, door, approach, street)
 	end
 	if not visit.shooed and visit.stolenUid and Validate.isPlayer(owner) then
-		notify(owner, `💨 They jumped into the {if ranTo == "canal" then "canal" else "crowd"} with your {visit.stolenName}! Find the Tanod post {Robber.Post.Where} to get it back (a small fee).`, "Danger")
+		local fee, left = nil, nil
+		for _, entry in StolenItems.List(owner) do
+			if entry.uid == visit.stolenUid then
+				fee, left = entry.fee, entry.secondsLeft
+			end
+		end
+		local where = if ranTo == "canal" then "canal" else "crowd"
+		if fee and left then
+			notify(owner, `💨 They jumped into the {where} with your {visit.stolenName}! Claim it at the Tanod post {Robber.Post.Where} for ${fee} in the next {clock(left)}, or wait and it comes back to your inventory for free.`, "Danger")
+		else
+			-- the window already ran out during the chase: the sweep / a claim hands it back for free
+			notify(owner, `💨 They jumped into the {where} with your {visit.stolenName}, but it's coming back to your inventory for free.`, "Danger")
+		end
 		log.info(owner.Name, "robber escaped with", visit.stolenUid, "via the", ranTo)
 		sfx("whistle", Workspace:FindFirstChild(Robber.Post.Name)) -- the Tanod blows the whistle
 	end
@@ -813,6 +856,7 @@ local function hitRobber(visit: Visit, tapper: Player): string?
 	say(visit.model, pick(Robber.Lines.shoo), 1.4)
 	if visit.stolenUid then
 		StolenItems.Remove(visit.owner, visit.stolenUid) -- the item was never lost from the saved inventory
+		rememberBack(visit.owner, visit.stolenName or "item", "bonk")
 		notify(tapper, `✨ Bonk! They dropped your {visit.stolenName}! It's back in your inventory.`, "Good")
 	else
 		notify(tapper, "✨ Bonk! The sneaky visitor ran away empty handed!", "Good")
@@ -1129,36 +1173,74 @@ local function sweep()
 	end
 	for _, player in Players:GetPlayers() do
 		setBroom(player, visits[player] ~= nil) -- only while a robber is at THEIR shop (Sean 2026-11-29: not the whole night)
-		for _, back in StolenItems.TakeExpired(player) do
-			notify(player, `Your {itemName(back.itemId)} found its way back to your inventory.`, "Good")
-			log.info(player.Name, "stolen item expired, returned:", back.itemId)
-		end
+		returnExpired(player)
 	end
 end
 
 -- ===== The Tanod post (reclaim) =====
 
+-- Why nothing is waiting: the last way an item came back (in the last RECENT_SECONDS), or nothing of theirs is missing.
+-- After a rejoin or a server restart the memory is empty, and "nothing missing" is still true (the item is normal again).
+local function nothingWaiting(player: Player)
+	local list = recentBack[player]
+	local last = list and list[#list]
+	if last and os.clock() - last.at <= RECENT_SECONDS then
+		local why = if last.how == "free" then "already came back to your inventory for free"
+			elseif last.how == "bonk" then "is back in your inventory (you bonked it back with the broom)"
+			else "is back in your inventory (you claimed it)"
+		notify(player, `Nothing waiting for you here: your {last.name} {why}.`)
+	else
+		notify(player, "Nothing waiting for you here: nothing of yours is missing. Anything a sneaky visitor took is back in your inventory.")
+	end
+end
+
+-- One press claims every waiting item the player can afford (soonest to come back first) and lists what is left (Ace 2026-12-11).
 local function claim(player: Player)
+	local now = os.clock()
+	if now - (lastClaim[player] or 0) < CLAIM_COOLDOWN then
+		return -- a double tap: the first tap already answered
+	end
+	lastClaim[player] = now
+	returnExpired(player) -- an item whose window just ran out is handed back (free) before anything is charged
 	local list = StolenItems.List(player)
-	local entry = list[1]
-	if entry == nil then
-		notify(player, "Nothing waiting for you at the Tanod post.")
+	if #list == 0 then
+		nothingWaiting(player)
 		return
 	end
-	if not InventoryService.Get(player, entry.uid) then
-		StolenItems.Remove(player, entry.uid) -- the item is gone from the inventory some other way
-		return
+	local claimed, paid, left = {}, 0, {}
+	for _, entry in list do
+		local name = itemName(entry.itemId)
+		if not InventoryService.Get(player, entry.uid) then
+			StolenItems.Remove(player, entry.uid) -- the item is gone from the inventory some other way
+			notify(player, `Your {name} is no longer in your inventory, so there was nothing to claim for it.`, "Problem")
+			log.warn(player.Name, "claim: stolen item missing from inventory:", entry.itemId)
+		elseif not EconomyService.CanAfford(player, entry.fee) then
+			table.insert(left, entry)
+		elseif not EconomyService.Spend(player, entry.fee, "TanodFee") then
+			notify(player, `The Tanod couldn't take the fee for your {name} just now, so no money was taken. Try again in a moment.`, "Problem")
+			log.warn(player.Name, "claim: Spend failed for", entry.itemId, entry.fee)
+			table.insert(left, entry)
+		else
+			StolenItems.Remove(player, entry.uid) -- charged exactly once: the entry is gone the moment the money is taken
+			rememberBack(player, name, "claimed")
+			table.insert(claimed, `{name} (${entry.fee})`)
+			paid += entry.fee
+			log.info(player.Name, "reclaimed", entry.itemId, "for", entry.fee)
+		end
 	end
-	if not EconomyService.CanAfford(player, entry.fee) then
-		notify(player, `The Tanod keeps your {itemName(entry.itemId)} safe. Claiming it costs ${entry.fee}.`)
-		return
+	if #claimed > 0 then
+		local total = if #claimed > 1 then " for $" .. paid else ""
+		notify(player, `✅ You got back your {table.concat(claimed, ", ")}{total}. Thank you, Tanod!`, "Good")
 	end
-	if not EconomyService.Spend(player, entry.fee, "TanodFee") then
-		return
+	if #left > 0 then
+		local lines = {}
+		for _, entry in left do
+			table.insert(lines, `{itemName(entry.itemId)} (${entry.fee}, free in {clock(entry.secondsLeft)})`)
+		end
+		local cash = DataService.GetValue(player, "cash")
+		local have = if type(cash) == "number" then ` You have ${cash}.` else ""
+		notify(player, `The Tanod still keeps your {table.concat(lines, ", ")}.{have} Claim it when you can pay, or wait and it comes back for free.`)
 	end
-	StolenItems.Remove(player, entry.uid) -- charged exactly once: the entry is gone the moment the money is taken
-	notify(player, `✅ You got your {itemName(entry.itemId)} back for ${entry.fee}. Thank you, Tanod!`, "Good")
-	log.info(player.Name, "reclaimed", entry.itemId, "for", entry.fee)
 end
 
 local function buildPost()
@@ -1191,9 +1273,10 @@ local function buildPost()
 		gui.Parent = post
 	end
 	local prompt = post:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
-	prompt.ActionText = "Claim lost item"
-	prompt.ObjectText = "Tanod"
-	prompt.HoldDuration = 0.4
+	-- One prompt for everyone, so it can't show a player's own fee: the escape message and the claim reply give the fee and time.
+	prompt.ActionText = "Claim lost items"
+	prompt.ObjectText = "Tanod: small fee, or wait for free"
+	prompt.HoldDuration = 0 -- a phone tap claims (Ace 2026-12-11: the 0.4 s hold made a quick tap do nothing)
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = post
@@ -1226,6 +1309,8 @@ function RobberService.Start()
 		visits[player] = nil
 		lastSwing[player] = nil
 		lastHint[player] = nil
+		recentBack[player] = nil
+		lastClaim[player] = nil
 		StolenItems.Clear(player)
 	end)
 	task.spawn(function()

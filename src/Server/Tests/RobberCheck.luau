@@ -114,6 +114,18 @@ function RobberCheck.run()
 	check("another player's item is not stolen", not StolenItems.Is({}, "u2", 1))
 	StolenItems.Clear(owner)
 
+	-- the Tanod claim-all (docs/34 B1) walks List in order: soonest to come back free first, expired ones left out
+	StolenItems.Add(owner, "late", "RubberDuck", 9, 300, 0)
+	StolenItems.Add(owner, "soon", "RubberDuck", 5, 60, 0)
+	StolenItems.Add(owner, "gone", "RubberDuck", 3, 10, 0)
+	local list = StolenItems.List(owner, 20)
+	check("List leaves out an item whose window ran out", #list == 2, #list)
+	check("List puts the soonest-free item first", list[1] and list[1].uid == "soon" and list[2] and list[2].uid == "late")
+	check("List gives each fee and the seconds left", list[1] and list[1].fee == 5 and list[1].secondsLeft == 40 and list[2].secondsLeft == 280)
+	check("List is empty for a player with nothing taken", #StolenItems.List({}, 20) == 0)
+	StolenItems.Clear(owner)
+	check("Clear (player left) empties the list", #StolenItems.List(owner, 0) == 0)
+
 	-- the breach: only when closed, lifts the slab but the shutter stays solid; puts itself back
 	local HoursService = ServerScriptService.Server.Services:FindFirstChild("HoursService") and require(ServerScriptService.Server.Services.HoursService)
 	local plot = Workspace:FindFirstChild("Plots") and Workspace.Plots:FindFirstChild("Plot1")

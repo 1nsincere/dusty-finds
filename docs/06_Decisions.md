@@ -84,3 +84,12 @@ We reviewed every requested system against a three-person beginner team. The gam
 
 ### D-Map2: one high street instead of three streets (2026-11-16, Dev 1, with Ace)
 Supersedes D-Map. The six shops now face each other across one promenade ("Workshop Lane"), plaza north, gate south (docs/Environment_Art.md, "New layout"). Reason: the three-street layout scattered shops with long empty walks and no clear destination. Plots were moved with `PivotTo` only, so every gameplay part keeps its place inside the plot. The Visit list (docs/01) is still built, but walking to a friend is now one short street.
+
+### D-Sec1: restoration step scores stay client-reported (accepted risk, 2026-12-11, Ace)
+- **Risk (docs/34 A1-3, docs/35):** each restoration step's score (and so the item's stars and sale price) comes from the
+  client. The server only checks the step is the right one, the item is the player's, and a minimum time has passed. A
+  cheater can send perfect scores.
+- **Why we accept it:** there is no trading, so a faked score only raises that player's own cash and stars; nobody else's
+  game or economy is touched. Server-simulated minigames would add lag and a lot of code for little gain (see D5).
+- **Revisit if a leaderboard ranks restoration quality** (or trading, gifting or a shared market arrives): then the score
+  decides something between players and needs server checks (for example a cap per tool level, or replaying the input).

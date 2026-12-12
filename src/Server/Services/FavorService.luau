@@ -15,6 +15,7 @@ local Items = require(Shared.Config.Items)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local RemoteGuard = require(script.Parent.Parent.Lib.RemoteGuard)
+local StolenItems = require(script.Parent.Parent.Lib.StolenItems)
 
 local DEBUG = RunService:IsStudio()
 
@@ -22,6 +23,8 @@ local FavorService = {}
 
 local DataService, InventoryService, EconomyService = nil, nil, nil
 local offered: { [Player]: { uid: string, at: number } } = {} -- the item shown to the player, waiting for the second press
+local lastPress: { [Player]: number } = {} -- Talk / Knock cooldown, so a spammed prompt can't flood the server
+local PRESS_COOLDOWN = 0.5
 
 local function log(...)
 	if DEBUG then
@@ -56,7 +59,30 @@ local function record(player: Player): { day: number, done: number, active: stri
 	if copy.day ~= today() then
 		copy.day, copy.done = today(), 0
 	end
+	if type(copy.active) == "string" and copy.active ~= "" and byId(copy.active) == nil then
+		log(player.Name, "favor for a neighbour no longer in Config/Favors cleared:", copy.active)
+		copy.active = "" -- that neighbour was removed from the config: clear it instead of leaving the player stuck
+	end
 	return copy
+end
+
+-- false while this player pressed Talk or Knock less than PRESS_COOLDOWN seconds ago
+local function pressAllowed(player: Player): boolean
+	local now = os.clock()
+	if now - (lastPress[player] or -math.huge) < PRESS_COOLDOWN then
+		return false
+	end
+	lastPress[player] = now
+	return true
+end
+
+-- the same player, neighbour, day and number done always roll the same house, so dropping and retaking is no free re-roll
+local function seedFor(player: Player, def, day: number, done: number): number
+	local hash = 5381
+	for _, byte in { string.byte(`{player.UserId}:{day}:{def.id}:{done}`, 1, -1) } do
+		hash = (hash * 33 + byte) % 2147483647
+	end
+	return hash
 end
 
 local function vector(list): Vector3
@@ -68,34 +94,51 @@ local function distance(def, house: number): number
 	return (vector(Favors.Houses[house]) - vector(def.spot)).Magnitude
 end
 
--- the first delivery of the day is always a short one
-local function pickHouse(def, done: number): number
-	local choices = {}
+-- the first delivery of the day is always a short one (or the closest address, if every house is far from this neighbour)
+local function pickHouse(player: Player, def, day: number, done: number): number?
+	local choices, nearest, nearestFar = {}, nil, math.huge
 	for index, spot in Favors.Houses do
 		local far = (vector(spot) - vector(def.spot)).Magnitude
-		if far > 60 and (done > 0 or far < Favors.FarStuds) then
-			table.insert(choices, index)
+		if far > 60 then
+			if done > 0 or far < Favors.FarStuds then
+				table.insert(choices, index)
+			end
+			if far < nearestFar then
+				nearest, nearestFar = index, far
+			end
 		end
 	end
-	return choices[Random.new():NextInteger(1, #choices)]
+	if #choices == 0 then
+		return nearest -- Ma'am Cora: every address is over FarStuds from her, and NextInteger(1, 0) would error
+	end
+	return choices[Random.new(seedFor(player, def, day, done)):NextInteger(1, #choices)]
 end
 
 local function publish(player: Player)
 	local rec = record(player)
 	local def = rec and byId(rec.active)
 	if rec and def and not Favors.Houses[rec.house] then
-		rec.house = pickHouse(def, rec.done)
+		-- a save with no (or an old) house, e.g. left by the Ma'am Cora crash: give it one; if none fits, drop the favor
+		local house = pickHouse(player, def, rec.day, rec.done)
+		log(player.Name, "repaired the favor house for", def.id, "->", house)
+		if house then
+			rec.house = house
+		else
+			rec.active, def = "", nil
+		end
 		DataService.Set(player, "favors", rec)
 	end
 	player:SetAttribute("DF_FavorFar", if rec and def and distance(def, rec.house) >= Favors.FarStuds then true else nil)
 	player:SetAttribute("DF_FavorHouse", if rec and def then rec.house else nil)
 	player:SetAttribute("DF_Favor", if def then `Deliver {def.want} to the 📦 house, for {def.name}` else nil)
+	-- read-only count for the favor boards (docs/33 Q2); the server still checks PerDay itself on every Talk
+	player:SetAttribute("DF_FavorsLeft", if rec then math.max(0, Favors.PerDay - rec.done) else nil)
 end
 
 local function matches(def, item): boolean
 	local info = Items[item.itemId]
-	if not info or item.state ~= "Restored" or (item.stars or 0) < def.minStars then
-		return false
+	if not info or item.state ~= "Restored" or (item.stars or 0) < def.minStars or info.sellable == false then
+		return false -- sellable = false: the story lantern (docs/24) is a keepsake, never handed over
 	end
 	if def.category and info.category ~= def.category then
 		return false
@@ -107,7 +150,7 @@ end
 local function pick(player: Player, def): (string?, any, number)
 	local bestUid, bestItem, bestPrice = nil, nil, math.huge
 	for uid, item in DataService.GetValue(player, "inventory") or {} do
-		if matches(def, item) then
+		if matches(def, item) and not StolenItems.Is(player, uid) then -- a robber has it: it can't be sold, so not given either
 			local price = Formulas.sellPrice(item.itemId, item.stars, item.golden)
 			if price < bestPrice then
 				bestUid, bestItem, bestPrice = uid, item, price
@@ -130,8 +173,13 @@ function FavorService.Talk(player: Player, id: string)
 		elseif rec.done >= Favors.PerDay then
 			say(player, `{def.name}: "You've helped enough today. Balik ka bukas!"`)
 		else
+			local house = pickHouse(player, def, rec.day, rec.done)
+			if not house then
+				warn("[FavorService] no delivery address over 60 studs from", def.id)
+				return
+			end
 			rec.active = def.id
-			rec.house = pickHouse(def, rec.done)
+			rec.house = house
 			DataService.Set(player, "favors", rec)
 			publish(player)
 			say(player, `{def.name}: "{def.ask}" Deliver {def.want} to the house marked 📦.`)
@@ -212,6 +260,10 @@ local function spawnNeighbour(def, folder: Folder)
 		humanoid.DisplayName = def.name
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	if not root then
+		warn("[FavorService] NPC model has no HumanoidRootPart or PrimaryPart", def.model)
+		return
+	end
 	local box, size = model:GetBoundingBox()
 	local feet = box.Position.Y - size.Y / 2
 	local at = Vector3.new(def.spot[1], def.spot[2] + (root.Position.Y - feet), def.spot[3])
@@ -244,7 +296,7 @@ local function spawnNeighbour(def, folder: Folder)
 	prompt.Triggered:Connect(function(player)
 		local character = player.Character
 		local body = character and character:FindFirstChild("HumanoidRootPart")
-		if body and (body.Position - root.Position).Magnitude <= Favors.Reach then
+		if body and (body.Position - root.Position).Magnitude <= Favors.Reach and pressAllowed(player) then
 			FavorService.Talk(player, def.id)
 		end
 	end)
@@ -275,7 +327,7 @@ local function buildHouses()
 		prompt.Triggered:Connect(function(player)
 			local character = player.Character
 			local body = character and character:FindFirstChild("HumanoidRootPart")
-			if body and (body.Position - part.Position).Magnitude <= Favors.Reach then
+			if body and (body.Position - part.Position).Magnitude <= Favors.Reach and pressAllowed(player) then
 				FavorService.Deliver(player, index)
 			end
 		end)
@@ -294,6 +346,13 @@ function FavorService.Start()
 	if not Favors.Enabled then
 		return
 	end
+	-- player hooks first, so a problem while building the NPCs or houses below can't stop them (no chip, no drop)
+	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
+		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
+			FavorService.Drop(player)
+		end
+	end)
+	DataService.OnPlayerLoaded(publish) -- on join, and at once for players already loaded
 	local folder = Instance.new("Folder")
 	folder.Name = "FavorNeighbours"
 	folder.Parent = Workspace
@@ -301,14 +360,9 @@ function FavorService.Start()
 		spawnNeighbour(def, folder)
 	end
 	buildHouses()
-	Remotes.RequestDropFavor.OnServerEvent:Connect(function(player, ...)
-		if RemoteGuard.allow(player, "RequestDropFavor", 1, select("#", ...) == 0) then
-			FavorService.Drop(player)
-		end
-	end)
-	DataService.OnPlayerLoaded(publish)
 	Players.PlayerRemoving:Connect(function(player)
 		offered[player] = nil
+		lastPress[player] = nil
 	end)
 end
 

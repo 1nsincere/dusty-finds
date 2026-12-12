@@ -4,11 +4,13 @@
 -- Later: invites (announcements already go through EconomyService/Notify).
 -- Owner: Dev 3 (Sean). Depends on: Shared.Remotes (RequestVisit, Notify), Shared.Config.Economy (LikeReward,
 -- LikeRewardMaxPerDay), DataService (likes = {received, givenToday, rewardedToday, day}), EconomyService.AddCash,
--- PlotService.GetPlot, RestorationService.GetSession, Lib.Validate, plot "Spawn" + "Counter.LikePrompt" (docs/03 §2).
+-- PlotService.GetPlot, RestorationService.GetSession, Lib.Validate, plot "Spawn" + "Counter.LikePrompt" (docs/03 §2),
+-- Workspace attribute ShopOpen (at night only your own shop can be visited; others ring the doorbell).
 -- Likes come from the prompt's Triggered on the server (Roblox checks the distance).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local MovementTelemetry = require(script.Parent.Parent.Lib.MovementTelemetry)
 local Log = require(script.Parent.Parent.Lib.Log)
@@ -35,6 +37,14 @@ function ShopSocialService.Visit(visitor: Player, ownerUserId: number): (boolean
 	if owner == nil then
 		notify(visitor, "That shopkeeper has left the server.")
 		return false, "ownerGone"
+	end
+	-- At night (Workspace ShopOpen not true) other shops are reached only through the doorbell (DoorbellService). The Visit
+	-- menu already swaps its button for a Doorbell button then (VisitController); this is the server's copy of that rule, so a
+	-- RequestVisit fired by hand can't put someone at a closed shop's Spawn (docs/34 A1, 2026-12-11).
+	if owner ~= visitor and Workspace:GetAttribute("ShopOpen") ~= true then
+		notify(visitor, `{owner.DisplayName}'s shop is closed for the night. Ring the doorbell to ask to come in.`)
+		log.info(visitor.Name, "visit refused: shops are closed")
+		return false, "closed"
 	end
 	local plot = PlotService.GetPlot(owner)
 	local spawnPart = plot and plot:FindFirstChild("Spawn")

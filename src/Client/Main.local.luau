@@ -52,6 +52,7 @@ local ORDER = {
 	"CashierController", -- Dev 1: the till screen (count out the change; CashierUpdate / RequestGiveChange)
 	"HudSkinController", -- Dev 1: HUD/window/toast skin (warm walnut look, Config.UiSkin); restyle only
 	"TravelController", -- Dev 1: Travel menu (map-pin HUD button -> RequestTravel)
+	"StaffController", -- Dev 3 / Dev 1: Staff window (Hiring Board + my hired staff; RequestHireStaff / RequestFireStaff), HUD button; docs/17
 	"PlayerListController", -- Dev 1: our own player list (Roblox's is switched off); Players HUD tile / Tab key. Needs HudSkinController first, HudLayoutController after
 	"SprintController", -- Dev 1: hold Shift / lightning button to sprint
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
@@ -64,6 +65,7 @@ local ORDER = {
 	"PotionController", -- Sean 2026-12-08: boost timer chips in the HUD top row (DF_Boost*Ends); tap opens Inventory -> Items
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
+	"VehicleDressController", -- Ace: rolling wheels + a seated driver on each jeepney / Ape (client-only, follows each Root)
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController
 	"DecorStallController", -- Dev 1: decor counters in the market rooms (parts tagged DecorStall): open the Decor tab for that room; after ShopController
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)

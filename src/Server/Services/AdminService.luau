@@ -960,6 +960,40 @@ COMMANDS.crates = { usage = "/crates  (list every crate id with its price and un
 	for _, r in rows do tell(admin, string.format("%s  $%d  (Lv %d)", r.id, r.price, r.level)) end
 end }
 
+-- Docs/17 temporary staff, for testing: /staff gives one free, /unstaff takes them away, /shift counts a shift as done.
+COMMANDS.staff = { usage = "/staff <who> <Restorer|Merchandiser> <Common|Rare|Epic|Legendary>  (gives free staff for 3 shifts, e.g. /staff me restorer epic)", run = function(admin, a)
+	local word = string.lower(a[2] or "")
+	local role = if word == "restorer" then "Restorer" elseif word == "merchandiser" then "Merchandiser" else nil
+	local rarityWord = string.lower(a[3] or "")
+	local rarity = nil
+	for _, r in require(Config:WaitForChild("Staff")).Rarities do
+		if string.lower(r) == rarityWord then rarity = r end
+	end
+	if role == nil or rarity == nil or S.StaffService == nil then return tell(admin, COMMANDS.staff.usage) end
+	local n = each(admin, a[1], function(p)
+		return (S.StaffService.Grant(p, role, rarity))
+	end)
+	tell(admin, `Gave a {rarity} {role} to {n} player(s)`)
+end }
+COMMANDS.unstaff = { usage = "/unstaff <who>  (lets both hired staff go, no refund)", run = function(admin, a)
+	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
+	local n = each(admin, a[1], function(p)
+		local a1 = S.StaffService.Fire(p, "Restorer")
+		local a2 = S.StaffService.Fire(p, "Merchandiser")
+		return a1 or a2
+	end)
+	tell(admin, `Let staff go for {n} player(s)`)
+end }
+COMMANDS.shift = { usage = "/shift <who>  (counts the current shift of both hired staff as finished)", run = function(admin, a)
+	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
+	local n = each(admin, a[1], function(p)
+		local a1 = S.StaffService.SkipShift(p, "Restorer")
+		local a2 = S.StaffService.SkipShift(p, "Merchandiser")
+		return a1 or a2
+	end)
+	tell(admin, `Finished a shift for {n} player(s)`)
+end }
+
 COMMANDS.npcoutfit = { usage = "/npcoutfit <add|replace|remove|list> <Kid|Teen|Grandpa|Collector|Town+look> [number] [username]  (customer and townsfolk outfits on every server; townsfolk: /npcoutfit add TownVendor, remove TownVendor 1)", run = function(admin, a)
 	if S.NpcOutfitService == nil then
 		return tell(admin, "Customer outfits are not available.")
@@ -977,7 +1011,7 @@ for cat, names in {
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
-	Events = { "robber", "mess", "time" },
+	Events = { "robber", "mess", "time", "staff", "unstaff", "shift" },
 	NPCs = { "npcoutfit" },
 } do
 	for _, n in names do CATEGORY[n] = cat end

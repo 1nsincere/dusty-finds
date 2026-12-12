@@ -780,7 +780,7 @@ local function pageGive(root: Frame)
 	local titleRow = flow(titleBox, 1, 6)
 	local picked = Titles.Find(ui.giveTitle)
 	for i, def in Titles.GiveableList() do
-		local color = if def.style == "ContentCreator" then Color3.fromRGB(236, 72, 92) elseif def.level then C.cream elseif def.achievement then GOOD else C.gold
+		local color = if def.style == "ContentCreator" then Color3.fromRGB(236, 72, 92) elseif def.style == "OG" then Color3.fromRGB(226, 128, 62) elseif def.level then C.cream elseif def.achievement then GOOD else C.gold
 		local text = if def.display then def.display else Titles.Display(def)
 		chip(titleRow, text, ui.giveTitle == def.id, color, function()
 			ui.giveTitle = def.id

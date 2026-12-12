@@ -1,5 +1,6 @@
 -- SecurityCoverageCheck.luau (ServerScriptService.Server.Tests.SecurityCoverageCheck)
--- Studio/command-bar audit of RemoteEvent and RemoteFunction ingress declarations. No game services are started.
+-- Studio/command-bar audit of RemoteEvent and RemoteFunction ingress declarations, and (docs/34 A1) that each handler really
+-- calls RemoteGuard.allow / Validate.rateLimit. No game services are started.
 -- Owner: Dev 1 (Ace). Depends on the declaration format in ReplicatedStorage.Shared.Remotes.
 
 local Check = {}
@@ -14,7 +15,10 @@ local COVERAGE = {
 	RequestPlaceExhibit = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestRemoveFromSlot = { handler = "DisplayService", status = "guarded", followup = "6" },
 	RequestDeclineCustomer = { handler = "DisplayService", status = "guarded", followup = "6" },
+	RequestSetKeep = { handler = "DisplayService", status = "guarded", followup = "docs/34 A1" },
 	RequestDropFavor = { handler = "FavorService", status = "guarded", followup = "6" },
+	RequestHireStaff = { handler = "StaffService", status = "guarded", followup = "5" },
+	RequestFireStaff = { handler = "StaffService", status = "guarded", followup = "6" },
 	RequestQuickSell = { handler = "InventoryService", status = "guarded", followup = "3" },
 	RequestBuyUpgrade = { handler = "UpgradeService", status = "guarded", followup = "5" },
 	RequestUnequipDecor = { handler = "UpgradeService", status = "guarded", followup = "6" },
@@ -56,6 +60,7 @@ local COVERAGE = {
 	RequestClaimMilestone = { handler = "ProgressionService", status = "guarded", followup = "5" },
 	RequestAnnounceFind = { handler = "ShipmentService", status = "guarded", followup = "6" },
 	RequestDoorVisitorChoice = { handler = "DoorVisitorService", status = "guarded", followup = "6" },
+	RequestAdminAction = { handler = "AdminService", status = "guarded-with-existing-checks", followup = "docs/34 A2", reason = "AdminService ignores anyone not in Config/Admins before anything else, then rate-limits (5 per second) and accepts only known actions with typed args." },
 	GetInitialState = { handler = "DataService", status = "guarded-with-existing-checks", followup = "existing", reason = "DataService limits requests, allows one in-flight call per player, and projects the caller's state. No payload is consumed." },
 }
 local STATUS = { guarded = true, ["guarded-with-existing-checks"] = true, exempt = true }
@@ -127,6 +132,55 @@ function Check.checkSource(source, override)
 	return lines, passed, failed
 end
 
+-- docs/34 A1: a "guarded" row is only a claim, so look at the handler itself. For every covered remote the named service must
+-- connect it (Remotes.<name>.OnServerEvent / OnServerInvoke), and for a "guarded" row a RemoteGuard.allow or Validate.rateLimit
+-- call must come within HANDLER_WINDOW lines of that connect. A new handler with no guard fails here.
+-- sources: { [serviceName] = source text }. Pure function, so tests can pass fixtures.
+local HANDLER_WINDOW = 12
+function Check.checkHandlers(sources, override)
+	local records = override or COVERAGE
+	local lines, passed, failed = {}, 0, 0
+	local function add(ok, line)
+		table.insert(lines, (if ok then "PASS " else "FAIL ") .. line)
+		if ok then passed += 1 else failed += 1 end
+	end
+	for name, row in records do
+		if row.status ~= "exempt" then
+			local source = type(row.handler) == "string" and sources[row.handler]
+			if type(source) ~= "string" then
+				add(false, `{name}: can't read {tostring(row.handler)}'s source`)
+			else
+				local split = string.split(source, "\n")
+				local at = nil
+				for index, text in split do
+					if string.find(text, "Remotes." .. name .. ".OnServerEvent", 1, true)
+						or string.find(text, "Remotes." .. name .. ".OnServerInvoke", 1, true) then
+						at = index
+						break
+					end
+				end
+				if at == nil then
+					add(false, `{name}: no handler connected in {row.handler}`)
+				elseif row.status == "guarded" then
+					local guarded = false
+					for index = at, math.min(#split, at + HANDLER_WINDOW) do
+						local text = split[index]
+						if string.find(text, "RemoteGuard.allow(", 1, true) or string.find(text, "Validate.rateLimit(", 1, true) then
+							guarded = true
+							break
+						end
+					end
+					add(guarded, `{name}: handler in {row.handler} line {at}` .. (if guarded then " is guarded" else ` has no RemoteGuard.allow / Validate.rateLimit in the next {HANDLER_WINDOW} lines`))
+				else
+					add(true, `{name}: handler in {row.handler} line {at} ({row.status})`)
+				end
+			end
+		end
+	end
+	table.sort(lines)
+	return lines, passed, failed
+end
+
 -- The ride catalog currently declares id and kind on the same line of each pass entry.
 function Check.checkRideKeys(configSource)
 	local expectedKeys = COVERAGE.RequestSetRide.rideKeys
@@ -181,7 +235,27 @@ function Check.run(source, configSource)
 	local lines, passed, failed = Check.checkSource(source)
 	local rideLines, ridePassed, rideFailed = Check.checkRideKeys(configSource)
 	for _, line in rideLines do table.insert(lines, line) end
-	return lines, passed + ridePassed, failed + rideFailed
+	-- handler sources (Server.Services.<handler>): read the same way, through the script editor
+	local serverFolder = game:GetService("ServerScriptService"):FindFirstChild("Server")
+	local services = serverFolder and serverFolder:FindFirstChild("Services")
+	local sources = {}
+	if services then
+		local editor = game:GetService("ScriptEditorService")
+		for _, row in COVERAGE do
+			local module = type(row.handler) == "string" and services:FindFirstChild(row.handler)
+			if module and sources[row.handler] == nil then
+				local ok, text = pcall(function()
+					return editor:GetEditorSource(module)
+				end)
+				if ok then
+					sources[row.handler] = text
+				end
+			end
+		end
+	end
+	local handlerLines, handlerPassed, handlerFailed = Check.checkHandlers(sources)
+	for _, line in handlerLines do table.insert(lines, line) end
+	return lines, passed + ridePassed + handlerPassed, failed + rideFailed + handlerFailed
 end
 
 return Check

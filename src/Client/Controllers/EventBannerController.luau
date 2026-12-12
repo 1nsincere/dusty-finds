@@ -26,6 +26,7 @@ local Items = require(Config:WaitForChild("Items"))
 local ItemIcons = require(Config:WaitForChild("ItemIcons"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EventInfoCard = require(script.Parent.Parent:WaitForChild("EventInfoCard"))
+local NotificationDock = require(script.Parent.Parent:WaitForChild("NotificationDock"))
 
 local EventBannerController = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
@@ -451,6 +452,11 @@ function showInfo(mode: string, eventId: string, pop: boolean)
 		closeSeconds = Events.InfoCardSeconds,
 		pop = pop,
 	})
+	-- the card sits where the toasts are: they step aside until it closes (and the heads-up toast is not repeated)
+	local card = gui:FindFirstChild("EventInfo")
+	if card then
+		NotificationDock.YieldTo(card, "event", Events.InfoCardSeconds) -- a last-orders plate waits at most this long
+	end
 	log("info card", mode, eventId, if pop then "(pop)" else "(update)")
 end
 
