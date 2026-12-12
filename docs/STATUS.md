@@ -1,5 +1,15 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Sean): NPC looks take any avatar, R6 or R15
+- `/admin` > NPCs: a look added from now on keeps the whole avatar (body, head, face, scales, R6 or R15), not only the clothes. The type is read from
+  the username by itself. Cards say "R6", "R15" or "clothes" (looks saved before: replace them to get the body).
+- Shop customers and street walkers wear the whole body. Park extras, drivers and cart vendors still wear only the clothes on the normal rig.
+- Sizes: `Config.CustomerOutfits.MaxBodyHeight` / `MaxBodyWidth`; Kids are scaled to the normal Kid. R6 cannot wear layered clothing (left out).
+- Saved outfits have a new optional `body` field (same DataStore). Usernames and user ids are still never saved.
+- **Tested in Play (1 player):** panel preview, add, remove, R6 walker, R6 Kid customer through a whole visit, R6 sitting pose (on a test box);
+  CustomerCheck 68/0, CustomerQueueCheck 22/0, PersonalityCheck 16/0, SecurityCoverageCheck 115/0. **Not tested:** very tall / wide bodies, R6 cheer and
+  point, phones, 2 players, a second live server.
+
 ## 2026-12-12 (Claude, Sean): choose the staff you hire, "Show me" pin
 - **Hire card:** one prompt and one card per stop instead of one per person. Choose by portrait, by clicking the person, keys 1-3 or D-pad, then hold E
   or the Hire button. The chosen person is outlined. `StaffStop`.

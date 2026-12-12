@@ -927,6 +927,10 @@ end
 local function outfitCard(parent: Instance, order: number, title: string, model: Instance?): Frame
 	local card = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, BorderSizePixel = 0, LayoutOrder = order }, parent) :: Frame
 	corner(card, 12)
+	local kind = model and model:GetAttribute("Kind") -- "R6", "R15" (whole avatar) or "clothes" (a look saved without its body)
+	if kind then
+		title ..= if kind == "clothes" then " · clothes" else " · " .. kind
+	end
 	HudKit.Label(card, { Text = title, FontFace = Skin.FONT_TITLE, TextSize = 14, TextColor3 = C.gold, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 	if model then
 		outfitView(card, model)
@@ -995,6 +999,7 @@ local function pageNpcs(root: Frame)
 	local ready = data ~= nil and data:GetAttribute("Type") == ui.npcType
 
 	local addBox = section(root, 2, "➕ ADD A LOOK")
+	label(addBox, if town then "Any avatar works, R6 or R15: street walkers wear the whole body. Park extras, drivers and vendors wear only the clothes." else "Any avatar works, R6 or R15: body, head, face and clothes. Very big ones are made smaller, Kids stay small.", { LayoutOrder = 4, TextSize = 13, TextColor3 = C.textDim })
 	local addRow = flow(addBox, 1, 10)
 	button(addRow, "🙋 Add my look", C.gold, nil, function() cmd("npcoutfit", "add", ui.npcType) end, { order = 1 })
 	local nameBox = input(addRow, "Roblox username", ui.npcName, 200)

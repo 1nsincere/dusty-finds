@@ -123,6 +123,9 @@ local function makeBody(template: Model): (Model?, number)
 	if humanoid.HipHeight > 0 then
 		return model, humanoid.HipHeight + root.Size.Y / 2
 	end
+	if humanoid.RigType == Enum.HumanoidRigType.R6 then
+		return model, root.Size.Y * 1.5 -- an R6 rig has no HipHeight: half the torso + the legs, which are as long as the torso
+	end
 	local cf, size = model:GetBoundingBox()
 	return model, root.Position.Y - (cf.Position.Y - size.Y / 2)
 end

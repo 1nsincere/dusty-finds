@@ -113,3 +113,5 @@ Ask Claude Code to review the changes, then update this file's "Built already" l
 - 2026-12-09: townsfolk page has More / Fewer extra walkers (template attribute `ExtraWalkers`, saved in the outfits key as `Extra`, max 5 per look). "Add NPC" (brand new people, e.g. jeepney stops) is a greyed-out button, not built.
 
 - 2026-12-09: each townsfolk type holds up to 6 custom looks, each with its own walker count (0-5, `walkers` on the saved outfit). The server builds `Assets.TownsfolkVariants`; a type with custom looks walks exactly those instead of its share of the normal crowd (phones: 1 per look, 30 custom walkers max). Command: `/npcoutfit more|fewer TownJogger <number>`. Replaces the single "wearing now" look.
+
+- 2026-12-12 (Sean): whole avatars. This replaces the rule above "never the face or head": a look now also saves body part ids, head, face, scales and the rig type (R6 / R15) in `outfit.body`. Usernames and user ids are still never saved. Only copy people who agree to it. Customers: `NpcOutfitService.Pick`, then `Body`, or `Dress` for clothes-only looks.

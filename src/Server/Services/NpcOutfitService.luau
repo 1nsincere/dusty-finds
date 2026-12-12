@@ -4,7 +4,9 @@
 -- Townsfolk looks ("Town<Look>"): redresses the templates in ReplicatedStorage.Assets.Townsfolk, keeping untouched
 -- copies in Assets.TownsfolkOriginal (named characters use those). TownOutfitController updates NPCs already out.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Config.CustomerOutfits, ServerStorage.NPCs, DataStoreService, MessagingService.
--- Only clothing / accessory ids and body colours are saved: never a username, user id, head or face.
+-- Whole avatars (Sean 2026-12-12, replaces "never a head or face"): a look added from now on also keeps its body, head, face,
+-- scales and rig type (R6 or R15) in outfit.body, and is worn as a body of its own by customers and street walkers. Looks
+-- saved before have no body and stay clothes on the normal rig. Never saved: a username or a user id.
 -- AdminService checks that the caller is an admin before anything here is reached.
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,6 +23,9 @@ local Config = require(ReplicatedStorage.Shared.Config.CustomerOutfits)
 local NpcOutfitService = {}
 local DEBUG = RunService:IsStudio()
 local KEY = "outfits"
+local BODY_IDS = { "Head", "Face", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+local BODY_SCALES = { "HeadScale", "HeightScale", "WidthScale", "DepthScale", "BodyTypeScale", "ProportionScale" }
+local MAX_ACCESSORIES = 20
 local COLORS = { "HeadColor", "TorsoColor", "LeftArmColor", "RightArmColor", "LeftLegColor", "RightLegColor" }
 
 local store: DataStore? = nil
@@ -51,17 +56,43 @@ local function isPlain(outfit: any): boolean
 	return not (outfit.full or outfit.shirt or outfit.pants or outfit.accessories)
 end
 
+local function rigOf(outfit: any): Enum.HumanoidRigType
+	return if outfit.body and outfit.body.rig == "R6" then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
+end
+
+-- The same look without its body: what the shared town templates wear (park extras, drivers and vendors keep the normal rig).
+local function clothesOnly(outfit: any): any
+	if outfit == nil or outfit.body == nil then
+		return outfit
+	end
+	local copy = table.clone(outfit)
+	copy.body = nil
+	return copy
+end
+
 local function describe(outfit: any): HumanoidDescription
 	local description = Instance.new("HumanoidDescription")
 	description.Shirt = outfit.shirt or 0
 	description.Pants = outfit.pants or 0
 	description.GraphicTShirt = outfit.graphic or 0
+	if outfit.body then
+		for _, name in BODY_IDS do
+			(description :: any)[name] = outfit.body[name] or 0
+		end
+		for _, name in BODY_SCALES do
+			local value = outfit.body[name]
+			if value then
+				(description :: any)[name] = value
+			end
+		end
+	end
+	local r6 = rigOf(outfit) == Enum.HumanoidRigType.R6
 	local list = {}
 	for i, entry in outfit.accessories or {} do
 		local ok, kind = pcall(function()
 			return (Enum.AccessoryType :: any)[entry.type]
 		end)
-		if ok then
+		if ok and not (r6 and entry.layered) then -- an R6 body cannot wear layered clothing
 			-- rigid items get only id + type: adding Order and IsLayered=false to one makes Roblox silently drop it
 			local spec: { [string]: any } = { AssetId = entry.id, AccessoryType = kind }
 			if entry.layered then
@@ -91,6 +122,23 @@ local function walkersOf(outfit: any): number
 	return math.clamp(math.floor(tonumber(outfit.walkers) or 1), 0, Config.MaxExtraWalkers)
 end
 
+-- Makes a downloaded avatar ready to be cloned as an NPC body.
+local function tidy(model: Model)
+	model.PrimaryPart = model:FindFirstChild("HumanoidRootPart") :: BasePart? -- R6 avatars come with the head as primary part
+	for _, d in model:GetDescendants() do
+		if d:IsA("LuaSourceContainer") and d.Name ~= "Animate" then
+			d:Destroy()
+		end
+	end
+	for _, child in model:GetChildren() do
+		local handle = child:IsA("Accessory") and child:FindFirstChild("Handle")
+		local weld = handle and handle:FindFirstChild("AccessoryWeld")
+		if handle and weld and weld:IsA("Weld") and weld.Part1 then -- previews have no physics to pull the hat onto the head
+			handle.CFrame = weld.Part1.CFrame * weld.C1 * weld.C0:Inverse()
+		end
+	end
+end
+
 -- Downloads an outfit once. Yields; returns the donor model or nil.
 local function load(outfit: any): Model?
 	local key = keyOf(outfit)
@@ -102,9 +150,12 @@ local function load(outfit: any): Model?
 	if donor == nil then
 		donors[key] = false
 		local ok, result = pcall(function()
-			return Players:CreateHumanoidModelFromDescription(describe(outfit), Enum.HumanoidRigType.R15)
+			return Players:CreateHumanoidModelFromDescriptionAsync(describe(outfit), rigOf(outfit))
 		end)
 		if ok then
+			if outfit.body then
+				tidy(result)
+			end
 			donors[key] = result
 			return result
 		end
@@ -215,6 +266,55 @@ local function put(model: Model, outfit: any, donor: Model, static: boolean?)
 	end
 end
 
+-- ===== whole bodies =====
+
+local function bodySize(model: Model): (number, number)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local bottom, top, left, right = math.huge, -math.huge, math.huge, -math.huge
+	for _, part in model:GetChildren() do -- direct children only: hats and wings do not count
+		if part:IsA("BasePart") and part ~= root then
+			local at, half = root.CFrame:PointToObjectSpace(part.Position), part.Size / 2
+			bottom, top = math.min(bottom, at.Y - half.Y), math.max(top, at.Y + half.Y)
+			left, right = math.min(left, at.X - half.X), math.max(right, at.X + half.X)
+		end
+	end
+	return top - bottom, right - left
+end
+
+-- A fresh NPC wearing the whole avatar, or nil (no body in this look / not downloaded yet). `template` = the type's normal
+-- model: its attributes carry over, and a Kid is always scaled to the size of the normal Kid.
+local function newBody(outfit: any, template: Model, kid: boolean): Model?
+	local donor = outfit.body and donors[keyOf(outfit)]
+	if not donor then
+		return nil
+	end
+	local model = (donor :: Model):Clone()
+	local ok, err = pcall(function()
+		local height, width = bodySize(model)
+		local scale = math.min(1, Config.MaxBodyHeight / height, Config.MaxBodyWidth / width)
+		if kid then
+			local kidHeight, kidWidth = bodySize(template)
+			scale = math.min(kidHeight / height, kidWidth * 1.25 / width)
+		end
+		if math.abs(scale - 1) > 0.01 then
+			model:ScaleTo(scale)
+		end
+	end)
+	if not ok then
+		warn("[NpcOutfitService] could not size a body:", tostring(err))
+		model:Destroy()
+		return nil
+	end
+	for name, value in template:GetAttributes() do
+		model:SetAttribute(name, value)
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	model.Name = template.Name
+	return model
+end
+
 local CLOTHES = { "Shirt", "Pants", "ShirtGraphic", "BodyColors", "Accessory" }
 
 local function isClothing(child: Instance): boolean
@@ -265,9 +365,12 @@ local function buildVariants(originals: Instance)
 		for i, outfit in listFor("Town" .. name) do
 			local donor = load(outfit)
 			if source and donor then
-				local model = source:Clone() :: Model
+				local model = newBody(outfit, source :: Model, name == "Kid")
+				if not model then
+					model = source:Clone() :: Model
+					pcall(put, model, outfit, donor, true)
+				end
 				model.Name = `{name}_{i}`
-				pcall(put, model, outfit, donor, true)
 				model:SetAttribute("Look", name)
 				model:SetAttribute("Index", i)
 				model:SetAttribute("Walkers", walkersOf(outfit))
@@ -307,7 +410,7 @@ local function applyTown()
 		if template then
 			template:SetAttribute("ExtraWalkers", extraFor(name))
 		end
-		local outfit = listFor("Town" .. name)[1]
+		local outfit = clothesOnly(listFor("Town" .. name)[1])
 		local donor = if outfit then load(outfit) else nil
 		local key = if donor then keyOf(outfit) else ""
 		if template and source and key ~= (applied[name] or "") then
@@ -335,23 +438,31 @@ local function applyTown()
 	buildVariants(originals)
 end
 
--- Called by CustomerNpcService right after the rig enters the world. Never yields: an outfit that is not downloaded yet
--- is skipped, so the customer simply keeps the rig's own look.
-function NpcOutfitService.Dress(model: Model, typeId: string)
+-- Called by CustomerNpcService when a customer spawns: one random look of this type (nil = the normal look). Never yields: a
+-- look that is not downloaded yet is skipped.
+function NpcOutfitService.Pick(typeId: string): any?
 	local ready = {}
 	for _, outfit in listFor(typeId) do
 		if isPlain(outfit) or donors[keyOf(outfit)] then
 			table.insert(ready, outfit)
 		end
 	end
-	if #ready == 0 then
+	local outfit = ready[math.random(1, math.max(#ready, 1))]
+	return if outfit and not isPlain(outfit) then outfit else nil
+end
+
+-- The whole body of a picked look (not parented), or nil: then clone the template and call Dress.
+function NpcOutfitService.Body(outfit: any, typeId: string, template: Model): Model?
+	return newBody(outfit, template, typeId == "Kid")
+end
+
+-- Puts a picked look's clothes on a normal rig that is already in the world.
+function NpcOutfitService.Dress(model: Model, outfit: any)
+	local donor = donors[keyOf(outfit)]
+	if not donor or outfit.body then
 		return
 	end
-	local outfit = ready[math.random(1, #ready)]
-	if isPlain(outfit) then
-		return
-	end
-	local ok, err = pcall(put, model, outfit, donors[keyOf(outfit)] :: Model)
+	local ok, err = pcall(put, model, outfit, donor :: Model)
 	if not ok then
 		warn("[NpcOutfitService] could not dress a customer:", tostring(err))
 	end
@@ -359,10 +470,10 @@ end
 
 -- ===== reading a look =====
 
-local function outfitFrom(description: HumanoidDescription): any
+local function outfitFrom(description: HumanoidDescription, rig: Enum.HumanoidRigType): any
 	local accessories = {}
 	for _, entry in description:GetAccessories(true) do
-		if #accessories < 12 and entry.AssetId and entry.AssetId > 0 then
+		if #accessories < MAX_ACCESSORIES and entry.AssetId and entry.AssetId > 0 then
 			table.insert(accessories, { id = entry.AssetId, type = entry.AccessoryType.Name, layered = entry.IsLayered or nil, order = entry.Order })
 		end
 	end
@@ -373,7 +484,14 @@ local function outfitFrom(description: HumanoidDescription): any
 	local function id(value: number): number?
 		return if value > 0 then value else nil
 	end
-	return { full = true, shirt = id(description.Shirt), pants = id(description.Pants), graphic = id(description.GraphicTShirt), accessories = accessories, colors = colors }
+	local body: { [string]: any } = { rig = rig.Name }
+	for _, name in BODY_IDS do
+		body[name] = id((description :: any)[name])
+	end
+	for _, name in BODY_SCALES do
+		body[name] = math.round((description :: any)[name] * 1000) / 1000
+	end
+	return { full = true, body = body, shirt = id(description.Shirt), pants = id(description.Pants), graphic = id(description.GraphicTShirt), accessories = accessories, colors = colors }
 end
 
 local function ownLook(admin: Player): any?
@@ -382,7 +500,7 @@ local function ownLook(admin: Player): any?
 		return nil
 	end
 	local ok, description = pcall(humanoid.GetAppliedDescription, humanoid)
-	return if ok then outfitFrom(description) else nil
+	return if ok then outfitFrom(description, humanoid.RigType) else nil
 end
 
 local function lookOf(admin: Player, username: string): (any?, string?)
@@ -398,13 +516,25 @@ local function lookOf(admin: Player, username: string): (any?, string?)
 		return nil, "Wait a few seconds before the next lookup."
 	end
 	lastFetch[admin.UserId] = now
+	local userId = 0
 	local ok, description = pcall(function()
-		return Players:GetHumanoidDescriptionFromUserId(Players:GetUserIdFromNameAsync(username))
+		userId = Players:GetUserIdFromNameAsync(username)
+		return Players:GetHumanoidDescriptionFromUserIdAsync(userId)
 	end)
 	if not ok then
 		return nil, `Could not find the avatar of "{username}".`
 	end
-	local outfit = outfitFrom(description)
+	-- a description does not say R6 or R15; a model made from the user does
+	local rig = Enum.HumanoidRigType.R15
+	local rigOk, rigError = pcall(function()
+		local model = Players:CreateHumanoidModelFromUserIdAsync(userId)
+		rig = (model:FindFirstChildOfClass("Humanoid") :: Humanoid).RigType
+		model:Destroy()
+	end)
+	if not rigOk then
+		warn("[NpcOutfitService] could not read the avatar type, using R15:", tostring(rigError))
+	end
+	local outfit = outfitFrom(description, rig)
 	fetched[admin.UserId] = { name = string.lower(username), outfit = outfit }
 	return outfit
 end
@@ -472,16 +602,21 @@ local function preview(typeId: string, outfit: any, name: string, parent: Instan
 	if not template then
 		return
 	end
-	local model = template:Clone() :: Model
+	if outfit.body then
+		load(outfit)
+	end
+	local whole = newBody(outfit, template :: Model, typeId == "Kid" or typeId == "TownKid")
+	local model = whole or template:Clone() :: Model
 	model.Name = name
+	model:SetAttribute("Kind", if whole then outfit.body.rig elseif isPlain(outfit) then nil else "clothes")
 	for _, d in model:GetDescendants() do
 		if d:IsA("LuaSourceContainer") then
 			d:Destroy()
 		end
 	end
 	model:PivotTo(CFrame.new())
-	if not isPlain(outfit) then
-		local donor = load(outfit)
+	if not whole and not isPlain(outfit) then
+		local donor = load(clothesOnly(outfit))
 		if donor then
 			pcall(put, model, outfit, donor, true)
 		end
@@ -595,7 +730,7 @@ function NpcOutfitService.Command(admin: Player, args: { string }): string?
 		end
 	elseif action == "preview" then
 		local look, why = lookOf(admin, args[3] or "")
-		message = if look then `Preview of {args[3]}. Add it or replace one.` else why :: string
+		message = if look then `Preview of {args[3]} ({look.body.rig} avatar). Add it or replace one.` else why :: string
 	elseif action == "add" or action == "replace" then
 		local index = if action == "replace" then tonumber(args[3]) else nil
 		if action == "replace" and (not index or index % 1 ~= 0) then
