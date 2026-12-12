@@ -58,6 +58,7 @@ local ORDER = {
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
 	"RideController", -- Sean: ride passes (hotbar gear / Q / My Perks; HUD tile hidden): skates, skateboard, hoverboard + trails for everyone (DF_Ride); Sprint asks it
 	"PayongController", -- Gears (2026-12-12): the Payong gear glides like a small paraglider when you fall from up high (Config.Gears)
+	"PhoneCameraController", -- Gears (2026-12-12): the Selfie Camera gear: selfie / rear phone view that follows you, Flip + Snap (Config.Gears)
 	"DailyRewardController", -- Sean: Daily reward Menu cell + red dot + 7-day window (RequestClaimDaily); before HudLayoutController, which places the cell
 	"GroupRewardController", -- Sean: Group Menu cell + JOIN THE GROUP window (PromptJoinAsync, RequestClaimGroupReward); before HudLayoutController
 	"TitlesController", -- Sean: Titles Menu cell + window (wear a Restorer title, claim milestone boxes); before HudLayoutController, which places the cell
