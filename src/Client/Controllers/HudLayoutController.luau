@@ -54,6 +54,7 @@ local TILES = {
 	Visit = { art = "Visit", label = "Visit Shops", tile = "Visit", pos = UDim2.new(1, -74, 0, 146) },
 	Sprint = { art = "Sprint", label = "Sprint", tile = "Sprint", pos = UDim2.new(1, -172, 1, -76) },
 	-- the ride passes' button (RideController, 2026-12-05): just above Sprint; RideController shows it only if you own a ride
+	-- (hidden since 2026-12-12: RideController SHOW_HUD_TILE = false, the hotbar ride gears replace it; kept for bringing it back)
 	-- and draws its 🛹 (there is no ride icon in UiSkin.ART yet)
 	Ride = {
 		art = "Ride", label = "Ride", pos = UDim2.new(1, -172, 1, -146),

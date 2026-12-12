@@ -1,6 +1,7 @@
 -- RideController.luau (StarterPlayerScripts.Client.Controllers.RideController)
 -- Purpose: the ride passes (Roller Skates / Skateboard / Hoverboard, Config/Monetization kind "Ride").
---   * Me: the Ride HUD tile (and the Q key) hops on / off my ride. The server checks the pass (RequestSetRide) and sets my
+--   * Me: the ride gear in the hotbar (GearService), the Q key or My Perks hops on / off my ride (the HUD tile is hidden,
+--     SHOW_HUD_TILE). The server checks the pass (RequestSetRide) and sets my
 --     DF_Ride attribute; while it is set I move at the ride's speed, a little raised so I stand on it. Board and Hover also
 --     hold a still stance instead of walking. Seated, restoring or a scripted camera: I step off by myself.
 --   * Everyone: draws each player's ride (skates on the feet, a board or hoverboard under them, the trail) from DF_Ride,
@@ -29,6 +30,9 @@ local DEBUG = RunService:IsStudio() -- logs only in Studio, silent in the live g
 local WALK = 16
 local IDLE_FALLBACK = "rbxassetid://507766388" -- Roblox default R15 idle: the "standing on a board" stance
 local VISUAL_NAME = "DF_RideVisual"
+-- The HUD Ride tile is hidden since the rides became hotbar gears (GearService, 2026-12-12, user: "3 hide"): the gear slot does
+-- the same job. Q still toggles your ride, and My Perks still picks one. Set true to bring the tile back.
+local SHOW_HUD_TILE = false
 
 local player = Players.LocalPlayer
 local others: { [string]: any } = {}
@@ -870,6 +874,10 @@ function RideController.Start()
 	end, false, Enum.KeyCode.Q)
 
 	task.spawn(function()
+		if not SHOW_HUD_TILE then
+			log("Ride tile hidden (rides are hotbar gears now); Q still works")
+			return
+		end
 		local skin = others.HudSkinController
 		button = skin and skin.HudButton("Ride", "")
 		if not button then

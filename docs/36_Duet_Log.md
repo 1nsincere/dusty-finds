@@ -210,11 +210,13 @@ inventory, and crates are random, so a magnifier would either do nothing new or 
    `function Profile:Save` and `OnAfterSave`. If either name is different, the receipt confirm warns and works the old way.
 4. **B4-1:** do you want `LayoutService` to warn if `Plots` is missing (a 10 s timeout and a `warn`), or leave it?
 5. **B3-1:** friends bonking a robber at your shop: still "later"? (Task 6 fixes 5 and 6.)
-6. **G2 Payong:** who should get it? It's free for everyone now (`Config/Gears` `giveTo = "Everyone"`). Options: keep it
+6. **ANSWERED 2026-12-12 (user: "yes"): keep it free for everyone.** **G2 Payong:** who should get it? It's free for everyone now (`Config/Gears` `giveTo = "Everyone"`). Options: keep it
    free, unlock it at a level, or make it a reward (for example the Bayanihan Drive). Changing it is one config line.
-7. **G1 MonetizationService:** I added `OnPassesChanged` (a listener list called at the end of `PublishCosmetics`, 11 lines)
+7. **ANSWERED 2026-12-12 (user: "yes"): keep the hook.** **G1 MonetizationService:** I added `OnPassesChanged` (a listener list called at the end of `PublishCosmetics`, 11 lines)
    so a ride gear appears right after a purchase. No purchase, receipt or save code changed. OK to keep?
-8. **G1 Ride tile:** keep the HUD Ride tile and Q next to the new gears, or hide the tile now that the hotbar does it?
-9. **G1 speed:** ride and payong speed stay client-side, like Sprint (docs/11 §2 exception); the server checks the pass and
+8. **ANSWERED 2026-12-12 (user: "hide"): done, the tile is hidden (`RideController` `SHOW_HUD_TILE = false`); Q and
+   the My Perks ride button still work.** **G1 Ride tile:** keep the HUD Ride tile and Q next to the new gears, or hide the tile now that the hotbar does it?
+9. **ANSWERED 2026-12-12 (user: "Leave it for now"): no server speed check; logged as accepted risk D-Sec2 in
+   docs/06.** **G1 speed:** ride and payong speed stay client-side, like Sprint (docs/11 §2 exception); the server checks the pass and
    MovementTelemetry watches speeds. Tell me if you want a server speed check for rides.
 

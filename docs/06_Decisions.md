@@ -93,3 +93,11 @@ Supersedes D-Map. The six shops now face each other across one promenade ("Works
   game or economy is touched. Server-simulated minigames would add lag and a lot of code for little gain (see D5).
 - **Revisit if a leaderboard ranks restoration quality** (or trading, gifting or a shared market arrives): then the score
   decides something between players and needs server checks (for example a cap per tool level, or replaying the input).
+
+### D-Sec2: ride and Payong speed stay client-side (accepted risk, 2026-12-12, user)
+- **Risk (docs/36 G1, NEEDS ACE 9):** the ride gears and the Payong glide set the player's speed on the client, like
+  Sprint (docs/11 §2 exception). The server checks the ride pass, and MovementTelemetry only watches speeds and warns.
+  A cheater can move faster than the ride allows.
+- **Why we accept it:** speed only gets someone around town faster; it earns no cash, items or stars. A server speed
+  check could pull honest players back on phones or slow connections.
+- **Revisit if a leaderboard ranks speed or travel** (or a race or timed delivery pays out): then add a server check.
