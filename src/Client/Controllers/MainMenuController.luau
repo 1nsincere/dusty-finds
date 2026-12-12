@@ -57,6 +57,7 @@ local IMG = {
 	heart = "rbxassetid://71092970737679", -- heart icon (Figma)
 }
 local SKIP_SCREENS = { MainMenu = true, LoadingScreen = true, Freecam = true }
+local SAVE_WAIT = 20 -- seconds to wait for my save before deciding menu or intro (a new player must never get the menu)
 local ORBIT_RADIUS, ORBIT_HEIGHT = 135, 80 -- the menu camera's circle round your shop (studs)
 local GROUP_ID = 165295576 -- the team's Roblox group: Credits shows each dev's role in it
 local BADGE_COLORS = { Color3.fromRGB(255, 196, 46), Color3.fromRGB(38, 186, 160), Color3.fromRGB(130, 96, 240) }
@@ -960,14 +961,16 @@ function MainMenuController.Init(controllers)
 	others = controllers
 end
 
-function MainMenuController.Start()
-	-- A first-time player goes straight into the new-player intro (docs/24, IntroController): no title menu on the very first
-	-- visit. From the next visit on (intro.done) the menu shows as usual.
+-- true = a new player (the intro has not been seen), false = seen it, nil = my save has not arrived yet
+local function isNewPlayer(): boolean?
 	local intro = ClientState.Get("intro")
-	if type(intro) == "table" and intro.done == false then
-		log("first visit: no menu, the intro plays")
-		return
+	if type(intro) ~= "table" then
+		return nil
 	end
+	return intro.done ~= true
+end
+
+local function showMenu()
 	open = true
 	hideOtherScreens()
 	setControls(false)
@@ -1010,6 +1013,42 @@ function MainMenuController.Start()
 		entrance(parts)
 	end)
 	log("ready: menu up, waiting for PLAY")
+end
+
+function MainMenuController.Start()
+	-- A new player ALWAYS goes straight into the intro (docs/24, IntroController), never the title menu first (Ace,
+	-- 2026-12-12). From the next visit on (intro.done) the menu shows as usual. Three guards make that hold:
+	-- 1. the save is here: decide now. 2. the save is late: wait for it (up to SAVE_WAIT) instead of guessing "returning".
+	-- 3. the menu is up and the save then says "new player": close the menu so the intro takes over.
+	ClientState.OnChanged("intro", function()
+		if open and isNewPlayer() == true then
+			log("my save says new player: closing the menu for the intro")
+			play()
+		end
+	end)
+	local verdict = isNewPlayer()
+	if verdict == true then
+		log("first visit: no menu, the intro plays")
+		return
+	elseif verdict == false then
+		showMenu()
+		return
+	end
+	task.spawn(function() -- Start must not yield: the other controllers start after this one
+		local deadline = os.clock() + SAVE_WAIT
+		while verdict == nil and os.clock() < deadline do
+			task.wait(0.25)
+			verdict = isNewPlayer()
+		end
+		if verdict == true then
+			log("first visit (save arrived late): no menu, the intro plays")
+			return
+		end
+		if verdict == nil then
+			warn("[MainMenuController] my save did not arrive in", SAVE_WAIT, "s: showing the menu")
+		end
+		showMenu()
+	end)
 end
 
 return MainMenuController

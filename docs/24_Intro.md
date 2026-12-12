@@ -39,7 +39,24 @@ replaces it automatically. Note: the Polish minigame needs its polish parts at T
 Beats go to `IntroService`. Dark town: `LightingController.SetBlackout(true)` + an `IntroDark` ColorCorrection, client only
 (at night only the colour drains, `Intro.DarkAtNightBrightness`, or the screen goes black).
 `TutorialController` waits while `intro.done` is false. "Hold to skip intro" (1.5 s) sends beat 0.
-**First visit = no title menu:** `MainMenuController` skips the menu while `intro.done` is false; the menu shows from the next visit.
+**First visit = no title menu (must hold, Ace 2026-12-12):** `MainMenuController` skips the menu while `intro.done` is false;
+the menu shows from the next visit. If the save is late it waits for it (up to 20 s, `SAVE_WAIT`) instead of guessing, and if
+the save turns out to be a new player while the menu is up, the menu closes and the intro takes over.
+
+**Movie cut rework (2026-12-12, in progress, one scene at a time):** black bars = watching, no bars = playing.
+- **Scenes 1-2 done (`IntroCinematic.luau`, 15 s):** night sky looking south (copies of the town's `SkyClouds`, a moon,
+  stars), *"Every old thing has a story."* over the sky -> tilt down as the boat rows in below -> camera rides the boat
+  and sways with each stroke, *"…the right hands."* -> orbit round the boat to an over-the-shoulder shot of the dark town
+  -> rise over the town as its light dies. The islands are in the skybox (can't move), so the swerve uses the camera.
+  Camera keys can set `ease = true` (no swing past a key where the look target jumps near <-> far).
+- **Scenes 3-11 done (2026-12-12 night, `IntroController`)**: see the table in section 1. Helpers: `bars`, subtitle `say`,
+  `lockControls`/`unlockControls` (speed 0 + every PlayerAction sunk at priority 3000), `autoWalk` (Humanoid:MoveTo with a
+  deadline), `makeLola`/`lolaTo` (NpcKit body walked along the ground), `holdLantern` (welded to my right hand, glow 0-1),
+  `cut`/`follow` (camera), `actionButton(..., holdSeconds)`. Config: `Intro.Walk`, `StallPath`, `StallBench`, `HoldToPlace`,
+  `PlazaLanternName`, new lines `Hand`/`DarkWalk`/`Key`. Server: `RestorationService` accepts the `IntroStall` bench only
+  for the Last Lantern while the intro runs (25-stud check); `IntroService.Finish` records Collection #001 and removes the
+  lantern; no more `KeeperLantern` above the counter. The tutorial is unchanged: it already starts at the shop door.
+- A rejoin before the restore starts at the bridge walk (from black); after it, at the pedestal.
 Why buttons, not ProximityPrompts: in the shop the bench's own "Restore" prompt (re-enabled every frame by
 RestorationController) and the engine's one-prompt-per-key rule hid ours. The button shows within range, E works too.
 
@@ -51,13 +68,14 @@ RestorationController) and the engine's one-prompt-per-key rule hid ours. The bu
   of distance from the pedestal (day or night), a gold shockwave ring, fireworks in Pasko / New Year, then the normal look.
 - **Name sign (Wow 3):** your shop sign stays blank (client only) while the town is dark; a light orb flies from the pedestal
   to your shop and the camera watches your name write itself.
-- **Hand-off:** Collection #001 card (spinning lantern), the torn page drifts down, beat 5. `IntroService` then hangs the lit
-  lantern above your counter (`KeeperLantern` in your plot; everyone sees it, it follows you to any plot; swept every 4 s).
-- Shared builder `Shared/LanternProp.luau` (real model or stand-in, lit): used on the pedestal and above the counter.
+- **Hand-off:** Collection #001 card (spinning lantern), beat 5. (Replaced 2026-12-12: no torn page, no `KeeperLantern`
+  above the counter; the lantern stays on the plaza pedestal.)
+- Shared builder `Shared/LanternProp.luau` (real model or stand-in, lit): on the pedestal and in my hand.
 - Carolers (`DoorVisitorService`) skip players still in the intro; events, Don Kritiko and robbers already skip low levels.
 
 **Test:** `game.ServerStorage.DevTools:Invoke("introReset", player, beat)` then stop + Play. `beat` 0 = everything,
-2 = from the pier, 3 = from the walk to the plaza, 4 = only the ending. `autoRestore` now closes a leftover session first.
+1 = from the pier, 2 = from the bridge walk (a dusty lantern is put back in the bag), 3 = from lighting the pedestal
+(a restored one), 4 = only the ending. `autoRestore` now closes a leftover session first.
 
 ## 1. The story (what the player sees)
 
@@ -65,14 +83,22 @@ One line: the town went dark long ago, a dusty lantern is the only thing left, a
 
 | # | Beat | Length | Player controls? |
 |---|---|---|---|
-| 0 | Black screen, waves + creaking boat. Text: *"Every old thing has a story."* / *"Some are just waiting for the right hands."* | 3 s | no |
-| 1 | **The Sea.** Dawn, a small boat with the player's own avatar glides past our islands. A golden glow flickers in the town far ahead, then goes out. | ~15 s | Skip button after 3 s |
-| 2 | **The Dark Town.** Boat reaches the pier at dusk. Town dark: no lamps, no signs, grey plaza. **Lola Idang** waits with a rusty lantern (lines below), hands it over. | ~15 s | no (taps advance lines) |
-| 3 | **The Restore.** Real minigames on the lantern: wipe dust, scrape rust, polish glass. **Wow 1:** the polished glass reflects the player's own avatar. Lola: *"Sabi ng Lolo ko… the lantern shows the face of its next keeper."* Lantern lights up. | ~40 s | yes |
-| 4 | **Light the Town.** Glowing footprints lead to the plaza; sparks drift from the lantern. Player places it on the **Heart of the Town** pedestal. **Wow 2:** a light wave: plaza lamps, then canal lamps one by one, bridges, the season's decor, music swells, and the wave races to one dark shop. **Wow 3:** its sign writes itself: **"[Name]'s Shop"**. | ~25 s | yes (walk + place) |
-| 5 | **Welcome Home.** Lola: *"Old things just need new hands. Welcome home, Keeper."* Shop door opens, the free crate waits, and the **existing tutorial** (Shared/Tutorial, step "opened") takes over. Lantern = Collection #001, hangs above the counter. A torn page falls out: *"…the other lights are still out there."* | ~10 s | hands over |
+Movie cut (2026-12-12). Bars = watching (controls locked, lines are subtitles in the bottom bar); no bars = playing.
 
-Total: about 30 s of watching, then the player is in control.
+| # | Scene | Bars? | Player controls? |
+|---|---|---|---|
+| 1-2 | **Sky + sea** (`IntroCinematic`, 15 s): night sky, *"Every old thing has a story."*, tilt down onto the boat, ride with the strokes, *"…the right hands."*, orbit to the dark town as its last light dies. | yes | Skip only |
+| 3 | **The pier.** Wide side shot as I walk up to **Lola Idang**; she waves, I wave back (emote). Shot / reverse shot over her 3 lines. Insert: her hands pass me the rusty lantern (*"Here. Ingatan mo, ha."*), it hangs from my hand as an ember. *"Sa plaza tayo…"* | yes | no |
+| 4 | **The dark town.** Side tracking shot up the pier, a cut, then a low shot behind me up the plaza's south bridge, Lola ahead (*"Shh… everyone's hiding."*), to her stall. | yes | no (scripted walk) |
+| 5 | **The restore at Lola's stall** (`workspace.Intro.Plaza.LolaStall`, bench name `IntroStall`): real minigames. Every step makes my lantern and the stall's light brighter. | no | yes |
+| 6 | **The reflection** (Wow 1): the polished glass shows my face. | yes | no |
+| 7 | **Light the town:** *"Ikaw na, anak."* Walk to the Puso ng Bayan, **hold 2 s** to set it in. | no | yes |
+| 8-9 | **Light wave** (Wow 2) + the orb to my shop, my name writes itself on the sign (Wow 3). | yes | no |
+| 10-11 | **Sunrise at my shop door**, Lola beside me. Insert: she gives me a brass key (*"It's yours now."*). *"Welcome home, Keeper."* + the season line. The camera settles behind me, the bars slide off, Collection #001 card, the tutorial ("open your box at the door") takes over. | yes, then off | handed over |
+
+The lantern then lives on the plaza pedestal for everyone (IntroService puts one lit `PlazaLantern` there; a new player's
+client hides it until they set theirs). It is NOT in the inventory: finishing records it as Collection #001 (its stars, or
+`SkipStars` on a skip) and removes it from the bag. Old saves: `DataService.migrate` removes it on load once `intro.done`.
 
 ### Lola Idang's lines (Taglish, short, kid-readable; see memory "NPC dialogue style")
 - Pier: *"Ay, a visitor! Kawawa naman, you came on a dark night."*
@@ -153,9 +179,9 @@ CollectionService tag `IntroLamp` and attribute `WaveIndex` 1..N so the wave lig
 
 ## 7. Done when
 - A brand-new save sees the whole intro once; rejoining never shows it again; your old save never sees it.
-- Leaving mid-way resumes at the pier.
+- Leaving mid-way resumes at the pier (before the lantern), the bridge walk (before the restore) or the pedestal.
 - The other player on the server never sees a dark town.
-- The lantern is #001 in the Collection, cannot be sold, and hangs above the counter.
+- The lantern is #001 in the Collection, is not in the inventory, and burns on the Puso ng Bayan pedestal for everyone.
 - The tutorial starts right after, at "Open your free box".
 - Works on a phone; no errors in Output; IntroCheck passes.
 

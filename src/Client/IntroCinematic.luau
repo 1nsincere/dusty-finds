@@ -1,7 +1,8 @@
 -- IntroCinematic.luau (StarterPlayerScripts.Client.IntroCinematic)
--- Purpose: the intro's opening shot (docs/24 beat 1): one unbroken camera move, from the lamp's glitter on the water to my
--- avatar paddling a banca, up to the dark town as its last light dies. Everything is built here, this client only.
--- Owner: Dev 1 (Ace). Depends on: Shared.Config.Intro (Sea).
+-- Purpose: the intro's opening shot (docs/24 scenes 1-2, "movie cut"): one unbroken camera move. Night sky and clouds
+-- with the opening words, tilt down as my avatar rows in below, sway with the strokes, swerve past the Sunset Peaks,
+-- then rise to the dark town as its last light dies. Everything is built here, this client only.
+-- Owner: Dev 1 (Ace). Depends on: Shared.Config.Intro (Sea, Lines.Opening).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +52,51 @@ end
 local function smooth(a: number, b: number, x: number): number
 	local k = math.clamp((x - a) / (b - a), 0, 1)
 	return k * k * (3 - 2 * k)
+end
+
+-- 0 outside [fadeIn, fadeOut + 0.8], 1 in the middle: how visible an opening line is at time x
+local function shown(fadeIn: number, fadeOut: number, x: number): number
+	return smooth(fadeIn, fadeIn + 0.9, x) * (1 - smooth(fadeOut, fadeOut + 0.8, x))
+end
+
+-- ===== the night sky (scene 1) =====
+
+-- a copy of one of the town's own sky clouds (workspace.Environment.Backdrop.SkyClouds), so the sky matches the art
+-- style. Returns nil if the clouds are not there (then the sky just has the moon and stars).
+local function copyCloud(parent: Instance, index: number, at: Vector3, scale: number): Model?
+	local env = workspace:FindFirstChild("Environment")
+	local backdrop = env and env:FindFirstChild("Backdrop")
+	local source = backdrop and backdrop:FindFirstChild("SkyClouds")
+	local list = source and source:GetChildren() or {}
+	local pick = list[(index - 1) % math.max(#list, 1) + 1]
+	if not (pick and pick:IsA("Model")) then
+		return nil
+	end
+	local cloud = pick:Clone()
+	for _, d in cloud:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+		end
+	end
+	cloud:ScaleTo(cloud:GetScale() * scale)
+	cloud:PivotTo(CFrame.new(at))
+	cloud.Parent = parent
+	return cloud
+end
+
+-- the moon: a billboard disc with a wide soft halo (Lighting's own moon is not up at this clock time)
+local function buildMoon(parent: Instance, at: Vector3)
+	local anchor = part(parent, { Size = Vector3.one, Transparency = 1, Position = at })
+	local board = make("BillboardGui", anchor, { Size = UDim2.fromScale(90, 90), LightInfluence = 0, Brightness = 2, MaxDistance = 5000 })
+	for i = 1, 6 do
+		local size = if i == 6 then 0.16 else 1 - (i - 1) * 0.17
+		local disc = make("Frame", board, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(size, size),
+			BackgroundColor3 = if i == 6 then Color3.fromRGB(246, 244, 232) else Color3.fromRGB(190, 205, 255),
+			BackgroundTransparency = if i == 6 then 0 else 0.94 - i * 0.01, BorderSizePixel = 0,
+		})
+		make("UICorner", disc, { CornerRadius = UDim.new(1, 0) })
+	end
 end
 
 -- ===== the banca =====
@@ -321,12 +367,14 @@ end
 
 -- ===== the camera: one smooth curve through the keys =====
 
-type Key = { t: number, eye: Vector3, look: Vector3, fov: number, eyeWorld: boolean?, lookWorld: boolean? }
+-- ease = the camera settles on this key (no speed through it). Use it where the look target jumps between near (the
+-- boat) and far (sky, peaks, town): a moving slope there makes the camera swing past the shot.
+type Key = { t: number, eye: Vector3, look: Vector3, fov: number, eyeWorld: boolean?, lookWorld: boolean?, ease: boolean? }
 
-local function hermite(p: { any }, t: { number }, i: number, x: number): any
+local function hermite(p: { any }, t: { number }, i: number, x: number, eases: { boolean }?): any
 	local function slope(n: number): any
 		local a, b = math.max(n - 1, 1), math.min(n + 1, #p)
-		if n == 1 or n == #p then
+		if n == 1 or n == #p or (eases and eases[n]) then
 			return (p[b] - p[a]) * 0 -- ease out of the first key and into the last
 		end
 		return (p[b] - p[a]) / (t[b] - t[a])
@@ -338,9 +386,10 @@ local function hermite(p: { any }, t: { number }, i: number, x: number): any
 end
 
 local function cameraAt(keys: { Key }, x: number, base: Vector3): (CFrame, number)
-	local times, eyes, looks, fovs = {}, {}, {}, {}
+	local times, eyes, looks, fovs, eases = {}, {}, {}, {}, {}
 	for i, key in keys do
 		times[i] = key.t
+		eases[i] = key.ease == true
 		eyes[i] = if key.eyeWorld then key.eye else base + key.eye
 		looks[i] = if key.lookWorld then key.look else base + key.look
 		fovs[i] = key.fov
@@ -349,7 +398,7 @@ local function cameraAt(keys: { Key }, x: number, base: Vector3): (CFrame, numbe
 	while i < #keys - 1 and x > times[i + 1] do
 		i += 1
 	end
-	return CFrame.lookAt(hermite(eyes, times, i, x), hermite(looks, times, i, x)), hermite(fovs, times, i, x)
+	return CFrame.lookAt(hermite(eyes, times, i, x), hermite(looks, times, i, x, eases)), hermite(fovs, times, i, x)
 end
 
 -- ===== sound =====
@@ -497,17 +546,60 @@ function IntroCinematic.Play(screen: ScreenGui, black: Frame, cancelled: () -> b
 			end
 		end)
 
+		-- scene 1: the night sky, ahead of the boat. The clouds drift, the moon hangs over the town side.
+		-- The sky shot looks SOUTH, back where the boat comes from, so the tilt down onto it is a real tilt (no turn).
+		-- Screen right is +X here. The skybox islands sit on the horizon.
+		local clouds: { { model: Model, drift: number } } = {}
+		for i, c in {
+			{ Vector3.new(-68, 66, -142), 0.5, 1.6 }, { Vector3.new(110, 76, -152), 0.55, 2.2 },
+			{ Vector3.new(-58, 180, -232), 0.5, 1.3 }, { Vector3.new(72, 150, -232), 0.42, 2.6 },
+		} do
+			local model = copyCloud(folder, i, S.from + c[1], c[2])
+			if model then
+				table.insert(clouds, { model = model, drift = c[3] })
+			end
+		end
+		buildMoon(folder, S.from + Vector3.new(342, 260, -142)) -- upper right, clear of the words
+
+		-- the opening words (Config Intro.Lines.Opening): the first over the sky, the second over the sea
+		local words = {}
+		for i, line in Intro.Lines.Opening do
+			local label = make("TextLabel", screen, {
+				Name = "IntroOpeningLine" .. i, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, if i == 1 then 0.46 else 0.8), Size = UDim2.fromScale(0.86, 0.07),
+				BackgroundTransparency = 1, Text = line, TextScaled = true, TextTransparency = 1, TextStrokeTransparency = 1,
+				TextColor3 = Color3.fromRGB(255, 246, 228), TextStrokeColor3 = Color3.fromRGB(10, 12, 24), ZIndex = 19,
+				FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular, Enum.FontStyle.Italic),
+			})
+			make("UITextSizeConstraint", label, { MaxTextSize = 34, MinTextSize = 14 })
+			words[i] = label
+		end
+		table.insert(undo, function()
+			for _, label in words do
+				label:Destroy()
+			end
+		end)
+
+		-- the camera path. World keys (eyeWorld/lookWorld) hang still in the sky; the rest ride with the boat.
+		-- 0-5 s sky, 5 tilt down onto the boat rowing in below, 6.6-8.4 close on me, 8.4-10.6 the swerve: an orbit round
+		-- the boat to behind it, looking past me at the Sunset Peaks (west), 12.8 rise over the town as its light dies.
+		-- Orbit keys look at the boat so the camera never turns more than ~60 degrees between two keys.
 		local town = Vector3.new(-105, 24, S.townGlow.Z)
+		local skyEye = S.from + Vector3.new(6, 5.5, 44)
 		local keys: { Key } = {
-			{ t = 0, eye = Vector3.new(2, 2.6, 15), look = Vector3.new(0, -0.8, 9.6), fov = 36 },
-			{ t = 2, eye = Vector3.new(0.4, 2, 16), look = Vector3.new(0, 1.0, 7), fov = 36 },
-			{ t = 4.2, eye = Vector3.new(-6.5, 3.2, 9), look = Vector3.new(-0.5, 2.1, 0), fov = 38 },
-			{ t = 6, eye = Vector3.new(-9.5, 4.2, 3), look = Vector3.new(-0.5, 2.4, 0), fov = 42 },
-			{ t = 7.4, eye = Vector3.new(-4.5, 6.5, -11), look = Vector3.new(-3, 4, 14), fov = 54 },
-			{ t = 9.4, eye = Vector3.new(4, 46, -40), look = town, lookWorld = true, fov = 62 },
-			{ t = 11.8, eye = Vector3.new(2, 52, -34), look = town, lookWorld = true, fov = 56 },
+			{ t = 0, eye = skyEye, eyeWorld = true, look = S.from + Vector3.new(30, 108, -62), lookWorld = true, fov = 62 },
+			{ t = 2.8, eye = skyEye + Vector3.new(0, 0.4, 0), eyeWorld = true, look = S.from + Vector3.new(46, 100, -77), lookWorld = true, fov = 60 },
+			{ t = 5, eye = skyEye, eyeWorld = true, look = Vector3.new(0, 1.4, 1), fov = 46, ease = true },
+			{ t = 6.6, eye = Vector3.new(0.4, 2, 16), look = Vector3.new(0, 1.0, 7), fov = 36 },
+			{ t = 8.4, eye = Vector3.new(-6.5, 3.2, 9), look = Vector3.new(-0.5, 2.1, 0), fov = 38 },
+			{ t = 9.2, eye = Vector3.new(-11, 4, -1), look = Vector3.new(0, 2, 0), fov = 40 },
+			{ t = 9.9, eye = Vector3.new(-6, 5, -11), look = Vector3.new(0, 2.5, 2), fov = 44 },
+			{ t = 10.6, eye = Vector3.new(7, 6, -12), look = Vector3.new(-30, 7, 22), fov = 48, ease = true }, -- the peaks past my shoulder
+			{ t = 12.8, eye = Vector3.new(4, 46, -40), look = town, lookWorld = true, fov = 62, ease = true },
+			{ t = 15, eye = Vector3.new(2, 52, -34), look = town, lookWorld = true, fov = 56 },
 		}
 		local LENGTH = keys[#keys].t
+		local LIGHT_DIES = 13 -- the town's last light starts to stutter here
 
 		local cameraWas = camera.FieldOfView
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -520,14 +612,16 @@ function IntroCinematic.Play(screen: ScreenGui, black: Frame, cancelled: () -> b
 			elapsed += dt
 			-- Studio only: workspace:SetAttribute("IntroShotTime", 4.2) on the client freezes the shot there to look at it
 			local hold = RunService:IsStudio() and workspace:GetAttribute("IntroShotTime")
-			if type(hold) == "number" then
-				elapsed = hold
-			end
 			local now = os.clock()
 			local phase = (elapsed / STROKE + 0.7) % 1
 			-- the boat surges with each pull and glides between them
 			local speed = S.speed * (1 + 0.45 * math.sin((phase - 0.1) * math.pi * 2))
 			travelled += speed * dt
+			if type(hold) == "number" then
+				elapsed = hold
+				travelled = S.speed * hold -- keep the boat where it would be at that time, so the frozen frame is true
+				phase = (elapsed / STROKE + 0.7) % 1
+			end
 			local base = S.from + Vector3.new(0, 0, travelled)
 			local boat = CFrame.new(base + Vector3.new(0, math.sin(now * 1.5) * 0.09, 0))
 				* CFrame.Angles(math.sin(now * 1.1) * 0.012 - math.sin(phase * math.pi * 2) * 0.012, 0, math.sin(now * 1.35) * 0.018)
@@ -561,9 +655,19 @@ function IntroCinematic.Play(screen: ScreenGui, black: Frame, cancelled: () -> b
 
 			-- the last light: steady, then it stutters and dies
 			local life = 0.9 + 0.1 * math.sin(now * 3)
-			if elapsed > 9.5 then
-				local flicker = if elapsed < 10.2 then (if math.sin(elapsed * 41) + math.sin(elapsed * 23) > 0.3 then 0.15 else 0.9) else 1
-				life = flicker * (1 - smooth(10.1, 10.5, elapsed))
+			if elapsed > LIGHT_DIES then
+				local flicker = if elapsed < LIGHT_DIES + 0.7 then (if math.sin(elapsed * 41) + math.sin(elapsed * 23) > 0.3 then 0.15 else 0.9) else 1
+				life = flicker * (1 - smooth(LIGHT_DIES + 0.6, LIGHT_DIES + 1, elapsed))
+			end
+			if elapsed < 6 then -- the sky is out of shot after the tilt: stop moving the clouds
+				for _, cloud in clouds do
+					cloud.model:PivotTo(cloud.model:GetPivot() + Vector3.new(cloud.drift * dt, 0, 0))
+				end
+			end
+			for i, label in words do
+				local k = if i == 1 then shown(0.9, 4, elapsed) else shown(6.6, 9.4, elapsed)
+				label.TextTransparency = 1 - k
+				label.TextStrokeTransparency = 1 - k * 0.6
 			end
 			for _, halo in halos do
 				halo.frame.BackgroundTransparency = 1 - (1 - halo.base) * life
@@ -571,12 +675,18 @@ function IntroCinematic.Play(screen: ScreenGui, black: Frame, cancelled: () -> b
 			townLight.Brightness = 3 * life
 
 			local view, fov = cameraAt(keys, elapsed, base)
-			local sway = CFrame.Angles(math.noise(now * 0.45, 1) * 0.006, math.noise(now * 0.4, 7) * 0.006, 0)
+			-- a handheld drift always, and while the camera rides the boat it rolls and dips with each stroke
+			local ride = smooth(4.6, 6.2, elapsed) * (1 - smooth(11.4, 12.6, elapsed))
+			local beat = math.sin(phase * math.pi * 2)
+			local sway = CFrame.new(0, beat * 0.12 * ride, 0)
+				* CFrame.Angles(math.noise(now * 0.45, 1) * 0.006 - beat * 0.01 * ride, math.noise(now * 0.4, 7) * 0.006, math.sin(phase * math.pi * 2 + 1.2) * 0.022 * ride)
 			camera.CameraType = Enum.CameraType.Scriptable
 			camera.CFrame = view * sway
 			camera.FieldOfView = fov
 			camera.Focus = view
-			local reveal = smooth(6.2, 8.6, elapsed)
+			-- sharp sky, then focus on me in the boat, then everything sharp again for the peaks and the town
+			local sky = 1 - smooth(4.2, 5.4, elapsed)
+			local reveal = math.max(smooth(9.4, 11.2, elapsed), sky)
 			depth.FocusDistance = (view.Position - (base + Vector3.new(0, 2, 0))).Magnitude * (1 - reveal) + 220 * reveal
 			depth.InFocusRadius = 6 + 200 * reveal
 			depth.FarIntensity = 0.45 - 0.37 * reveal
@@ -587,7 +697,7 @@ function IntroCinematic.Play(screen: ScreenGui, black: Frame, cancelled: () -> b
 			Lighting.Brightness = 1.4
 			Lighting.Ambient = Color3.fromRGB(62, 66, 96)
 			Lighting.OutdoorAmbient = Color3.fromRGB(86, 96, 138)
-			black.BackgroundTransparency = smooth(0.2, 1.8, elapsed) * (1 - smooth(10.9, 11.7, elapsed))
+			black.BackgroundTransparency = smooth(0.3, 2.2, elapsed) * (1 - smooth(LENGTH - 0.9, LENGTH - 0.1, elapsed))
 		end
 
 		frame(0)

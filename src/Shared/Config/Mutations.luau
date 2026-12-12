@@ -14,6 +14,8 @@ Mutations.LIST = {
 	{ id = "Gleam", name = "Polished Gleam", prefix = "Gleaming", icon = "✨", tier = 1, mult = 1.25, color = Color3.fromRGB(255, 244, 200), effect = "shine" },
 	{ id = "Patina", name = "Antique Patina", prefix = "Patina", icon = "🟫", tier = 2, mult = 1.5, color = Color3.fromRGB(205, 140, 80), effect = "tint" },
 	{ id = "Starlit", name = "Starlit", prefix = "Starlit", icon = "🌟", tier = 3, mult = 2, color = Color3.fromRGB(150, 200, 255), effect = "sparkle" },
+	-- Disco: only from the Disco Fever admin event (docs/39), never from Don Kritiko (not in ROLLS). It is saved on items: never remove it.
+	{ id = "Disco", name = "Disco Fever", prefix = "Disco", icon = "🕺", tier = 3.5, mult = 2.25, color = Color3.fromRGB(255, 110, 210), effect = "disco" },
 	{ id = "Masterpiece", name = "Critic's Masterpiece", prefix = "Masterpiece", icon = "👑", tier = 4, mult = 3, color = Color3.fromRGB(255, 205, 90), effect = "aura" },
 }
 

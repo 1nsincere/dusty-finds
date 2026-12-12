@@ -265,9 +265,10 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 	playing = true
 	-- the sounds load lazily on first play (Warm() callers start it earlier); the wait below covers the ~0.7 s download
 	startPreload()
-	-- a pull right after joining: give the preload a moment so the first cues are not late (never longer than 1.5 s)
+	-- a pull right after joining: give the preload a moment so the first cues are not late (never longer than 0.8 s; the
+	-- box show calls Warm() as soon as a special turns up, so it is usually ready by now)
 	local waitT = os.clock()
-	while not soundsReady and os.clock() - waitT < 1.5 do
+	while not soundsReady and os.clock() - waitT < 0.8 do
 		task.wait()
 	end
 
@@ -504,6 +505,25 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		end
 		tween(grade, 0.8, { Contrast = if on then 0.14 else 0, Saturation = if on then 0.08 else 0 })
 	end
+	-- docs/39 stage 4: each tier has its own mood in the back room instead of the same orange. Relic's own colour IS orange-red,
+	-- so its room goes cool and dusty to let the find pop; Mythic leans magenta; a Secret starts cold and grey.
+	local GRADES = {
+		Relic = { tint = Color3.fromRGB(214, 230, 255), sat = -0.42, contrast = 0.16 },
+		Mythic = { tint = Color3.fromRGB(255, 226, 246), sat = -0.08, contrast = 0.18 },
+		Secret = { tint = Color3.fromRGB(226, 232, 245), sat = -0.32, contrast = 0.2 },
+	}
+	local function gradeFor(rarity: string, seconds: number)
+		local g = GRADES[rarity] or { tint = Color3.fromRGB(230, 239, 255), sat = -0.18, contrast = 0.14 }
+		local goal = { TintColor = g.tint, Saturation = g.sat, Contrast = g.contrast }
+		if seconds <= 0 then
+			for k, v in goal do
+				(grade :: any)[k] = v
+			end
+		else
+			tween(grade, seconds, goal)
+		end
+		return g
+	end
 
 	-- ---------- HUD, chat, controls, music ----------
 	local playerGui = player:WaitForChild("PlayerGui")
@@ -541,11 +561,26 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			end)
 		end
 	end
-	pcall(function()
-		local pm = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 2) :: ModuleScript) :: any
-		S.controls = pm:GetControls()
-		S.controls:Disable()
-	end)
+	-- never WaitForChild here: this game has no PlayerModule, so waiting for it froze the start of every cutscene for 2 s
+	-- (found 2026-12-12, docs/39 stage 4; the same trap MainMenuController hit on 2026-12-08). Without one, sink the
+	-- movement actions instead, so nobody walks off while the camera is away.
+	local scripts = player:FindFirstChild("PlayerScripts")
+	local pmScript = scripts and scripts:FindFirstChild("PlayerModule")
+	if pmScript then
+		pcall(function()
+			local pm = require(pmScript :: ModuleScript) :: any
+			S.controls = pm:GetControls()
+			S.controls:Disable()
+		end)
+	else
+		pcall(function()
+			game:GetService("ContextActionService"):BindActionAtPriority("DF_RevealLock", function()
+				return Enum.ContextActionResult.Sink
+			end, false, 3000, Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward,
+				Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight) -- not jump: Space breaks the seals
+			S.lockBound = true
+		end)
+	end
 	S.duck = {}
 	for _, name in { "DF_music", "DF_ambience" } do
 		local g = SoundService:FindFirstChild(name)
@@ -1116,7 +1151,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			local a = P.rattle + P.jolt
 			local off = CFrame.new(math.noise(now * 23, i, 1) * a, math.abs(math.noise(now * 19, i, 2)) * a * 0.5 + P.jolt * 0.35, math.noise(now * 21, i, 3) * a)
 				* CFrame.Angles(math.noise(now * 17, i, 4) * a * 0.25, math.noise(now * 11, i, 6) * a * 0.1, math.noise(now * 15, i, 5) * a * 0.25)
-			local bodyCF = P.pv * off
+			local bodyCF = P.pv * CFrame.new(0, P.lift or 0, 0) * off -- lift: a Mythic case levitates (docs/39 stage 6)
 			local still = bodyCF * P.pv:Inverse()
 			for p, home in P.homes do
 				p.CFrame = still * home
@@ -1408,9 +1443,9 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 
 	-- the reaction shot (long version only): a wide look at the open case and the Appraiser as he reacts
 	local REACT_SECS = { Relic = 1.7, Mythic = 1.5, Secret = 2.1 }
-	local function reactionShot(P, find)
+	local function reactionShot(P, find): boolean
 		if not (A and A.alive and REACT_SECS[find.rarity]) then
-			return
+			return false
 		end
 		phase("react")
 		-- over the open case's shoulder, towards his face (he sits turned to the case)
@@ -1421,6 +1456,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		task.spawn(A.react, find.rarity)
 		beat(REACT_SECS[find.rarity])
 		phase("reacted") -- test hook: DF_RevealPauseAt = "reacted" freezes on his final pose
+		return true
 	end
 
 	-- ---------- the title card: quiet and typeset, not a sticker ----------
@@ -1437,8 +1473,10 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			props.AnchorPoint = Vector2.new(0.5, 0)
 			return new("TextLabel", props, frame)
 		end
-		local label = text({ Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.5, 0.13), FontFace = FONT_CAPS, TextColor3 = lighten(color, 0.3), Text = spaced(find.rarity), ZIndex = 31 })
-		new("UITextSizeConstraint", { MaxTextSize = 18 }, label)
+		-- the rarity: readable, in its own colour (docs/39 stage 4: it was 18 px and easy to miss)
+		local label = text({ Position = UDim2.fromScale(0.5, 0.0), Size = UDim2.fromScale(0.5, 0.17), FontFace = FONT_CAPS, TextColor3 = lighten(color, 0.2), Text = spaced(find.rarity), ZIndex = 31 })
+		new("UITextSizeConstraint", { MaxTextSize = 30 }, label)
+		new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.45 }, label)
 		local rules = {}
 		for _, side in { -1, 1 } do
 			local r = new("Frame", {
@@ -1510,6 +1548,42 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 					-- a little ink squash on impact, then it settles
 					scale.Scale = 0.94
 					tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+					if not (find.isNew and not fast and not reduce) then
+						return
+					end
+					local at = stamp.Position
+					if find.rarity == "Relic" then
+						-- docs/39 stage 5: ink splats out round the stamp (they fade with the title)
+						for _ = 1, 9 do
+							local d = rng:NextNumber(0.02, 0.06)
+							local blot = new("Frame", {
+								AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromScale(d, d * 3), BackgroundColor3 = STAMP_INK,
+								BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 32,
+							}, frame)
+							new("UICorner", { CornerRadius = UDim.new(1, 0) }, blot)
+							new("UIAspectRatioConstraint", { AspectRatio = rng:NextNumber(0.8, 1.3) }, blot) -- round, whatever the card's shape
+							local a = rng:NextNumber(0, math.pi * 2)
+							local r = rng:NextNumber(0.1, 0.2)
+							tween(blot, 0.12, { Position = at + UDim2.fromScale(math.cos(a) * r, math.sin(a) * r * 5) })
+						end
+					elseif find.rarity == "Mythic" then
+						-- docs/39 stage 6: the verdict shatters onto the screen: glass shards burst out of the stamp
+						for _ = 1, 16 do
+							local d = rng:NextNumber(0.03, 0.07)
+							local shard = new("ImageLabel", {
+								AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromScale(d, d * 3), BackgroundTransparency = 1,
+								Image = "rbxassetid://98894193057604", ImageColor3 = lighten(rarityColor("Mythic"), 0.5), Rotation = rng:NextNumber(0, 360), ZIndex = 35,
+							}, frame)
+							new("UIAspectRatioConstraint", { AspectRatio = 0.45 }, shard)
+							local a = rng:NextNumber(0, math.pi * 2)
+							local r = rng:NextNumber(0.25, 0.6)
+							tween(shard, 0.6, { Position = at + UDim2.fromScale(math.cos(a) * r, math.sin(a) * r * 5), Rotation = shard.Rotation + rng:NextNumber(-200, 200), ImageTransparency = 1 })
+							task.delay(0.65, function()
+								shard:Destroy()
+							end)
+						end
+						play("glitch2", 0.5)
+					end
 				end)
 			end)
 			-- hideTitle fades every TextLabel and Frame; the stamp's border (a UIStroke) follows its text
@@ -1628,52 +1702,54 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		local firstLong = (not fast) and finds[1].isNew
 		local slow = if firstLong then 1 else 0.6
 		hideClutter(if anchor then anchor.Position else camera.CFrame.Position)
-		barsIn(0.9)
+		barsIn(if firstLong then 0.9 else 0.4)
 		filmLook(true)
 		S.filmOn = true
-		if anchor then
+		if anchor and firstLong then -- a repeat skips the crate in the shop: straight into the room (docs/39 stage 4, ≤ 6 s)
 			crate = spawnCrate(anchor)
 			hideDeliveryBoxes()
 			S.hideChar = true
 			local c, inward, right = crate.centre, anchor.LookVector, anchor.RightVector
 			local wide = { eye = c + inward * 9 + right * 3.2 + UP * 3.4, target = c + UP * 0.15, fov = 46 }
 			play("whoosh")
+			-- docs/39 stage 4: about 2 s here (was ~3.5). A whip-pan, not a glide: the player came for the case, not the shop
 			if near then
-				moveTo(wide, 1.5 * slow, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, (rig.eye + wide.eye) / 2 + UP * 3)
+				moveTo(wide, 0.55 * slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, (rig.eye + wide.eye) / 2 + UP * 3)
 			else
-				flashScreen(Color3.new(0, 0, 0), 0, 0.7)
+				flashScreen(Color3.new(0, 0, 0), 0, 0.4)
 				cutTo(wide)
 			end
 			-- the crate wakes up: it glows, rattles harder and harder, the lid lifts on the light
-			tween(crate.glow, 1.4 * slow, { Transparency = 0.15 })
-			tween(crate.light, 1.4 * slow, { Brightness = 3 })
+			tween(crate.glow, 0.7 * slow, { Transparency = 0.15 })
+			tween(crate.light, 0.7 * slow, { Brightness = 3 })
 			local t0 = os.clock()
 			onFrame(function()
 				if not crate.model.Parent or S.leftShop then
 					return false
 				end
-				local k = math.clamp((os.clock() - t0) / (2.6 * slow), 0, 1)
+				local k = math.clamp((os.clock() - t0) / (1.4 * slow), 0, 1)
 				crate.rattle = 0.01 + k * k * 0.07
 				crate.lift = k * 0.12
 				return true
 			end)
-			beat(1.5 * slow)
+			beat(0.6 * slow)
 			S.drone = play("drone", 0)
 			if S.drone then
-				tween(S.drone, 2, { Volume = SoundsConfig.CUTSCENE.drone.volume })
+				tween(S.drone, 1.2, { Volume = SoundsConfig.CUTSCENE.drone.volume })
 			end
-			moveTo({ eye = c + inward * 5.4 + right * 1.5 + UP * 2.1, target = c + UP * 0.3, fov = 40 }, 1.1 * slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			beat(1.1 * slow)
+			moveTo({ eye = c + inward * 5.4 + right * 1.5 + UP * 2.1, target = c + UP * 0.3, fov = 40 }, 0.45 * slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			beat(0.45 * slow)
 			-- push into the gap: the crate's warm light swallows the frame, then a cut to black
 			play("riser")
-			local dive = 0.75 * slow + 0.1
+			local dive = 0.4 * slow + 0.05
 			moveTo({ eye = crate.top + UP * 0.25 + inward * 0.2, target = crate.top - UP * 2, fov = 92 }, dive, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			flash.BackgroundColor3 = LAMP_ON:Lerp(rarityColor("Epic"), 0.35)
 			tween(flash, dive * 0.9, { BackgroundTransparency = 0.05 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			beat(dive)
 		else
-			tween(black, 0.5, { BackgroundTransparency = 0 })
-			beat(0.5)
+			play("whoosh")
+			tween(black, 0.25, { BackgroundTransparency = 0 })
+			beat(0.25)
 		end
 		S.leftShop = true
 		black.BackgroundTransparency = 0 -- the back room is dark until the lamp clicks on
@@ -1688,43 +1764,45 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		S.inSet = true
 		applyInterior()
 		-- the town's grade is warm; under a tungsten lamp that turns everything orange: cooler and a touch less saturated in here
-		grade.TintColor = Color3.fromRGB(230, 239, 255)
-		grade.Saturation = -0.18
+		gradeFor(finds[1].rarity, 0)
 		setLamp(0)
 		local firstLong = (not fast) and finds[1].isNew
 		local mid = benchMid()
 		local back = 11.5 + math.max(0, n - 2) * 0.8
 		cutTo({ eye = mid + Vector3.new(3.0, 2.6, back), target = mid + UP * 0.4, fov = 38 })
-		moveTo({ eye = mid + Vector3.new(1.4, 1.8, back - 3.4), target = mid + UP * 0.2, fov = 35 }, if firstLong then 4.6 else 2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-		beat(if firstLong then 0.7 else 0.3)
+		moveTo({ eye = mid + Vector3.new(1.4, 1.8, back - 3.4), target = mid + UP * 0.2, fov = 35 }, if firstLong then 3.0 else 1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		-- docs/39 stage 4: the lamp clicks on almost at once (the room was ~3 s of waiting before the first hold)
+		beat(if firstLong then 0.15 else 0.08)
 		phase("stage")
-		-- the lamp clicks on and stutters before it holds
+		-- the lamp clicks on and stutters before it holds (a repeat: it just comes on)
 		play("lightOn")
 		black.BackgroundTransparency = 1
 		setLamp(1)
-		beat(0.06)
-		setLamp(0.12)
-		beat(0.1)
-		setLamp(0.85)
-		beat(0.05)
-		setLamp(0.25)
-		beat(0.14)
-		setLamp(1)
+		if firstLong then
+			beat(0.06)
+			setLamp(0.12)
+			beat(0.1)
+			setLamp(0.85)
+			beat(0.05)
+			setLamp(0.25)
+			beat(0.14)
+			setLamp(1)
+		end
 		if deskLight then
 			tween(deskLight, 0.6, { Brightness = 1.1 })
 		end
-		beat(if firstLong then 0.5 else 0.2)
+		beat(if firstLong then 0.2 else 0.1)
 		-- every sealed case shows a thin line of light at its seam
 		for _, P in cases do
 			P.color = rarityColor("Epic")
 			P.glow = 0.45
 			P.rattle = 0.002
-			beat(if firstLong then 0.18 else 0.08)
+			beat(if firstLong then 0.08 else 0.04)
 		end
 		if n > 1 then
 			setCounter(string.format("%d   SPECIAL   FINDS", n))
 		end
-		beat(if firstLong then 1.2 else 0.45)
+		beat(if firstLong then 0.35 else 0.12)
 	end
 
 	-- close angles for the strain beats (from the aim point, +Z = towards the camera): keyhole, low side, high three-quarter, latch
@@ -1741,6 +1819,158 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			return P.latchR.Position
 		end
 		return P.centre
+	end
+
+	-- ===== docs/39 stages 5-7: the signature moments (Relic "The Memory", Mythic "The Storm", Secret "The Silence") =====
+	local MAGENTA = rarityColor("Mythic")
+	local BRONZE = Color3.fromRGB(205, 140, 80)
+	local BLOOD = Color3.fromRGB(255, 18, 28)
+
+	-- Mythic: the case levitates. Eases P.lift (studs, read by the case's pose every frame) to `to` over `seconds`
+	local function liftTo(P, to: number, seconds: number)
+		local from = P.lift or 0
+		local t0 = os.clock()
+		P.liftToken = (P.liftToken or 0) + 1
+		local mine = P.liftToken
+		onFrame(function()
+			if P.liftToken ~= mine then
+				return false
+			end
+			local k = if seconds <= 0 then 1 else math.clamp((os.clock() - t0) / seconds, 0, 1)
+			P.lift = lerp(from, to, ease(k, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+			return k < 1
+		end)
+	end
+
+	-- a jagged neon bolt between two points in the room, gone after `life` seconds (Mythic: lightning between the latches)
+	local function bolt3D(a: Vector3, b: Vector3, color: Color3, width: number, life: number)
+		if reduce then
+			return
+		end
+		local dir = b - a
+		local len = dir.Magnitude
+		if len < 1e-3 then
+			return
+		end
+		local side = dir:Cross(Vector3.zAxis)
+		side = if side.Magnitude < 1e-3 then Vector3.xAxis else side.Unit
+		local up2 = dir.Unit:Cross(side)
+		local prev = a
+		for k = 1, 6 do
+			local p = if k == 6 then b else a + dir * (k / 6) + (side * rng:NextNumber(-1, 1) + up2 * rng:NextNumber(-1, 1)) * len * 0.12
+			local seg = part({
+				Name = "Bolt", Material = Enum.Material.Neon, Color = color, CastShadow = false,
+				Size = Vector3.new(width, width, (p - prev).Magnitude), CFrame = CFrame.lookAt((prev + p) / 2, p),
+			}, stage)
+			task.delay(life, function()
+				seg:Destroy()
+			end)
+			prev = p
+		end
+	end
+
+	-- a ring of glowing rune tiles turning round a point (Relic: under the item; Mythic: orbiting it). Runs until `seconds`.
+	local function runeRing(centre: Vector3, radius: number, color: Color3, tilt: CFrame, speed: number, seconds: number, tile: number)
+		if reduce then
+			return
+		end
+		local tiles = {}
+		local count = if low then 8 else 14
+		for k = 1, count do
+			tiles[k] = part({
+				Name = "Rune", Material = Enum.Material.Neon, Color = color, CastShadow = false, Transparency = 1,
+				Size = Vector3.new(tile, tile * 0.25, tile * (if k % 3 == 0 then 1.8 else 1)),
+			}, stage)
+		end
+		local t0 = warp.t
+		onFrame(function()
+			local t = warp.t - t0
+			if t > seconds or not stage.Parent then
+				for _, p in tiles do
+					p:Destroy()
+				end
+				return false
+			end
+			local fade = math.min(t / 0.4, 1) * math.clamp((seconds - t) / 0.5, 0, 1)
+			for k, p in tiles do
+				local a = (k / count) * math.pi * 2 + t * speed
+				p.CFrame = CFrame.new(centre) * tilt * CFrame.Angles(0, a, 0) * CFrame.new(radius, 0, 0)
+				p.Transparency = 1 - fade * 0.85
+			end
+			return true
+		end)
+	end
+
+	-- Relic: the memory flash. For a moment the scene becomes an old sepia photograph (grade + a cream photo border + a
+	-- flash), then snaps back to colour
+	local function memoryFlash(seconds: number)
+		flashScreen(Color3.fromRGB(255, 240, 210), 0.7, 0.3)
+		local was = { TintColor = grade.TintColor, Saturation = grade.Saturation, Contrast = grade.Contrast, Brightness = grade.Brightness }
+		grade.TintColor = Color3.fromRGB(255, 218, 165)
+		grade.Saturation = -1
+		grade.Contrast = 0.32
+		grade.Brightness = 0.05
+		local photo = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 19 }, gui)
+		local border = new("UIStroke", { Color = Color3.fromRGB(246, 236, 214), Thickness = 26, Transparency = 0.05, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, photo)
+		local grain = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = vignette.Image, ImageColor3 = Color3.fromRGB(70, 45, 20), ImageTransparency = 0.35, ZIndex = 19 }, photo)
+		play("whooshOut", 0.6)
+		beat(seconds)
+		flashScreen(WHITE, 0.5, 0.25)
+		for k, v in was do
+			(grade :: any)[k] = v
+		end
+		border:Destroy()
+		grain:Destroy()
+		photo:Destroy()
+	end
+
+	-- Secret: red veins spread across the front of the case from the keyhole, the only colour in a grey world
+	local function redVeins(P, seconds: number)
+		if reduce then
+			return
+		end
+		local s = P.scale
+		local front = P.keyhole.Position + Vector3.new(0, 0, 0.03 * s)
+		local veins = {}
+		for v = 1, (if low then 4 else 7) do
+			local ang = (v / 7) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			local pos = front
+			for k = 1, 5 do
+				ang += rng:NextNumber(-0.6, 0.6)
+				local len = rng:NextNumber(0.07, 0.15) * s
+				local nextPos = pos + Vector3.new(math.cos(ang), math.sin(ang) * 0.6, 0) * len
+				table.insert(veins, { from = pos, to = nextPos, at = (k - 1) / 5, w = (0.026 - k * 0.004) * s })
+				pos = nextPos
+			end
+		end
+		local parts = {}
+		for i, v in veins do
+			parts[i] = part({ Name = "Vein", Material = Enum.Material.Neon, Color = BLOOD, CastShadow = false, Transparency = 1, Size = Vector3.new(0.01, 0.01, 0.01) }, stage)
+		end
+		local t0 = os.clock()
+		onFrame(function()
+			local k = math.clamp((os.clock() - t0) / seconds, 0, 1)
+			for i, v in veins do
+				local p = parts[i]
+				if not p.Parent then
+					return false
+				end
+				local local01 = math.clamp((k - v.at) * 5, 0, 1)
+				if local01 > 0 then
+					local tip = v.from:Lerp(v.to, local01)
+					p.Size = Vector3.new(math.max(v.w, 0.012), math.max(v.w, 0.012) * 0.5, math.max((tip - v.from).Magnitude, 0.01))
+					p.CFrame = CFrame.lookAt((v.from + tip) / 2, tip + Vector3.new(0, 0, 1e-4))
+					p.Transparency = 0
+				end
+			end
+			if P.open > 0 then
+				for _, p in parts do
+					p:Destroy()
+				end
+				return false
+			end
+			return true
+		end)
 	end
 
 	local function strainStep(P, rarity: string, k: number, long: boolean)
@@ -1765,13 +1995,41 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		P.dust:Emit(if low then 4 else 8 + k * 3)
 		P.latch[if k % 2 == 1 then "R" else "L"].kick = 0.18 + k * 0.05
 		flickerLamp({ { 0.55, 0.05 }, { 1, 0.06 }, { 0.8, 0.04 } })
+		local storm = long and (P.target == "Mythic" or P.target == "Secret")
 		if lampSpot then
-			lampSpot.Color = LAMP_LIGHT:Lerp(color, 0.1)
+			lampSpot.Color = if storm then LAMP_LIGHT:Lerp(MAGENTA, 0.5) else LAMP_LIGHT:Lerp(color, 0.1)
 		end
 		punch(-2 - k * 0.6, 0.08 + k * 0.02)
+		if storm then
+			-- docs/39 stage 6: magenta lightning arcs between the latches and the case rises off the bench a little more
+			local s = P.scale
+			task.spawn(function()
+				for _ = 1, 3 do
+					if not P.latch.L.part.Parent then
+						return
+					end
+					bolt3D(P.latch.L.part.Position, P.latch.R.part.Position, lighten(MAGENTA, 0.35), 0.035 * s, 0.07)
+					bolt3D(P.latch.L.part.Position, P.centre + UP * 0.9 * s, MAGENTA, 0.025 * s, 0.07)
+					task.wait(0.1)
+				end
+			end)
+			liftTo(P, (P.lift or 0) + 0.14 * s, 0.7)
+		elseif long and P.target == "Relic" then
+			-- docs/39 stage 5: every crack of a Relic puffs a cloud of old dust out of the seam
+			P.dust:Emit(if low then 6 else 18)
+		end
 	end
 
 	local function secretDark(P, long: boolean)
+		-- docs/39 stage 7, "The Silence": the world drains to black and white and the dust stops dead in the air
+		tween(grade, if long then 1.2 else 0.4, { Saturation = -0.82, Contrast = 0.3, TintColor = WHITE }) -- (not -1: full grey would drain the red veins too; Roblox has no selective colour)
+		if not reduce then
+			P.dust.TimeScale = 0
+			if motes then
+				motes.TimeScale = 0
+			end
+		end
+		liftTo(P, 0, 0.15)
 		-- the bulb flares and dies
 		play("crack", 1.2)
 		punch(-4, 0.25)
@@ -1813,6 +2071,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		cutTo({ eye = kh + Vector3.new(0.25, 0.06, 1.9) * P.scale, target = kh, fov = 28 })
 		moveTo({ eye = kh + Vector3.new(0.2, 0.05, 1.6) * P.scale, target = kh, fov = 26 }, 2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 		play("heartbeat")
+		redVeins(P, if long then 1.8 else 0.8) -- red veins spread from the keyhole: the only colour on screen
 		vignette.ImageColor3 = Color3.fromRGB(90, 0, 8)
 		for _ = 1, 2 do
 			P.glow = 1.1
@@ -1866,13 +2125,22 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			fadeSound(S.whisper, 0.6)
 			S.whisper = nil
 		end
-		beat(0.13)
+		local sig = long and not reduce -- the signature moments are for first-ever finds (docs/39 stages 5-7)
+		S.storm = (S.storm or 0) + 1 -- the window lightning stops
+		-- Mythic: the hanging case freezes for a beat, then slams down onto the bench as it blows open
+		beat(if sig and find.rarity == "Mythic" then 0.3 else 0.13)
+		liftTo(P, 0, 0.1)
 		freeze = false
+		P.dust.TimeScale = 1 -- (a Secret froze the dust in the air)
+		if motes then
+			motes.TimeScale = 1
+		end
+		local silent = sig and find.rarity == "Secret" -- the Secret opens with no sound at all
 		-- the slow-motion finale (first-ever finds): time crawls as the case gives, then eases back to speed.
 		-- The hit plays again pitched down and stretched, like the world dragging it out
 		if long and not reduce then
 			slowmo = 0.16
-			local sub = play("impact", 0.8)
+			local sub = if silent then nil else play("impact", 0.8)
 			if sub then
 				sub.PlaybackSpeed = 0.5
 			end
@@ -1899,10 +2167,19 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				Q.savedGlow = nil
 			end
 		end
-		tween(grade, 0.7, { Saturation = -0.15, Contrast = 0.14 })
+		if silent then
+			-- the world stays black and white (the colour floods back out of the item later); one red shaft lights it
+			grade.Saturation = -0.85 -- (near grey, but the red shaft and outline still read red)
+			grade.Contrast = 0.3
+			setLamp(0.35)
+		else
+			gradeFor(find.rarity, 0.7) -- (also brings the colour back after a Secret's drained glitch)
+		end
 		vignette.ImageTransparency = 0.25
 		-- the latches snap open
-		play("crack", 0.9)
+		if not silent then
+			play("crack", 0.9)
+		end
 		P.color = color
 		P.glow = 1.6
 		P.rattle = 0
@@ -1916,12 +2193,14 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		end)
 		beat(0.18)
 		-- the lid swings back on its hinge and the light spills up out of the velvet
-		play("impact")
-		if rank >= 4 then
-			play("slam")
-		end
-		if find.rarity == "Secret" then
-			play("boom")
+		if not silent then
+			play("impact")
+			if rank >= 4 then
+				play("slam")
+			end
+			if find.rarity == "Secret" then
+				play("boom")
+			end
 		end
 		local openT = warp.t -- the scene clock: the lid crawls open under the slow-motion finale
 		local openSecs = if long then 0.75 else 0.5
@@ -1966,13 +2245,45 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				shaft.Parent = nil
 			end)
 		end
+		-- Relic "The Memory" (docs/39 stage 5): as the lid opens, the scene becomes an old sepia photograph for a moment
+		if sig and find.rarity == "Relic" then
+			slowmo = 1
+			memoryFlash(1.3)
+		end
 		-- the item rises out of the case, turning slowly
 		local startY = P.topPos.Y - 0.35 * s
 		local restY = P.itemRest.Y
 		local model, place = spawnItem(find.itemId, Vector3.new(P.topPos.X, startY, P.topPos.Z), 1.8 * s)
 		P.item = model
+		local ringSecs = 12 -- the rings outlive the title; the stage is cleared at the end anyway
+		if sig and find.rarity == "Relic" then
+			-- a bronze rune ring turns slowly under the find
+			runeRing(P.itemRest - UP * 0.75 * s, 0.95 * s, BRONZE, CFrame.identity, 0.6, ringSecs, 0.12 * s)
+		elseif sig and find.rarity == "Mythic" then
+			-- two rune rings orbit the find on tilted paths, and a crown of light stands over it
+			runeRing(P.itemRest, 1.15 * s, MAGENTA, CFrame.Angles(math.rad(24), 0, math.rad(12)), 1.3, ringSecs, 0.09 * s)
+			runeRing(P.itemRest, 1.35 * s, lighten(MAGENTA, 0.4), CFrame.Angles(math.rad(-30), 0, math.rad(-18)), -0.9, ringSecs, 0.07 * s)
+			local crownAt = P.itemRest + UP * 0.82 * s
+			for k = 1, 9 do
+				local a = (k / 9) * math.pi * 2
+				local spike = part({
+					Name = "Crown", Material = Enum.Material.Neon, Color = lighten(MAGENTA, 0.5), CastShadow = false, Transparency = 1,
+					Size = Vector3.new(0.05 * s, (if k % 2 == 0 then 0.42 else 0.28) * s, 0.05 * s),
+					CFrame = CFrame.new(crownAt + Vector3.new(math.cos(a), 0, math.sin(a)) * 0.42 * s),
+				}, stage)
+				task.delay(0.25 + k * 0.03, function()
+					tween(spike, 0.3, { Transparency = 0.1 })
+				end)
+			end
+		elseif silent and model then
+			-- the find in deep red with a red outline: the only colour in a grey world
+			new("Highlight", {
+				FillColor = BLOOD, FillTransparency = 0.72, OutlineColor = BLOOD, OutlineTransparency = 0,
+				DepthMode = Enum.HighlightDepthMode.Occluded,
+			}, model)
+		end
 		local born = warp.t -- the scene clock: the rise crawls with the slow-motion finale
-		local riseTime = if long then 1.6 else 0.9
+		local riseTime = if long then 1.6 else 0.75
 		onFrame(function()
 			if not model.Parent then
 				return false
@@ -1987,22 +2298,48 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		task.delay(0.6, function()
 			P.glow = 0.9
 		end)
-		-- crane: from low at the case front up to the item as it settles
+		-- crane: from low at the case front up to the item as it settles. The camera looks a little BELOW the item, so the
+		-- item sits in the upper part of the frame and the title under it never covers it (docs/39 stage 4)
 		local focus = P.itemRest
+		local look = focus - UP * 0.38 * s
 		cutTo({ eye = P.centre + Vector3.new(1.0, 0.25, 5.6) * s, target = P.topPos + UP * 0.4 * s, fov = 34 })
-		moveTo({ eye = focus + Vector3.new(1.7, 1.0, 6.6) * s, target = focus, fov = 30 }, riseTime * 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-		beat(riseTime * 0.45)
-		local hideTitle = showTitle(find)
-		phase("reveal")
-		beat(riseTime * 0.65)
+		moveTo({ eye = focus + Vector3.new(1.7, 1.0, 6.6) * s, target = look, fov = 30 }, riseTime * 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		beat(riseTime * 1.1)
+		if silent then
+			-- docs/39 stage 7: one piano note, and the colour floods back outward from the find (a ring of light racing out
+			-- across the screen while the grade comes back)
+			play("note")
+			local wave = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.02, 0.02),
+				BackgroundTransparency = 1, ZIndex = 18,
+			}, gui)
+			new("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Width }, wave)
+			new("UICorner", { CornerRadius = UDim.new(1, 0) }, wave)
+			local ring = new("UIStroke", { Color = Color3.fromRGB(255, 120, 120), Thickness = 10, Transparency = 0.2 }, wave)
+			tween(wave, 1.4, { Size = UDim2.fromScale(2.4, 2.4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(ring, 1.4, { Transparency = 1, Thickness = 40 })
+			task.delay(1.5, function()
+				wave:Destroy()
+			end)
+			gradeFor("Secret", 1.4)
+			setLamp(1)
+			beat(1.0)
+		end
+		-- docs/39 stage 4: the Appraiser reacts BEFORE the name, so the name is the last word (it was after the title before)
+		local reacted = long and reactionShot(P, find)
 		-- a slow orbit while the name holds
-		local hold = if long then (if find.rarity == "Secret" then 3.6 else 2.5) else 1.4 -- long enough to read the verdict (stage 2)
+		local hold = if long then (if find.rarity == "Secret" then 3.6 else 2.5) else 1.0 -- long enough to read the verdict (stage 2)
 		local dir = Vector3.new(1.7, 1.0, 6.6) * s
 		local a0 = math.atan2(dir.X, dir.Z)
 		local flatD = math.sqrt(dir.X * dir.X + dir.Z * dir.Z)
+		if reacted then
+			cutTo({ eye = focus + dir, target = look, fov = 30 }) -- back on the find
+		end
+		local hideTitle = showTitle(find)
+		phase("reveal")
 		runShot(function(e)
 			local a = a0 + e * 0.5
-			return focus + Vector3.new(math.sin(a) * flatD, dir.Y + e * 0.3 * s, math.cos(a) * flatD), focus, 30 + e * 2, 0
+			return focus + Vector3.new(math.sin(a) * flatD, dir.Y + e * 0.3 * s, math.cos(a) * flatD), look, 30 + e * 2, 0
 		end, hold + 0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
 		beat(hold)
 		hideTitle()
@@ -2040,7 +2377,9 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				prompt.Visible = false
 				error(SKIP, 0)
 			end
-			if pressed() then
+			-- Studio test hook: DF_RevealAutoHold = true holds every seal by itself (timing runs and previews; never live)
+			local autoHold = DEBUG and player:GetAttribute("DF_RevealAutoHold") == true and os.clock() - t0 > 0.3
+			if autoHold or pressed() then
 				held += dt
 				idle = 0
 			else
@@ -2048,6 +2387,14 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				idle += dt
 			end
 			k = math.clamp(held / seconds, 0, 1)
+			if P.finalHold and not reduce then
+				-- the Secret's last hold: the screen edge bleeds red and glitches, more the longer it is held (docs/39 stage 7)
+				vignette.ImageColor3 = Color3.fromRGB(120, 0, 10)
+				vignette.ImageTransparency = 0.6 - 0.5 * k
+				if k > 0.2 and rng:NextNumber() < dt * (1.5 + 9 * k) then
+					glitchScreen(0.06)
+				end
+			end
 			ringFill.Size = UDim2.fromScale(0.15 + k * 0.85, 0.15 + k * 0.85)
 			ringFill.BackgroundTransparency = if k > 0 then 0.2 else 1
 			if k == 0 then -- waiting: the ring breathes so it reads as "press me"
@@ -2083,6 +2430,8 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		if A then
 			A.set("slump", 2.5) -- it looks over: he sits back
 		end
+		S.storm = (S.storm or 0) + 1 -- the storm dies with the false ending
+		liftTo(P, 0, 0.8) -- the levitating case sinks back onto the bench
 		S.falseCrack = false
 		if S.drone then
 			fadeSound(S.drone, 1.2)
@@ -2144,13 +2493,39 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		-- approach this case; its own key light comes up, the others settle
 		if i > 1 then
 			play("whoosh", 0.6)
+			gradeFor(find.rarity, 0.6) -- this case's own mood (docs/39 stage 4)
 		end
-		moveTo({ eye = P.centre + Vector3.new(2.2, 1.1, 5.2) * P.scale, target = P.centre, fov = 34 }, if long then 1.2 else 0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		moveTo({ eye = P.centre + Vector3.new(2.2, 1.1, 5.2) * P.scale, target = P.centre, fov = 34 }, if long then 0.8 else 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 		for _, Q in cases do
 			tween(Q.key, 0.5, { Brightness = if Q == P then 1.6 else 0.3 })
 		end
 		P.color = rarityColor("Epic")
 		P.glow = 0.5
+		P.target = find.rarity
+		-- Mythic (and a Secret, which starts like one): the room is already wrong. The lamp hums magenta and lightning
+		-- flashes in the window (docs/39 stage 6)
+		if long and (find.rarity == "Mythic" or find.rarity == "Secret") then
+			if lampSpot then
+				lampSpot.Color = LAMP_LIGHT:Lerp(MAGENTA, 0.5)
+			end
+			S.storm = (S.storm or 0) + 1
+			local mine = S.storm
+			task.spawn(function()
+				while S.storm == mine and gui.Parent do
+					task.wait(rng:NextNumber(1.4, 2.8))
+					if S.storm ~= mine or not gui.Parent then
+						break
+					end
+					if windowLight then
+						local was = windowLight.Brightness
+						windowLight.Color = Color3.fromRGB(235, 200, 255)
+						windowLight.Brightness = 5
+						tween(windowLight, 0.3, { Brightness = was })
+					end
+					tintPulse(MAGENTA, if reduce then 0.95 else 0.86, 0.22)
+				end
+			end)
+		end
 		if not S.drone then
 			S.drone = play("drone", 0)
 			if S.drone then
@@ -2162,7 +2537,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			A.reset() -- back on his stool for this case (the camera is on the case, so the snap is not seen)
 			A.lean(if long then 0.15 else 0.6)
 		end
-		beat(if long then 0.6 else 0.3)
+		beat(if long then 0.25 else 0.15)
 		if not long then
 			-- repeats / big hauls: one quick hold, then the short climb plays by itself
 			phase("hold")
@@ -2183,8 +2558,8 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 				end
 				awaitHold(P, SEAL_HOLD[st - 1] or OPEN_HOLD)
 			else
-				-- tension: the case trembles harder, the light breathes faster
-				local tens = 0.38
+				-- tension: the case trembles harder, the light breathes faster (short: a repeat is ≤ 6 s, docs/39 stage 4)
+				local tens = 0.24
 				local tt0 = os.clock()
 				local startRattle = P.rattle
 				onFrame(function()
@@ -2203,7 +2578,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			else
 				strainStep(P, r, st - 1, long)
 				phase("crack" .. r)
-				beat(if long then 0.45 else 0.18)
+				beat(if long then 0.45 else 0.12)
 			end
 		end
 		-- the last breath before it gives: in the long version the player holds once more, and this hold OPENS the case
@@ -2211,7 +2586,9 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		if long then
 			P.rattle = 0.006 + target * 0.007
 			phase("holdOpen")
-			awaitHold(P, OPEN_HOLD)
+			P.finalHold = find.rarity == "Secret" -- the Secret's long last hold: a glitch grows at the screen edge (stage 7)
+			awaitHold(P, OPEN_HOLD + (if find.rarity == "Secret" then 0.6 else 0))
+			P.finalHold = false
 			P.rattle = 0.05
 			P.glow = 1.8
 			play("riser", 0.6)
@@ -2219,10 +2596,7 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		else
 			beat(0.12)
 		end
-		reveal(P, find, long)
-		if long then
-			reactionShot(P, find) -- the Appraiser's reaction (docs/20 stage 4)
-		end
+		reveal(P, find, long) -- (the Appraiser's reaction now plays inside it, before the title: docs/39 stage 4)
 	end
 
 	local function heroShot()
@@ -2247,8 +2621,8 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		if deskLight then
 			deskLight.Brightness = 0
 		end
-		tween(black, 0.3, { BackgroundTransparency = 0 })
-		task.wait(0.4)
+		tween(black, 0.25, { BackgroundTransparency = 0 })
+		task.wait(0.28)
 		leaveInterior()
 		play("whooshOut")
 		if crate then
@@ -2265,12 +2639,12 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			cutTo({ eye = crate.top + UP * 0.5, target = crate.centre - UP * 0.5, fov = 80 })
 		end
 		local back = S.camStart :: CFrame
-		moveTo({ eye = back.Position, target = back.Position + back.LookVector * 12, fov = S.camFov }, 1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		tween(black, 0.6, { BackgroundTransparency = 1 })
-		barsOut(0.9)
+		moveTo({ eye = back.Position, target = back.Position + back.LookVector * 12, fov = S.camFov }, 0.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		tween(black, 0.45, { BackgroundTransparency = 1 })
+		barsOut(0.7)
 		filmLook(false)
 		S.filmOn = false
-		task.wait(0.5)
+		task.wait(0.35)
 		S.hideChar = false
 		setCharacterHidden(false)
 		if crate then
@@ -2279,8 +2653,10 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 					tween(p, 0.5, { Transparency = 1 })
 				end
 			end
+			task.wait(0.6)
+		else
+			task.wait(0.2) -- (a repeat had no crate in the shop: nothing to fade)
 		end
-		task.wait(0.6)
 	end
 
 	-- warm up the assets the stage needs (sounds, item meshes) while the shop part plays
@@ -2304,7 +2680,9 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 			error("ReplicatedStorage.Assets.RevealSet / RevealCase are missing (import assets/models/RevealSet.glb)")
 		end
 		log("playing", n, "find(s), fast =", fast, "reduce =", reduce, "low =", low)
+		phase("intro")
 		intro()
+		phase("establish")
 		establish()
 		for i, find in finds do
 			climb(i, find)
@@ -2350,6 +2728,12 @@ function RevealCutscene.Play(findsIn: { any }, optsIn: { [string]: any }?): stri
 		if S.controls then
 			pcall(function()
 				S.controls:Enable()
+			end)
+		end
+		if S.lockBound then
+			S.lockBound = false
+			pcall(function()
+				game:GetService("ContextActionService"):UnbindAction("DF_RevealLock")
 			end)
 		end
 		setCharacterHidden(false)

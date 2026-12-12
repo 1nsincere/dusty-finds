@@ -30,6 +30,8 @@ local Critic = require(ReplicatedStorage.Shared.Config.Critic) -- EveryNthDay: D
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local ShootingStars = require(script.Parent.Parent.Events.ShootingStars)
+local DiscoFever = require(script.Parent.Parent.Events.DiscoFever) -- admin event (docs/39), started through StartAdmin
+local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
 
 -- 1240 -> "$1,240" (toasts and the Guess the Price winner line)
 local function UiCash(amount: number): string
@@ -46,6 +48,7 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("EventService", DEBUG)
 
 local DataService, EconomyService, CustomerService, ShipmentService = nil, nil, nil, nil
+local InventoryService, DisplayService, AdminEventService = nil, nil, nil -- admin events only
 local CriticService = nil -- Don Kritiko's tour (optional: tests run without it)
 local rng = Random.new()
 
@@ -66,6 +69,12 @@ local state = {
 	stars = {} :: { [number]: { pos: Vector3, expiresAt: number, landAt: number, taken: boolean } }, -- Shooting Stars: the stars out now, by id
 	nextStarAt = 0,
 	nextStarId = 0,
+	adminStartsAt = nil :: number?, -- admin event: the moment it starts on every server (nil = a normal event)
+	sharedRun = nil :: string?, -- admin event on EVERY server: its run id (limits are then shared between servers)
+	rainTotal = 0, -- Crate Rain: boxes this event, when the next one falls, which one is golden
+	nextBoxAt = 0,
+	goldenBox = 0,
+	nextRollAt = 0, -- Disco Fever: the next roll for every shop
 	plannedDay = nil :: number?, -- the game day the schedule below is for
 	plannedAt = nil :: number?, -- server time the next event's warning starts (nil = none left today)
 	plannedEventId = nil :: string?,
@@ -73,6 +82,7 @@ local state = {
 	lastEventId = nil :: string?, -- yesterday's event (NoRepeat)
 }
 local stats: { [number]: Row } = {} -- [userId] = what this player did in the current event
+local taken: { [string]: number } = {} -- admin events: "<kind>:<userId>" -> how many this player got this run
 local charms: { [any]: number } = {} -- [player] = golden charms (Shooting Stars): memory only, gone when they leave
 local quiet = false -- tests (EventCheck): no Workspace attributes, no boxes in the world, no messages to real players
 local lastResults = nil
@@ -224,7 +234,39 @@ local function boxesComing(): number
 			n += 1
 		end
 	end
-	return n
+	return n + math.max(0, state.rainTotal - #state.boxes) -- Crate Rain adds its boxes as they fall
+end
+
+-- Admin events: counts one reward for this player. false = they have had `max` already. May yield (every-server run).
+local function takeOne(player: any, kind: string, max: number): boolean
+	local counts, key = taken, `{kind}:{player.UserId}`
+	if (counts[key] or 0) >= max then
+		return false
+	end
+	counts[key] = (counts[key] or 0) + 1 -- before the wait: pressing twice can't pass twice
+	if state.sharedRun and AdminEventService and not quiet
+		and not AdminEventService.Take(state.sharedRun, kind, player.UserId, max) then
+		counts[key] = max
+		return false
+	end
+	return true
+end
+
+local function giveOneBack(player: any, kind: string, sharedRun: string?, counts: { [string]: number })
+	local key = `{kind}:{player.UserId}`
+	counts[key] = math.max(0, (counts[key] or 0) - 1)
+	if sharedRun and AdminEventService and not quiet then
+		AdminEventService.GiveBack(sharedRun, kind, player.UserId)
+	end
+end
+
+-- Forgets everything that belongs to one event only.
+local function clearRun()
+	state.hot, state.vip = nil, false
+	state.boxes, state.guess, state.stars = {}, nil, {}
+	state.adminStartsAt, state.sharedRun, state.rainTotal = nil, nil, 0
+	stats = {}
+	taken = {}
 end
 
 local function publish()
@@ -308,6 +350,7 @@ end
 
 local function startWarning(eventId: string, now: number, warningSeconds: number?)
 	local def = Events.List[eventId]
+	clearRun()
 	state.eventId = eventId
 	state.phase = "Warning"
 	state.phaseEndsAt = now + (warningSeconds or def.warningSeconds)
@@ -319,10 +362,6 @@ local function startWarning(eventId: string, now: number, warningSeconds: number
 	if state.vip then
 		state.hot = nil
 	end
-	state.boxes = {}
-	state.guess = nil
-	state.stars = {}
-	stats = {}
 	publish()
 	info(`{eventId} warning ({math.floor(state.phaseEndsAt - now)} s){if state.hot then ", hot category " .. state.hot else ""}{if state.vip then ", VIP" else ""}`)
 end
@@ -567,19 +606,139 @@ local function dropDue(def, now: number)
 	end
 end
 
+-- ===== Crate Rain (admin event) =====
+
+local function rollCrate(def): string
+	local total = 0
+	for _, entry in def.crateWeights do
+		total += entry[2]
+	end
+	local roll = rng:NextNumber() * total
+	for _, entry in def.crateWeights do
+		roll -= entry[2]
+		if roll < 0 then
+			return entry[1]
+		end
+	end
+	return def.crateWeights[1][1]
+end
+
+-- Drops the next box when its time has come: at most maxOut lie around, each at a spot of its own.
+local function rainTick(def, now: number)
+	if now < state.nextBoxAt or #state.boxes >= state.rainTotal or boxesLeft() >= def.maxOut then
+		return
+	end
+	local free = {}
+	for _, spot in def.spots do
+		local used = false
+		for _, box in state.boxes do
+			used = used or (not box.taken and box.spot == spot.pos)
+		end
+		if not used then
+			table.insert(free, spot)
+		end
+	end
+	if #free == 0 then
+		return
+	end
+	state.nextBoxAt = now + def.dropIntervalSeconds
+	local spot = free[rng:NextInteger(1, #free)]
+	local index = #state.boxes + 1
+	local box = {
+		index = index, crateId = rollCrate(def), spot = spot.pos, spotName = spot.name, taken = false, dropAt = now, dropped = true,
+		landAt = now + def.fallSeconds, golden = index == state.goldenBox,
+	}
+	table.insert(state.boxes, box)
+	if not quiet then
+		LostBoxes.Drop(box, def, function(player: Player, boxIndex: number)
+			EventService.ClaimLostBox(player, boxIndex)
+		end)
+		if box.golden then
+			for _, player in Players:GetPlayers() do
+				Remotes.Notify:FireClient(player, "Delivery", `✨ A GOLDEN box is falling {box.spotName}!`)
+			end
+		end
+	end
+	publish()
+end
+
+-- ===== Disco Fever (admin event) =====
+
+-- One roll for one shop: maybe one item on show turns Disco. `random` = tests pass their own. Returns the uid or nil.
+function EventService.RollDisco(player: any, random: Random?): string?
+	local def = current()
+	if def == nil or def.kind ~= "Disco" or state.phase ~= "Active" or not eligible(player, def) then
+		return nil
+	end
+	local dice = random or rng
+	if (taken[`disco:{player.UserId}`] or 0) >= def.maxPerPlayer or dice:NextNumber() >= def.chance then
+		return nil
+	end
+	local uid = DiscoFever.Pick(DataService.GetValue(player, "inventory") or {}, def.mutation, dice, function(item)
+		return DisplayService.IsReservedAt(player, item.slot)
+	end)
+	if uid == nil then
+		return nil
+	end
+	local runId, sharedRun, counts = state.runId, state.sharedRun, taken
+	if not takeOne(player, "disco", def.maxPerPlayer) then
+		return nil
+	end
+	-- takeOne may have waited: the item could be sold or taken down by now, or the event over
+	local item = InventoryService.Get(player, uid)
+	if state.runId ~= runId or state.phase ~= "Active" or not DiscoFever.CanTurn(item, def.mutation)
+		or not InventoryService.Update(player, uid, { mutation = def.mutation }) then
+		giveOneBack(player, "disco", sharedRun, counts)
+		return nil
+	end
+	DisplayService.SyncSlots(player)
+	addScore(player, 1, 0)
+	local mutation = Mutations.BY_ID[def.mutation]
+	local itemDef = Items[item.itemId]
+	notify(player, "Good", `{mutation.icon} Your {itemDef and itemDef.name or item.itemId} turned {mutation.prefix}! It sells for x{mutation.mult} now.`)
+	info(`{player.Name}: {item.itemId} turned {def.mutation}`)
+	return uid
+end
+
+local function discoTick(def, now: number)
+	if now < state.nextRollAt then
+		return
+	end
+	state.nextRollAt = now + def.rollSeconds
+	for _, player in (if quiet then {} else Players:GetPlayers()) do
+		if DataService.IsLoaded(player) then
+			task.spawn(function()
+				local ok, err = pcall(EventService.RollDisco, player)
+				if not ok then
+					log.warn("disco roll failed:", tostring(err))
+				end
+			end)
+		end
+	end
+end
+
 local function startActive(now: number)
 	local def = current()
 	state.runId += 1
 	state.phase = "Active"
-	state.phaseEndsAt = now + def.lengthSeconds
+	-- an admin event ends at the same moment everywhere, also on a server that heard about it late
+	state.phaseEndsAt = (if state.adminStartsAt then math.min(now, state.adminStartsAt) else now) + def.lengthSeconds
 	state.activeAt = now
 	state.nextStarAt = now -- Shooting Stars: the first star falls straight away
 	if def.kind == "LostBoxes" then
 		planBoxes(def, now)
+	elseif def.kind == "CrateRain" then
+		state.rainTotal = math.clamp(#Players:GetPlayers() * def.boxesPerPlayer, def.minBoxes, def.maxBoxes)
+		state.goldenBox = if def.goldenBoxes > 0 then rng:NextInteger(2, math.ceil(state.rainTotal * 0.7)) else 0 -- never among the last ones
+		state.nextBoxAt = now
+	elseif def.kind == "Disco" then
+		state.nextRollAt = now + def.firstRollSeconds
 	end
 	publish()
 	if def.kind == "LostBoxes" then
 		dropDue(def, now) -- the first box falls straight away
+	elseif def.kind == "CrateRain" then
+		rainTick(def, now)
 	elseif def.kind == "Guess" then
 		guessTick(def, now) -- round 1 shows straight away
 	elseif def.kind == "Stars" then
@@ -663,12 +822,7 @@ local function finish()
 	state.lastEventId = state.eventId
 	state.phase = "Idle"
 	state.eventId = nil
-	state.hot = nil
-	state.vip = false
-	state.boxes = {}
-	state.guess = nil
-	state.stars = {}
-	stats = {}
+	clearRun()
 	publish()
 end
 
@@ -765,6 +919,10 @@ function EventService.Tick(now: number)
 				guessTick(current(), now)
 			elseif kind == "Stars" then
 				starTick(current(), now)
+			elseif kind == "CrateRain" then
+				rainTick(current(), now)
+			elseif kind == "Disco" then
+				discoTick(current(), now)
 			elseif kind == "Critic" and CriticService and CriticService.TourDone(state.runId) then
 				state.phaseEndsAt = now -- every shop is judged: straight to the results
 			end
@@ -907,7 +1065,7 @@ end
 -- Returns ok, reason (over, gone, falling, level, tooManyBoxes, ...).
 function EventService.ClaimLostBox(player: any, index: number, now: number?): (boolean, string?)
 	local def = current()
-	if state.phase ~= "Active" or def == nil or def.kind ~= "LostBoxes" then
+	if state.phase ~= "Active" or def == nil or (def.kind ~= "LostBoxes" and def.kind ~= "CrateRain") then
 		return false, "over"
 	end
 	local box = state.boxes[index]
@@ -927,9 +1085,30 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	end
 	-- taken BEFORE granting (no yield in between): two players pressing at once can't both get it
 	box.taken = true
+	local sharedRun, counts = state.sharedRun, taken
+	if def.maxPerPlayer then -- Crate Rain: a few each, so everyone gets some
+		local runId = state.runId
+		if ShipmentService.DeliveriesLocked and ShipmentService.DeliveriesLocked(player) then -- before counting: costs them nothing
+			box.taken = false
+			notify(player, "Warning", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
+			return false, "tooManyBoxes"
+		end
+		if not takeOne(player, "box", def.maxPerPlayer) then
+			box.taken = false
+			notify(player, "Problem", `📦 {def.maxPerPlayer} crates each! Leave the rest for the others.`)
+			return false, "limit"
+		end
+		if state.runId ~= runId or state.phase ~= "Active" then -- takeOne may have waited past the end
+			giveOneBack(player, "box", sharedRun, counts)
+			return false, "over"
+		end
+	end
 	local ok, reason, uids = ShipmentService.GrantCrate(player, box.crateId)
 	if not ok then
 		box.taken = false
+		if def.maxPerPlayer then
+			giveOneBack(player, "box", sharedRun, counts)
+		end
 		if reason == "tooManyBoxes" then
 			notify(player, "Warning", "📦 Your delivery spot is full! Open ALL your boxes, then come back for this one.")
 		end
@@ -960,8 +1139,10 @@ function EventService.ClaimLostBox(player: any, index: number, now: number?): (b
 	if not quiet then
 		LostBoxes.Remove(index)
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(if box.golden then `✨ {name} found the GOLDEN {crate.name}, with a Time Capsule inside!`
-			else `📦 {name} found the lost {crate.name}!`, if box.golden then "Legendary" else "Rare")
+		if box.golden or def.kind == "LostBoxes" then -- Crate Rain has too many boxes to announce each one
+			Remotes.Announcement:FireAllClients(if box.golden then `✨ {name} found the GOLDEN {crate.name}, with a Time Capsule inside!`
+				else `📦 {name} found the lost {crate.name}!`, if box.golden then "Legendary" else "Rare")
+		end
 	end
 	-- (GrantCrate already tells the finder "<crate> delivered!"; everyone else sees the announcement above)
 	publish()
@@ -980,10 +1161,37 @@ function EventService.StartNow(eventId: string, warningSeconds: number?): (boole
 	if Events.List[eventId].kind == "Critic" and not Hours.shopOpen(Hours.now()) then
 		return false, "Don Kritiko only visits while the shops are open (daytime)"
 	end
+	if Events.List[eventId].adminOnly then
+		return EventService.StartAdmin(eventId, workspace:GetServerTimeNow() + (warningSeconds or Events.List[eventId].warningSeconds))
+	end
 	if state.phase ~= "Idle" then
 		return false, "an event is already running"
 	end
 	startWarning(eventId, workspace:GetServerTimeNow(), warningSeconds)
+	return true, nil
+end
+
+-- An admin event (Config adminOnly) that starts at server time `startsAt`; `sharedRun` = its run id when it runs on every server.
+-- It goes before a mini event: one in its warning is called off, a running one ends now with its results. Don Kritiko's visit and
+-- another admin event are never interrupted. `now` = tests. Returns ok, reason ("unknown" | "critic" | "adminRunning").
+function EventService.StartAdmin(eventId: string, startsAt: number, sharedRun: string?, now: number?): (boolean, string?)
+	local def = Events.List[eventId]
+	if def == nil or not def.adminOnly then
+		return false, "unknown"
+	end
+	local running = current()
+	if state.phase ~= "Idle" and running then
+		if running.kind == "Critic" then
+			return false, "critic"
+		elseif running.adminOnly then
+			return false, "adminRunning"
+		end
+		EventService.EndNow()
+	end
+	local time = now or workspace:GetServerTimeNow()
+	startWarning(eventId, time, math.max(0, startsAt - time))
+	state.adminStartsAt = startsAt
+	state.sharedRun = sharedRun
 	return true, nil
 end
 
@@ -998,12 +1206,7 @@ function EventService.EndNow(): (boolean, string?)
 		info(`{state.eventId} called off in its warning`)
 		state.phase = "Idle"
 		state.eventId = nil
-		state.hot = nil
-		state.vip = false
-		state.boxes = {}
-		state.guess = nil
-		state.stars = {}
-		stats = {}
+		clearRun()
 		publish()
 		return true, nil
 	end
@@ -1026,11 +1229,10 @@ function EventService._reset(random: Random?, isQuiet: boolean?)
 	rng = random or Random.new()
 	quiet = isQuiet == true
 	lastResults = nil
-	state.phase, state.eventId, state.hot, state.boxes = "Idle", nil, nil, {}
-	state.vip, state.guess, state.stars = false, nil, {}
+	state.phase, state.eventId = "Idle", nil
+	clearRun()
 	state.headsUpSent = false
 	state.plannedDay, state.plannedAt, state.plannedEventId, state.lastEventId = nil, nil, nil, nil
-	stats = {}
 	charms = {}
 	robberNoticeDay = nil
 end
@@ -1049,6 +1251,9 @@ function EventService.Init(services)
 	CustomerService = services.CustomerService
 	ShipmentService = services.ShipmentService
 	CriticService = services.CriticService
+	InventoryService = services.InventoryService
+	DisplayService = services.DisplayService
+	AdminEventService = services.AdminEventService
 	log.info("Init")
 end
 

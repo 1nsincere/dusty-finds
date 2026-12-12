@@ -213,19 +213,18 @@ end
 -- 3 = the walk to the plaza (lantern stays restored), 4 = only the ending.
 function commands.introReset(player: Player, beat: any)
 	local from = if type(beat) == "number" then math.clamp(math.floor(beat), 0, 4) else 0
-	local ok = S.DataService.Set(player, "intro", { done = false, beat = from, lanternGiven = from >= 2 })
-	-- the test lantern goes back to dusty (when the restore is still ahead) so the real minigames run again;
-	-- the one above the counter comes down
+	local ok = S.DataService.Set(player, "intro", { done = false, beat = from, lanternGiven = false })
+	-- the test lantern goes back to dusty (when the restore is still ahead) so the real minigames run again
 	local data = S.DataService.Get(player)
 	for uid, item in (data and data.inventory or {}) do
 		if type(item) == "table" and item.itemId == "LastLantern" and from < 3 then
 			S.InventoryService.Update(player, uid, { state = "Dirty" })
 		end
 	end
-	local plot = S.PlotService.GetPlot(player)
-	local hung = plot and plot:FindFirstChild("KeeperLantern")
-	if hung then
-		hung:Destroy()
+	-- a finished intro takes the lantern out of the bag (it lives on the plaza now): from the pier on, give one back
+	-- (dusty before the restore, restored after it). GiveLantern never gives a second.
+	if from >= 2 and S.IntroService then
+		S.IntroService.GiveLantern(player, from >= 3)
 	end
 	return ok, "rejoin (stop + Play) to see the intro"
 end
@@ -489,6 +488,7 @@ local ALL_CHECKS = {
 	{ "CustomerCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerCheck") end },
 	{ "CustomerQueueCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CustomerQueueCheck") end },
 	{ "EventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("EventCheck") end }, -- Dev 3: mini events schedule, top 3, Rush Hour hooks
+	{ "AdminEventCheck", function() return script.Parent.Parent.Tests:FindFirstChild("AdminEventCheck") end }, -- Dev 3: admin events (Crate Rain, Disco Fever, docs/39)
 	{ "CriticCheck", function() return script.Parent.Parent.Tests:FindFirstChild("CriticCheck") end }, -- Dev 3: Don Kritiko: score, stars, mutation rolls, Critic Day
 	{ "ProgressionCheck", function() return script.Parent.Parent.Tests:FindFirstChild("ProgressionCheck") end }, -- Dev 3: titles, milestone boxes, XP road, tool levels 4-5
 	{ "AchievementCheck", function() return script.Parent.Parent.Tests:FindFirstChild("AchievementCheck") end }, -- Dev 3: achievements progress + achievement titles

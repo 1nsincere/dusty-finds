@@ -52,7 +52,7 @@ local ORDER = {
 	"CashierController", -- Dev 1: the till screen (count out the change; CashierUpdate / RequestGiveChange)
 	"HudSkinController", -- Dev 1: HUD/window/toast skin (warm walnut look, Config.UiSkin); restyle only
 	"TravelController", -- Dev 1: Travel menu (map-pin HUD button -> RequestTravel)
-	"StaffController", -- Dev 3 / Dev 1: Staff window (Hiring Board + my hired staff; RequestHireStaff / RequestFireStaff), HUD button; docs/17
+	"StaffController", -- Dev 3 / Dev 1: Staff window (my staff + who is working; RequestEquipStaff), HUD button, staff on the jeepney stop bench (RequestBuyStaff); docs/17
 	"PlayerListController", -- Dev 1: our own player list (Roblox's is switched off); Players HUD tile / Tab key. Needs HudSkinController first, HudLayoutController after
 	"SprintController", -- Dev 1: hold Shift / lightning button to sprint
 	"AutoRunController", -- Dev 1: Auto Run (Menu switch / R key): keep walking forward until you take over
@@ -82,6 +82,7 @@ local ORDER = {
 	"DoorVisitorController", -- Bayan Life (docs/21): carolers at shop doors (Workspace Carolers* attributes) + the owner's choice card
 	"ChristmasController", -- Ace: Pasko (Dec 1 - Jan 6) world feel: snow, twinkling tree, parol poles, door string lights
 	"CriticController", -- Sean: Don Kritiko's verdict card (CriticVerdict) + mutation effects on the slots
+	"DiscoController", -- Sean: the plaza disco of the Disco Fever admin event (builds nothing until it starts)
 	"MainMenuController", -- Sean: title menu after the loading screen (PLAY / Settings / Updates / Credits); last: hides the HUD until PLAY
 }
 

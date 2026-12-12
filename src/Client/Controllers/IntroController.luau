@@ -1,10 +1,11 @@
 -- IntroController.luau (StarterPlayerScripts.Client.Controllers.IntroController)
 -- Purpose: the new-player intro "The Last Lantern" on screen (docs/24). Runs only while intro.done == false (brand-new saves):
---   opening words -> the pier, Lola Idang gives the dusty lantern -> the empty shop's workbench, restore it (real minigames)
---   -> the plaza, place it on the Puso ng Bayan -> the town lights up -> welcome home, the tutorial takes over.
+--   the movie cut (2026-12-12): sky + boat (IntroCinematic) -> the pier, Lola Idang hands over the dusty lantern -> a walk
+--   through the dark town to her stall on the plaza -> restore it there (real minigames) -> hold to set it on the Puso ng
+--   Bayan -> the town lights up, my name on my sign -> sunrise at my shop door, Lola's key -> the tutorial takes over.
+-- Black bars = I watch (controls locked, lines as subtitles); no bars = I play.
 -- The dark town is THIS client only (LightingController.SetBlackout + a colour grade); everyone else sees the normal town.
--- The server checks every beat (IntroService, RequestIntroBeat). Built in steps: the sea opening, reflection, light wave and
--- name sign, Collection #001 card and torn page are all here; the lantern above the counter is IntroService's.
+-- The server checks every beat (IntroService, RequestIntroBeat) and keeps the one lit lantern on the pedestal for everyone.
 -- Owner: Dev 1 (Ace). Depends on: Shared.Remotes, Shared.Config.Intro, Shared.Config.Items, ClientState, NpcKit,
 -- LightingController (SetBlackout), RestorationController (RequestStartRestore), MainMenuController (IsOpen), HudController.
 
@@ -14,10 +15,12 @@ local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Intro = require(Shared:WaitForChild("Config"):WaitForChild("Intro"))
+local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local NpcKit = require(script.Parent.Parent:WaitForChild("NpcKit"))
 local IntroCinematic = require(script.Parent.Parent:WaitForChild("IntroCinematic"))
@@ -151,6 +154,26 @@ end
 local fadeFrame: Frame? = nil
 local objective: TextLabel? = nil
 local card: Frame? = nil
+-- the movie bars (docs/24 movie cut): bars on = you watch, bars off = you play. Lines go in the bottom bar meanwhile.
+local BAR = 0.11
+local barTop: Frame? = nil
+local barBottom: Frame? = nil
+local subtitle: TextLabel? = nil
+local cinema = false
+
+local function bars(on: boolean, seconds: number?)
+	cinema = on
+	local size = UDim2.fromScale(1, if on then BAR else 0)
+	for _, bar in { barTop, barBottom } do
+		if bar then
+			if (seconds or 0.6) <= 0 then
+				bar.Size = size
+			else
+				tween(bar, seconds or 0.6, { Size = size })
+			end
+		end
+	end
+end
 
 local function fade(to: number, seconds: number)
 	if fadeFrame then
@@ -166,29 +189,33 @@ local function setObjective(text: string?)
 	end
 end
 
--- Lola's lines at the bottom: tap anywhere (or wait) to go on.
+-- Lola's lines: tap anywhere (or wait) to go on. While the movie bars are up they are subtitles in the bottom bar,
+-- otherwise the cream card.
 local function say(speaker: string, lines: { string })
 	if card == nil or screen == nil then
 		return
 	end
+	local movie = cinema and subtitle ~= nil
 	local name = card:FindFirstChild("Name") :: TextLabel
-	local text = card:FindFirstChild("Text") :: TextLabel
+	local text = (if movie then subtitle else card:FindFirstChild("Text")) :: TextLabel
 	local tap = screen:FindFirstChild("Tap") :: TextButton
 	name.Text = speaker
-	card.Visible = true
+	card.Visible = not movie
 	tap.Visible = true
 	for _, line in lines do
 		if finished() then
 			break
 		end
-		text.Text = line
-		text.MaxVisibleGraphemes = 0
+		-- the speaker's name is shown at once, only the line types out
+		local skip = if movie then (utf8.len(speaker) or #speaker) + 3 else 0
+		text.Text = if movie then `<font color="#FFC85A"><b>{speaker}</b></font>   {line}` else line
+		text.MaxVisibleGraphemes = skip
 		local tapped = false
 		local conn = tap.Activated:Connect(function()
 			tapped = true
 		end)
-		local total = utf8.len(line) or #line
-		for i = 1, total do -- types out; a tap shows the rest at once
+		local total = skip + (utf8.len(line) or #line)
+		for i = skip + 1, total do -- types out; a tap shows the rest at once
 			if tapped then
 				break
 			end
@@ -205,6 +232,9 @@ local function say(speaker: string, lines: { string })
 	end
 	card.Visible = false
 	tap.Visible = false
+	if subtitle then
+		subtitle.Text = ""
+	end
 end
 
 local function buildScreen()
@@ -217,6 +247,24 @@ local function buildScreen()
 		screen = nil
 	end)
 	fadeFrame = make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 20 })
+	for _, top in { true, false } do
+		local bar = make("Frame", gui, {
+			Name = if top then "BarTop" else "BarBottom", AnchorPoint = Vector2.new(0, if top then 0 else 1),
+			Position = UDim2.fromScale(0, if top then 0 else 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+			ClipsDescendants = true, ZIndex = 18,
+		})
+		if top then
+			barTop = bar
+		else
+			barBottom = bar
+		end
+	end
+	subtitle = make("TextLabel", barBottom, {
+		Name = "Subtitle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.84),
+		BackgroundTransparency = 1, Text = "", RichText = true, TextScaled = true, TextWrapped = true, TextColor3 = CREAM,
+		FontFace = FONT, ZIndex = 19,
+	})
+	make("UITextSizeConstraint", subtitle, { MaxTextSize = 22, MinTextSize = 11 })
 
 	objective = make("TextLabel", gui, {
 		-- 84 px: a clear gap under the Day / Invite chips (same line as the tutorial card)
@@ -351,7 +399,8 @@ end
 
 -- A big gold action button that appears while I stand within `range` of `part` (tap it, click it or press E).
 -- Not a ProximityPrompt: inside the shop the bench's own prompt and the engine's one-per-key rule hid ours.
-local function actionButton(part: BasePart, text: string, range: number, onPress: () -> ()): { Destroy: (any) -> () }
+-- holdSeconds: press AND HOLD (a gold fill grows); letting go early cancels. Used to light the pedestal ("you lit it").
+local function actionButton(part: BasePart, text: string, range: number, onPress: () -> (), holdSeconds: number?): { Destroy: (any) -> () }
 	local button = make("TextButton", screen, {
 		Name = "IntroAction", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40), Size = UDim2.fromOffset(300, 64),
 		BackgroundColor3 = GOLD, Text = "", AutoButtonColor = true, Visible = false, ZIndex = 15,
@@ -372,11 +421,49 @@ local function actionButton(part: BasePart, text: string, range: number, onPress
 			onPress()
 		end
 	end
+	-- hold mode: a fill bar under the text; reaching the end presses
+	local fill = if holdSeconds then make("Frame", button, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 240, 200),
+		BackgroundTransparency = 0.35, ZIndex = 15 }) else nil
+	if fill then
+		make("UICorner", fill, { CornerRadius = UDim.new(1, 0) })
+	end
+	local holding = 0
+	local function holdStart()
+		if not (fill and holdSeconds) or not button.Visible then
+			return
+		end
+		holding += 1
+		local mine = holding
+		fill.Size = UDim2.fromScale(0, 1)
+		TweenService:Create(fill, TweenInfo.new(holdSeconds, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) }):Play()
+		task.delay(holdSeconds, function()
+			if holding == mine and button.Parent then
+				holding += 1
+				press()
+			end
+		end)
+	end
+	local function holdEnd()
+		if fill then
+			holding += 1
+			TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(0, 1) }):Play()
+		end
+	end
 	local conns = {
-		button.Activated:Connect(press),
+		if fill then button.MouseButton1Down:Connect(holdStart) else button.Activated:Connect(press),
 		UserInputService.InputBegan:Connect(function(input, processed)
 			if not processed and input.KeyCode == Enum.KeyCode.E then
-				press()
+				if fill then
+					holdStart()
+				else
+					press()
+				end
+			end
+		end),
+		UserInputService.InputEnded:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				holdEnd()
 			end
 		end),
 		RunService.Heartbeat:Connect(function()
@@ -443,10 +530,14 @@ local function camera(): Camera
 end
 
 local cameraHold: RBXScriptConnection? = nil
+local fovWas: number? = nil -- the player's own field of view, put back with the camera (close-ups narrow it)
 
 -- scripted camera for a shot; other scripts (loading screen, camera helpers) switch it back to Custom, so hold it
 local function takeCamera()
 	local cam = camera()
+	if cameraHold == nil and fovWas == nil then
+		fovWas = cam.FieldOfView
+	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	if cameraHold then
 		cameraHold:Disconnect()
@@ -465,6 +556,10 @@ local function giveCameraBack()
 	end
 	local cam = camera()
 	cam.CameraType = Enum.CameraType.Custom
+	if fovWas then
+		cam.FieldOfView = fovWas
+		fovWas = nil
+	end
 	local character = LOCAL_PLAYER.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -512,6 +607,306 @@ local function sound(name: string)
 	if sc and sc.Play then
 		pcall(sc.Play, name)
 	end
+end
+
+-- ===== movie helpers (docs/24 movie cut): a locked player, walking by script, Lola, the lantern in my hand, camera =====
+
+local UP = Vector3.new(0, 1, 0)
+
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 0.01 then f.Unit else Vector3.new(0, 0, 1)
+end
+
+local function myHumanoid(): Humanoid?
+	local character = LOCAL_PLAYER.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+-- No walking, no jumping, no sprint keys while a scene plays (the same trick as the cashier / edit mode: speed 0, and
+-- every player action sunk). Returns the undo; it is also in cleanups, so a skip or an error never leaves me frozen.
+-- unlockControls() undoes the current lock from any scene.
+local currentUnlock: (() -> ())? = nil
+
+local function unlockControls()
+	local undo = currentUnlock
+	currentUnlock = nil
+	if undo then
+		undo()
+	end
+end
+
+local function lockControls(): () -> ()
+	if currentUnlock then
+		return currentUnlock
+	end
+	local humanoid = myHumanoid()
+	local walk = if humanoid and humanoid.WalkSpeed > 0 then humanoid.WalkSpeed else 16
+	local jumpHeight = humanoid and humanoid.JumpHeight
+	local jumpPower = humanoid and humanoid.JumpPower
+	if humanoid then
+		humanoid.WalkSpeed, humanoid.JumpHeight, humanoid.JumpPower = 0, 0, 0
+	end
+	ContextActionService:BindActionAtPriority("IntroLock", function()
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, table.unpack(Enum.PlayerActions:GetEnumItems()))
+	local undone = false
+	local function unlock()
+		if undone then
+			return
+		end
+		undone = true
+		currentUnlock = nil -- only one lock at a time
+		ContextActionService:UnbindAction("IntroLock")
+		local h = myHumanoid()
+		if h then
+			h.WalkSpeed = walk
+			if jumpHeight then
+				h.JumpHeight = jumpHeight
+			end
+			if jumpPower then
+				h.JumpPower = jumpPower
+			end
+		end
+	end
+	table.insert(cleanups, unlock)
+	currentUnlock = unlock
+	return unlock
+end
+
+-- Lola's stall on the plaza (Config Intro.StallPath; built by tools/studio/BuildIntroSet.luau)
+local function lolaStall(): Instance?
+	local node: Instance? = workspace
+	for _, name in Intro.StallPath do
+		node = node and (node:FindFirstChild(name) or node:WaitForChild(name, 10))
+	end
+	return node
+end
+
+local lola: any = nil -- Lola Idang's body (NpcKit), alive from the pier to the shop door
+
+-- The ground under (x, z), searched from a little above `nearY` (so trees, roofs and canopies above are skipped).
+local function groundAt(x: number, z: number, nearY: number): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	if LOCAL_PLAYER.Character then
+		table.insert(ignore, LOCAL_PLAYER.Character)
+	end
+	if lola then
+		table.insert(ignore, lola.model)
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(Vector3.new(x, nearY + 8, z), Vector3.new(0, -30, 0), params)
+	return if hit then hit.Position else Vector3.new(x, nearY, z)
+end
+
+-- My character walks the points (scripted, at `speed`), then stands still again. Never hangs: each leg has a deadline,
+-- and if I got stuck I am put on the last point.
+local function autoWalk(points: { Vector3 }, speed: number)
+	local humanoid = myHumanoid()
+	local r = root()
+	if not (humanoid and r) or #points == 0 then
+		return
+	end
+	humanoid.WalkSpeed = speed
+	for _, p in points do
+		if finished() then
+			break
+		end
+		humanoid:MoveTo(p)
+		local deadline = os.clock() + (r.Position - p).Magnitude / speed + 2
+		while os.clock() < deadline and not finished() do
+			if Vector3.new(r.Position.X - p.X, 0, r.Position.Z - p.Z).Magnitude < 1.3 then
+				break
+			end
+			task.wait()
+		end
+	end
+	humanoid.WalkSpeed = 0
+	humanoid:Move(Vector3.zero)
+	local last = points[#points]
+	if not finished() and Vector3.new(r.Position.X - last.X, 0, r.Position.Z - last.Z).Magnitude > 4 then
+		teleport(CFrame.lookAt(last + Vector3.new(0, 3, 0), last + Vector3.new(0, 3, 0) + flat(last - r.Position)))
+	end
+end
+
+-- Turns my character to face a point (no walking).
+local function face(point: Vector3)
+	local r = root()
+	if r then
+		r.CFrame = CFrame.lookAt(r.Position, Vector3.new(point.X, r.Position.Y, point.Z))
+	end
+end
+
+local function makeLola(at: CFrame): boolean
+	if lola and lola.model.Parent then
+		return true
+	end
+	if not NpcKit.LoadLooks() then
+		return false
+	end
+	local person = table.clone(Intro.Lola) :: any
+	person.lines = {}
+	local body = NpcKit.MakeBody(person)
+	if body == nil then
+		return false
+	end
+	body.model:SetAttribute("IntroKeep", true)
+	body.model:PivotTo(at * CFrame.new(0, body.rootOffset, 0))
+	body.model.Parent = workspace
+	NpcKit.Play(body, "idle")
+	NpcKit.SetTag(body, true)
+	lola = body
+	table.insert(cleanups, function()
+		body.model:Destroy()
+		lola = nil
+	end)
+	return true
+end
+
+-- Puts Lola with her feet on `ground`, facing `toward`.
+local function placeLola(ground: Vector3, toward: Vector3)
+	if lola then
+		lola.model:PivotTo(CFrame.lookAt(ground, ground + flat(toward - ground)) * CFrame.new(0, lola.rootOffset, 0))
+	end
+end
+
+-- Lola walks the points (feet follow the ground), in the background. Returns wait(timeout?) for the end of her walk.
+local function lolaTo(points: { Vector3 }, speed: number): (number?) -> ()
+	local body = lola
+	local done = body == nil
+	if body then
+		task.spawn(function()
+			body.person.walk = speed -- the walk animation's pace follows this
+			NpcKit.Play(body, "walk")
+			for _, target in points do
+				local start = body.model:GetPivot().Position - Vector3.new(0, body.rootOffset, 0)
+				local dir = flat(target - start)
+				local seconds = math.max((target - start).Magnitude / speed, 0.05)
+				local t0 = os.clock()
+				while not finished() and body.model.Parent do
+					local k = math.clamp((os.clock() - t0) / seconds, 0, 1)
+					local p = start:Lerp(target, k)
+					local feet = groundAt(p.X, p.Z, math.max(start.Y, target.Y))
+					body.model:PivotTo(CFrame.lookAt(feet, feet + dir) * CFrame.new(0, body.rootOffset, 0))
+					if k >= 1 then
+						break
+					end
+					RunService.Heartbeat:Wait()
+				end
+			end
+			NpcKit.Play(body, "idle")
+			done = true
+		end)
+	end
+	return function(timeout: number?)
+		local deadline = os.clock() + (timeout or 15)
+		while not done and os.clock() < deadline and not finished() do
+			task.wait()
+		end
+	end
+end
+
+local function headOf(model: Instance?): Vector3?
+	local head = model and model:FindFirstChild("Head")
+	return if head and head:IsA("BasePart") then head.Position else nil
+end
+
+-- the lantern in my right hand (this client only): a dying ember on the pier, brighter with every restore step
+type Held = { model: Model, light: PointLight?, flame: BasePart?, glow: number, conn: RBXScriptConnection }
+local held: Held? = nil
+
+local function dropLantern()
+	if held then
+		held.conn:Disconnect()
+		held.model:Destroy()
+		held = nil
+	end
+end
+
+local function sizeLantern(prop: Model, height: number)
+	local _, size = prop:GetBoundingBox()
+	if size.Y > 0.05 then
+		prop:ScaleTo(prop:GetScale() * height / size.Y)
+	end
+end
+
+local function holdLantern(glow: number)
+	dropLantern()
+	local character = LOCAL_PLAYER.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+	if not (hand and hand:IsA("BasePart")) then
+		return
+	end
+	local prop = LanternProp.Build(Intro.ItemId)
+	prop.Name = "IntroHeldLantern"
+	sizeLantern(prop, 1.3)
+	LanternProp.PlaceAt(prop, CFrame.new(hand.Position - Vector3.new(0, hand.Size.Y / 2 + 1.35, 0)))
+	for _, d in prop:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.Massless, d.CastShadow = false, false, false, false, true, false
+			make("WeldConstraint", d, { Part0 = hand, Part1 = d })
+		end
+	end
+	prop.Parent = character
+	local light = prop:FindFirstChild("LanternLight", true)
+	local flame = prop:FindFirstChild("Flame", true)
+	local state: Held = {
+		model = prop, light = if light and light:IsA("PointLight") then light else nil,
+		flame = if flame and flame:IsA("BasePart") then flame else nil, glow = glow, conn = nil :: any,
+	}
+	-- an ember flickers; a lit lantern burns steady
+	state.conn = RunService.Heartbeat:Connect(function()
+		local k = state.glow
+		local flicker = 1 - (1 - k) * 0.45 * (0.5 + 0.5 * math.noise(os.clock() * 6, 3))
+		if state.light then
+			state.light.Brightness = (0.35 + 2.4 * k) * flicker
+			state.light.Range = 7 + 11 * k
+		end
+		if state.flame then
+			state.flame.Color = Color3.fromRGB(150, 70, 30):Lerp(GOLD, k)
+		end
+	end)
+	held = state
+	table.insert(cleanups, dropLantern)
+end
+
+local function lanternGlow(k: number)
+	if held then
+		held.glow = math.clamp(k, 0, 1)
+	end
+end
+
+-- a camera cut (instant), and a camera that follows a moving shot every frame (returns stop)
+local function cut(eye: Vector3, look: Vector3, fov: number?)
+	local cam = camera()
+	cam.CFrame = CFrame.lookAt(eye, look)
+	if fov then
+		cam.FieldOfView = fov
+	end
+end
+
+local followCount = 0
+local function follow(shot: () -> (Vector3, Vector3), ease: number?): () -> ()
+	followCount += 1
+	local name = "IntroFollow" .. followCount
+	local cam = camera()
+	RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 2, function(dt)
+		local ok, eye, look = pcall(shot)
+		if ok and eye and look then
+			cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(eye, look), math.clamp(dt * (ease or 4), 0, 1))
+		end
+	end)
+	local stopped = false
+	local function stop()
+		if not stopped then
+			stopped = true
+			RunService:UnbindFromRenderStep(name)
+		end
+	end
+	table.insert(cleanups, stop)
+	return stop
 end
 
 -- ===== beat 3, Wow 1: the polished glass shows my own face (a round ViewportFrame with a copy of my avatar) =====
@@ -574,87 +969,287 @@ local function opening()
 	fadeFrame.BackgroundTransparency = 0
 	hideScreens()
 	takeCamera()
+	bars(true, 0) -- the shot has its own bars; mine stay up after it, so the pier follows with no jump
 	IntroCinematic.Play(screen, fadeFrame, finished)
-	giveCameraBack()
-	showScreens()
 	report(Intro.Beat.Sea)
 	waitBeat(Intro.Beat.Sea)
 end
 
+-- Scene 3 insert shot: Lola's hands pass the rusty lantern into mine (a side view at hand height), then I hold it.
+local function handOver()
+	local me = root()
+	local her = lola and lola.model.PrimaryPart
+	if not (me and her) then
+		holdLantern(0.15)
+		return
+	end
+	local toMe = flat(me.Position - her.Position)
+	local mid = (me.Position + her.Position) / 2
+	cut(mid + toMe:Cross(UP) * 5.5 + Vector3.new(0, 0.4, 0), mid + Vector3.new(0, -0.2, 0), 32)
+	local prop = LanternProp.Build(Intro.ItemId)
+	sizeLantern(prop, 1.3)
+	local light = prop:FindFirstChild("LanternLight", true)
+	if light and light:IsA("PointLight") then
+		light.Brightness = 0.4 -- an ember: it barely glows yet
+	end
+	local from = her.Position + toMe * 1.1 - Vector3.new(0, 1.4, 0)
+	local to = me.Position - toMe * 1.1 - Vector3.new(0, 1.4, 0)
+	LanternProp.PlaceAt(prop, CFrame.new(from))
+	prop.Parent = workspace
+	NpcKit.Emote(lola, "point")
+	local t0, seconds = os.clock(), 1.5
+	while not finished() do
+		local k = math.clamp((os.clock() - t0) / seconds, 0, 1)
+		local eased = k * k * (3 - 2 * k)
+		LanternProp.PlaceAt(prop, CFrame.new(from:Lerp(to, eased) + Vector3.new(0, math.sin(eased * math.pi) * 0.35, 0)))
+		if k >= 1 then
+			break
+		end
+		RunService.RenderStepped:Wait()
+	end
+	prop:Destroy()
+	holdLantern(0.15)
+	task.wait(0.4)
+end
+
+-- Scene 3, the pier (movie cut): bars up, I can't move. A wide shot as I walk up to Lola, then close-ups (over my
+-- shoulder on her, her side on me), the hand-over insert, and her "to the plaza".
 local function pier()
 	local folder = introFolder()
 	local arrival = folder and partOf(folder:FindFirstChild(Intro.PierArrival))
 	local spot = folder and partOf(folder:FindFirstChild(Intro.LolaSpot))
+	lockControls()
+	takeCamera()
+	bars(true, 0)
 	if arrival then
 		teleport(arrival.CFrame)
-		-- put the camera behind me, looking up the pier at the town (it kept its old angle and showed me backwards)
-		local look = arrival.CFrame.LookVector
-		camera().CFrame = CFrame.lookAt(arrival.Position - look * 11 + arrival.CFrame.RightVector * 6 + Vector3.new(0, 5, 0), arrival.Position + look * 6 + Vector3.new(0, 2, 0))
 	end
-	-- Lola waits at the land end of the pier
-	local lola = nil
-	if spot and NpcKit.LoadLooks() then
-		local person = table.clone(Intro.Lola) :: any
-		person.lines = {}
-		lola = NpcKit.MakeBody(person)
-		if lola then
-			lola.model:SetAttribute("IntroKeep", true)
-			-- LolaSpot sits 3 studs above the pier deck (BuildIntroSet): feet on the deck, root rootOffset above them
-			lola.model:PivotTo(spot.CFrame * CFrame.new(0, lola.rootOffset - 3, 0))
-			lola.model.Parent = workspace
-			NpcKit.Play(lola, "idle")
-			NpcKit.SetTag(lola, true)
-			table.insert(cleanups, function()
-				lola.model:Destroy()
-			end)
+	-- LolaSpot sits 3 studs above the pier deck (BuildIntroSet): her feet go on the deck
+	if spot then
+		makeLola(spot.CFrame * CFrame.new(0, -3, 0))
+	end
+	local r = root()
+	if not (arrival and spot and lola and r) then -- something is missing in the map: the plain version, never stuck
+		fade(1, 1.2)
+		say(Intro.Lola.name, Intro.Lines.Pier)
+		report(Intro.Beat.Pier)
+		waitBeat(Intro.Beat.Pier)
+		holdLantern(0.15)
+		say(Intro.Lola.name, { Intro.Lines.ToShop })
+		return
+	end
+	local towards = flat(spot.Position - arrival.Position)
+	local right = towards:Cross(UP) -- my right as I walk up the pier
+	local herFeet = spot.Position - Vector3.new(0, 3, 0)
+
+	-- shot 1: wide and low from the side; I step off the boat and walk up to her
+	cut(r.Position + right * 9 - towards * 8 + Vector3.new(0, 3, 0), herFeet + Vector3.new(0, 2, 0), 50)
+	local stop = follow(function()
+		return r.Position + right * 9 - towards * 7 + Vector3.new(0, 3, 0), (r.Position + herFeet) / 2 + Vector3.new(0, 1.5, 0)
+	end, 2.5)
+	task.spawn(fade, 1, 1.2)
+	local meet = groundAt(herFeet.X - towards.X * 5, herFeet.Z - towards.Z * 5, herFeet.Y)
+	autoWalk({ meet }, 7)
+	face(herFeet)
+	stop()
+	if finished() then
+		return
+	end
+	NpcKit.Emote(lola, "wave")
+	local humanoid = myHumanoid()
+	if humanoid then
+		pcall(humanoid.PlayEmote, humanoid, "wave")
+	end
+	task.wait(1)
+
+	-- shots 2-4: over my shoulder on Lola / from her side on me (listening) / on Lola
+	local character = LOCAL_PLAYER.Character
+	local function onLola()
+		local me, her = headOf(character), headOf(lola.model)
+		if me and her then
+			cut(me + flat(me - her) * 5 + right * 2.4 + Vector3.new(0, 0.9, 0), her, 34)
 		end
 	end
-	fade(1, 1.2)
-	task.wait(0.6)
-	if lola then
-		NpcKit.Emote(lola, "wave")
+	local function onMe()
+		local me, her = headOf(character), headOf(lola.model)
+		if me and her then
+			cut(her + flat(her - me) * 5 - right * 2.4 + Vector3.new(0, 0.9, 0), me, 34)
+		end
 	end
-	say(Intro.Lola.name, Intro.Lines.Pier)
+	local lines = Intro.Lines.Pier
+	onLola()
+	say(Intro.Lola.name, { lines[1] })
+	onMe()
+	say(Intro.Lola.name, { lines[2] })
+	onLola()
+	say(Intro.Lola.name, { lines[3] })
+	if finished() then
+		return
+	end
+
 	report(Intro.Beat.Pier) -- the server hands over the lantern
-	local hud = others.HudController
-	if waitBeat(Intro.Beat.Pier) and hud and hud.Notify then
-		pcall(hud.Notify, "Info", "🏮 You got The Last Lantern")
-	end
+	waitBeat(Intro.Beat.Pier)
+	handOver()
+	say(Intro.Lola.name, { Intro.Lines.Hand })
+	-- a two-shot, side on, for "to the plaza"
+	local mid = (r.Position + lola.model:GetPivot().Position) / 2
+	cut(mid + right * 8 + Vector3.new(0, 2.5, 0), mid + Vector3.new(0, 1.2, 0), 45)
 	say(Intro.Lola.name, { Intro.Lines.ToShop })
 end
 
-local function restore()
-	local plot = myPlot()
-	local benches = plot and plot:FindFirstChild("Benches")
-	local bench = partOf(benches and (benches:FindFirstChild("Bench1") or benches:FindFirstChildWhichIsA("Instance")))
-	if bench == nil then
-		warn("[IntroController] no workbench in my shop: finishing the intro quietly")
-		report(Intro.Beat.Skip)
+-- Scene 4: through the dark town. Lola leads up the pier with only my lantern's ember for light (a side tracking
+-- shot), a cut (bridgeWalk), then up the plaza's south bridge to her stall (a low shot behind me). I still can't steer.
+local function pierWalk()
+	local r = root()
+	local W = Intro.Walk
+	if not (r and lola) then
 		return
 	end
-	-- walking across the whole dark town is too long: fade and arrive at the shop
-	fade(0, 0.8)
-	local stand = bench.Position + bench.CFrame.LookVector * 5 + Vector3.new(0, 3, 0)
-	teleport(CFrame.lookAt(stand, Vector3.new(bench.Position.X, stand.Y, bench.Position.Z)))
-	-- the camera would stay where it was (by the pier) and swing through the shop's furniture: put it behind me, facing the bench
-	camera().CFrame = CFrame.lookAt(stand + bench.CFrame.LookVector * 7 + Vector3.new(0, 4, 0), bench.Position)
-	task.wait(0.4)
-	fade(1, 0.8)
-	setObjective("Restore the lantern at the workbench")
+	local deckY = r.Position.Y - 3
+	local lolaWait = lolaTo({ groundAt(W.pier[2].X, W.pier[2].Y, deckY) }, W.speed * 0.7)
+	local ahead = flat(Vector3.new(W.pier[2].X, 0, W.pier[2].Y) - r.Position)
+	local side = ahead:Cross(UP)
+	local stop = follow(function()
+		return r.Position - side * 9 - ahead * 2 + Vector3.new(0, 2.5, 0), r.Position + ahead * 4 + Vector3.new(0, 1.2, 0)
+	end, 3)
+	autoWalk({ groundAt(W.pier[1].X, W.pier[1].Y, deckY) }, W.speed * 0.7)
+	lolaWait(5)
+	fade(0, 0.7)
+	stop()
+end
+
+-- Scene 4b (also where a rejoin after the pier starts, from black): up the plaza's south bridge to Lola's stall
+local function bridgeWalk()
+	local r = root()
+	local W = Intro.Walk
+	if r == nil then
+		return
+	end
+	fadeFrame.BackgroundTransparency = 0
+	lockControls()
+	takeCamera()
+	hideScreens()
+	bars(true, 0)
+	-- the cut: the foot of the plaza's south bridge
+	local path = {}
+	for i, xz in W.bridge do
+		path[i] = groundAt(xz.X, xz.Y, if i == 1 then 18 else 22)
+	end
+	local stallPart = partOf(lolaStall())
+	teleport(CFrame.lookAt(path[1] + Vector3.new(0, 3, 0), path[2] + Vector3.new(0, 3, 0)))
+	if not makeLola(CFrame.new(path[1])) then
+		fade(1, 0.7)
+		return
+	end
+	if not held then
+		holdLantern(0.15)
+	end
+	placeLola(path[1] + flat(path[2] - path[1]) * 5, path[2])
+	-- Lola stops beside her cart, facing where I will stand
+	-- (far enough out that she stays out of the restore close-up)
+	local herSpot = if stallPart then groundAt(stallPart.Position.X - stallPart.CFrame.RightVector.X * 8 + stallPart.CFrame.LookVector.X * 2,
+		stallPart.Position.Z - stallPart.CFrame.RightVector.Z * 8 + stallPart.CFrame.LookVector.Z * 2, 18)
+		else path[#path] + Vector3.new(3, 0, 0)
+	lolaWait = lolaTo({ path[2], path[3], herSpot }, W.speed * 0.75)
+	local fwd = flat(path[2] - path[1])
+	cut(r.Position - fwd * 9 + Vector3.new(0, 2.2, 0), r.Position + fwd * 8 + Vector3.new(0, 2.5, 0), 55)
+	stop = follow(function()
+		local f = flat(r.CFrame.LookVector)
+		return r.Position - f * 9 + Vector3.new(0, 2.4, 0), r.Position + f * 8 + Vector3.new(0, 2.5, 0)
+	end, 2)
+	task.spawn(fade, 1, 0.7)
+	local talking = true
+	task.spawn(function()
+		task.wait(0.8)
+		say(Intro.Lola.name, { Intro.Lines.DarkWalk })
+		talking = false
+	end)
+	autoWalk({ path[2], path[3], path[4] }, W.speed * 0.75)
+	lolaWait(8)
+	while talking and not finished() do -- one line at a time: the next scene talks too
+		task.wait(0.1)
+	end
+	stop()
+	if stallPart then
+		face(stallPart.Position)
+	end
+	placeLola(herSpot, r.Position)
+end
+
+-- how far the lantern's restore is: 0 = not started, 1 = restored
+local function lanternProgress(): number
+	local _, item = myLantern()
+	if item == nil then
+		return 0
+	end
+	if item.state == "Restored" or item.state == "Displayed" or item.state == "Exhibited" then
+		return 1
+	end
+	local steps = #(Items[Intro.ItemId] and Items[Intro.ItemId].recipe or { 1, 2, 3 })
+	local done = if item.state == "InProgress" and type(item.stepIndex) == "number" then item.stepIndex - 1 else 0
+	return math.clamp(done / math.max(steps, 1), 0, 1)
+end
+
+-- Scenes 5-6: the restore at Lola's stall. Bars off, my turn: the real minigames (the server checks every step at the
+-- "IntroStall" bench). Every finished step makes my lantern and the stall's light brighter. Then the reflection close-up.
+-- No stall in the map: the old version at my shop's bench.
+local function restore()
+	local stallPart = partOf(lolaStall())
+	local bench = stallPart
+	local benchName: string? = Intro.StallBench
+	if bench == nil then
+		local plot = myPlot()
+		local benches = plot and plot:FindFirstChild("Benches")
+		bench = partOf(benches and (benches:FindFirstChild("Bench1") or benches:FindFirstChildWhichIsA("Instance")))
+		benchName = nil
+		if bench == nil then
+			warn("[IntroController] no stall and no workbench: finishing the intro quietly")
+			report(Intro.Beat.Skip)
+			return
+		end
+		fade(0, 0.8)
+		local stand = bench.Position + bench.CFrame.LookVector * 5 + Vector3.new(0, 3, 0)
+		teleport(CFrame.lookAt(stand, Vector3.new(bench.Position.X, stand.Y, bench.Position.Z)))
+		camera().CFrame = CFrame.lookAt(stand + bench.CFrame.LookVector * 7 + Vector3.new(0, 4, 0), bench.Position)
+		task.wait(0.4)
+		fade(1, 0.8)
+	else
+		-- a last two-shot before the bars go: me at the cart, Lola beside it
+		local r = root()
+		if r then
+			local front = flat(r.Position - stallPart.Position)
+			cut(r.Position + front * 7 + front:Cross(UP) * 4 + Vector3.new(0, 3, 0), stallPart.Position + Vector3.new(0, 1.5, 0), 50)
+		end
+	end
+	if not held then
+		holdLantern(lanternProgress() * 0.85 + 0.15)
+	end
+	say(Intro.Lola.name, { Intro.Lines.AtBench })
+	-- my turn: the bars slide away, the camera and my legs are mine again
+	bars(false, 0.6)
+	giveCameraBack()
+	unlockControls()
+	showScreens()
+	setObjective(if benchName then "Restore the lantern at Lola's stall" else "Restore the lantern at the workbench")
 	local stopGuide = guide(bench)
-	local prompt = actionButton(bench, "Restore the lantern", 12, function()
+	local prompt = actionButton(bench :: BasePart, "Restore the lantern", 12, function()
 		local uid, item = myLantern()
 		if uid and item and (item.state == "Dirty" or item.state == "InProgress") then
-			others.RestorationController.RequestStartRestore(uid)
+			others.RestorationController.RequestStartRestore(uid, benchName)
 		end
 	end)
-	say(Intro.Lola.name, { Intro.Lines.AtBench })
+	local anchor = stallPart and stallPart:FindFirstChild("ItemAnchor")
+	local stallLight = anchor and anchor:FindFirstChild("StallLight")
 	while not finished() do
-		local _, item = myLantern()
-		if item and (item.state == "Restored" or item.state == "Displayed" or item.state == "Exhibited") then
+		local k = lanternProgress()
+		lanternGlow(0.15 + 0.85 * k)
+		if stallLight and stallLight:IsA("PointLight") then
+			stallLight.Brightness = 3 * k
+		end
+		if k >= 1 then
 			break
 		end
-		task.wait(0.4)
+		task.wait(0.3)
 	end
 	prompt:Destroy()
 	stopGuide()
@@ -663,9 +1258,15 @@ local function restore()
 		return
 	end
 	task.wait(1.2)
+	-- the reflection: a close-up, so the bars come back for a moment
+	lockControls()
+	bars(true, 0.5)
 	local closeReflection = reflection()
 	say(Intro.Lola.name, { Intro.Lines.Reflection })
 	closeReflection()
+	sound("restored")
+	bars(false, 0.5)
+	unlockControls()
 	report(Intro.Beat.Restored)
 	waitBeat(Intro.Beat.Restored)
 end
@@ -688,16 +1289,49 @@ local function activeSeason(): { [string]: any }
 end
 
 -- the lit lantern on the pedestal (this client; LanternProp = the real model or a stand-in until it is imported)
+-- The server keeps ONE lit lantern on the pedestal for everyone (IntroService, Intro.PlazaLanternName). While my town is
+-- dark it must not be there on MY screen: take it out locally (only this client), put it back when I place mine.
+local hiddenPlazaLantern: Instance? = nil
+
+local function hidePlazaLantern(ped: Instance)
+	local function hide(child: Instance)
+		if child.Name == Intro.PlazaLanternName and active and (tonumber(introState().beat) or 0) < Intro.Beat.Placed then
+			hiddenPlazaLantern = child
+			child.Parent = nil
+		end
+	end
+	for _, child in ped:GetChildren() do
+		hide(child)
+	end
+	local conn = ped.ChildAdded:Connect(function(child)
+		task.defer(hide, child) -- (re-parenting inside ChildAdded itself is refused)
+	end)
+	table.insert(cleanups, function()
+		conn:Disconnect()
+		if hiddenPlazaLantern and hiddenPlazaLantern.Parent == nil and ped.Parent then
+			hiddenPlazaLantern.Parent = ped
+		end
+	end)
+end
+
 local function placeLantern(ped: Model): Model?
 	local top = ped:FindFirstChild("Top")
 	local socket = top and top:FindFirstChild("LanternSocket")
 	if not (socket and socket:IsA("Attachment")) then
 		return nil
 	end
-	local prop = LanternProp.Build(Intro.ItemId)
-	prop.Name = "IntroLantern"
-	LanternProp.PlaceAt(prop, socket.WorldCFrame)
-	prop.Parent = workspace
+	local prop: Model
+	local shared = hiddenPlazaLantern
+	if shared and shared:IsA("Model") then -- the town's lantern comes back: it IS mine now
+		hiddenPlazaLantern = nil
+		shared.Parent = ped
+		prop = shared
+	else -- no shared one (e.g. the server could not place it): a local one, as before
+		prop = LanternProp.Build(Intro.ItemId)
+		prop.Name = "IntroLantern"
+		LanternProp.PlaceAt(prop, socket.WorldCFrame)
+		prop.Parent = workspace
+	end
 	local sparks = make("ParticleEmitter", prop.PrimaryPart or prop:FindFirstChildWhichIsA("BasePart"), {
 		Color = ColorSequence.new(GOLD), LightEmission = 1, Size = NumberSequence.new(0.18, 0), Lifetime = NumberRange.new(1.5, 2.5),
 		Rate = 12, Speed = NumberRange.new(1, 2.5), SpreadAngle = Vector2.new(40, 40), Acceleration = Vector3.new(0, 1.5, 0),
@@ -708,7 +1342,7 @@ local function placeLantern(ped: Model): Model?
 		glow.Material = Enum.Material.Neon
 		glow.Color = GOLD
 	end
-	-- stays for this player until they leave (a keepsake); everyone sees the one above their counter (IntroService)
+	-- the one on the pedestal: lit for good (the lantern is Collection #001 now, not an inventory item)
 	return prop
 end
 
@@ -822,6 +1456,21 @@ local function plaza()
 		report(Intro.Beat.Skip)
 		return
 	end
+	if not held then
+		holdLantern(1)
+	end
+	lanternGlow(1)
+	-- Scene 7: Lola walks over to the pedestal with me; I carry the lit lantern there myself and HOLD to set it in
+	if lola == nil then
+		local r0 = root()
+		if r0 then
+			makeLola(CFrame.new(groundAt(r0.Position.X + 3, r0.Position.Z, r0.Position.Y)))
+		end
+	end
+	if lola then
+		local side = column.CFrame.RightVector
+		lolaTo({ groundAt(column.Position.X + side.X * 7, column.Position.Z + side.Z * 7 - 5, 18.5) }, Intro.Walk.speed * 0.7)
+	end
 	say(Intro.Lola.name, { Intro.Lines.Walk })
 	setObjective("Bring the lantern to the Puso ng Bayan")
 	local stopGuide = guide(column)
@@ -833,9 +1482,9 @@ local function plaza()
 		Acceleration = Vector3.new(0, 2, 0),
 	})
 	-- range a bit under the server's 12 so a press near the edge is never refused
-	local prompt = actionButton(column, "Place the lantern", Intro.PedestalRange - 1.5, function()
+	local prompt = actionButton(column, "Hold to light the town", Intro.PedestalRange - 1.5, function()
 		report(Intro.Beat.Placed) -- the server checks I really stand next to it
-	end)
+	end, Intro.HoldToPlace)
 	local placed = false
 	while not finished() and not placed do
 		placed = (tonumber(introState().beat) or 0) >= Intro.Beat.Placed
@@ -851,11 +1500,14 @@ local function plaza()
 		return
 	end
 
-	-- Wow 2: the light wave
+	-- Wow 2: the light wave (bars up again: watch)
 	local at = column.Position
+	lockControls()
+	dropLantern()
 	placeLantern(ped :: Model)
 	hideScreens()
 	takeCamera()
+	bars(true, 0.5)
 	local cam = camera()
 	cam.CFrame = CFrame.lookAt(at + Vector3.new(0, 4, -14), at + Vector3.new(0, 3, 0))
 	moveCamera(CFrame.lookAt(at + Vector3.new(0, 55, -75), at), 3.2)
@@ -881,8 +1533,6 @@ local function plaza()
 	task.wait(math.max(2.8, waveSeconds))
 	-- Wow 3: the wave races to my shop and my name appears on the sign
 	orbToShop(at)
-	giveCameraBack()
-	showScreens()
 end
 
 -- the last screen moments: Collection #001, then a torn page drifts down
@@ -925,47 +1575,27 @@ local function collectionCard()
 	card:Destroy()
 end
 
-local function tornPage()
-	if screen == nil then
-		return
+-- an old brass key (built from parts, this client only)
+local function buildKey(): Model
+	local key = Instance.new("Model")
+	key.Name = "IntroKey"
+	local brass = Color3.fromRGB(214, 168, 72)
+	local function piece(name: string, size: Vector3, offset: CFrame, shape: Enum.PartType?)
+		return make("Part", key, {
+			Name = name, Size = size, CFrame = offset, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+			Material = Enum.Material.Metal, Color = brass, Shape = shape or Enum.PartType.Block, CastShadow = false,
+		})
 	end
-	local page = make("Frame", screen, {
-		Name = "TornPage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.3), Size = UDim2.fromOffset(340, 200),
-		BackgroundColor3 = Color3.fromRGB(236, 222, 190), Rotation = -18, ZIndex = 12,
-	})
-	make("UICorner", page, { CornerRadius = UDim.new(0, 4) })
-	make("UIGradient", page, { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 180, 140)) })
-	-- a ragged top edge: a few little cream notches
-	for i = 0, 9 do
-		local notch = make("Frame", page, { Position = UDim2.new(i / 10, 0, 0, -6), Size = UDim2.new(0.1, 0, 0, 6 + (i * 37 % 7)),
-			BackgroundColor3 = Color3.fromRGB(236, 222, 190), ZIndex = 12 })
-		notch.Rotation = (i % 2 == 0) and 8 or -8
-	end
-	make("TextLabel", page, { Position = UDim2.fromOffset(24, 30), Size = UDim2.new(1, -48, 1, -60), BackgroundTransparency = 1, ZIndex = 13,
-		Text = Intro.Lines.TornPage, TextColor3 = Color3.fromRGB(70, 50, 35), FontFace = SERIF, TextSize = 24, TextWrapped = true })
-	-- it drifts down, swaying like paper
-	local t0 = os.clock()
-	local seconds = 2.6
-	while os.clock() - t0 < seconds do
-		local k = (os.clock() - t0) / seconds
-		local eased = 1 - (1 - k) ^ 3
-		page.Position = UDim2.new(0.5, math.sin(k * math.pi * 3) * 60 * (1 - k), -0.3 + 0.75 * eased, 0)
-		page.Rotation = -18 + 20 * eased + math.sin(k * math.pi * 4) * 6 * (1 - k)
-		RunService.RenderStepped:Wait()
-	end
-	task.wait(3.2)
-	tween(page, 0.6, { BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.6) })
-	for _, d in page:GetDescendants() do
-		if d:IsA("TextLabel") then
-			tween(d, 0.5, { TextTransparency = 1 })
-		elseif d:IsA("Frame") then
-			tween(d, 0.5, { BackgroundTransparency = 1 })
-		end
-	end
-	task.wait(0.65)
-	page:Destroy()
+	key.PrimaryPart = piece("Bow", Vector3.new(0.12, 0.55, 0.55), CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+	piece("Shaft", Vector3.new(0.1, 0.1, 0.9), CFrame.new(0, 0, -0.68))
+	piece("Bit1", Vector3.new(0.1, 0.2, 0.1), CFrame.new(0, -0.14, -0.98))
+	piece("Bit2", Vector3.new(0.1, 0.14, 0.1), CFrame.new(0, -0.11, -0.8))
+	make("PointLight", key.PrimaryPart, { Color = GOLD, Brightness = 0.6, Range = 4 })
+	return key
 end
 
+-- Scenes 10-11: sunrise. A cut to my shop's door with Lola beside me; she gives me the key (an insert shot), her last
+-- lines, then the camera settles behind me and the bars slide away: the game is mine.
 local function ending()
 	if sunrise then
 		local grade = Lighting:FindFirstChild("IntroDark") -- the warm wave filter washes out daylight
@@ -974,14 +1604,86 @@ local function ending()
 		end
 		sunrise(4)
 	end
-	say(Intro.Lola.name, { Intro.Lines.End, activeSeason().line })
-	if not finished() then
-		collectionCard()
+	lockControls()
+	takeCamera()
+	hideScreens()
+	bars(true, 0.4)
+	local plot = myPlot()
+	local path = plot and plot:FindFirstChild("CustomerPath")
+	local door = partOf(path and path:FindFirstChild("Door"))
+	local floor = plot and partOf(plot:FindFirstChild("Floor"))
+	local r = root()
+	if door and floor and r then
+		fade(0, 0.6)
+		local out = flat(door.Position - floor.Position)
+		local standXZ = door.Position + out * 6
+		local stand = groundAt(standXZ.X, standXZ.Z, door.Position.Y)
+		teleport(CFrame.lookAt(stand + Vector3.new(0, 3, 0), stand + Vector3.new(0, 3, 0) - out))
+		local right = (-out):Cross(UP)
+		if not lola then
+			makeLola(CFrame.new(stand))
+		end
+		local herXZ = stand + right * 4 + out * 1.5
+		placeLola(groundAt(herXZ.X, herXZ.Z, stand.Y), stand)
+		-- wide, low, from the street: the two of us in front of my shop in the morning light
+		local doorTop = door.Position + Vector3.new(0, 4, 0)
+		cut(stand + out * 18 - right * 6 + Vector3.new(0, 2, 0), doorTop, 50)
+		task.wait(0.2)
+		fade(1, 1)
+		task.wait(1.2)
+
+		-- the key: an insert shot from the side, her hand to mine
+		local herRoot = lola and lola.model.PrimaryPart
+		if herRoot and not finished() then
+			local mid = (r.Position + herRoot.Position) / 2
+			cut(mid + out * 5 + Vector3.new(0, 0.2, 0), mid - Vector3.new(0, 0.4, 0), 30)
+			local key = buildKey()
+			local from = herRoot.Position + flat(r.Position - herRoot.Position) * 1.1 - Vector3.new(0, 0.9, 0)
+			local to = r.Position + flat(herRoot.Position - r.Position) * 1.1 - Vector3.new(0, 0.9, 0)
+			key:PivotTo(CFrame.lookAt(from, from + right))
+			key.Parent = workspace
+			table.insert(cleanups, function()
+				key:Destroy()
+			end)
+			NpcKit.Emote(lola, "point")
+			local t0 = os.clock()
+			while not finished() do
+				local k = math.clamp((os.clock() - t0) / 1.4, 0, 1)
+				local eased = k * k * (3 - 2 * k)
+				key:PivotTo(CFrame.lookAt(from:Lerp(to, eased), from:Lerp(to, eased) + right) * CFrame.Angles(0, 0, eased * math.pi)
+					+ Vector3.new(0, math.sin(eased * math.pi) * 0.3, 0))
+				if k >= 1 then
+					break
+				end
+				RunService.RenderStepped:Wait()
+			end
+			say(Intro.Lola.name, { Intro.Lines.Key })
+			key:Destroy()
+		end
+		-- her last words, on her
+		local her = headOf(lola and lola.model)
+		local me = headOf(LOCAL_PLAYER.Character)
+		if her and me then
+			cut(me + flat(me - her) * 5 - out * 2.4 + Vector3.new(0, 0.9, 0), her, 34)
+		end
+		if lola then
+			NpcKit.Emote(lola, "cheer")
+		end
+		say(Intro.Lola.name, { Intro.Lines.End, activeSeason().line })
+		-- the camera swings round behind me, facing my door; then it is mine
+		moveCamera(CFrame.lookAt(r.Position + out * 11 + Vector3.new(0, 4.5, 0), doorTop), 1.6)
+	else
+		say(Intro.Lola.name, { Intro.Lines.End, activeSeason().line })
 	end
+	bars(false, 0.8)
+	task.wait(0.8)
+	giveCameraBack()
+	unlockControls()
+	showScreens()
 	if not finished() then
-		tornPage()
+		collectionCard() -- the lantern is Collection #001 now
 	end
-	report(Intro.Beat.Done) -- the server hangs the lantern above my counter and the tutorial takes over
+	report(Intro.Beat.Done) -- the server records the lantern in the collection, and the tutorial takes over
 	waitBeat(Intro.LAST_BEAT, 6)
 end
 
@@ -1007,6 +1709,12 @@ local function run()
 			releaseTown(0)
 		end)
 		darken()
+		task.spawn(function() -- the town's lit lantern is not on the pedestal yet (on my screen)
+			local ped = pedestal()
+			if ped and active then
+				hidePlazaLantern(ped)
+			end
+		end)
 	end
 	table.insert(cleanups, IntroStage.HideHud())
 	-- whatever happens (skip, error, the server finishing it): camera, HUD and my shop sign come back
@@ -1046,11 +1754,18 @@ local function run()
 		if beat < Intro.Beat.Sea then
 			opening()
 		elseif beat < Intro.Beat.Restored then
-			fadeFrame.BackgroundTransparency = 0 -- a rejoin before the restore starts again at the pier (pier() fades in)
+			fadeFrame.BackgroundTransparency = 0 -- a rejoin before the restore starts from black (each scene fades in)
 		end
 		beat = tonumber(introState().beat) or 0
-		if not finished() and beat < Intro.Beat.Restored then
+		if not finished() and beat < Intro.Beat.Pier then
 			pier()
+			if not finished() then
+				pierWalk()
+			end
+		end
+		-- (a rejoin after the pier starts here, from black; one mid-restore too, so it lands back at the stall)
+		if not finished() and (tonumber(introState().beat) or 0) < Intro.Beat.Restored then
+			bridgeWalk()
 		end
 		if not finished() and (tonumber(introState().beat) or 0) < Intro.Beat.Restored then
 			restore()

@@ -65,6 +65,7 @@ local ui = {
 	announceStyle = "Info",
 	announceScope = "all",
 	cooldownUntil = 0,
+	eventScope = "server", -- admin events: "server" (only here) | "all" (every server)
 	warning = "10", -- event warning seconds ("" = the event's normal warning)
 	rarity = "Epic",
 	count = "3",
@@ -409,9 +410,25 @@ local function pageEvents(root: Frame)
 		end, i)
 	end
 
-	local listBox = section(root, 3, "🎉 START AN EVENT")
-	local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1 }, listBox)
-	make("UIGridLayout", { CellSize = UDim2.fromOffset(188, 112), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	-- admin events (docs/39): never come by themselves; on this server or on every server at once
+	local adminBox = section(root, 3, "⭐ ADMIN EVENTS")
+	local scopeRow = flow(adminBox, 1)
+	for i, choice in { { "server", "📍 This server" }, { "all", "🌍 Every server" } } do
+		chip(scopeRow, choice[2], ui.eventScope == choice[1], C.gold, function()
+			ui.eventScope = choice[1]
+			render()
+		end, i)
+	end
+	label(adminBox, if ui.eventScope == "all"
+		then "Every player in the game gets it! At least 20 s warning, one every 5 minutes. End event only stops it here."
+		else "Only for the players on this server.", { FontFace = Skin.FONT_TEXT, TextSize = 13, LayoutOrder = 2 })
+	local function eventGrid(box: Instance): Frame
+		local frame = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3 }, box)
+		make("UIGridLayout", { CellSize = UDim2.fromOffset(188, 112), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+		return frame :: Frame
+	end
+	local adminGrid = eventGrid(adminBox)
+	local grid = eventGrid(section(root, 4, "🎉 START AN EVENT"))
 	local ids = {}
 	for id in Events.List do
 		table.insert(ids, id)
@@ -423,7 +440,7 @@ local function pageEvents(root: Frame)
 		local def = Events.List[id]
 		local mood = Events.Moods and def.mood and Events.Moods[def.mood]
 		local accent = if mood and mood.color then mood.color else C.gold
-		local card = make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = i }, grid)
+		local card = make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = i }, if def.adminOnly then adminGrid else grid)
 		corner(card, 12)
 		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(shade(accent, 0.75), shade(accent, 0.38)) }, card)
 		make("UIStroke", { Color = accent:Lerp(WHITE, 0.3), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
@@ -433,16 +450,16 @@ local function pageEvents(root: Frame)
 			Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -56, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		HudKit.Label(card, {
-			Text = if def.when == "night" then "🌙 night event" else "☀️ day event", FontFace = Skin.FONT_TEXT, TextSize = 13,
+			Text = if def.adminOnly then "⏰ any time" elseif def.when == "night" then "🌙 night event" else "☀️ day event", FontFace = Skin.FONT_TEXT, TextSize = 13,
 			TextColor3 = C.cream, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(50, 26), Size = UDim2.new(1, -56, 0, 18),
 		})
 		local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), BackgroundTransparency = 1 }, card)
 		button(holder, "▶ Start", C.gold, 172, function()
-			send("startEvent", id, if ui.warning ~= "" then tonumber(ui.warning) else nil)
-		end)
+			send("startEvent", id, if ui.warning ~= "" then tonumber(ui.warning) else nil, if def.adminOnly then ui.eventScope else nil)
+		end, { confirm = def.adminOnly and ui.eventScope == "all" })
 	end
 
-	local worldBox = section(root, 4, "🌙 ROBBER & CLOCK")
+	local worldBox = section(root, 5, "🌙 ROBBER & CLOCK")
 	local worldRow = flow(worldBox, 1, 10)
 	button(worldRow, "🦹 Robber at my shop", Color3.fromRGB(112, 82, 190), nil, function() cmd("robber", "me") end, { order = 1 })
 	button(worldRow, "☀️ Day", C.gold, nil, function() cmd("time", "day") end, { order = 2 })
@@ -927,6 +944,10 @@ end
 local function outfitCard(parent: Instance, order: number, title: string, model: Instance?): Frame
 	local card = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, BorderSizePixel = 0, LayoutOrder = order }, parent) :: Frame
 	corner(card, 12)
+	local kind = model and model:GetAttribute("Kind") -- "R6", "R15" (whole avatar) or "clothes" (a look saved without its body)
+	if kind then
+		title ..= if kind == "clothes" then " · clothes" else " · " .. kind
+	end
 	HudKit.Label(card, { Text = title, FontFace = Skin.FONT_TITLE, TextSize = 14, TextColor3 = C.gold, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 	if model then
 		outfitView(card, model)
@@ -995,6 +1016,7 @@ local function pageNpcs(root: Frame)
 	local ready = data ~= nil and data:GetAttribute("Type") == ui.npcType
 
 	local addBox = section(root, 2, "➕ ADD A LOOK")
+	label(addBox, if town then "Any avatar works, R6 or R15: street walkers wear the whole body. Park extras, drivers and vendors wear only the clothes." else "Any avatar works, R6 or R15: body, head, face and clothes. Very big ones are made smaller, Kids stay small.", { LayoutOrder = 4, TextSize = 13, TextColor3 = C.textDim })
 	local addRow = flow(addBox, 1, 10)
 	button(addRow, "🙋 Add my look", C.gold, nil, function() cmd("npcoutfit", "add", ui.npcType) end, { order = 1 })
 	local nameBox = input(addRow, "Roblox username", ui.npcName, 200)

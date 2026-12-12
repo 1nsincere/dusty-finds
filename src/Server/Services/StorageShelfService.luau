@@ -1,8 +1,9 @@
 -- StorageShelfService.luau (ServerScriptService.Server.Services.StorageShelfService)
--- Purpose: the storage room shelves. Shows each owner's UNRESTORED items (Dirty / InProgress) on their plot's
--- StorageShelves/Slot1..16 (+17..32 in the annex), rarest first, so the owner and visitors see what is waiting to be restored. It only writes
--- attributes (same idea as DisplayService.SyncSlots): ItemId + Golden on each slot part, and More (how many did not fit)
--- on the StorageShelves folder. StorageShelfController draws the item models for every player.
+-- Purpose: the storage room shelves, in two halves (2026-12-12). "To restore" (slots 1-8, annex 25-32) shows the owner's
+-- UNRESTORED items (Dirty / InProgress); "Ready to sell" (slots 9-16, annex 17-24) shows RESTORED items that are not on a
+-- shelf or pedestal yet. Rarest first. An item a staff NPC is carrying (StaffService.IsCarried) is left off. It only writes
+-- attributes (same idea as DisplayService.SyncSlots): ItemId + Golden on each slot part, Ready on the "Ready to sell" slots,
+-- and More / MoreReady (how many did not fit) on the StorageShelves folder. StorageShelfController draws the item models for every player.
 -- Read-only on data: it never changes the inventory. No remotes.
 -- Also shows the Storage Racks upgrade IN the room (2026-12-06): it clones ServerStorage.StorageRackLevels.LevelN (props
 -- only, plot-local, origin = Plot.Floor centre) into Plot.StorageRacks: Level0 (messy boxes) only at level 0, Level1..N
@@ -30,9 +31,11 @@ local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, s
 local log = Log.new("StorageShelfService", DEBUG)
 
 local CHECK_EVERY = 0.5 -- seconds
-local SHOWN_STATES = { Dirty = true, InProgress = true }
+local TO_RESTORE = { Dirty = true, InProgress = true }
+local READY = { Restored = true }
 
-local DataService, PlotService, RestorationService = nil, nil, nil
+local DataService, PlotService, RestorationService, StaffService = nil, nil, nil, nil
+local slotOf: { [Player]: { [string]: number } } = {} -- uid -> the slot that shows it (the staff NPCs walk there)
 local lastPlot: { [Player]: Instance } = {} -- remembered so the shelves can be cleared after the player has left
 local lastKey: { [Player]: string } = {} -- what we wrote last time, to skip identical writes
 local lastRacks: { [Player]: string } = {} -- which rack models are in the room now, to skip identical rebuilds
@@ -64,14 +67,28 @@ function StorageShelfService.RackModels(level: number?, bigStorage: boolean?, an
 	return names
 end
 
--- Pure rule (tested by Tests/StorageShelfCheck): which unrestored items go on the shelves, in slot order.
--- inventory = { [uid] = item }, skipUid = the item on the bench (or nil), slotCount = how many slots there are.
+-- Pure rule (tested by Tests/StorageShelfCheck): is this slot on the "Ready to sell" half?
+function StorageShelfService.IsReadySlot(index: number): boolean
+	return index >= 9 and index <= 24
+end
+
+-- The storage slot that shows this item right now, or nil.
+function StorageShelfService.SlotOf(player: Player, uid: string): number?
+	local map = slotOf[player]
+	return map and map[uid]
+end
+
+-- Pure rule (tested by Tests/StorageShelfCheck): which items go on one half of the shelves, in slot order.
+-- inventory = { [uid] = item }, skip = a uid (the item on the bench), or a function(uid) -> true to leave it off, or nil,
+-- slotCount = how many slots there are, states = which item states belong here (nil = the "To restore" ones).
 -- Returns a list of { uid, itemId, golden } (rarest first; ties: golden first, then name, then uid so the order is
 -- stable and items don't jump around), and how many did not fit.
-function StorageShelfService.Pick(inventory: { [string]: any }?, skipUid: string?, slotCount: number): ({ { [string]: any } }, number)
+function StorageShelfService.Pick(inventory: { [string]: any }?, skip: any, slotCount: number, states: { [string]: boolean }?): ({ { [string]: any } }, number)
 	local list = {}
+	local wanted = states or TO_RESTORE
 	for uid, item in (inventory or {}) do
-		if type(item) == "table" and SHOWN_STATES[item.state] and uid ~= skipUid and Items[item.itemId] then
+		if type(item) == "table" and wanted[item.state] and Items[item.itemId]
+			and not (if type(skip) == "function" then skip(uid) else uid == skip) then
 			local rarity = Rarities[Items[item.itemId].rarity]
 			table.insert(list, { uid = uid, itemId = item.itemId, golden = item.golden == true, rank = rarity and rarity.index or 0 })
 		end
@@ -142,6 +159,7 @@ local function clearPlot(plot: Instance)
 	local folder = plot:FindFirstChild("StorageShelves")
 	if folder then
 		folder:SetAttribute("More", nil)
+		folder:SetAttribute("MoreReady", nil)
 	end
 	local racks = plot:FindFirstChild(RACKS_FOLDER)
 	if racks then
@@ -212,16 +230,35 @@ local function sync(player: Player)
 	setAnnex(plot, annexOpen)
 	local slots = slotsOf(plot, annexOpen)
 	local session = RestorationService and RestorationService.GetSession(player)
-	local shown, more = StorageShelfService.Pick(DataService.GetValue(player, "inventory"), session and session.uid, #slots)
-	local parts = {}
-	for i, entry in shown do
-		parts[i] = entry.uid .. (if entry.golden then "*" else "")
+	local restoreSlots, readySlots = {}, {}
+	for index in slots do -- every slot once, lowest number first
+		table.insert(if StorageShelfService.IsReadySlot(index) then readySlots else restoreSlots, index)
 	end
-	local key = table.concat(parts, ",") .. "|" .. more .. "|" .. tostring(annexOpen)
+	table.sort(restoreSlots)
+	table.sort(readySlots)
+	local inventory = DataService.GetValue(player, "inventory")
+	local function carried(uid: string): boolean
+		return StaffService ~= nil and StaffService.IsCarried(player, uid)
+	end
+	local dirty, more = StorageShelfService.Pick(inventory, function(uid)
+		return (session ~= nil and uid == session.uid) or carried(uid)
+	end, #restoreSlots)
+	local ready, moreReady = StorageShelfService.Pick(inventory, carried, #readySlots, READY)
+	local entries, uidSlots, parts = {}, {}, {}
+	for _, half in { { dirty, restoreSlots }, { ready, readySlots } } do
+		for i, entry in half[1] do
+			local index = half[2][i]
+			entries[index] = entry
+			uidSlots[entry.uid] = index
+			table.insert(parts, index .. ":" .. entry.uid .. (if entry.golden then "*" else ""))
+		end
+	end
+	local key = table.concat(parts, ",") .. "|" .. more .. "|" .. moreReady .. "|" .. tostring(annexOpen)
 	if key == lastKey[player] then
 		return
 	end
 	lastKey[player] = key
+	slotOf[player] = uidSlots
 	if not annexOpen then
 		for _, slot in slotsOf(plot, true) do -- an annex slot that was filled before must not keep its item
 			if slot:GetAttribute("Annex") == true then
@@ -231,12 +268,13 @@ local function sync(player: Player)
 		end
 	end
 	for index, slot in slots do
-		local entry = shown[index]
+		local entry = entries[index]
 		slot:SetAttribute("ItemId", entry and entry.itemId or nil)
 		slot:SetAttribute("Golden", if entry then entry.golden else nil)
 	end
 	plot.StorageShelves:SetAttribute("More", if more > 0 then more else nil)
-	log.info(`{player.Name}: {#shown} unrestored item(s) on the storage shelves` .. (if more > 0 then ` (+{more} more)` else ""))
+	plot.StorageShelves:SetAttribute("MoreReady", if moreReady > 0 then moreReady else nil)
+	log.info(`{player.Name}: {#dirty} to restore (+{more}), {#ready} ready to sell (+{moreReady}) on the storage shelves`)
 end
 
 local function forget(player: Player)
@@ -247,12 +285,14 @@ local function forget(player: Player)
 	lastPlot[player] = nil
 	lastKey[player] = nil
 	lastRacks[player] = nil
+	slotOf[player] = nil
 end
 
 function StorageShelfService.Init(services)
 	DataService = services.DataService
 	PlotService = services.PlotService
 	RestorationService = services.RestorationService
+	StaffService = services.StaffService -- nil in tests that only pass the services they need
 	log.info("Init")
 end
 
@@ -261,6 +301,9 @@ function StorageShelfService.Start()
 	local plots = workspace:FindFirstChild("Plots")
 	for _, plot in (plots and plots:GetChildren() or {}) do
 		clearPlot(plot)
+		for index, slot in slotsOf(plot, true) do -- tells the client which half a slot is on (clean or dirty model)
+			slot:SetAttribute("Ready", if StorageShelfService.IsReadySlot(index) then true else nil)
+		end
 	end
 	Players.PlayerRemoving:Connect(forget)
 	task.spawn(function()

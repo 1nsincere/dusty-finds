@@ -236,6 +236,68 @@ Events.List.CriticVisit = {
 	results = { score = "points", count = "★" },
 }
 
+-- ADMIN EVENTS (Sean 2026-12-12, docs/39_Admin_Events_Plan.md). adminOnly = true: never picked by the daily schedule (weight 0), only
+-- started from /admin > Events, on one server or on every server at the same moment (AdminEventService). Never sold for Robux.
+Events.Admin = {
+	Topic = "DF_AdminEvents", -- MessagingService topic
+	LimitStore = "DF_AdminEventLimits", -- MemoryStore: what each player already got from an every-server run
+	LimitSeconds = 3600, -- forgotten after this long
+	MaxMessageAge = 60, -- seconds: an older message is ignored
+	CooldownSeconds = 300, -- between two every-server starts (all admins together)
+	MinWarningAll = 20, -- shortest warning for an every-server start
+}
+
+Events.List.CrateRain = {
+	id = "CrateRain",
+	adminOnly = true,
+	mood = "playful",
+	kind = "CrateRain",
+	name = "Crate Rain",
+	icon = "🌧️",
+	weight = 0,
+	minLevel = 1,
+	warningSeconds = 60,
+	lengthSeconds = 180,
+	lastOrdersSeconds = 0,
+	boxesPerPlayer = 4, -- boxes in total = this x players on the server...
+	minBoxes = 12, -- ...but never fewer / more than this
+	maxBoxes = 30,
+	maxOut = 12, -- boxes lying around town at the same time
+	maxPerPlayer = 3, -- = Economy.MaxWaitingBoxes: what fits on an empty delivery spot
+	dropIntervalSeconds = 5,
+	crateWeights = { { "Starter", 35 }, { "YardSale", 35 }, { "FleaMarket", 20 }, { "AntiqueDealer", 8 }, { "EstateSale", 2 } },
+	goldenBoxes = 1, -- one box holds a Time Capsule, like Lost Boxes
+	boxLabel = "📦 Free crate!",
+	fallSeconds = 2,
+	dropHeight = 70,
+	grabStuds = 10,
+	spots = Events.List.LostBoxes.spots,
+	results = { score = "boxes" },
+}
+
+Events.List.DiscoFever = {
+	id = "DiscoFever",
+	adminOnly = true,
+	mood = "disco",
+	kind = "Disco",
+	name = "Disco Fever",
+	icon = "🕺",
+	weight = 0,
+	minLevel = 1,
+	warningSeconds = 60,
+	lengthSeconds = 180,
+	lastOrdersSeconds = 0,
+	mutation = "Disco", -- Config/Mutations id
+	firstRollSeconds = 10,
+	rollSeconds = 30, -- every this long each shop gets a roll...
+	chance = 0.35, -- ...and this chance that one item on show turns Disco
+	maxPerPlayer = 2,
+	stage = Vector3.new(-118, 18.1, 30), -- wide flat part on the west side of the plaza: 14 studs free all round (DiscoController raycasts the real ground)
+	dancers = 6,
+	dancersReduced = 3,
+	results = { score = "discos" },
+}
+
 -- Event info cards (Sean 2026-12-06, EventInfoCard / EventBannerController): what every player is told when an event is COMING
 -- (from the heads-up) and when it STARTS, and again when they tap the event chip. Keep lines short: phones show them too.
 --   tagline = one line under the name (what happens)
@@ -299,6 +361,18 @@ Events.About = {
 		todo = { "Greet him when he walks into your shop", "His stars add mutations to your pedestals" },
 		reward = "Stars, mutations and Critic's Choice",
 	},
+	CrateRain = {
+		tagline = "Free crates rain down all over town!",
+		prepare = { "Open the boxes at your delivery spot", "Head out into town" },
+		todo = { "Follow the light beams", "Press Grab: up to 3 crates each", "One box is GOLDEN: extra rare items!" },
+		reward = "Free crates for your shop",
+	},
+	DiscoFever = {
+		tagline = "The disco is on! Items may turn DISCO!",
+		prepare = { "Fill your shelves and pedestals", "More items on show, more to choose from" },
+		todo = { "Keep items on show: up to 2 turn Disco", "Disco items sell for x2.25, for good", "Come dance at the plaza!" },
+		reward = "The Disco mutation, only from this event",
+	},
 	RobberNight = {
 		tagline = "Sneaky visitors may try to steal tonight!",
 		prepare = { "Stay near your shop after closing", "A broom is in your backpack tonight" },
@@ -318,6 +392,7 @@ Events.Moods = {
 	playful = { color = Color3.fromRGB(31, 194, 165) }, -- Lost Boxes, Lucky Delivery: teal
 	contest = { color = Color3.fromRGB(170, 110, 255) }, -- Restoration Contest, Guess the Price: purple
 	night = { color = Color3.fromRGB(120, 170, 255) }, -- Shooting Stars: starlight blue
+	disco = { color = Color3.fromRGB(255, 92, 205) }, -- Disco Fever: hot pink
 	critic = { color = Color3.fromRGB(255, 205, 90) }, -- Don Kritiko's visit: gold
 }
 Events.GlowTransparency = { idle = 0.3, pulse = 0 } -- the edge glow: resting / brightest (1 = invisible). Sean 2026-11-29: was 0.55 / 0.2, too faint

@@ -85,6 +85,10 @@ Sounds.MUSIC = {
 		{ id = 1836657352, name = "Floating On Air 60" },
 		{ id = 1836590460, name = "Spellbound 60" },
 	},
+	event_disco = { -- Disco Fever (admin event); free Creator Store audio (Distrokid), picked by title: swap ids freely
+		{ id = 105824179866430, name = "Dance All Night (Xanadu Remix)" },
+		{ id = 111201604252205, name = "We Are One (Palladium Remix)" },
+	},
 	event_critic = { -- Don Kritiko's visit: posh and elegant
 		{ id = 9046646748, name = "Solo Harpsichord - Cavatina (Style Of Mozart)" },
 		{ id = 9045322252, name = "Moonlight Dance" }, -- piano and strings
@@ -287,6 +291,7 @@ Sounds.CUTSCENE = {
 	slam = { id = 1843023670, volume = 0.65, stopAfter = 4 }, -- APM "Rumble Slam": under a Mythic / Secret reveal
 	boom = { id = 1843025832, volume = 0.6, stopAfter = 5 }, -- APM "Bikini Boom": a Secret's extra low boom
 	sparkle = { id = 9120217544, volume = 0.6, pitch = { 0.95, 1.0 } }, -- the item turns in the light
+	note = { id = 9117040377, volume = 0.55, pitch = { 0.5, 0.5 }, stopAfter = 2.2 }, -- one low music-box note: a Secret's colour floods back (docs/39 stage 7)
 }
 
 -- Work loops while a restoration minigame is making progress (start on progress, fade out ~0.25 s after it stops).

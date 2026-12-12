@@ -541,7 +541,7 @@ function ShipmentService.OpenBox(player: Player, uid: string): (boolean, string?
 		holdFind(player, uid, `✨ LOST MASTERPIECE! {name} unearthed the {def.name}!`, def.rarity, item.itemId)
 	elseif def.rarity == "Legendary" then
 		local name = if Validate.isPlayer(player) then player.DisplayName else tostring(player.Name)
-		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity, { find = true, userId = player.UserId, itemId = item.itemId }) -- find: the plate says "LEGENDARY FIND" (no beam: FindBeamController skips Legendary)
+		Remotes.Announcement:FireAllClients(`{name} found a Legendary {def.name}!`, def.rarity, { find = true, userId = player.UserId, itemId = item.itemId }) -- find: the plate says "LEGENDARY FIND" (FindBeamController lights a short gold beam, docs/39 stage 3)
 		TownNews.Post(`{name} found a Legendary {def.name}!`, "find")
 	end
 	return true, nil, { itemId = item.itemId, golden = item.golden, isNew = isNew, bonus = bonus, autoSold = autoSold }

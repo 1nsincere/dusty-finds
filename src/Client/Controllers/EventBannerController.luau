@@ -266,6 +266,22 @@ local function chipLine(def, phase: string, hot: any): string
 			return `Next box falling soon · {coming} to go!`
 		end
 		return "All boxes found!"
+	elseif def.kind == "CrateRain" then -- admin event (docs/39)
+		if player:GetAttribute("DeliveriesLocked") == true then
+			return "Delivery spot full: open ALL your boxes!"
+		elseif phase == "Warning" then
+			return "Free crates soon, all over town!"
+		elseif myScore >= def.maxPerPlayer then
+			return `You got all {def.maxPerPlayer} of your crates!`
+		end
+		return `Yours: {myScore}/{def.maxPerPlayer} · {tonumber(workspace:GetAttribute("EventBoxesLeft")) or 0} out · follow the beams!`
+	elseif def.kind == "Disco" then -- admin event (docs/39)
+		if phase == "Warning" then
+			return "Fill your shelves: items may turn Disco!"
+		elseif myScore >= def.maxPerPlayer then
+			return `{myScore} Disco items! Now come dance at the plaza`
+		end
+		return `Disco items: {myScore}/{def.maxPerPlayer} · keep items on show!`
 	end
 	return ""
 end
@@ -570,6 +586,7 @@ local function formatResult(def, score: number, count: number): string
 		elseif results.score == "boxes" then plural(score, "box", "boxes")
 		elseif results.score == "rares" then plural(score, "Rare+ find")
 		elseif results.score == "stars" then plural(score, "star")
+		elseif results.score == "discos" then plural(score, "Disco item")
 		else tostring(score)
 	if results.count == "served" then
 		return `{scoreText} · {count} served`
@@ -644,6 +661,8 @@ local function showCard(results)
 		HudKit.Label(frame, {
 			Text = if kind == "Contest" then "Nobody restored anything this time.\nNext contest, have dirty items ready!"
 				elseif kind == "LostBoxes" then "Nobody found a lost box this time.\nNext time, follow the light beams!"
+				elseif kind == "CrateRain" then "Nobody grabbed a crate this time.\nNext time, follow the light beams!"
+				elseif kind == "Disco" then "No item turned Disco this time.\nNext time, fill your shelves!"
 				elseif kind == "Cashier" then "Nobody served at the till this time.\nNext time, be ready at the counter!"
 				elseif kind == "Lucky" then "Nobody bought a lucky crate this time.\nNext time, head to the Warehouse!"
 				elseif kind == "Guess" then "Nobody made a guess this time.\nNext time, type a price!"
@@ -665,6 +684,8 @@ local function showCard(results)
 	make("Frame", { Position = UDim2.fromOffset(16, 230), Size = UDim2.new(1, -32, 0, 2), BackgroundColor3 = C.edge, BackgroundTransparency = 0.6, BorderSizePixel = 0 }, frame)
 	local nothing = if kind == "Contest" then "You didn't restore anything this time."
 		elseif kind == "LostBoxes" then "You didn't find a box this time."
+		elseif kind == "CrateRain" then "You didn't grab a crate this time."
+		elseif kind == "Disco" then "None of your items turned Disco this time."
 		elseif kind == "Lucky" then "You didn't buy a lucky crate this time."
 		elseif kind == "Guess" then "You didn't guess this time."
 		elseif kind == "Stars" then "You didn't catch a star this time."

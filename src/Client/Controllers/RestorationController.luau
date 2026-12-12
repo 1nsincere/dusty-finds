@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Economy = require(Shared.Config:WaitForChild("Economy"))
 local Items = require(Shared.Config:WaitForChild("Items"))
+local Intro = require(Shared.Config:WaitForChild("Intro")) -- only StallBench / StallPath (Lola's stall)
 local Monetization = require(Shared.Config:WaitForChild("Monetization"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
@@ -166,6 +167,13 @@ end
 -- ===== Step runner =====
 -- The bench Instance of MY shop by name (Dwayne: use ctx.bench for the camera / item clone).
 local function findBench(name: string?): Instance?
+	if name == Intro.StallBench then -- Lola's stall on the plaza (intro, docs/24): not in a plot
+		local node: Instance? = workspace
+		for _, part in Intro.StallPath do
+			node = node and node:FindFirstChild(part)
+		end
+		return node
+	end
 	local plots = workspace:FindFirstChild("Plots")
 	if plots == nil or name == nil then
 		return nil
@@ -387,9 +395,10 @@ local function nearestBench(): string?
 end
 
 -- The Restore / Continue button in the Inventory calls this. The server checks the item, the bench and the distance.
-function RestorationController.RequestStartRestore(uid: string)
+-- benchName is optional: the intro passes Intro.StallBench (Lola's stall); everyone else gets my nearest shop bench.
+function RestorationController.RequestStartRestore(uid: string, benchName: string?)
 	if session then return end
-	local bench = nearestBench()
+	local bench = if benchName == Intro.StallBench then benchName else nearestBench()
 	if bench == nil then
 		warn("[RestorationController] no bench found in my shop")
 		return

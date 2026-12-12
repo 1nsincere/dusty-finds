@@ -12,17 +12,28 @@ local Staff = {
 	ShiftsPerHire = 3,
 	SaveEverySeconds = 30, -- how often the shift clock is written to the save (also saved on every shift change and on leaving)
 
-	-- Hiring Board: this many candidates per real day (same for everyone, like the skin stock). The price is shown before hiring.
-	BoardSize = 3,
+	-- Night stock (Sean, 2026-12-12): on SOME nights new staff sit on the bench of one jeepney stop (the same people for everyone)
+	-- and wait there until the next new stock. Price and what they do are shown before buying. StaffRules.stock works it out.
+	StockMin = 2, -- how many are on the bench
+	StockMax = 3,
+	StockHour = 19, -- game hour the new stock arrives (shops close, Shared.Hours)
+	StockChance = 0.4, -- chance that a night brings new staff...
+	StockMaxQuietNights = 3, -- ...but never more quiet nights in a row than this
+	Stops = { "Tulay", "Timog", "Depot" }, -- TownT2.Transit.JeepStops.Shed_<name>.BenchSeat
+	BuyReach = 18, -- studs from the bench (server check)
+	MaxOwned = 6, -- staff a player can have at once, the working ones included
 	Rarities = { "Common", "Rare", "Epic", "Legendary" }, -- staff rarities (no Uncommon staff, docs/17 section 2)
 	Price = { Common = 250, Rare = 1200, Epic = 5000, Legendary = 20000 }, -- cash only, never Robux
-	UnlockLevel = { Common = 1, Rare = 5, Epic = 10, Legendary = 20 }, -- player level that lets that rarity appear on the board
-	-- how likely each rarity is for one board slot, before the level filter (weights, not percentages)
+	UnlockLevel = { Common = 1, Rare = 5, Epic = 10, Legendary = 20 }, -- player level that can buy that rarity (others still see them on the bench)
+	-- how likely each rarity is for one place on the bench (weights, not percentages)
 	BoardWeight = { Common = 60, Rare = 28, Epic = 10, Legendary = 2 },
 	Roles = { "Restorer", "Merchandiser" },
 
 	Restorer = {
 		JobSeconds = 150, -- one item takes this long
+		NightJobSeconds = 75, -- night rush (shops closed, Shared.Hours): they work twice as fast
+		PickSeconds = 5, -- walking to the "To restore" shelf before the item leaves it (part of the job time)
+		CarrySeconds = 6, -- after finishing: carrying the item to the "Ready to sell" shelf, then the next job can start
 		XpShare = 0.5, -- the player gets this share of the normal restore XP
 		-- Accuracy[staffRarity][itemRarity] = { min, max } restore score (0-100). A missing item rarity = the staff refuses that item.
 		-- Relic, Mythic and Secret items are never in any table: those reveals stay hands-on.
@@ -38,12 +49,16 @@ local Staff = {
 	-- (added inside InventoryService.SalePrice, so the cashier sees the same price); maxRarity = the best item they will put
 	-- on a shelf (the player's best finds stay with the player). Golden and mutated items are never listed by staff.
 	-- order: "any" = oldest first, "value" = highest sale price first.
+	-- trip = seconds of that delay spent walking: storage room, pick the item up, shelf. The item goes on the shelf when the trip
+	-- ends, whatever the NPC looks like on screen. delay can never be shorter than trip.
+	NightDelayMult = 0.25, -- night rush (shops closed): the delay is multiplied by this, so the shelves are full for opening
+	UpstairsExtraSeconds = 8, -- extra trip time for a spot on the second floor (the walk is longer)
 	Merchandiser = {
-		Common = { delay = 60, saleBonus = 0.02, maxRarity = "Rare", order = "any" },
-		Rare = { delay = 30, saleBonus = 0.04, maxRarity = "Epic", order = "value" },
-		Epic = { delay = 15, saleBonus = 0.06, maxRarity = "Epic", order = "value" },
+		Common = { trip = 14, delay = 60, saleBonus = 0.02, maxRarity = "Rare", order = "any" },
+		Rare = { trip = 12, delay = 30, saleBonus = 0.04, maxRarity = "Epic", order = "value" },
+		Epic = { trip = 10, delay = 15, saleBonus = 0.06, maxRarity = "Epic", order = "value" },
 		-- wishMatch: first looks for an item in the category a customer in the shop is wishing for (docs/17 section 3)
-		Legendary = { delay = 5, saleBonus = 0.08, maxRarity = "Legendary", order = "value", wishMatch = true },
+		Legendary = { trip = 8, delay = 8, saleBonus = 0.08, maxRarity = "Legendary", order = "value", wishMatch = true },
 	},
 
 	-- how often the server looks at each player's staff jobs (seconds)

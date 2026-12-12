@@ -1,9 +1,12 @@
 -- UnboxingKit.luau (StarterPlayerScripts.Client.UnboxingKit)
 -- Purpose: the tap-to-open show that plays before the Discovery card. A full-screen overlay with a Blender-rendered wooden
 -- crate (tools/blender/unbox_crate.py): every tap hits it (squash, jolt, camera shake, sparks) and more light leaks out of its
--- gaps (real renders of the crate at rising glow, so the light comes from the wood, not a circle behind it). 3 taps, 4 for
--- Rare+. The last tap blasts the lid off with a flash, shockwave rings, god rays, embers, confetti and dust, and the find
--- rises in its rarity colour (more power for rarer finds). Taps react on the same frame (no animation ever blocks a tap).
+-- gaps (real renders of the crate at rising glow, so the light comes from the wood, not a circle behind it). 1 tap for a
+-- Common, 3 for Uncommon, 4 for Rare+. The last tap blasts the lid off, and every tier adds one moment (docs/39 §3):
+-- Common = a dust pop and a bouncy hop, no rays; Uncommon + a sparkle trail and a ring at its feet; Rare + a floor
+-- shockwave, one fast spin and a rim outline; Epic + HUD hidden, the overlay in its colour, lightning, a zoom punch and a
+-- slow float; Legendary + hit-stop, slow motion, coins, a LEGENDARY stamp and the shop's lamps flickering gold (others see
+-- a gold beam over the shop: FindBeamController); golden + a sheen and gold dust. Taps react on the same frame.
 -- Sprites: Blender-made white light textures (tools/blender/unbox_vfx.py), tinted per rarity. Client only: the server already
 -- rolled the item (DiscoveryController asks for it first); this only decides how the result is shown.
 -- Owner: Dev 1 (Ace) with Claude. Depends on: Shared.Config.Rarities, UiTheme.rarityColor, UiSkin.Art, Lighting (blur).
@@ -47,9 +50,9 @@ local CRATE = {
 local ASPECT = 962 / 845 -- crate picture width / height
 local BODY_TOP, BODY_H = 0.3325, 0.6675 -- where the body starts under the lid (fraction of the closed picture)
 local LID_ASPECT = 1024 / 322
-local CRATE_W = 0.62 -- crate width as a fraction of the stage
+local CRATE_W = 0.7 -- crate width as a fraction of the stage (docs/39 stage 1: bigger, it was 0.62)
 local CRATE_H = CRATE_W / ASPECT
-local CRATE_POS = Vector2.new(0.5, 0.6) -- its centre
+local CRATE_POS = Vector2.new(0.5, 0.62) -- its centre
 local MOUTH = Vector2.new(0.5, CRATE_POS.Y - CRATE_H / 2 + CRATE_H * BODY_TOP) -- the seam: where the light comes out
 local MAX_PARTICLES = 140
 
@@ -346,6 +349,63 @@ local function tapTint(rarityIndex: number, n: number, taps: number): Color3
 end
 Unboxing.FX = FX
 
+-- docs/39 stage 1-3: every tier adds one moment. How long the find holds on screen after the burst, by power (rarity index,
+-- +1 for golden): Common is a quick pop, Legendary gets a real beat.
+local HOLD_BY_POWER = { 0.9, 1.2, 1.45, 2.1, 2.9, 3.1, 3.3, 3.5 }
+local GOLD = Color3.fromRGB(255, 200, 58)
+
+-- the same item model again, flat in one colour, drawn just behind it a little bigger: reads as a rim outline (Rare+) or,
+-- in front with a moving band, as a sheen (golden). Viewports cannot use Highlight, so this fakes it.
+local function silhouette(parent: Instance, itemId: string, color: Color3, scale: number, z: number): (ViewportFrame?, ((number) -> ())?)
+	local vp, orbitFn = itemViewport(parent, itemId)
+	if not vp then
+		return nil, nil
+	end
+	vp.AnchorPoint = Vector2.new(0.5, 0.5)
+	vp.Position = UDim2.fromScale(0.5, 0.5)
+	vp.Size = UDim2.fromScale(scale, scale)
+	vp.ZIndex = z
+	vp.Ambient = Color3.new(1, 1, 1)
+	vp.LightColor = Color3.new(0, 0, 0)
+	for _, d in vp:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = color
+			d.Material = Enum.Material.SmoothPlastic
+			if d:IsA("MeshPart") then
+				d.TextureID = ""
+			end
+		elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
+			d:Destroy()
+		end
+	end
+	return vp, orbitFn
+end
+
+-- a jagged bolt of light between two points of the stage (scale coordinates; the stage is square). Returns its segments.
+local function bolt(parent: Instance, ax: number, ay: number, bx: number, by: number, color: Color3, z: number): { Frame }
+	local segs = {}
+	local n = 7
+	local px, py = ax, ay
+	local dx, dy = bx - ax, by - ay
+	local len = math.sqrt(dx * dx + dy * dy)
+	local nx, ny = -dy / math.max(len, 1e-4), dx / math.max(len, 1e-4) -- the side direction, for the zig-zag
+	for i = 1, n do
+		local t = i / n
+		local off = if i == n then 0 else (math.random() - 0.5) * len * 0.22
+		local qx, qy = ax + dx * t + nx * off, ay + dy * t + ny * off
+		local mx, my = (px + qx) / 2, (py + qy) / 2
+		local sl = math.sqrt((qx - px) ^ 2 + (qy - py) ^ 2)
+		local f = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(mx, my), Size = UDim2.new(sl, 0, 0, 3),
+			Rotation = math.deg(math.atan2(qy - py, qx - px)), BackgroundColor3 = color:Lerp(WHITE, 0.55), BorderSizePixel = 0, ZIndex = z,
+		}, parent)
+		new("UIStroke", { Color = color, Thickness = 2.5, Transparency = 0.35 }, f)
+		table.insert(segs, f)
+		px, py = qx, qy
+	end
+	return segs
+end
+
 -- Plays the show. Yields until it is over. Returns "skip" if the player pressed Skip all.
 function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, golden: boolean? }, opts: { quick: boolean?, reduce: boolean?, sfx: ((string) -> ())?, autoTap: number?, crate: string? }?): string
 	opts = opts or {}
@@ -362,7 +422,8 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local power = math.clamp((def and def.index or 1) + (if info.golden then 1 else 0), 1, 8) -- 1 (Common) .. 8
 	local color = UiTheme.rarityColor(rarityName)
 	local hot = color:Lerp(WHITE, 0.45)
-	local taps = if quick or reduce then 1 elseif power >= 3 then 4 else 3
+	-- a Common is one tap (docs/39 stage 1: a quick pop, ≤ 1.5 s); Uncommon 3; Rare and up 4
+	local taps = if quick or reduce or power <= 1 then 1 elseif power >= 3 then 4 else 3
 	local intensity = if quick then 0.65 else 1
 
 	local screen = ensureGui()
@@ -371,6 +432,7 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 6, 5), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, root)
 	local vig = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = FX.vignette, ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 1, ZIndex = 2 }, root)
 	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), BackgroundTransparency = 1, ZIndex = 3 }, root)
+	local punchScale = new("UIScale", {}, holder) -- the "FOV punch" of the overlay (Epic+)
 	local stage = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, holder)
 	new("UIAspectRatioConstraint", { AspectRatio = 1 }, stage)
 	local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 60 }, root)
@@ -516,7 +578,9 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 		end)
 	end
 
-	local conn = RunService.Heartbeat:Connect(function(dt)
+	local timeScale = 1 -- < 1 = the Legendary slow-motion beat (particles only)
+	local conn = RunService.Heartbeat:Connect(function(realDt)
+		local dt = realDt * timeScale
 		for i = #particles, 1, -1 do
 			local p = particles[i]
 			p.age += dt
@@ -528,12 +592,18 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 				p.vy += p.g * dt
 				p.x += p.vx * dt
 				p.y += p.vy * dt
+				if p.floor and p.y > p.floor and p.vy > 0 then -- coins bounce on the floor line
+					p.y = p.floor
+					p.vy = -p.vy * 0.42
+					p.vx *= 0.7
+					p.spin *= 0.6
+				end
 				local s = lerp(p.s0, p.s1, t)
 				p.rot += p.spin * dt
 				p.o.Position = UDim2.fromScale(p.x, p.y)
 				p.o.Size = UDim2.fromScale(s, s)
 				p.o.Rotation = p.rot
-				p.o.ImageTransparency = 1 - p.a0 * math.min(t / 0.06, 1) * (1 - t) ^ 0.6
+				p.o.ImageTransparency = 1 - p.a0 * math.min(t / 0.06, 1) * (if p.floor then math.min(1, (1 - t) * 4) else (1 - t) ^ 0.6)
 			end
 		end
 		rays.Rotation = (os.clock() - t0) * 16
@@ -644,9 +714,14 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 		tapEvent:Fire()
 	end)
 
+	local restores: { () -> () } = {} -- undo world / HUD changes (Epic+ hides the HUD, Legendary flickers the shop lamps)
 	local function cleanup()
 		conn:Disconnect()
 		keyConn:Disconnect()
+		for _, fn in restores do
+			pcall(fn)
+		end
+		table.clear(restores)
 		tween(blur, 0.2, { Size = 0 })
 		tween(dim, 0.2, { BackgroundTransparency = 1 })
 		task.delay(0.25, function()
@@ -784,9 +859,81 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 
 	-- ===== the burst: hit-stop, then everything at once =====
 	sfx("unboxBurst")
+	local epic = power >= 4 and not quick -- (a quick one, later in the same box, stays small)
+	local legendary = power >= 5 and not quick
 	if not reduce then
 		tween(crateScale, 0.07, { Scale = 0.86 })
-		task.wait(0.08)
+		task.wait(if legendary then 0.2 else 0.08) -- Legendary: a longer hit-stop before it blows
+	end
+	if epic then
+		-- the HUD steps aside (docs/39: hidden from Epic up), the overlay takes on the find's colour, and the view punches in
+		local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+		if playerGui then
+			for _, g in playerGui:GetChildren() do
+				if g:IsA("ScreenGui") and g ~= screen and g.Enabled and g.DisplayOrder < 700 then
+					g.Enabled = false
+					table.insert(restores, function()
+						if g.Parent then
+							g.Enabled = true
+						end
+					end)
+				end
+			end
+		end
+		tween(dim, 0.25, { BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.78), BackgroundTransparency = 0.12 })
+		if not reduce then
+			punchScale.Scale = 1.09
+			tween(punchScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Quart)
+		end
+	end
+	if legendary and not reduce then
+		timeScale = 0.3 -- a slow-motion beat, then back to speed
+		task.delay(0.55, function()
+			timeScale = 1
+		end)
+		-- the shop's own lamps flicker gold behind the overlay (client only, put back after)
+		task.spawn(function()
+			local plots = workspace:FindFirstChild("Plots")
+			local mine
+			for _, plot in (if plots then plots:GetChildren() else {}) do
+				if plot:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId then
+					mine = plot
+					break
+				end
+			end
+			if not mine then
+				return
+			end
+			local lights = {}
+			for _, d in mine:GetDescendants() do
+				if d:IsA("Light") and d.Enabled and #lights < 24 then
+					table.insert(lights, { l = d, c = d.Color, b = d.Brightness })
+				end
+			end
+			local function putBack()
+				for _, e in lights do
+					if e.l.Parent then
+						e.l.Color = e.c
+						e.l.Brightness = e.b
+					end
+				end
+			end
+			table.insert(restores, putBack)
+			for _, level in { 2.2, 0.2, 1.6, 0.4, 2.6, 1.2, 1.8 } do
+				for _, e in lights do
+					if e.l.Parent then
+						e.l.Color = GOLD
+						e.l.Brightness = e.b * level
+					end
+				end
+				task.wait(0.09)
+			end
+			for _, e in lights do
+				if e.l.Parent then
+					tween(e.l, 1.2, { Color = e.c, Brightness = e.b })
+				end
+			end
+		end)
 	end
 	local revealAt = os.clock()
 	crateImg.Visible = false
@@ -837,7 +984,7 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	flash.BackgroundTransparency = 1 - (if reduce then 0.2 else (0.4 + power * 0.07) * intensity)
 	tween(flash, 0.32, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 	shake = 0.035 * intensity * (0.6 + power * 0.1)
-	rayFade = (0.5 + power * 0.07) * intensity
+	rayFade = if power <= 1 then 0 else (0.5 + power * 0.07) * intensity -- a Common gets no god rays (docs/39 stage 1)
 	rays.ImageColor3 = color
 	rays.Size = UDim2.fromScale(0.25, 0.25)
 	tween(rays, 0.5, { Size = UDim2.fromScale(1.7 + power * 0.1, 1.7 + power * 0.1) }, Enum.EasingStyle.Quint)
@@ -846,7 +993,8 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 		streak.Size = UDim2.fromScale(0.3, 0.3)
 		streak.ImageTransparency = 0
 		tween(streak, 0.5, { Size = UDim2.fromScale(1.5 * intensity + power * 0.06, 1.5 * intensity + power * 0.06), ImageTransparency = 1 }, Enum.EasingStyle.Quad)
-		for k = 1, (if power >= 4 then 2 else 1) do
+		-- shockwave rings: none for a Common (just the dust), one for Uncommon / Rare, two from Epic
+		for k = 1, (if power >= 4 then 2 elseif power >= 2 then 1 else 0) do
 			task.delay((k - 1) * 0.09, function()
 				local r = sprite(fxLayer, FX.ring, MOUTH.X, MOUTH.Y, 0.15, if k == 1 then hot else color, 0.05, 22)
 				tween(r, 0.55 + 0.12 * k, { Size = UDim2.fromScale(1.7 * intensity + 0.3, 1.7 * intensity + 0.3), ImageTransparency = 1 }, Enum.EasingStyle.Quad)
@@ -876,10 +1024,86 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 				spawn(FX.bokeh, math.random(), 0.45 + math.random() * 0.5, (math.random() - 0.5) * 0.04, -0.06 - math.random() * 0.06, 0, 2.2 + math.random() * 1.2, 0.05 + math.random() * 0.1, 0.07 + math.random() * 0.1, 0.45, hot, 0, 6)
 			end
 		end
+		if power >= 3 and not quick then
+			-- Rare+: a flat shockwave races out along the floor (a squashed ring, so it reads as lying on the ground)
+			local wave = sprite(fxLayer, FX.ring, MOUTH.X, CRATE_POS.Y + CRATE_H / 2 - 0.02, 0.2, color:Lerp(WHITE, 0.3), 0.05, 7)
+			wave.Size = UDim2.fromScale(0.2, 0.05)
+			tween(wave, 0.7, { Size = UDim2.fromScale(1.9, 0.38), ImageTransparency = 1 }, Enum.EasingStyle.Quart)
+			task.delay(0.75, function()
+				wave:Destroy()
+			end)
+		end
+		if epic then
+			-- Epic+: lightning between the crate's top corners and up into the light, flickering a few times
+			task.spawn(function()
+				local L, R = CRATE_POS.X - CRATE_W * 0.46, CRATE_POS.X + CRATE_W * 0.46
+				local top = MOUTH.Y
+				for flick = 1, (if legendary then 6 else 4) do
+					if not root.Parent then
+						return
+					end
+					local all = {}
+					for _, pair in { { L, top, MOUTH.X, 0.3 }, { R, top, MOUTH.X, 0.3 }, { L, top + 0.05, R, top + 0.03 } } do
+						for _, s in bolt(fxLayer, pair[1], pair[2], pair[3], pair[4], color, 27) do
+							table.insert(all, s)
+						end
+					end
+					if flick == 1 then
+						sfx("unboxCrack")
+					end
+					task.wait(0.06 + math.random() * 0.05)
+					for _, s in all do
+						s:Destroy()
+					end
+					task.wait(0.05 + math.random() * 0.12)
+				end
+			end)
+		end
+		if legendary then
+			-- Legendary: gold coins spill out and bounce on the floor line, and a gold "LEGENDARY" stamp slams down
+			sfx("coins")
+			local floorY = CRATE_POS.Y + CRATE_H / 2 + 0.01
+			for _ = 1, 22 do
+				local a = math.rad(-90 + (math.random() - 0.5) * 140)
+				local sp = 0.55 + math.random() * 0.75
+				local s = 0.035 + math.random() * 0.02
+				local o = sprite(fxLayer, UiSkin.Art("Coin"), MOUTH.X, MOUTH.Y, s, WHITE, 1, 26)
+				table.insert(particles, {
+					o = o, x = MOUTH.X + (math.random() - 0.5) * 0.1, y = MOUTH.Y, vx = math.cos(a) * sp, vy = math.sin(a) * sp, g = 2.2,
+					life = 2.4 + math.random() * 0.8, age = 0, s0 = s, s1 = s, a0 = 1, spin = (math.random() - 0.5) * 500, rot = math.random() * 360,
+					floor = floorY + (math.random() - 0.5) * 0.04,
+				})
+			end
+			for _, p in pips do
+				p.Visible = false
+			end
+			task.delay(0.65, function()
+				if not root.Parent then
+					return
+				end
+				local stamp = new("TextLabel", {
+					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.77, 0.4), Size = UDim2.fromScale(0.42, 0.085), Rotation = -10, -- beside the find, like an ink stamp
+					BackgroundTransparency = 1, FontFace = FONT_TITLE, Text = "LEGENDARY", TextColor3 = GOLD, TextScaled = true, ZIndex = 45,
+				}, stage)
+				new("UIStroke", { Color = INK, Thickness = 4 }, stamp)
+				new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 244, 190), GOLD), Rotation = 90 }, stamp)
+				local sc = new("UIScale", { Scale = 2.6 }, stamp)
+				stamp.TextTransparency = 1
+				tween(stamp, 0.12, { TextTransparency = 0 })
+				tween(sc, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				task.delay(0.2, function()
+					shake = math.max(shake, 0.02)
+					sfx("unboxLand")
+					for _ = 1, 10 do
+						spawn(FX.puff, 0.77 + (math.random() - 0.5) * 0.4, 0.42, (math.random() - 0.5) * 0.2, (math.random() - 0.5) * 0.05, 0, 0.7, 0.04, 0.12, 0.4, GOLD, 0, 44)
+					end
+				end)
+			end)
+		end
 	end
 
 	-- the find rises out of the light
-	local item = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.34, 0.34), BackgroundTransparency = 1, ZIndex = 30 }, revealLayer)
+	local item = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.42, 0.42), BackgroundTransparency = 1, ZIndex = 30 }, revealLayer)
 	local itemScale = new("UIScale", { Scale = 0.2 }, item)
 	sprite(item, FX.glow, 0.5, 0.5, 1.9, color, 0.1, 1)
 	local viewport, orbit = itemViewport(item, info.itemId)
@@ -898,9 +1122,80 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 			end)
 		end
 	end
-	local rise = if reduce then 0.25 else 0.5
-	tween(item, rise, { Position = UDim2.fromScale(0.5, 0.34) }, Enum.EasingStyle.Back)
-	tween(itemScale, rise, { Scale = 1 }, Enum.EasingStyle.Back)
+	-- Rare+: a rim in the rarity colour (the model again, flat, a little bigger, behind it)
+	local rimOrbit
+	if power >= 3 and not reduce then
+		local rim
+		rim, rimOrbit = silhouette(item, info.itemId, color:Lerp(WHITE, 0.2), 1.07, 19)
+		if rim then
+			rim.ImageTransparency = 1
+			tween(rim, 0.3, { ImageTransparency = 0.15 })
+		end
+	end
+	-- golden: a gold copy in front with a bright band sliding across it (a sheen), plus gold dust drifting down
+	local sheenOrbit, sheenGrad
+	if info.golden and not reduce then
+		local sheen
+		sheen, sheenOrbit = silhouette(item, info.itemId, Color3.fromRGB(255, 236, 160), 1, 22)
+		if sheen then
+			sheen.ImageTransparency = 0.25
+			sheenGrad = new("UIGradient", {
+				Rotation = 25, Offset = Vector2.new(-1, 0),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1) }),
+			}, sheen)
+			task.spawn(function()
+				for _ = 1, 2 do
+					task.wait(0.35)
+					if not sheenGrad.Parent then
+						return
+					end
+					sheenGrad.Offset = Vector2.new(-1, 0)
+					tween(sheenGrad, 0.55, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
+					task.wait(0.55)
+				end
+			end)
+		end
+		for _ = 1, 18 do
+			spawn(FX.ember, math.random(), -0.02 - math.random() * 0.2, (math.random() - 0.5) * 0.03, 0.12 + math.random() * 0.1, 0, 2.2 + math.random(), 0.02, 0.012, 0.9, GOLD, (math.random() - 0.5) * 90, 6)
+		end
+	end
+	local rise = if reduce then 0.25 elseif legendary then 0.9 else 0.5
+	local REST_Y = 0.25 -- high and big, clear of the (bigger) crate; the name sits below it (docs/39 stage 1)
+	local REST = UDim2.fromScale(0.5, REST_Y)
+	if power <= 1 and not reduce then
+		-- a Common hops out and lands with a soft bounce (docs/39 stage 1)
+		tween(item, 0.22, { Position = UDim2.fromScale(0.5, REST_Y - 0.06) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(itemScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		task.delay(0.22, function()
+			tween(item, 0.4, { Position = REST }, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
+		end)
+	else
+		tween(item, rise, { Position = REST }, Enum.EasingStyle.Back)
+		tween(itemScale, rise, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	if power >= 2 and not reduce then
+		-- Uncommon+: a sparkle trail behind the rising find, then a small ring of light at its feet when it settles
+		task.spawn(function()
+			local t1 = os.clock()
+			while os.clock() - t1 < rise and root.Parent do
+				local p = item.Position
+				spawn(FX.star, p.X.Scale + (math.random() - 0.5) * 0.08, p.Y.Scale + 0.06, (math.random() - 0.5) * 0.05, 0.05, 0, 0.45 + math.random() * 0.3, 0.05, 0.01, 1, if math.random() < 0.5 then color else hot, 120, 3)
+				task.wait(0.025)
+			end
+			if not root.Parent then
+				return
+			end
+			local feet = sprite(fxLayer, FX.ring, 0.5, REST_Y + 0.19, 0.1, color, 0.1, 4)
+			feet.Size = UDim2.fromScale(0.1, 0.025)
+			tween(feet, 0.6, { Size = UDim2.fromScale(0.42, 0.1), ImageTransparency = 1 }, Enum.EasingStyle.Quad)
+			task.delay(0.65, function()
+				feet:Destroy()
+			end)
+		end)
+	end
+	if power >= 3 and not reduce then
+		sfx("notifyGood") -- Rare+: a light "ting" as it turns
+	end
 	sfx("unboxReveal")
 	-- the sound of a chest really coming open: wood cracking, then a shimmer; rarer finds get a bright rising chime on top
 	sfx("unboxCrack")
@@ -952,13 +1247,32 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	local spinConn
 	if orbit then
 		local started = os.clock()
+		local spinOnce = power >= 3 and not reduce -- Rare+: one fast full turn as it arrives, then the normal slow turn
+		local speed = if epic then 0.7 else 1.3 -- Epic+ turns slowly and floats
 		spinConn = RunService.Heartbeat:Connect(function()
-			orbit(0.5 + (os.clock() - started) * 1.3)
+			local e = os.clock() - started
+			local a = 0.5 + e * speed
+			if spinOnce then
+				a += math.pi * 2 * TweenService:GetValue(math.min(e / 0.8, 1), Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+			end
+			orbit(a)
+			if rimOrbit then
+				rimOrbit(a)
+			end
+			if sheenOrbit then
+				sheenOrbit(a)
+			end
+			if epic and not reduce and e > rise then
+				item.Position = UDim2.fromScale(0.5, REST_Y + math.sin((e - rise) * 2.4) * 0.012)
+			end
 		end)
 	end
 
 	-- hold, then hand over to the Discovery card (a tap after a moment, or Skip all, shortens it)
-	local hold = if reduce then 0.6 elseif quick then 0.7 else 1.15 + power * 0.1
+	local hold = if reduce then 0.6 elseif quick then 0.7 else HOLD_BY_POWER[power] + (if info.golden then 0.5 else 0)
+	if DEBUG and Players.LocalPlayer:GetAttribute("DF_UnboxHold") then -- Studio test hook: hold longer, for screenshots
+		hold += tonumber(Players.LocalPlayer:GetAttribute("DF_UnboxHold")) or 0
+	end
 	local early = false
 	local holdConn = tapEvent.Event:Connect(function()
 		if os.clock() - revealAt > 0.45 then
@@ -979,7 +1293,7 @@ function Unboxing.Play(info: { itemId: string, name: string?, rarity: string?, g
 	if spinConn then
 		spinConn:Disconnect()
 	end
-	tween(item, 0.15, { Position = UDim2.fromScale(0.5, 0.3) })
+	tween(item, 0.15, { Position = UDim2.fromScale(0.5, REST_Y - 0.04) })
 	tween(itemScale, 0.15, { Scale = 1.12 })
 	cleanup()
 	log("played:", info.itemId, rarityName, "power", power, "taps", taps, if quick then "(quick)" else "", if skipped then "(skip all)" else "")

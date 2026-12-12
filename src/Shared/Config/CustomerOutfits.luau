@@ -3,7 +3,7 @@
 -- Owner: Dev 1 (Ace). Depends on: nothing. Used by NpcOutfitService and AdminPanelController.
 -- An outfit: shirt / pants = catalog asset ids (left out = the rig's own), accessories = { { id, type } } with an
 -- Enum.AccessoryType name, keep = names of the rig's own accessories to leave on (the others are taken off when
--- `accessories` is given). Admin edits are saved in a DataStore and replace a type's list from then on.
+-- `accessories` is given), body = { rig, parts, scales } = the whole avatar instead of the rig's own. Admin edits are saved in a DataStore and replace a type's list from then on.
 
 local CustomerOutfits = {}
 
@@ -18,6 +18,9 @@ CustomerOutfits.MaxExtraWalkers = 5 -- more street walkers per look than the nor
 CustomerOutfits.Store = "NpcOutfits_v1"
 CustomerOutfits.StudioStore = "NpcOutfits_DEV"
 CustomerOutfits.Topic = "DF_NpcOutfits"
+-- Whole avatars (2026-12-12): an added look may carry its own body (R6 or R15). Bigger ones are scaled down to these (studs).
+CustomerOutfits.MaxBodyHeight = 6.2
+CustomerOutfits.MaxBodyWidth = 4.8
 CustomerOutfits.FetchCooldown = 3 -- seconds between two username lookups by one admin
 
 local function hair(id: number)

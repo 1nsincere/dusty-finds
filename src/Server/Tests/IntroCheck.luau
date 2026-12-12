@@ -1,6 +1,7 @@
 -- IntroCheck.luau (ServerScriptService.Server.Tests.IntroCheck)
 -- Purpose: tests IntroService (docs/24) on a COPY with fake DataService / InventoryService: beats only advance in order,
--- the lantern is given once, beat 3 needs a restored lantern, beat 4 needs the player by the pedestal, skip finishes.
+-- the lantern is given once, beat 3 needs a restored lantern, beat 4 needs the player by the pedestal, skip finishes,
+-- and finishing takes the lantern out of the bag into the collection book (it stays on the plaza, movie cut 2026-12-12).
 -- Owner: Dev 1 (Ace). Never touches saved data. Run while Playing (Server):
 --   require(game.ServerScriptService.Server.Tests.IntroCheck).run()
 
@@ -67,7 +68,17 @@ local function makeFakes()
 		end
 		return true
 	end
-	return ds, inv
+	function inv.Remove(p, uid)
+		store[p].inventory[uid] = nil
+		return true
+	end
+	-- the collection book: what Finish records (the lantern becomes Collection #001)
+	local book = { recorded = {} }
+	function book.RecordRestored(p, itemId, stars, golden)
+		book.recorded[p] = { itemId = itemId, stars = stars, golden = golden }
+		return true
+	end
+	return ds, inv, book
 end
 
 local function newData()
@@ -129,9 +140,9 @@ function IntroCheck.run()
 		else Vector3.zero
 
 	local ok, err = pcall(function()
-		local ds, inv = makeFakes()
+		local ds, inv, book = makeFakes()
 		local IntroService = require(services.IntroService)
-		IntroService.Init({ DataService = ds, InventoryService = inv })
+		IntroService.Init({ DataService = ds, InventoryService = inv, CollectionBookService = book })
 		local B = Intro.Beat
 
 		local p = mockPlayer(1, pedestalPos + Vector3.new(50, 0, 0))
@@ -164,17 +175,21 @@ function IntroCheck.run()
 		check("place: beat 4 is accepted next to the pedestal", IntroService.ReportBeat(p, B.Placed) == true and data().intro.beat == 4)
 		check("done: beat 5 finishes the intro", IntroService.ReportBeat(p, B.Done) == true and data().intro.done == true)
 		check("done: nothing is accepted after done", select(2, IntroService.ReportBeat(p, B.Sea)) == "alreadyDone")
-		check("done: still exactly one lantern", lanterns() == 1)
+		-- the movie cut (docs/24): the lantern stays on the plaza, so it leaves the bag and becomes Collection #001
+		check("done: the lantern is out of the bag (it lives on the plaza)", lanterns() == 0)
+		local rec = book.recorded[p]
+		check("done: recorded in the collection book", rec ~= nil and rec.itemId == Intro.ItemId and rec.stars >= 1 and rec.stars <= 3)
 
-		-- skip at the very start: still ends with one restored lantern
+		-- skip at the very start: no lantern in the bag, still Collection #001 (skip stars)
 		local q = mockPlayer(2)
 		ds._store[q] = newData()
 		check("skip: beat 0 finishes the intro", IntroService.ReportBeat(q, B.Skip) == true and ds._store[q].intro.done == true)
-		local qLantern = nil
-		for _, item in ds._store[q].inventory do
-			qLantern = item
+		local qLeft = 0
+		for _ in ds._store[q].inventory do
+			qLeft += 1
 		end
-		check("skip: the lantern is given, already restored", qLantern ~= nil and qLantern.state == "Restored" and qLantern.stars == Intro.SkipStars)
+		check("skip: no lantern left in the bag", qLeft == 0)
+		check("skip: recorded in the collection with the skip stars", book.recorded[q] ~= nil and book.recorded[q].stars == math.clamp(Intro.SkipStars, 1, 3))
 
 		-- full inventory: the lantern can't be given, the flag stays false so a later try can still give it
 		local r = mockPlayer(3)

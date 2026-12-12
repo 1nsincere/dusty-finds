@@ -25,6 +25,7 @@ local CARD_SECONDS = 14
 local WALNUT = Color3.fromRGB(46, 30, 18)
 local CREAM = Color3.fromRGB(255, 244, 222)
 local GOLD = Color3.fromRGB(255, 205, 90)
+local DISCO_BLUE = Color3.fromRGB(90, 150, 255) -- Disco mutation (docs/39)
 local DIM = Color3.fromRGB(120, 96, 70)
 local PART_NAMES = {
 	{ "exhibit", "Pedestal items" }, { "full", "Shelves filled" }, { "tidy", "Tidy (no boxes waiting)" },
@@ -230,6 +231,14 @@ local function applyEffect(slot: BasePart)
 	light.Brightness = if def.effect == "aura" then 2.2 else 1.2
 	light.Range = if def.effect == "aura" then 9 else 6
 	light.Parent = holder
+	if def.effect == "disco" and not calm() then -- pink and blue, fading slowly into each other
+		light.Brightness = 1.8
+		local fade = TweenService:Create(light, TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Color = DISCO_BLUE })
+		holder.Destroying:Once(function()
+			fade:Cancel()
+		end)
+		fade:Play()
+	end
 	if calm() then
 		return
 	end
@@ -251,6 +260,12 @@ local function applyEffect(slot: BasePart)
 	elseif def.effect == "sparkle" then
 		emitter.Rate, emitter.Lifetime, emitter.Speed = 6, NumberRange.new(0.8, 1.4), NumberRange.new(0.5, 1.2)
 		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	elseif def.effect == "disco" then
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, def.color), ColorSequenceKeypoint.new(0.5, DISCO_BLUE), ColorSequenceKeypoint.new(1, GOLD),
+		})
+		emitter.Rate, emitter.Lifetime, emitter.Speed = 7, NumberRange.new(0.9, 1.5), NumberRange.new(0.6, 1.4)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.38), NumberSequenceKeypoint.new(1, 0) })
 	else -- "aura": a rising gold glow
 		emitter.Rate, emitter.Lifetime, emitter.Speed = 10, NumberRange.new(1.2, 1.8), NumberRange.new(0.8, 1.6)
 		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.4, 0.45), NumberSequenceKeypoint.new(1, 0) })

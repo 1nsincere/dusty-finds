@@ -945,6 +945,7 @@ local BROWSE_WEIGHT_BY_RARITY = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, 
 
 -- ===== reactions: Roblox's built-in R15 emotes, and a short exchange between two shoppers =====
 local EMOTES = { point = "rbxassetid://507770453", cheer = "rbxassetid://507770677" }
+local EMOTES_R6 = { point = "rbxassetid://128853357", cheer = "rbxassetid://129423030" }
 local CHAT_RANGE, CHAT_COOLDOWN = 8, 30
 local chatBusy: { [Player]: number } = {} -- one shared moment per shop at a time
 
@@ -954,7 +955,7 @@ local function emote(npc: Npc, name: string)
 		return
 	end
 	local animation = Instance.new("Animation")
-	animation.AnimationId = EMOTES[name]
+	animation.AnimationId = (if npc.humanoid.RigType == Enum.HumanoidRigType.R6 then EMOTES_R6 else EMOTES)[name]
 	local ok, track = pcall(animator.LoadAnimation, animator, animation)
 	if ok then
 		track.Priority = Enum.AnimationPriority.Action
@@ -1382,7 +1383,9 @@ local function onSpawn(player: Player, customer)
 	local template = templates and templates:FindFirstChild(customer.typeId)
 	assert(template and template:IsA("Model"), `no ServerStorage.NPCs.{customer.typeId}`)
 
-	local model = template:Clone()
+	-- an admin look with a body of its own (R6 or R15) replaces the template; a clothes-only look dresses it further down
+	local outfit = if NpcOutfitService then NpcOutfitService.Pick(customer.typeId) else nil
+	local model = (if outfit then NpcOutfitService.Body(outfit, customer.typeId, template) else nil) or template:Clone()
 	model.Name = "Customer_" .. customer.id
 	model:SetAttribute("CustomerId", customer.id)
 	model:SetAttribute("CustomerType", customer.typeId)
@@ -1403,8 +1406,8 @@ local function onSpawn(player: Player, customer)
 		end
 	end
 	model.Parent = folder
-	if NpcOutfitService then
-		NpcOutfitService.Dress(model, customer.typeId) -- before the fade, so the new clothes fade in too
+	if outfit then
+		NpcOutfitService.Dress(model, outfit) -- before the fade, so the new clothes fade in too
 	end
 	if street then
 		fade(model, true)

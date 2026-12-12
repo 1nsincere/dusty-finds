@@ -1,5 +1,5 @@
 -- StaffCheck.luau (ServerScriptService.Server.Tests.StaffCheck)
--- Purpose: tests the temporary-staff rules (docs/17): config sanity, the daily Hiring Board, accuracy ranges and refusals,
+-- Purpose: tests the temporary-staff rules (docs/17): config sanity, the jeepney stop stock and its nights, accuracy ranges and refusals,
 -- who may be listed by a Merchandiser, the sale bonus. Pure rules only (Shared.StaffRules), so no player or plot is touched.
 -- Owner: Dev 3 (Sean) with Dev 1 (Ace). Depends on: Shared.StaffRules, Shared.Config.Staff, Shared.Config.Items, Shared.Config.Rarities.
 -- Run while Playing (Server): require(game.ServerScriptService.Server.Tests.StaffCheck).run()   Also part of DevTools testAll.
@@ -51,6 +51,19 @@ function StaffCheck.run()
 		end
 	end
 
+	-- refill times: the walk always fits in the wait, nights and better staff are never slower
+	local lastDay = math.huge
+	for _, rarity in Staff.Rarities do
+		local trip, day = StaffRules.refillTimes(rarity, false, false)
+		local _, night = StaffRules.refillTimes(rarity, true, false)
+		local upTrip, up = StaffRules.refillTimes(rarity, true, true)
+		check(`{rarity} Merchandiser: trip fits, night is not slower`, trip > 0 and trip <= day and night <= day and trip <= night and upTrip <= up, `{trip} {day} {night} {up}`)
+		check(`{rarity} Merchandiser: not slower than the rarity before`, day <= lastDay)
+		lastDay = day
+	end
+	check("the Restorer is faster at night and the walk fits in the job", StaffRules.jobSeconds(true) < StaffRules.jobSeconds(false)
+		and Staff.Restorer.PickSeconds + 5 < StaffRules.jobSeconds(true))
+
 	-- the roll stays inside the range, and is whole
 	local rng = Random.new(1234)
 	local allInside = true
@@ -67,43 +80,59 @@ function StaffCheck.run()
 	local Economy = require(Shared.Config.Economy)
 	check("a Common Restorer's best Common result is the 3-star line", Staff.Restorer.Accuracy.Common.Common[2] >= Economy.QualityThreeStarMin)
 
-	-- the Hiring Board: same all day, level-gated, both roles on offer
-	local day = 20000
-	local a, b = StaffRules.board(day, 1), StaffRules.board(day, 1)
-	local same = #a == Staff.BoardSize and #b == Staff.BoardSize
-	for i = 1, #a do
-		same = same and a[i].role == b[i].role and a[i].rarity == b[i].rarity and a[i].price == b[i].price
-	end
-	check("the board is the same every time it is asked on one day", same)
-	check("slot 1 is a Restorer and slot 2 a Merchandiser", a[1].role == "Restorer" and a[2].role == "Merchandiser")
-	local lowOk, highSeen = true, false
-	for d = 20000, 20400 do
-		for _, c in StaffRules.board(d, 1) do
-			if c.rarity ~= "Common" then
-				lowOk = false
-			end
-			if c.price ~= Staff.Price[c.rarity] then
-				lowOk = false
-			end
+	-- the jeepney stop stock: same for everyone, 2-3 people, both roles, always a Common, every stop gets its turn
+	local same, sizes, roles, hasCommon, prices, legendary = true, true, true, true, true, false
+	local stops, counts = {}, {}
+	for id = 1, 2000 do
+		local x, y = StaffRules.stock(id), StaffRules.stock(id)
+		same = same and x.stop == y.stop and #x.list == #y.list
+		sizes = sizes and #x.list >= Staff.StockMin and #x.list <= 3
+		roles = roles and x.list[1].role == "Restorer" and x.list[2].role == "Merchandiser"
+		stops[x.stop] = true
+		counts[#x.list] = true
+		local common = false
+		for i, c in x.list do
+			same = same and y.list[i] ~= nil and c.role == y.list[i].role and c.rarity == y.list[i].rarity
+			prices = prices and c.price == Staff.Price[c.rarity]
+			common = common or c.rarity == "Common"
+			legendary = legendary or c.rarity == "Legendary"
 		end
-		for _, c in StaffRules.board(d, 30) do
-			if c.rarity == "Legendary" then
-				highSeen = true
-			end
+		hasCommon = hasCommon and common
+	end
+	check("a stock is the same every time it is asked", same)
+	check("2 or 3 people on the bench, never more than 3", sizes and counts[2] and counts[3])
+	check("both roles are always on offer", roles)
+	check("there is always a Common one", hasCommon)
+	check("prices come from the config", prices)
+	check("Legendary staff do show up", legendary)
+	check("all three stops get their turn", stops.Tulay and stops.Timog and stops.Depot)
+	-- which nights
+	local nights, quiet, longest = 0, 0, 0
+	for night = 1, 2000 do
+		if StaffRules.isStockNight(night) then
+			nights += 1
+			quiet = 0
+		else
+			quiet += 1
+			longest = math.max(longest, quiet)
 		end
 	end
-	check("a level 1 player only ever sees Common candidates, at the config price", lowOk)
-	check("a level 30 player can see Legendary candidates over a year", highSeen)
-	local changes = false
-	for d = 20001, 20030 do
-		local x = StaffRules.board(d, 30)
-		for i = 1, #x do
-			if x[i].rarity ~= a[i].rarity then
-				changes = true
-			end
+	check("some nights bring staff, not every night", nights > 700 and nights < 1400, nights)
+	check("never more quiet nights in a row than the config says", longest <= Staff.StockMaxQuietNights, longest)
+	local Hours = require(Shared.Hours)
+	local steady, onlyAtNight, last = true, true, nil
+	for t = 1000 * Hours.CYCLE_SECONDS, 1012 * Hours.CYCLE_SECONDS, 15 do
+		local night = StaffRules.stockNight(t)
+		if last and night ~= last then
+			local hour = Hours.hourAt(t)
+			onlyAtNight = onlyAtNight and hour >= Staff.StockHour and hour < Staff.StockHour + 1
+			steady = steady and night > last
 		end
+		last = night
 	end
-	check("the board changes from day to day", changes)
+	check("the stock only changes when the shops close, and never goes back", steady and onlyAtNight)
+	check("level gate: Common for all, Legendary from its level", StaffRules.unlocked("Common", 1) and not StaffRules.unlocked("Legendary", Staff.UnlockLevel.Legendary - 1)
+		and StaffRules.unlocked("Legendary", Staff.UnlockLevel.Legendary))
 
 	-- Merchandiser: who may be listed, and the bonus
 	check("Common Merchandiser lists a Rare item", StaffRules.canList("Common", "Rare") == true)

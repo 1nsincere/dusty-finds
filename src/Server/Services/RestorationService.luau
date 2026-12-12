@@ -56,6 +56,19 @@ local sessions: { [Player]: Session } = {}
 local nextSessionId = 0
 
 local BENCHES = { Bench1 = true, Bench2 = true }
+-- Lola's stall on the plaza (intro movie cut, docs/24): a bench that is NOT in a plot. Allowed for ONE thing only: the
+-- Last Lantern of a player whose intro is not done yet. No InUse lock: every new player may restore there at once
+-- (each sees only their own copy of the item).
+local Intro = require(ReplicatedStorage.Shared.Config.Intro)
+local STORY_BENCH = Intro.StallBench
+
+local function storyBench(): Instance?
+	local node: Instance? = workspace
+	for _, name in Intro.StallPath do
+		node = node and node:FindFirstChild(name)
+	end
+	return node
+end
 
 -- Player-facing text per rejection reason (shown with Notify "Info").
 local REASON_TEXT: { [string]: string } = {
@@ -146,7 +159,11 @@ function RestorationService.StartRestore(player: Player, uid: string, benchName:
 	if sessions[player] ~= nil then
 		return false, "alreadyRestoring", nil
 	end
-	if type(benchName) ~= "string" or not BENCHES[benchName] then
+	if benchName == STORY_BENCH then
+		if item.itemId ~= Intro.ItemId or DataService.GetValue(player, "intro.done") == true then
+			return false, "badBench", nil
+		end
+	elseif type(benchName) ~= "string" or not BENCHES[benchName] then
 		return false, "badBench", nil
 	end
 	local upgrades = DataService.GetValue(player, "upgrades") or {}
@@ -184,7 +201,7 @@ end
 -- The end of every restore (by hand or by staff): works out the stars from `scores`, saves the item as Restored, then pays XP,
 -- the collection record and the stats. xpScale 1 = normal XP (staff restores pass a smaller share). `afterSave` runs once the
 -- item is saved as Restored (the hand restore ends its session there). Returns ok, reason, result.
-local function finishItem(player: Player, uid: string, item: { [string]: any }, scores: { number }, xpScale: number, afterSave: (() -> ())?): (boolean, string?, { [string]: any }?)
+local function finishItem(player: Player, uid: string, item: { [string]: any }, scores: { number }, xpScale: number, afterSave: (() -> ())?, byStaff: boolean?): (boolean, string?, { [string]: any }?)
 	local sum = 0
 	for _, s in scores do
 		sum += s
@@ -225,7 +242,8 @@ local function finishItem(player: Player, uid: string, item: { [string]: any }, 
 
 	Analytics.Step(player, Analytics.STEP.RestoredItem)
 	Analytics.Event(player, "RestoreFinished", stars, item.itemId)
-	if Validate.isPlayer(player) then
+	-- staff restores never fire this: it opens the result card and ends the restore the player is doing by hand right now
+	if not byStaff and Validate.isPlayer(player) then
 		Remotes.ItemRestored:FireClient(player, uid, stars, value)
 	end
 	reportToEvent(player, scores[#scores], true)
@@ -323,7 +341,7 @@ function RestorationService.FinishForStaff(player: Player, uid: string, score: n
 	for i = 1, #Items[item.itemId].recipe do
 		scores[i] = math.clamp(score, 0, 100)
 	end
-	return finishItem(player, uid, item, scores, xpShare, nil)
+	return finishItem(player, uid, item, scores, xpShare, nil, true)
 end
 
 -- Leaves the bench; progress so far is already saved in the item.
@@ -351,8 +369,18 @@ end
 
 function RestorationService.Start()
 	Remotes.RequestStartRestore.OnServerEvent:Connect(function(player, uid, benchName, ...)
-		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and type(benchName) == "string" and BENCHES[benchName] == true
+		local valid = select("#", ...) == 0 and RemoteGuard.isUid(uid) and type(benchName) == "string"
+			and (BENCHES[benchName] == true or benchName == STORY_BENCH)
 		if not RemoteGuard.allow(player, "RequestStartRestore", 3, valid) then
+			return
+		end
+		if benchName == STORY_BENCH then -- Lola's stall: close by, and StartRestore checks it is the lantern of an unfinished intro
+			local stall = storyBench()
+			if stall == nil or not Validate.withinDistance(player, stall, Economy.InteractMaxStuds) then
+				reply(player, false, "tooFar")
+				return
+			end
+			reply(player, RestorationService.StartRestore(player, uid, benchName))
 			return
 		end
 		-- the bench must be in the player's own plot and close by

@@ -975,7 +975,11 @@ COMMANDS.staff = { usage = "/staff <who> <Restorer|Merchandiser> <Common|Rare|Ep
 	end)
 	tell(admin, `Gave a {rarity} {role} to {n} player(s)`)
 end }
-COMMANDS.unstaff = { usage = "/unstaff <who>  (lets both hired staff go, no refund)", run = function(admin, a)
+COMMANDS.staffstock = { usage = "/staffstock  (new staff at a random jeepney stop right now, this server only)", run = function(admin)
+	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
+	tell(admin, `New staff at the {S.StaffService.NewStock()} jeepney stop`)
+end }
+COMMANDS.unstaff = { usage = "/unstaff <who>  (takes both working staff away, no refund)", run = function(admin, a)
 	if S.StaffService == nil then return tell(admin, "Staff are not available.") end
 	local n = each(admin, a[1], function(p)
 		local a1 = S.StaffService.Fire(p, "Restorer")
@@ -1011,7 +1015,7 @@ for cat, names in {
 	Looks = { "skin", "unskin", "setpieces", "paint", "unpaint", "theme", "untheme", "pass", "unpass", "title", "untitle", "lockall", "skins" },
 	Items = { "giveraw", "give", "rawrarity", "giverarity", "rarity", "relic", "relicraw", "box", "sbox", "stars", "clearitems", "items", "crates" },
 	Player = { "goto", "bring", "tp", "fly", "speed", "jump", "heal", "god", "respawn", "kick" },
-	Events = { "robber", "mess", "time", "staff", "unstaff", "shift" },
+	Events = { "robber", "mess", "time", "staff", "unstaff", "shift", "staffstock" },
 	NPCs = { "npcoutfit" },
 } do
 	for _, n in names do CATEGORY[n] = cat end
@@ -1102,7 +1106,14 @@ local function onAdminAction(admin: Player, action: any, a1: any, a2: any, a3: a
 		if type(a1) ~= "string" or S.EventService == nil then
 			return
 		end
-		local ok, reason = S.EventService.StartNow(a1, if seconds and seconds == seconds then math.clamp(math.floor(seconds), 5, 600) else nil)
+		local warning = if seconds and seconds == seconds then math.clamp(math.floor(seconds), 5, 600) else nil
+		if S.AdminEventService and S.AdminEventService.IsAdminEvent(a1) then -- a3 = "server" | "all"
+			local started, message = S.AdminEventService.Launch(admin, a1, warning, a3)
+			tell(admin, message)
+			log.info(admin.Name, "panel admin event", a1, a3, started)
+			return
+		end
+		local ok, reason = S.EventService.StartNow(a1, warning)
 		tell(admin, if ok then `🎉 {a1} starting (warning first).` else `Can't start: {reason}`)
 		log.info(admin.Name, "panel started event", a1, ok)
 	elseif action == "endEvent" then

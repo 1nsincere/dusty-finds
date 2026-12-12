@@ -78,6 +78,23 @@ function StorageShelfCheck.run()
 	end
 	check("calling again gives the same order (items don't jump around)", same)
 
+	-- the "Ready to sell" half (2026-12-12)
+	local ready = Pick(inv, nil, 8, { Restored = true })
+	check("Ready half: only Restored items that are not on display", #ready == 1 and ready[1].uid == "d")
+	local held = Pick(inv, function(uid)
+		return uid == "c"
+	end, 16)
+	check("an item a staff NPC carries is left off", #held == 3 and held[1].uid == "b")
+	local IsReadySlot = require(script.Parent.Parent.Services.StorageShelfService).IsReadySlot
+	local readyRoom, readyAll = 0, 0
+	for i = 1, 32 do
+		if IsReadySlot(i) then
+			readyAll += 1
+			readyRoom += if i <= 16 then 1 else 0
+		end
+	end
+	check("half of the slots are Ready slots (8 of 16, 16 of 32)", readyRoom == 8 and readyAll == 16, `{readyRoom}, {readyAll}`)
+
 	check("empty inventory: nothing, 0 more", #(Pick({}, nil, 16)) == 0 and select(2, Pick({}, nil, 16)) == 0)
 	check("nil inventory (data not loaded): nothing", #(Pick(nil, nil, 16)) == 0)
 	check("unknown item id is ignored", #(Pick({ x = { itemId = "NotAnItem", state = "Dirty" } }, nil, 16)) == 0)

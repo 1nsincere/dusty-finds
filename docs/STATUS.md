@@ -1,5 +1,77 @@
 # STATUS: what's real right now
 
+## 2026-12-12 late (Ace + Claude): reveal VFX stages 5-7 done, new Relic / Mythic / Secret cutscenes (docs/39)
+- `Client/RevealCutscene.luau`:
+  - **Relic "The Memory":** a sepia memory flash, a bronze rune ring, an AUTHENTIC ink splat.
+  - **Mythic "The Storm":** a magenta lamp, window lightning, lightning between the latches, levitation, a hit-stop and
+    slam, orbiting rune rings and a crown, and UNPRECEDENTED shatters.
+  - **Secret "The Silence":** a grey drain, frozen dust, red veins, a growing edge glitch, a silent open, a red-outlined
+    find, one note and a colour flood.
+- `Client/Controllers/FindBeamController.luau`: when anyone finds a Secret, every player gets a 1 s red edge glitch, and
+  the beam lasts 60 s. No new remote.
+- `Shared/Config/Sounds.luau`: `CUTSCENE.note` (an existing music-box sound id, pitched down).
+- Tested in Play: new and repeat runs, Reduce effects, a 3-find box, screenshots of each signature. Not yet tested:
+  2 players, a phone.
+
+## 2026-12-12 late (Ace + Claude): reveal VFX stages 1-3 done, every tier of the box show is bigger than the last (docs/39)
+- `Client/UnboxingKit.luau`:
+  - Common is 1 tap with no rays. Uncommon adds a trail, Rare a shockwave, spin and rim, and Epic hides the HUD and adds
+    lightning and a purple overlay.
+  - Legendary adds slow motion, coins, a stamp and gold lamp flicker. Golden adds a sheen and gold dust.
+  - The crate is bigger, and the name sits below the find.
+- `Client/Controllers/FindBeamController.luau`: Legendary finds now light a short gold beam over the shop. It is
+  client-side only (the server already announced Legendary finds to everyone).
+- Tested in Play: every tier, golden, quick, and Reduce effects. No errors, and the HUD comes back.
+- Not yet tested: 2 players and a phone.
+- The Legendary stays in the overlay instead of the real pallet (see docs/39 Progress).
+
+## 2026-12-12 late (Ace + Claude): reveal VFX stage 4 done, the vault cutscene is faster (docs/39 §6)
+- `Client/RevealCutscene.luau`:
+  - The first hold comes about 3 s after the start (was 9 s).
+  - First-ever Relic / Mythic / Secret take 16 / 17 / 27 s (were ~26 / 42 / 38). Repeats take 6 / 6 / 8 s, and a repeat
+    skips the shop crate.
+  - The Appraiser reacts before the name. The item is framed above the title, and the rarity label is bigger.
+  - Each tier has its own colour grade (Relic cool and muted, so its orange-red stands out).
+- Bug fixed: every cutscene froze for 2 s at the start (it waited for a `PlayerModule` the game doesn't have).
+- Tested in Play: new and repeat runs of each tier, a 3-find box, and Reduce effects. No errors, and the camera and HUD
+  come back afterwards. Not yet tested: a phone, or holding the seals by hand.
+
+## 2026-12-12 late (Ace + Claude): reveal VFX plan written, nothing built
+- `docs/39_Reveal_VFX_Plan.md`: the plan for every tier's effects (Common-Legendary) and new Relic / Mythic / Secret
+  cutscenes, in 7 stages. It waits for Ace's go.
+- Measured in Play: first-ever Mythic 42 s, first-ever Secret 38 s, ~9 s before the first hold, repeats ~10-12 s.
+- Found: the Relic colour (orange-red) disappears in the orange vault room.
+
+## 2026-12-12 night (Ace + Claude): Intro "movie cut" scenes 3-11 done, the lantern lives on the plaza (docs/24)
+- `Client/Controllers/IntroController.luau`: the pier with bars and close-ups (controls locked), the lantern handed over,
+  a scripted walk through the dark town to **Lola's stall on the plaza**, the restore there (no bars, real minigames, the
+  light grows each step), the reflection, **hold 2 s** to light the pedestal, the light wave + name sign, then sunrise at
+  your shop door, Lola's key, bars off, the tutorial.
+- Server:
+  - `IntroService` keeps one lit `PlazaLantern` on the pedestal, and Finish records Collection #001 and takes the lantern
+    out of the bag (no `KeeperLantern` above the counter).
+  - `DataService.migrate` removes it from old finished saves (no version bump).
+  - `RestorationService` accepts bench `IntroStall` only for the Last Lantern during the intro (25-stud check).
+- Other files: `RestorationController` (stall bench, small hook), `Config/Intro` (walk points, lines `Hand`/`DarkWalk`/`Key`),
+  `DevTools.introReset` (gives a lantern back for beats 2+), `Tests/IntroCheck` (new Finish rules),
+  `tools/studio/BuildIntroSet` (`LolaStall`).
+- **Studio:** `workspace.Intro.Plaza.LolaStall` was added live: **File > Save** the place.
+- **Tested in Play (`fresh1`):**
+  - From the pier to the end, no intro errors. Server: the stall restore is accepted, the save ends with intro done,
+    no lantern in the bag, and Collection LastLantern 3★.
+  - Checks: IntroCheck 22/22, TutorialCheck 28/28, SecurityCoverage 115/115, RestorationCheck 55/55.
+  - **Not yet:** a phone, 2 players, a mid-intro rejoin, the key insert shot by eye.
+- Tutorial unchanged on purpose: it starts at "open your box at the door", which is where the movie now ends.
+
+## 2026-12-12 evening (Ace + Claude): Intro "movie cut", scenes 1-2 + new players never see the menu first (docs/24)
+- `Client/IntroCinematic.luau`: the opening is now 15 s. Night sky with the opening words, tilt down onto your boat, the
+  camera sways with your strokes, orbits to an over-the-shoulder shot of the dark town, then rises as the town's light dies.
+- `Client/Controllers/MainMenuController.luau`: a new player never gets the title menu first, even if the save is slow.
+  The menu waits up to 20 s for the save, and closes itself if the save then says "new player".
+- **Tested in Play (test slot `fresh1`):** new player = no menu, intro plays; returning player = menu as before; no errors.
+  Frames checked at 2.5 s (sky), 5 s (tilt), 10.6 s (over the shoulder). **Not yet:** phone, 2 players.
+- Next scene: the pier (locked player, close-ups). Plan in docs/24 "Movie cut rework".
+
 ## 2026-12-12 afternoon (Claude, Ace away: "you have all my go") — v1380+
 
 **Jeep drop-off fix (Ace got stuck in the Depot terrace):** new `src/Server/Lib/SafeDrop.luau`, used by JeepneyService and

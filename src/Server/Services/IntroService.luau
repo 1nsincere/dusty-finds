@@ -2,8 +2,9 @@
 -- Purpose: the server side of the new-player intro "The Last Lantern" (docs/24). Owns data.intro, hands over the LastLantern
 -- once, and checks every RequestIntroBeat: a beat counts only if it is the saved beat + 1 AND its real condition holds
 -- (beat 3: the lantern is restored; beat 4: the player stands by the Heart of the Town). The client only ASKS.
--- Also hangs the lit lantern above each keeper's shop counter (KeeperLantern, everyone sees it; swept every few seconds).
--- Owner: Dev 1 (Ace). Depends on: DataService, InventoryService, PlotService (GetPlot), Shared.Config.Intro,
+-- Movie cut (2026-12-12): when the intro ends the lantern leaves the bag (it stays as Collection #001) and lives on the
+-- plaza pedestal: ONE lit lantern there for everyone (PlazaLantern). A player still in the intro hides it on their screen.
+-- Owner: Dev 1 (Ace). Depends on: DataService, InventoryService, CollectionBookService, Shared.Config.Intro,
 -- Shared.LanternProp, Shared.Remotes (RequestIntroBeat), Lib.Validate, Lib.RemoteGuard, Lib.Log.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,10 +21,7 @@ local IntroService = {}
 local DEBUG = game:GetService("RunService"):IsStudio() -- logs only in Studio, silent in the live game
 local log = Log.new("IntroService", DEBUG)
 
-local DataService, InventoryService, PlotService = nil, nil, nil
-local HANG_NAME = "KeeperLantern" -- the lit lantern above a keeper's counter (docs/24 step 7), one per plot
-local HANG_HEIGHT = 3.4 -- studs above the counter top
-local SWEEP_SECONDS = 4
+local DataService, InventoryService, CollectionBookService = nil, nil, nil
 local timers: { [Player]: boolean } = {} -- the safety timeout is running for this player (this session)
 
 local RESTORED_STATES = { Restored = true, Displayed = true, Exhibited = true }
@@ -79,83 +77,51 @@ function IntroService.GiveLantern(player: Player, restored: boolean?): (boolean,
 	return true, nil
 end
 
--- Marks the intro done (never shows again). A skip or timeout still leaves the player with a restored lantern.
+-- Marks the intro done (never shows again). A skip or timeout still counts: the lantern is Collection #001 either way.
 function IntroService.Finish(player: Player, why: string): boolean
 	if DataService.GetValue(player, "intro.done") == true then
 		return false
 	end
 	local uid, item = findLantern(player)
-	if uid == nil and DataService.GetValue(player, "intro.lanternGiven") ~= true then
-		IntroService.GiveLantern(player, true)
-	elseif uid and item and not RESTORED_STATES[item.state] then
-		InventoryService.Update(player, uid, { state = "Restored", stars = Intro.SkipStars })
+	local stars = Intro.SkipStars
+	if uid and item and RESTORED_STATES[item.state] and type(item.stars) == "number" then
+		stars = item.stars
 	end
 	DataService.Set(player, "intro.beat", Intro.LAST_BEAT)
 	DataService.Set(player, "intro.done", true)
+	-- the lantern goes to the plaza (docs/24 movie cut): out of the bag, kept as Collection #001 with its stars
+	if CollectionBookService then
+		CollectionBookService.RecordRestored(player, Intro.ItemId, math.clamp(math.floor(stars), 1, 3), false)
+	end
+	if uid then
+		InventoryService.Remove(player, uid)
+	end
+	DataService.Set(player, "intro.lanternGiven", true)
 	log.info(player.Name, "intro finished:", why)
 	return true
 end
 
--- ===== the lantern above the counter (everyone sees it; it follows the keeper to whatever plot they get) =====
+-- ===== the lantern on the plaza pedestal: one, lit, for everyone (a new player's client hides it while their town is dark) =====
 
-local function counterTop(plot: Instance): Vector3?
-	local props = plot:FindFirstChild("ShopProps")
-	local counter = (props and props:FindFirstChild("CashCounter")) or plot:FindFirstChild("Counter")
-	if counter and counter:IsA("Model") then
-		local cf, size = counter:GetBoundingBox()
-		return cf.Position + Vector3.new(0, size.Y / 2, 0)
-	elseif counter and counter:IsA("BasePart") then
-		return counter.Position + Vector3.new(0, counter.Size.Y / 2, 0)
+local function placePlazaLantern(): boolean
+	local node: Instance? = workspace
+	for _, name in Intro.PedestalPath do
+		node = node and node:FindFirstChild(name)
 	end
-	return nil
-end
-
-local function hangLantern(player: Player)
-	local plot = PlotService and PlotService.GetPlot(player)
-	if plot == nil or plot:FindFirstChild(HANG_NAME) or DataService.GetValue(player, "intro.done") ~= true then
-		return
+	if node == nil or node:FindFirstChild(Intro.PlazaLanternName) then
+		return node ~= nil
 	end
-	local uid, item = findLantern(player)
-	if uid == nil or not RESTORED_STATES[item.state] or item.state == "Displayed" then
-		return
+	local top = node:FindFirstChild("Top")
+	local socket = top and top:FindFirstChild("LanternSocket")
+	if not (socket and socket:IsA("Attachment")) then
+		return false
 	end
-	local top = counterTop(plot)
-	if top == nil then
-		return
-	end
-	local holder = Instance.new("Model")
-	holder.Name = HANG_NAME
-	holder:SetAttribute("OwnerUserId", player.UserId)
 	local lantern = LanternProp.Build(Intro.ItemId)
-	lantern.Parent = holder
-	LanternProp.PlaceAt(lantern, CFrame.new(top + Vector3.new(0, HANG_HEIGHT, 0)))
-	local _, size = lantern:GetBoundingBox()
-	local chain = Instance.new("Part")
-	chain.Name = "Chain"
-	chain.Size = Vector3.new(0.12, 3, 0.12)
-	chain.Color = Color3.fromRGB(43, 43, 46)
-	chain.Material = Enum.Material.Metal
-	chain.Anchored, chain.CanCollide, chain.CanQuery, chain.CanTouch = true, false, false, false
-	chain.Position = top + Vector3.new(0, HANG_HEIGHT + size.Y + 1.5, 0)
-	chain.Parent = holder
-	holder.Parent = plot
-	log.info(player.Name, "lantern hung above the counter in", plot.Name)
-end
-
--- Removes lanterns whose keeper left the plot, and hangs one for every keeper who has none yet.
-local function sweepLanterns()
-	local plots = workspace:FindFirstChild("Plots")
-	for _, plot in (plots and plots:GetChildren() or {}) do
-		local hung = plot:FindFirstChild(HANG_NAME)
-		if hung and hung:GetAttribute("OwnerUserId") ~= plot:GetAttribute("OwnerUserId") then
-			hung:Destroy()
-		end
-	end
-	for _, player in Players:GetPlayers() do
-		if DataService.Get(player) then
-			pcall(hangLantern, player)
-		end
-	end
+	lantern.Name = Intro.PlazaLanternName
+	LanternProp.PlaceAt(lantern, socket.WorldCFrame)
+	lantern.Parent = node
+	log.info("the Last Lantern burns on the Puso ng Bayan")
+	return true
 end
 
 local function startTimeout(player: Player)
@@ -233,7 +199,7 @@ end
 function IntroService.Init(services)
 	DataService = services.DataService
 	InventoryService = services.InventoryService
-	PlotService = services.PlotService
+	CollectionBookService = services.CollectionBookService -- nil in tests that only pass what they need
 	log.info("Init")
 end
 
@@ -251,11 +217,14 @@ function IntroService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		timers[player] = nil
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(SWEEP_SECONDS)
-			sweepLanterns()
+	task.spawn(function() -- workspace.Intro is a Studio object: wait for it, never forever
+		for _ = 1, 30 do
+			if placePlazaLantern() then
+				return
+			end
+			task.wait(2)
 		end
+		warn("[IntroService] no Puso ng Bayan pedestal: the plaza lantern was not placed")
 	end)
 	log.info("Start")
 end

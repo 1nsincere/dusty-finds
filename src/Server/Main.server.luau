@@ -54,10 +54,11 @@ local ORDER = {
 	"DoorVisitorService", -- Dev 1: Pasko carolers at shop doors (docs/21): one shop at a time, RequestDoorVisitorChoice; after BayanihanService
 	"CashierService", -- Dev 1: the till at the counter (count out the change; RequestGiveChange / CashierUpdate)
 	"EventService", -- Sean: mini events (Rush Hour): once a day, warning -> rush -> last orders -> Top 3 card (EventEnded); CustomerService reads it
+	"AdminEventService", -- Sean: admin events (Crate Rain, Disco Fever) on this or every server; EventService runs them
 	"CriticService", -- Sean: Don Kritiko's visit (the tour, scores, pedestal mutations, Critic's Choice); EventService runs the event
 	"ProgressionService", -- Sean: Restorer titles (DF_LevelTitle, RequestSetTitle) + milestone boxes (RequestClaimMilestone); watches DF_Level
 	"RobberService", -- Dev 2 / Dev 1: the night robber (WP8/9): sneaky visitors at a few shops every other night, shoo prompt, Tanod post to reclaim
-	"StaffService", -- Dev 3 / Dev 1: temporary staff (docs/17): Hiring Board hires (RequestHireStaff / RequestFireStaff), shifts, Restorer + Merchandiser jobs
+	"StaffService", -- Dev 3 / Dev 1: temporary staff (docs/17): night stock at the jeepney stops (RequestBuyStaff), equip for a shift (RequestEquipStaff), Restorer + Merchandiser jobs
 	"TravelService", -- Dev 1: Travel menu teleports (RequestTravel; places in Config.Travel)
 	"AnnounceService", -- Sean: dev announcements to every server (MessagingService, text filtered); the admin panel sends them
 	"AdminService", -- Dev 1: live admin chat commands (/admin), only for Config.Admins user ids

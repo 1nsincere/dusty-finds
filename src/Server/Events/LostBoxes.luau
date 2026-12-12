@@ -116,7 +116,7 @@ local function build(box, def, onGrab: (Player, number) -> ()): Model
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(255, 241, 214)
 	title.TextStrokeTransparency = 0.2
-	title.Text = if box.golden then "✨ GOLDEN BOX!" else "📦 Lost box!"
+	title.Text = if box.golden then "✨ GOLDEN BOX!" else (def.boxLabel or "📦 Lost box!")
 	title.Parent = label
 	local sub = title:Clone()
 	sub.Position = UDim2.fromScale(0, 0.55)

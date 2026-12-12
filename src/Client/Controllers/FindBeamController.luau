@@ -22,9 +22,10 @@ local DEBUG = RunService:IsStudio() -- logs only in Studio, silent in the live g
 
 -- per rarity: beam width (studs), how long it stands (seconds)
 local BEAM = {
+	Legendary = { width = 2, seconds = 6 }, -- docs/39 stage 3: a short gold beam, so the whole street sees a Legendary
 	Relic = { width = 3, seconds = 8 },
 	Mythic = { width = 4.5, seconds = 10 },
-	Secret = { width = 6, seconds = 14 },
+	Secret = { width = 6, seconds = 60 }, -- docs/39 stage 7: a Secret's beam stays up for a full minute
 }
 local HEIGHT = 420 -- studs: visible from across town
 local SPARKS = "rbxassetid://85800166901274" -- the Blender ember sprite (tools/blender/unbox_vfx.py), same as the cutscene
@@ -158,6 +159,65 @@ function FindBeamController.Preview(rarity: string?)
 	showBeam(Players.LocalPlayer.UserId, rarity or "Secret")
 end
 
+-- docs/39 stage 7: when anyone finds a Secret, every screen on the server gets a 1-second red glitch at its edges (the
+-- banner itself is HudController's). Rides the same Announcement, so no new remote. Reduce effects = a soft red edge only.
+local function secretGlitch()
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not playerGui then
+		return
+	end
+	local reduce = ClientState.Get("settings.reduceEffects") == true
+	local g = Instance.new("ScreenGui")
+	g.Name = "DF_SecretGlitch"
+	g.IgnoreGuiInset = true
+	g.ScreenInsets = Enum.ScreenInsets.None
+	g.DisplayOrder = 650
+	g.ResetOnSpawn = false
+	local edge = Instance.new("UIStroke")
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(1, -16, 1, -16)
+	frame.Position = UDim2.fromOffset(8, 8)
+	frame.BackgroundTransparency = 1
+	edge.Color = Color3.fromRGB(255, 30, 45)
+	edge.Thickness = 16
+	edge.Transparency = 0.2
+	edge.Parent = frame
+	frame.Parent = g
+	local bars = {}
+	if not reduce then
+		for _ = 1, 8 do
+			local b = Instance.new("Frame")
+			b.BorderSizePixel = 0
+			b.BackgroundTransparency = 1
+			b.Parent = g
+			table.insert(bars, b)
+		end
+	end
+	g.Parent = playerGui
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		if t > 1 then
+			conn:Disconnect()
+			g:Destroy()
+			return
+		end
+		edge.Transparency = 0.2 + 0.8 * t + (if reduce then 0 else math.random() * 0.3)
+		for _, b in bars do
+			if math.random() < 0.5 then
+				local onLeft = math.random() < 0.5
+				b.Position = UDim2.fromScale(if onLeft then 0 else 0.75 + math.random() * 0.1, math.random())
+				b.Size = UDim2.fromScale(0.15 + math.random() * 0.15, 0.005 + math.random() * 0.03)
+				b.BackgroundColor3 = if math.random() < 0.6 then Color3.fromRGB(255, 40, 60) else Color3.fromRGB(40, 230, 255)
+				b.BackgroundTransparency = 0.3 + math.random() * 0.4
+			else
+				b.BackgroundTransparency = 1
+			end
+		end
+	end)
+end
+
 function FindBeamController.Init(_controllers) end
 
 function FindBeamController.Start()
@@ -165,7 +225,16 @@ function FindBeamController.Start()
 		if type(info) ~= "table" or info.find ~= true or type(info.userId) ~= "number" or type(rarity) ~= "string" then
 			return
 		end
-		showBeam(info.userId, rarity)
+		if rarity == "Legendary" and info.userId == Players.LocalPlayer.UserId then
+			-- a Legendary is announced as the box opens (not held like Relic+): the finder's own beam waits until their
+			-- tap-to-open show is over, so they walk out into it
+			task.delay(3, showBeam, info.userId, rarity)
+		else
+			showBeam(info.userId, rarity)
+		end
+		if rarity == "Secret" then
+			secretGlitch()
+		end
 	end)
 	log("ready")
 end
