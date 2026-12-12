@@ -77,6 +77,8 @@ shows the price a VIP really pays with "VIP" next to it (`UiTheme.myPrice`), so 
 | **Shop Music Box** | 99 R$ | Pick your shop's background music from extra tracks (plays inside your own shop, for you and your visitors). |
 | **Custom Doorbell** | 49 R$ | Pick the chime that plays when a customer walks into your shop. |
 | **Roller Skates / Skateboard / Hoverboard** (BUILT 2026-12-05, Ace OK) | 149 / 199 / 299 R$ (**proposed, Ace to confirm**) | A ride with a trail: 35 / 38 / 41 speed (walk 16, sprint 26). Ride tile or Q. The rule 1 exception in §2. |
+| **Payong** (gear pass, BUILT 2026-12-12, user asked) | 29 R$ | The umbrella gear: glide down from high places. Was free for everyone until 2026-12-12. Pass id `PayongPass`. |
+| **Selfie Camera** (gear pass, BUILT 2026-12-12, user asked) | 49 R$ | A phone gear: selfie / rear view that follows you, Snap with a flash and photo frame. Looks only. Pass id `CameraPass`. |
 
 The Collector's Corner window has 3 tabs: **Passes** (VIP banner + every non-theme pass), **Themes** (bundle + theme packs) and
 **Tip jar**. Using what you own (ride, pet, VIP pet / colour / aura / title, Music Box playlist, Doorbell chime) is in the

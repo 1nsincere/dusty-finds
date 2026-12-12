@@ -132,7 +132,7 @@ This branch already holds `claude/project-thread-5w0914` and `Ace_LatestUpdates`
 | id | what | files | notes |
 |---|---|---|---|
 | G1 | Ride gears: one Tool per owned ride pass, in the hotbar slowest (cheapest) first, given on each spawn and right after buying | `Server/Services/GearService.luau` (new), `Server/Main.server.luau` (+1 line), `Services/MonetizationService.luau` (+`OnPassesChanged`, 11 lines) | No new remote. Equip = `MonetizationService.SetRide` (the pass is checked on the server), put away = step off. RideController still draws the ride, so the "placeholder model" is the board / skates / hoverboard it already draws under the feet. The HUD Ride tile and Q still work; using them while a ride gear is held puts the gear away so the two never disagree. No purchase or receipt code changed. |
-| G2 | Payong: held umbrella (5 parts built in code, red with a gold rim), glides when you fall from up high | `Shared/Config/Gears.luau` (new), `GearService.luau`, `Client/Controllers/PayongController.luau` (new), `Client/Main.local.luau` (+1 line) | Opens after 0.2 s of real falling (a jump on flat ground stays normal). Falls at 7 studs/s, glides at 22 (under Sprint's 26, so MovementTelemetry never counts it), steers with WASD / thumbstick, keeps drifting forward with no input. Closes on landing, sitting, swimming, dying or putting it away. Given to **everyone** for now (`giveTo = "Everyone"`, NEEDS ACE 1). |
+| G2 | Payong: held umbrella (5 parts built in code, red with a gold rim), glides when you fall from up high | `Shared/Config/Gears.luau` (new), `GearService.luau`, `Client/Controllers/PayongController.luau` (new), `Client/Main.local.luau` (+1 line) | Opens after 0.2 s of real falling (a jump on flat ground stays normal). Falls at 7 studs/s, glides at 22 (under Sprint's 26, so MovementTelemetry never counts it), steers with WASD / thumbstick, keeps drifting forward with no input. Closes on landing, sitting, swimming, dying or putting it away. Given to **everyone** for now (`giveTo = "Everyone"`, NEEDS ACE 1). **Changed later the same day: a 29 R$ pass, see "Selfie Camera gear + the Payong as a pass".** |
 | G3 | Tests + dev commands | `Server/Tests/GearCheck.luau` (new, in DevTools `testAll`), `Services/DevTools.luau` (`rideGears`, `gear`) | GearCheck runs on loose Folders: tool shape, hotbar order, give / take back / duplicates, other tools (the Broom) never touched, Payong parts welded and non-colliding. |
 | G4 | Docs | `docs/03_Architecture.md` (GearService, Config/Gears, PayongController), this log, `docs/STATUS.md` | |
 
@@ -193,10 +193,83 @@ new map like docs/33 wants, and turns the already-planned hidden crates into som
 | 8 | **Torotot + confetti popper** | Paid only inside the Glow Pack (not alone) | Celebrate a friend's rare find with a horn and confetti everyone sees. | Too small to sell alone, so it makes the Glow Pack better value instead. |
 | 9 | **Pamunas (feather duster)** | Free, bought with in-game cash | Clears a shop mess in one swipe from a few studs away (the broom takes 3). | Speeds up earning a little, so cash only, never Robux. |
 | 10 | **Bayong (woven basket)** | Free | Shows the favor item you're carrying and points to the house; others can see you're on a delivery. | Part of favors; paid basket designs could come later. |
-| – | **Payong** (built) | Free for now | Glide from high places. | Movement fun everyone should have; patterned canopies could be a paid cosmetic later. |
+| – | **Payong** (built) | Paid, 29 R$ (user, 2026-12-12; was free) | Glide from high places. | The user chose a cheap pass; it earns nothing, so it stays fair. |
+| – | **Selfie Camera** (built) | Paid, 49 R$ (user, 2026-12-12) | Selfie / rear phone view that follows you, Snap with a flash. | Looks only; replaces idea 3 (Kamera) as a paid toy. |
 
 **Dropped: the magnifying glass.** The game already shows rarity when a box opens and stars and condition in the
 inventory, and crates are random, so a magnifier would either do nothing new or sell information about random rolls.
+
+---
+
+## 2026-12-12: Selfie Camera gear + the Payong as a pass
+
+```
+Gears: Selfie Camera built (49 R$ pass), Payong moved to a 29 R$ pass, both with placeholder pass ids.
+Branch claude/project-thread-ckdhx7 (built on top of claude/project-thread-pcquhu, so it fast-forwards it)
+```
+
+Asked for by the user in the dusty-finds chat: a camera gear that works like a phone (selfie, or flip to the rear camera)
+and follows you live as you move, sold as a cheap pass, and the Payong as a cheap pass too. The user accepted 49 R$ for the
+camera and 29 R$ for the Payong ("Build both with those"). This replaces the earlier answer that the Payong stays free.
+
+| id | what | files | notes |
+|---|---|---|---|
+| C1 | Two gear passes, kind `"Gear"`: `PayongPass` (Payong, 29 R$) and `CameraPass` (Selfie Camera, 49 R$), both `passId = 0` | `Shared/Config/Monetization.luau` | 0 already means "not created yet": the Collector's Corner card says Coming soon, `PromptPass` refuses it before anything else, and the join-time check skips it (`passId > 0`). So a placeholder can't reach Roblox. No purchase or receipt code changed. |
+| C2 | Gears given to pass owners: `giveTo = "Pass"` + `pass = "<pass id>"` in Config/Gears; the Payong is no longer for everyone | `Shared/Config/Gears.luau`, `Server/Services/GearService.luau` (`PickWanted`, `GearPassIds`, the phone model) | Buying, DevTools and taking a pass back all end in `PublishCosmetics`, which already refreshes the gear (the `OnPassesChanged` hook). Ownership is the usual `data.entitlements.<passId>`, so **no data template change**. Gear ids (`Payong`, `Camera`) stay different from pass ids, as GearCheck requires. |
+| C3 | The Selfie Camera view | `Client/Controllers/PhoneCameraController.luau` (new), `Client/Main.local.luau` (+1 line) | Hold the phone: Selfie = the camera 5.5 studs in front of your face, a little high, looking at you; it follows your head, so walking, jumps and emotes stay in frame. Rear = from where the phone is, looking where you look. Flip (🔄, key V) and Snap (📸, key C) buttons, 64 and 80 px, above the hotbar. Snap = white flash + a white photo frame for about 2 s (the buttons step aside). Roblox's own camera keeps running underneath (drag to turn the phone around you, shift lock works); the controller puts its place back every frame before the controls read it, so walking never fights the view. A solid wall between you and the phone stops it. No first-person zoom while held (it would fade your avatar out). Normal camera back when you put it away, die, respawn, sit (jeepney, tricycle, bench; the phone view returns when you stand) or a cutscene / the cashier takes the camera. A teleport cuts instead of sweeping across the map. |
+| C4 | Face tracking | (nothing to build) | Roblox's optional "animate my avatar with my camera" moves the face by itself. The controller never hides or moves the head, and the selfie frames the face, so it shows when a player has it on. Nothing needs it. |
+| C5 | Store, tests, dev commands | `Client/Controllers/CollectorsCornerController.luau` (a `🎒 GEARS` section + the Gear kind's emoji and ribbon word, display only), `Server/Tests/GearCheck.luau`, `Server/Services/DevTools.luau` (`gearPasses`) | GearCheck: the phone Tool (Handle, welded, can't drop), both passes (kind, price 29 / 49, point at their gear, whole-number id), a placeholder id 0 is refused as "comingSoon", who gets which gear (no pass = no Payong now; ride, Payong, Camera order; a DevTools grant), and buying one / losing the other in SyncTools. |
+| C6 | Docs | `docs/03_Architecture.md`, `docs/11_Monetization_Plan.md` §4.5, `docs/STATUS.md`, this log | Every place that said the Payong is free now says 29 R$. |
+
+**Commits:** 9c82959 (C1, C2, store section), df4d88e (C3), bc7102f (C5 tests + DevTools), and the docs commit after it.
+
+**The real pass ids (one edit each):** in `src/Shared/Config/Monetization.luau`, search `PLACEHOLDER passId` and replace
+`passId = 0` with the Creator Dashboard id on the `PayongPass` line and on the `CameraPass` line. Set the same prices on
+the dashboard (29 and 49 R$; Roblox charges the dashboard price). Optional: add both ids' icon images to `PASS_ICONS`.
+
+**How to test in Studio (Selfie Camera)**
+1. Play. Command bar (Server view): `game.ServerStorage.DevTools:Invoke("gearPasses", game.Players:GetPlayers()[1])`.
+   Expected return: `gears: Payong, Selfie Camera` (either order); Output `[GearService] Player1: +1 / -0 gear` (once per pass).
+2. Equip the Selfie Camera from the hotbar. Expected: the view swings in front of you, facing you; a "● SELFIE" pill at
+   the top, white corner marks, and Flip / Snap buttons above the hotbar. Output `[PhoneCameraController] phone out`,
+   then `view on (Selfie)`. You don't see the phone in your own hand (on purpose); player 2 does (step 10).
+3. Walk (W walks toward the camera, which stays ahead of you), jump, and play an emote (`/e wave` or the emote menu): your
+   face and arms stay in frame and the camera follows smoothly. Right-drag with the mouse to swing the phone around you.
+4. Press V (or tap Flip): a quick dark blink and "● REAR": the view is now from in front of your face, looking forward;
+   drag to look around and up / down. Output `flip: Rear`. Press V again for the selfie.
+5. Press C (or tap Snap): a white flash, the buttons hide, a white photo frame with "📸 Snap! Keep it with a
+   screenshot" (just "📸 Snap!" after the first), gone after about 2 s, then the buttons come back.
+6. In selfie, back into a wall (and inside your shop): the camera stops in front of the wall, never behind it.
+7. Put the phone away (press its number again): the normal camera is exactly where it was (it doesn't jump to the other
+   side of you), and you can zoom into first person again. Output `phone away`.
+8. The normal camera comes back cleanly in each of these, while holding the phone: (a) sit on a bench or take a jeepney
+   seat: normal camera while seated, phone view again when you stand; (b) reset the character: normal camera, the phone is
+   back in the hotbar (not out); (c) Travel menu or 🏠 My Shop: the view cuts to the new place, no long sweep; (d) open your
+   till: the cashier camera works; close it and the phone view returns.
+9. Device Emulator → a phone (for example iPhone 14) in landscape: equip from the hotbar; Flip and Snap are easy to tap and
+   not under the thumbstick or the jump button; a one-finger drag on empty screen swings the phone; the thumbstick walks.
+10. Start Server with 2 players: player 2 sees player 1 holding a small dark phone with an orange edge; player 1's camera
+    changes nothing for player 2. No errors in Output.
+11. Optional, face tracking: in Game Settings → Communication, check that the **Camera** switch is on (it lets players use
+    Roblox's face animation in this game; I believe that's where Roblox puts it, please check). On a computer with a webcam
+    and an avatar with a moving (dynamic) head, turn on the camera in Roblox's menu: in selfie your avatar's face copies
+    yours. With it off, everything above works the same.
+
+**How to test in Studio (Payong as a pass, and the store)**
+1. Play with no passes: the Payong is **not** in the hotbar any more.
+2. `DevTools:Invoke("gearPasses", player)`: the Payong appears; glide test as in the Gears section above.
+3. `DevTools:Invoke("gearPasses", player, false)` while holding one of them: both disappear, even from the hand.
+   Output `[GearService] Player1: +0 / -1 gear` (once per pass). (`DevTools:Invoke("gear", player, "Camera")` gives just the phone for
+   this session, without the pass.)
+4. Collector's Corner → Passes: a "🎒 GEARS" section with Selfie Camera (49 R$) and Payong (29 R$), both Coming soon.
+5. `require(game.ServerScriptService.Server.Tests.GearCheck).run()` → `[GearCheck] … passed, 0 failed`; in
+   `DevTools:Invoke("testAll", player)` MonetizationCheck still has 0 failed.
+
+**What could still be wrong:** Claude couldn't play it. Most likely: the phone's angle in the hand (`model.grip` in
+Config/Gears); the follow feel (`follow`, `selfieDistance`, `selfieHeight` in Config/Gears `camera`); in selfie, D walks to
+your own right, which shows on the screen as left (the view isn't mirrored like a phone's selfie preview); on a small phone
+the "● SELFIE" pill might sit under a HUD chip. If the normal camera ever turns by itself while the phone is out, tell me:
+that would be the frame-by-frame hand-back to Roblox's camera.
 
 ---
 
@@ -210,7 +283,7 @@ inventory, and crates are random, so a magnifier would either do nothing new or 
    `function Profile:Save` and `OnAfterSave`. If either name is different, the receipt confirm warns and works the old way.
 4. **B4-1:** do you want `LayoutService` to warn if `Plots` is missing (a 10 s timeout and a `warn`), or leave it?
 5. **B3-1:** friends bonking a robber at your shop: still "later"? (Task 6 fixes 5 and 6.)
-6. **ANSWERED 2026-12-12 (user: "yes"): keep it free for everyone.** **G2 Payong:** who should get it? It's free for everyone now (`Config/Gears` `giveTo = "Everyone"`). Options: keep it
+6. **ANSWERED 2026-12-12 (user: "yes"): keep it free for everyone. CHANGED later on 2026-12-12 (user: "Build both with those"): the Payong is now a 29 R$ pass (`PayongPass`).** **G2 Payong:** who should get it? It's free for everyone now (`Config/Gears` `giveTo = "Everyone"`). Options: keep it
    free, unlock it at a level, or make it a reward (for example the Bayanihan Drive). Changing it is one config line.
 7. **ANSWERED 2026-12-12 (user: "yes"): keep the hook.** **G1 MonetizationService:** I added `OnPassesChanged` (a listener list called at the end of `PublishCosmetics`, 11 lines)
    so a ride gear appears right after a purchase. No purchase, receipt or save code changed. OK to keep?
@@ -219,4 +292,8 @@ inventory, and crates are random, so a magnifier would either do nothing new or 
 9. **ANSWERED 2026-12-12 (user: "Leave it for now"): no server speed check; logged as accepted risk D-Sec2 in
    docs/06.** **G1 speed:** ride and payong speed stay client-side, like Sprint (docs/11 §2 exception); the server checks the pass and
    MovementTelemetry watches speeds. Tell me if you want a server speed check for rides.
-
+10. **Selfie Camera, left / right in selfie:** D walks to your own right, which looks like screen-left (like a normal
+    camera, not a phone's mirrored preview). Keep it, or mirror left / right while in selfie?
+11. **Collector's Corner GEARS section:** I added a "🎒 GEARS" row and the Gear kind's emoji and ribbon word in Sean's
+    window (3 display lines) so the two passes don't land under EXTRAS. OK to keep?
+12. **Gear pass icons:** the two passes show the 🎒 emoji until icon art is uploaded and added to `PASS_ICONS`.

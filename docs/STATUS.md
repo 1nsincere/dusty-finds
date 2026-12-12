@@ -1,11 +1,18 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, cloud): Selfie Camera gear (49 R$ pass) + the Payong becomes a 29 R$ pass (not tested in Studio yet)
+
+- **Selfie Camera:** new `Client/Controllers/PhoneCameraController.luau`. Hold the phone and the view becomes a phone camera that follows you: Selfie (in front, facing you) or Rear (looking forward). Flip / Snap buttons (keys V / C), flash + photo frame. Normal camera back when put away, dead, respawned, seated or in a cutscene.
+- **Passes:** `PayongPass` 29 R$ and `CameraPass` 49 R$ in `Config/Monetization` (kind "Gear"), **pass ids are placeholders (0 = Coming soon)**. The Payong is no longer free. Gears go to pass owners (`Config/Gears` `giveTo = "Pass"`).
+- **Tests / tools:** GearCheck extended; DevTools `gearPasses(player, on)`; `gear(player, "Camera")`.
+- **Not tested yet; steps, the pass-id edit and NEEDS ACE 10-12:** `docs/36_Duet_Log.md`, "Selfie Camera gear + the Payong as a pass".
+
 ## 2026-12-12 (Claude, cloud): Gears: ride passes as hotbar Tools + the Payong glide (not tested in Studio yet)
 
 - **Ride gears:** new `Server/Services/GearService.luau`. Each owned ride pass (Roller Skates, Skateboard, Hoverboard) is a Tool in the Backpack, given on each spawn and right after buying. Equip it to ride (server checks the pass through `MonetizationService.SetRide`), put it away to walk. RideController still draws the ride. Q and the My Perks ride button still work; the HUD Ride tile is hidden (user, 2026-12-12; `SHOW_HUD_TILE` in RideController).
-- **Payong:** `Shared/Config/Gears.luau` + `Client/Controllers/PayongController.luau`. A red umbrella (placeholder parts) for everyone; fall from somewhere high and it glides (fall 7, forward 22, steerable).
+- **Payong:** `Shared/Config/Gears.luau` + `Client/Controllers/PayongController.luau`. A red umbrella (placeholder parts), now a 29 R$ pass (see the entry above; was for everyone); fall from somewhere high and it glides (fall 7, forward 22, steerable).
 - **Tests / tools:** `Server/Tests/GearCheck.luau` (in `testAll`), DevTools `rideGears(player, on)` and `gear(player, "Payong", on)`.
-- **Answered:** Payong free for everyone, `OnPassesChanged` hook kept, Ride tile hidden, speed stays client-side (docs/06 D-Sec2).
+- **Answered:** Payong free for everyone (changed later that day: a 29 R$ pass), `OnPassesChanged` hook kept, Ride tile hidden, speed stays client-side (docs/06 D-Sec2).
 - **Not tested yet:** everything above (Claude can't playtest). Steps and NEEDS ACE questions: `docs/36_Duet_Log.md`, 2026-12-12 Gears.
 
 ## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
