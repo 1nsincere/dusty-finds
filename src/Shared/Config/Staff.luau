@@ -42,7 +42,8 @@ local Staff = {
 		Common = { delay = 60, saleBonus = 0.02, maxRarity = "Rare", order = "any" },
 		Rare = { delay = 30, saleBonus = 0.04, maxRarity = "Epic", order = "value" },
 		Epic = { delay = 15, saleBonus = 0.06, maxRarity = "Epic", order = "value" },
-		Legendary = { delay = 5, saleBonus = 0.08, maxRarity = "Legendary", order = "value" },
+		-- wishMatch: first looks for an item in the category a customer in the shop is wishing for (docs/17 section 3)
+		Legendary = { delay = 5, saleBonus = 0.08, maxRarity = "Legendary", order = "value", wishMatch = true },
 	},
 
 	-- how often the server looks at each player's staff jobs (seconds)

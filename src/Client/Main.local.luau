@@ -66,6 +66,7 @@ local ORDER = {
 	"HudLayoutController", -- Dev 1: Figma HUD layout: status plate, rails, Menu flyout, chips, notification dock (after the controllers that add HUD buttons)
 	"TownsfolkController", -- Sean: ambient townspeople walking the streets (client-only decoration, Config.Townsfolk)
 	"VehicleDressController", -- Ace: rolling wheels + a seated driver on each jeepney / Ape (client-only, follows each Root)
+	"PhotoSpotController", -- 2026-12-12 (docs/33 Q5, no saving): "📸 Picture!" prompt at every PhotoSpot; frames you with the landmark
 	"EditModeController", -- Sean: shop edit mode, move / turn shelves and pedestals (Shared.Layout; docs/09); after HudSkinController
 	"DecorStallController", -- Dev 1: decor counters in the market rooms (parts tagged DecorStall): open the Decor tab for that room; after ShopController
 	"FlairController", -- Dev 1: pass / VIP cosmetics everyone sees: companion pet, VIP title above the head, Glow Pack bursts (Player attributes from MonetizationService)

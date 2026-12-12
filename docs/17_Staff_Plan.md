@@ -94,6 +94,20 @@ After a sale empties a display spot, the server fills it with one of the player'
 3. **Restorer job:** bench claim, timer, roll the score, finish the item through the same path a normal restore uses (ask Dwayne
    which function), half XP. A simple NPC standing at the bench is enough at first.
 4. **Merchandiser job:** hook the "item sold" moment in the display/customer code, wait the delay, list the chosen item.
+   **Progress 2026-12-12:** the stage 3 and 6 NPCs are built in `src/Client/StaffNpcs.luau`. It reads the plot attributes
+   `StaffRestorer` / `StaffRestorerItem` / `StaffMerchandiser`, which StaffService publishes.
+   - The Restorer stands at Bench1 and steps away while you stand at the bench (tested in Play).
+   - The Merchandiser stands by Shelf1.
+   - Looks change per rarity, with Taglish bubbles.
+   - **Later the same day:**
+     - The Legendary Merchandiser matches wishes: `Config/Staff` Legendary has `wishMatch = true`. `PickShelfItem` prefers a
+       restored item in a category that an unserved customer in the shop wishes for (read-only `CustomerService.GetCustomers`).
+     - Sounds:
+       - When the Restorer finishes, a 3D "restored" chime plays at the NPC.
+       - When the Merchandiser lists an item, the server bumps the plot attribute `StaffMerchandiserListed`. The NPC
+         points, says a line and plays a "click".
+     - testAll passes (StaffCheck 58/0).
+     - The listing reaction needs a real sale to see in Play (not yet seen).
 5. **Hiring Board UI + staff panel:** cards, Hire button (fires a `RequestHireStaff` remote), "shifts left" on the HUD or panel,
    phone layout.
 6. **Polish:** staff NPC looks per rarity, a "your Restorer finished a Tin Robot (2 stars)" toast, sounds.

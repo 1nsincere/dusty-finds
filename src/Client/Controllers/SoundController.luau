@@ -105,14 +105,14 @@ end
 local musicA: Sound, musicB: Sound
 local activeMusic: Sound? = nil
 local mood: string? = nil
-local queues: { [string]: { number } } = {}
+local queues: { [string]: { any } } = {}
 
-local function nextTrack(m: string): number
+local function nextTrack(m: string): any
 	local q = queues[m]
 	if not q or #q == 0 then
 		q = {}
 		for _, t in Config.MUSIC[m] do
-			table.insert(q, t.id)
+			table.insert(q, t)
 		end
 		for i = #q, 2, -1 do -- shuffle
 			local j = rng:NextInteger(1, i)
@@ -120,17 +120,19 @@ local function nextTrack(m: string): number
 		end
 		queues[m] = q
 	end
-	return table.remove(q, 1) :: number
+	return table.remove(q, 1) :: any
 end
 
 local function playMusic(m: string)
 	local incoming = if activeMusic == musicA then musicB else musicA
 	local outgoing = activeMusic
-	incoming.SoundId = asset(nextTrack(m))
+	local track = nextTrack(m)
+	incoming.SoundId = asset(track.id)
 	incoming.Volume = 0
 	incoming.TimePosition = 0
 	incoming:Play()
-	fade(incoming, 1, Config.MUSIC.crossfade)
+	-- a track's own vol (Config.MUSIC, 2026-12) tames loud vocal covers: it fades to vol, not to 1
+	fade(incoming, track.vol or 1, Config.MUSIC.crossfade)
 	if outgoing then
 		fade(outgoing, 0, Config.MUSIC.crossfade, true)
 	end
@@ -294,6 +296,113 @@ function SoundController.Start()
 	waves.SoundGroup = groups.ambience
 	waves.Parent = emitter
 	waves:Play()
+	-- Town life (Config.TOWN, 2026-12): rare distant one-shots so the town feels alive without anyone consciously
+	-- noticing. The illusion, so it stays under the radar: every sound comes from a random spot out in the streets
+	-- (3D, so it has a direction), is low-passed (distance eats the highs), never plays the same twice (pitch and
+	-- volume jitter), eases in and out instead of cutting, never repeats back to back, and the town sometimes just
+	-- goes quiet for a few minutes so it never becomes a rhythm. Through the ambience group (the Settings music
+	-- switch mutes them), muffled indoors, silent behind the intro and in the special lots (Zones).
+	task.spawn(function()
+		local templates: { [string]: Sound } = {}
+		for _, cfg in Config.TOWN do
+			local s = Instance.new("Sound")
+			s.Name = "Town_" .. cfg.name
+			s.SoundId = asset(cfg.id)
+			s.Volume = cfg.volume
+			s.SoundGroup = groups.ambience
+			s.RollOffMode = Enum.RollOffMode.Linear
+			s.RollOffMinDistance = 30
+			s.RollOffMaxDistance = 150
+			local eq = Instance.new("EqualizerSoundEffect") -- distance: far-off sounds lose their highs
+			eq.HighGain = -14
+			eq.MidGain = -3
+			eq.Parent = s
+			templates[cfg.name] = s
+		end
+		local function clockHour(): number
+			local c = Lighting:GetAttribute("DayNightClock")
+			return if type(c) == "number" then c else Lighting.ClockTime
+		end
+		local lastName: string? = nil
+		local lastPlayedAt: { [string]: number } = {}
+		while true do
+			local gap = rng:NextNumber(Config.TOWN_GAP[1], Config.TOWN_GAP[2])
+			if rng:NextNumber() < 0.25 then
+				gap = rng:NextNumber(150, 240) -- a quiet spell: the town goes still, then life returns
+			end
+			task.wait(gap)
+			if not introQuiet and musicOn then
+				local character = Players.LocalPlayer.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				local zone = root and Zones.at(root.Position)
+				if not (zone and zone.music) then -- the special lots keep their own quiet mood
+					local night = isNight()
+					local hour = clockHour()
+					local eligible = {}
+					for _, cfg in Config.TOWN do
+						local ok = if cfg.when == "night" then night
+							elseif cfg.when == "morning" then hour >= 5.5 and hour < 10
+							else not night -- "day" (and anything else)
+						-- no back-to-back repeats and a per-sound cooldown, so no sample becomes a "thing"
+						if ok and cfg.name ~= lastName and os.clock() - (lastPlayedAt[cfg.name] or 0) > 180 then
+							table.insert(eligible, cfg)
+						end
+					end
+					if #eligible > 0 then
+						local cfg = eligible[rng:NextInteger(1, #eligible)]
+						lastName = cfg.name
+						lastPlayedAt[cfg.name] = os.clock()
+						local s = templates[cfg.name]:Clone()
+						if cfg.start then
+							s.TimePosition = cfg.start
+						end
+						s.PlaybackSpeed = rng:NextNumber(0.94, 1.06) -- never the same listen twice
+						local vol = cfg.volume * rng:NextNumber(0.8, 1.15)
+						if isIndoors() then
+							vol *= 0.3 -- behind shop walls, like the ambience
+						end
+						local host: Instance = SoundService
+						if root then
+							-- somewhere out in the streets, a random direction: the sound feels like it comes from the town
+							local angle = rng:NextNumber(0, math.pi * 2)
+							local dist = rng:NextNumber(60, 130)
+							local p = Instance.new("Part")
+							p.Name = "TownLifeEmitter"
+							p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+							p.Transparency = 1
+							p.Size = Vector3.one
+							p.Position = root.Position + Vector3.new(math.cos(angle) * dist, 4, math.sin(angle) * dist)
+							p.Parent = workspace
+							host = p
+						end
+						s.Volume = 0
+						s.Parent = host
+						local function cleanup()
+							if s.Parent ~= nil then
+								s:Destroy()
+							end
+							if host ~= SoundService and host.Parent ~= nil then
+								host:Destroy()
+							end
+						end
+						s.Ended:Once(cleanup)
+						task.delay(90, cleanup) -- safety net: nothing lingers, ever
+						s:Play()
+						fade(s, vol, 1) -- arrives like something far off, not like a trigger
+						if cfg.stopAfter then
+							task.delay(math.max(cfg.stopAfter - 2, 1), function() -- eases out, no hard cut
+								if s.Parent ~= nil then
+									fade(s, 0, 2)
+									task.delay(2.2, cleanup)
+								end
+							end)
+						end
+						log("town life:", cfg.name)
+					end
+				end
+			end
+		end
+	end)
 	-- effect templates and work loops
 	for name, cfg in Config.SFX do
 		local s = Instance.new("Sound")
@@ -407,6 +516,14 @@ function SoundController.Start()
 	playMusic(wanted(night, indoors))
 	local sinceMood = 0
 	local lastAmbience = { night, indoors }
+	-- Mood hysteresis (2026-12): walking through a shop door flipped the mood every check, and every flip
+	-- restarts the track and crossfades (both players at once = twice the volume), so the music never settled
+	-- and every shift sounded louder than the MIX cap. Now a new mood must hold steady for STABLE_SECS
+	-- first, and we never switch more often than once every MIN_DWELL_SECS.
+	local STABLE_SECS, MIN_DWELL_SECS = 3, 8
+	local pendingMood: string? = nil
+	local pendingSince = 0
+	local lastSwitchAt = 0
 	local playerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 	RunService.Heartbeat:Connect(function(dt)
 		local quiet = playerGui:FindFirstChild("LoadingScreen") ~= nil or playerGui:FindFirstChild("MainMenu") ~= nil
@@ -431,8 +548,21 @@ function SoundController.Start()
 			end
 			local want = wanted(n, inside)
 			if want ~= mood then
-				playMusic(want)
-				log("music mood ->", want)
+				if want == pendingMood then
+					pendingSince += 0.5
+				else
+					pendingMood = want
+					pendingSince = 0
+				end
+				-- switch only when the new mood has stuck around, and not too soon after the last switch
+				if pendingSince >= STABLE_SECS and os.clock() - lastSwitchAt >= MIN_DWELL_SECS then
+					playMusic(want)
+					lastSwitchAt = os.clock()
+					pendingMood, pendingSince = nil, 0
+					log("music mood ->", want)
+				end
+			else
+				pendingMood, pendingSince = nil, 0
 			end
 		end
 	end)

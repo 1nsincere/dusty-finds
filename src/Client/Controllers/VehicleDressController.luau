@@ -27,6 +27,14 @@ local ARM_FORWARD = 38
 local ELBOW_BEND = 25
 local STEER_MAX = 14 -- how far the hands move up/down on the wheel in a hard turn
 local STEER_GAIN = 0.35 -- degrees of hand movement per degree-per-second of turning
+-- ambient passengers (docs/32 J6): visual only, never seated Humanoids, so a player can always take the seat
+local RIDE_LOOKS = { "Grandpa", "Collector", "Vendor", "Shopper", "Teen", "Student", "Kid", "Jogger" }
+-- riders per vehicle by graphics tier (GraphicsController): jeeps keep at least 5 of their 8 seats free
+local RIDERS = {
+	JeepWheel = { Ultra = 3, High = 3, Medium = 2, Low = 1, UltraLow = 0 },
+	ApeWheel = { Ultra = 1, High = 1, Medium = 1, Low = 0, UltraLow = 0 },
+}
+local APE_RIDER_SEATS = { Seat1 = true, Seat2 = true } -- the rear bench; Seat3 (front, next to the driver) stays free
 
 type Dress = {
 	model: Model,
@@ -40,12 +48,14 @@ type Dress = {
 	arms: { [string]: AnimationConstraint }, -- RightShoulder, LeftShoulder, RightElbow, LeftElbow of the driver
 	animator: Animator?,
 	steer: number, -- smoothed turning, -1 .. 1 (positive = turning left)
+	riders: { { body: any, seat: Seat, seated: boolean } },
 	lastLook: Vector3,
 	lastUpdate: number,
 	shown: boolean,
 }
 
 local folder: Folder? = nil
+local graphics: any = nil -- GraphicsController (for the rider count per tier)
 local dressed: { [Model]: Dress } = {}
 local containers: { Instance } = {} -- Jeepneys / Tricycles: re-checked every few seconds for vehicles that streamed in late
 
@@ -77,6 +87,12 @@ local function setShown(d: Dress, on: boolean)
 			NpcKit.Play(d.driver, "sit")
 		end
 	end
+	if not on then
+		for _, r in d.riders do
+			r.body.model.Parent = nil
+			r.seated = false -- update() puts them back (and replays "sit") when the vehicle is near again
+		end
+	end
 end
 
 local function dress(model: Model)
@@ -91,7 +107,7 @@ local function dress(model: Model)
 		return
 	end
 	local d: Dress = { model = model, root = root, wheels = {}, angle = 0, lastPos = root.Position, driver = nil,
-		driverAtt = nil, driverScale = 1, arms = {}, animator = nil, steer = 0, lastLook = root.CFrame.LookVector,
+		driverAtt = nil, driverScale = 1, arms = {}, animator = nil, steer = 0, lastLook = root.CFrame.LookVector, riders = {},
 		lastUpdate = 0, shown = false }
 	for _, a in root:GetChildren() do
 		if a:IsA("Attachment") and string.sub(a.Name, 1, 6) == "Wheel_" then
@@ -129,8 +145,38 @@ local function dress(model: Model)
 			d.driverAtt = att
 		end
 	end
+	-- passengers on a few free seats (same seed = same people in the same seats on every client)
+	local seats = model:FindFirstChild("Seats")
+	local perTier = RIDERS[kind]
+	if seats and perTier and NpcKit.LoadLooks() then
+		local tier = if graphics and graphics.GetTier then graphics.GetTier() else "High"
+		local want = perTier[tier] or 1
+		local pool = {}
+		for _, s in seats:GetChildren() do
+			if s:IsA("Seat") and (kind ~= "ApeWheel" or APE_RIDER_SEATS[s.Name]) then
+				table.insert(pool, s)
+			end
+		end
+		table.sort(pool, function(a, b) return a.Name < b.Name end)
+		local rng = Random.new(seedFor(model.Name .. ":riders"))
+		local scale = model:GetAttribute("DriverScale")
+		if type(scale) ~= "number" then
+			scale = DRIVER_SCALE[kind] or 1
+		end
+		for _ = 1, math.min(want, #pool) do
+			local seat = table.remove(pool, rng:NextInteger(1, #pool))
+			local body = NpcKit.MakeBody(NpcKit.ExtraPerson(rng, RIDE_LOOKS, nil))
+			if body then
+				if scale ~= 1 then
+					body.model:ScaleTo(body.model:GetScale() * scale)
+				end
+				body.model.Parent = nil
+				table.insert(d.riders, { body = body, seat = seat, seated = false })
+			end
+		end
+	end
 	dressed[model] = d
-	debugPrint(model.Name, #d.wheels, "wheels,", if d.driver then "driver" else "no driver")
+	debugPrint(model.Name, #d.wheels, "wheels,", if d.driver then "driver," else "no driver,", #d.riders, "riders")
 end
 
 local function undress(model: Model)
@@ -144,6 +190,9 @@ local function undress(model: Model)
 	end
 	if d.driver then
 		d.driver.model:Destroy()
+	end
+	for _, r in d.riders do
+		r.body.model:Destroy()
 	end
 end
 
@@ -180,6 +229,23 @@ local function update(d: Dress, now: number)
 		end
 		d.lastLook = look
 	end
+	-- passengers: on their seat, or gone while a player sits there (Seat.Occupant replicates to every client)
+	for _, r in d.riders do
+		local free = r.seat.Parent ~= nil and r.seat.Occupant == nil
+		if free ~= r.seated then
+			r.seated = free
+			r.body.model.Parent = if free then folder else nil
+			if free then
+				NpcKit.Play(r.body, "sit")
+			end
+		end
+		if free then
+			local hrp = r.body.model.PrimaryPart
+			local scale = r.body.model:GetScale()
+			local up = r.seat.Size.Y / 2 + (if hrp then hrp.Size.Y / 2 else 1) + SEATED_EXTRA * scale
+			r.body.model:PivotTo(r.seat.CFrame * CFrame.new(0, up, 0))
+		end
+	end
 	d.lastUpdate = now
 end
 
@@ -205,7 +271,9 @@ local function watch(container: Instance?)
 	end)
 end
 
-function VehicleDressController.Init(_others) end
+function VehicleDressController.Init(others)
+	graphics = others and others.GraphicsController
+end
 
 function VehicleDressController.Start()
 	local f = Instance.new("Folder")

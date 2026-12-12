@@ -1,5 +1,12 @@
 # 31. REMAP MASTER PLAN (README): "Dusty Finds, the open town"
 
+**Update (2026-12-12, later):**
+- **R6 rebuilt big:** crest Y 62 over the canal, Z -158..186. The 13 ramp houses became the themed `Remap.R6_RampPlazas`.
+- **Canal:** widened from X 160 to the end (Z -3..32), centred, with tapered corners.
+- **R8 Bodega Skyway:** a seawall road over the warehouse.
+- **R9 Depot road:** runs down the west edge to the Depot stop, with the U-turn at X -150.
+- **Next:** doc 37 (all houses + the pads around the shops), waiting on Ace's decisions. Details in STATUS.
+
 **Status (2026-12-12): R1-R6 built (R5 = Grand Loop option B down Main, R6 = "Tulay Skyway" overpass on Main Z -125..88); R7 only the lighting hook-up, the edge pieces (piers, boats, seawall) came from earlier phases. See docs/STATUS.md.** Owner: Dev 1 (Ace) + Claude. Sean (UI/world) and Dwayne (items) review each phase.
 Companion docs: `32_Jeepney_NPC_Plan.md` (vehicles + NPCs), `33_Side_Quests_Plan.md` (favors + decor spots).
 Background: `29_Remap_Phase0_1.md` (scan, don't-touch list), `30_Remap_Concept_v2.md` (concept + numbers), `20_Remap_Brainstorm.md`.

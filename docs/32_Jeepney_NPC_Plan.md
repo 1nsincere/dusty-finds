@@ -155,4 +155,16 @@ Output: a table in this doc (§7 findings). **Gate:** Ace reads it.
 - J4 built 2026-12-12 as a short overpass on Main ("Tulay Skyway", `Remap.R6_Overpass`): ramps Z -125..-89 and 52..88, deck top 11.05.
   The jeeps and the West trikes ride over it. The stops stay on the ground: Tulay is at Z 104.6, the trike "West" stop at Z 106.
 - J5 partly built: sheds at Tulay and Timog. Lungsod has a sign only, because its sidewalk is 2 studs wide.
-- J6 (ambient passengers) is not built. The drivers are client-side (VehicleDressController), but there are no riders yet.
+- **Later on 2026-12-12 (Ace's remap asks), this replaces the bullets above about the U-turn, the stops and J4:**
+  - **The route now:** bay → Main north over the big R6 skyway (crest Y 62 over the canal, Z -158..186) → the seawall road →
+    over the warehouse on the R8 "Bodega Skyway" (crest Y 50) → south down the west edge → east in front of the Depot → round
+    the 8-stud turning circle at (-131, 193) → back the same way.
+  - The old Timog cross-street U-turn and the Main north-end U-turn are both gone.
+  - **Stops:** bay, Lungsod (Z -188), Tulay (Z -203, shed at -197), Timog (north end of Main, Z 246, shed and sign moved),
+    and **Depot** (X -172, Z 197.5; shed and sign `Stop_Depot`). The Bodega stop became the Depot stop.
+  - **Trikes (West route):** they follow the same seawall / depot loop. Their West stop is at Z -228, and they no longer use
+    the east X241 path.
+  - **Riders getting off:** `Server/Lib/SafeDrop` puts them on open ground at road level, never inside the Depot terrace or
+    off a skyway edge.
+  - **Points:** jeeps 440+, trikes 418+, renumbered. Every older set of points is archived in `RemapArchive_20261211`.
+- J6 built 2026-12-12 in VehicleDressController (the existing vehicle-visuals owner, not TownsfolkController). Rider counts are constants there, not `Townsfolk.JeepRiders`, because the Townsfolk config is off limits. Riders by tier: jeep 3/3/2/1/0 (Ultra..UltraLow), Ape 1 on the rear bench (0 on Low). They hide while a player sits in their seat. Waiting townsfolk at stops are not built.

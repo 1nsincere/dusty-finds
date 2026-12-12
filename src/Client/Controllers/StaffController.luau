@@ -3,6 +3,7 @@
 -- shown BEFORE hiring, Hire button). Bottom: my hired Restorer and Merchandiser (rarity, shifts left, Let go button).
 -- The server decides everything: this window only draws the board (Shared.StaffRules.board, the same function the server uses)
 -- and fires RequestHireStaff(slot) / RequestFireStaff(role). Nothing the window shows can change a price or a result.
+-- Also starts StaffNpcs (the hired staff as NPCs in every shop).
 -- Owner: Dev 3 (Sean) with Dev 1 (Ace). Depends on: Shared.StaffRules, Config.Staff, Config.UiSkin, Remotes, ClientState, HudSkinController, WindowKit, HudKit, OneWindow.
 
 local Players = game:GetService("Players")
@@ -249,6 +250,8 @@ function StaffController.Start()
 	end
 	build()
 	refresh()
+	-- the staff NPCs in every shop (Restorer at the bench, Merchandiser by the shelf), drawn from plot attributes
+	task.spawn(require(script.Parent.Parent:WaitForChild("StaffNpcs")).Start, others.SoundController)
 	ClientState.OnChanged("staff", refresh)
 	ClientState.OnChanged("cash", function()
 		if StaffController.IsOpen() then

@@ -3,7 +3,8 @@
 -- (a shift = 30 minutes ONLINE) and leaves. The Restorer finishes dirty items for you (server rolls the score, half XP); the
 -- Merchandiser refills empty shelf spots and adds a small share to every sale price. The server decides everything.
 -- Owner: Dev 3 (Sean) with Dev 1 (Ace). Depends on: Config.Staff, Shared.StaffRules, DataService, EconomyService,
--- InventoryService, DisplayService, RestorationService, PlotService. Remotes: RequestHireStaff, RequestFireStaff.
+-- InventoryService, DisplayService, RestorationService, PlotService, CustomerService (read only: wishes for the Legendary
+-- Merchandiser). Remotes: RequestHireStaff, RequestFireStaff.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ local DEBUG = RunService:IsStudio()
 local StaffService = {}
 
 local DataService, EconomyService, InventoryService, DisplayService, RestorationService, PlotService = nil, nil, nil, nil, nil, nil
+local CustomerService = nil -- read only: the Legendary Merchandiser looks at what customers in the shop are wishing for
 
 local ROLE_KEY = { Restorer = "restorer", Merchandiser = "merchandiser" }
 local ROLE_ICON = { Restorer = "🧽", Merchandiser = "🏷️" }
@@ -33,6 +35,7 @@ local clocks: { [Player]: { [string]: number } } = {} -- seconds into the curren
 local lastSaved: { [Player]: number } = {}
 local jobs: { [Player]: { uid: string, finishAt: number } } = {} -- the Restorer's current item
 local freeSince: { [Player]: number } = {} -- when the Merchandiser first saw an empty shelf spot
+local shownOn: { [Player]: Model } = {} -- the plot whose staff attributes we set (cleared when the player leaves)
 
 local function log(...)
 	if DEBUG then
@@ -229,13 +232,25 @@ function StaffService.PickShelfItem(player: Player, staffRarity: string): string
 	if def == nil then
 		return nil
 	end
+	-- wishMatch (Legendary): the categories customers in the shop are wishing for and have not been served yet
+	local wished: { [string]: boolean } = {}
+	if def.wishMatch and CustomerService then
+		for _, customer in CustomerService.GetCustomers(player) or {} do
+			if customer.uid == nil and type(customer.wish) == "string" then
+				wished[customer.wish] = true
+			end
+		end
+	end
 	local bestUid, bestKey = nil, nil
 	for uid, item in DataService.GetValue(player, "inventory") or {} do
 		local itemDef = Items[item.itemId]
 		if itemDef and item.state == "Restored" and item.keep ~= true and item.golden ~= true and item.mutation == nil
 			and itemDef.sellable ~= false and StaffRules.canList(staffRarity, itemDef.rarity) and not StolenItems.Is(player, uid) then
-			-- lower key = taken first: oldest, or highest sale price
+			-- lower key = taken first: oldest, or highest sale price; a wished-for category beats both
 			local key = if def.order == "value" then -Formulas.sellPrice(item.itemId, item.stars or 1, false, false) else (tonumber(item.acquiredAt) or 0)
+			if wished[itemDef.category] then
+				key -= 1e12
+			end
 			if bestKey == nil or key < bestKey then
 				bestUid, bestKey = uid, key
 			end
@@ -271,9 +286,35 @@ local function workMerchandiser(player: Player, now: number)
 	freeSince[player] = nil
 	if ok and item then
 		local def = Items[item.itemId]
+		-- display only (StaffNpcs: the Merchandiser NPC points, says a line and a click plays near the shelf)
+		local plot = PlotService.GetPlot(player)
+		if plot then
+			plot:SetAttribute("StaffMerchandiserListed", (plot:GetAttribute("StaffMerchandiserListed") or 0) + 1)
+		end
 		say(player, `🏷️ Your {rarity} Merchandiser put a {def and def.name or item.itemId} on the shelf.`, "Info")
 		log(player.Name, "Merchandiser listed", item.itemId, "on slot", slot)
 	end
+end
+
+-- ===== what everyone sees ========================================================================================================
+
+-- Read-only plot attributes for StaffController's staff NPCs (every client, so visitors see them too). Display only: nothing
+-- reads them back on the server. StaffRestorer / StaffMerchandiser = rarity or "", StaffRestorerItem = itemId being restored or "".
+local function setStaffAttributes(plot: Instance, restorer: string, item: string, merchandiser: string)
+	plot:SetAttribute("StaffRestorer", restorer)
+	plot:SetAttribute("StaffRestorerItem", item)
+	plot:SetAttribute("StaffMerchandiser", merchandiser)
+end
+
+local function publish(player: Player)
+	local plot = PlotService.GetPlot(player)
+	if plot == nil then
+		return
+	end
+	shownOn[player] = plot
+	local job = jobs[player]
+	local item = job and InventoryService.Get(player, job.uid)
+	setStaffAttributes(plot, rarityOf(player, "restorer"), if item then item.itemId else "", rarityOf(player, "merchandiser"))
 end
 
 -- ===== the clock =================================================================================================================
@@ -295,6 +336,7 @@ local function tickPlayer(player: Player, now: number, step: number)
 	end
 	workRestorer(player, now)
 	workMerchandiser(player, now)
+	publish(player)
 	-- save the shift clock now and then (not every second: that would be a write per player per second)
 	if now - (lastSaved[player] or 0) >= Staff.SaveEverySeconds then
 		lastSaved[player] = now
@@ -323,6 +365,7 @@ function StaffService.Init(services)
 	DisplayService = services.DisplayService
 	RestorationService = services.RestorationService
 	PlotService = services.PlotService
+	CustomerService = services.CustomerService
 end
 
 function StaffService.Start()
@@ -356,6 +399,13 @@ function StaffService.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		clocks[player], lastSaved[player], jobs[player], freeSince[player] = nil, nil, nil, nil
+		local plot = shownOn[player]
+		shownOn[player] = nil
+		local owner = plot and plot:GetAttribute("OwnerUserId")
+		if plot and (owner == nil or owner == player.UserId) then -- not already someone else's (their tick republishes anyway)
+			setStaffAttributes(plot, "", "", "")
+			plot:SetAttribute("StaffMerchandiserListed", nil)
+		end
 	end)
 	task.spawn(function()
 		local last = os.clock()

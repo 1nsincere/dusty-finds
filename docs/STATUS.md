@@ -13,6 +13,157 @@
   5 (-10.9, -83.3), 6 (-145.1, -83.6). The plaza board did not move.
 - **Tested in Play (1 player, 1096x404 view):** accept, drop, deliver (+$21), counter 3 -> 2, bad payloads and a far accept refused, closes when walking away.
 - **Not tested:** 2 players, real touch, the 3-a-day limit in the window, the plaza board's prompt.
+## 2026-12-12 afternoon (Claude, Ace away: "you have all my go") — v1380+
+
+**Jeep drop-off fix (Ace got stuck in the Depot terrace):** new `src/Server/Lib/SafeDrop.luau`, used by JeepneyService and
+TricycleService `dropOff`.
+- It picks open ground at road level: the kerb side first, then the other side, behind, wider, and in front.
+- The spot must have ground within 3 studs of the road height and a clear 2.6×4.6×2.6 space for the character. That stops
+  drops inside walls, inside raised terraces and off skyway edges.
+- If no spot is safe, it falls back to the old behaviour.
+- **Tested in Play:** jumping off at the Depot lands on the road (Y 11.3), not inside anything.
+
+**Depot turnaround:** an 8-stud turning circle with a palm island (`R9_DepotRoad.TurnPad` / `TurnIsland`) at (-131, 193).
+It replaces the tight 3.5-stud U-turn; the jeep and trike paths were rebuilt (old points archived as `R9b_*`).
+
+**R10 shop surroundings (doc 37):** `Remap.R10_ShopSurrounds`.
+- **Plot 1:**
+  - a junk-sale court north of the forecourt (stalls, crate tower, bike, string lights)
+  - a café corner with karinderya tables and a halo-halo cart
+  - south planters with trees
+  - a fountain garden north of the shop (with a spray particle)
+- **Plot 3:** a pergola café garden south-west (X -6..44, Z 120..160) with vines, string lights, tables, a cart, a flower
+  stall, a lawn, trees and benches, plus a bike rack by the door road.
+- **Kept clear:** the customer path lines and the east "EditZones" pads (treated as reserved, per doc 37).
+
+**R11 houses (doc 37 Passes A + B):**
+- **Pass A:** 13 houses archived where 3+ identical templates stood side by side (`RemapArchive.R11_ThinnedHouses`). Each lot
+  is now a pocket space with its own purpose (`Remap.R11_PocketSpaces`: half-courts, karinderya, tiangge, palaruan, hardin,
+  damuhan, kiosko, bike parking).
+- **Pass B:**
+  - All 80 remaining infill houses got a per-house tint: SurfaceAppearance.Color on the walls, and shutter colours.
+  - 37 got front dressing (`Remap.R11_HouseDressing`: pots, bikes, crates, benches).
+  - Houses without a clear front, or with something in the way, were skipped rather than guessed.
+- The 18 Blender houses are untouched.
+
+**Favor addresses (docs/33 Q1):**
+- Houses 4, 5, 9 and 13 in `Config/Favors` moved to the nearest standing house door. Their houses were archived by the
+  seawall road, the depot road and the thinning.
+- Same numbers, so saved favors stay valid. The other 14 addresses were checked: fine.
+
+**Staff (docs/17 stage 6):** the Legendary Merchandiser now matches customer wishes; staff sounds added; the
+`StaffMerchandiserListed` plot attribute. testAll passes. See doc 17.
+
+**Performance polish (doc 38 §3.1-3.4):** done in `GraphicsController`.
+- frame-cap-aware thresholds (fixes the 30 fps cap → UltraLow bug)
+- stutter counting and the 2-step severe drop
+- start tier from the Roblox graphics slider and tablet detection
+- session memory and a memory guard
+- 937 `DF_GfxFine` + 1,443 `DF_GfxMedium` decoration tags, hidden on Low / UltraLow and restored exactly on High
+
+Studio copy of the handoff: `ServerStorage.Docs.PerformancePolishHandoff`.
+
+**Settings → GRAPHICS:** Auto / High / Medium / Low / Lowest chips (for this visit only, nothing saved).
+
+**Photo spots playable (docs/33 Q5, no saving):** new `Client/Controllers/PhotoSpotController` (added to Client Main ORDER).
+- A "📸 Picture!" prompt at all 18 PhotoSpot models frames you for 3.5 s with the HUD hidden, a flash and a wave, ready for
+  a screenshot. The camera picks the clearest angle.
+- **Tested in Play** at 3 spots: clear view, the HUD comes back, 0 errors.
+
+**R10 for the other plots:**
+- **Plot 2:** a food corner and a small garden.
+- **Plot 4:** a tiangge row.
+- **Plot 5:** three small 12-stud strips (a shaded bench lawn, a taho corner with a bench and lamp, a bike rack with a palm).
+- **Plot 6:** nothing. It has no free spot of 12×12 or more once walker routes and its customer path are kept clear.
+
+**Route re-check after R10/R11:**
+- The Plot 1 stalls, crate tower, bench, tree, café table and cart were moved off routes 2 and 12.
+- 3 house-dressing groups standing on routes were removed.
+- Only routes 7 and 10 at the R8 ramp foot remain (Sean).
+
+**Still needs a person:**
+- the 2-player test
+- a real phone, plus a Roblox FPS cap of 30
+- Sean: Townsfolk routes 7 and 10 (they clip the R8 ramp foot) and the Graphics row in Settings
+- Ace: whether to save the graphics choice (data template)
+
+## 2026-12-12 (Claude, Ace): R6 "Tulay Skyway" rebuilt big, canal basin, Q3 neighbour models (place v1367)
+
+**Skyway** (`Workspace.Remap.R6_Overpass`, ~620 parts, built by script, not a mesh):
+- Runs Z -158 to 186 on Main (X 188.6-207.4). The crest is a 24-stud flat lookout at Y 62 (above the shop roofs), centred over the canal at Z 14.
+- Ramps are 23.6° with eased ends (14 studs at the feet, 40 at the crest), so jeeps no longer dip at the kinks.
+- Dressing: 13 pier pairs with cross braces (none in the canal or the Timog intersection), solid abutments at both feet, 6 deck lamps, and the gantry sign on the crest.
+- Older versions are archived in `ServerStorage.RemapArchive_20261211` as `R6_Overpass_Low`, `_Mid`, `_Peak30` and `_Short`.
+
+**Routes and stops:**
+- **Jeep loop** (`WaypointsLoop`, now 271 points, renumbered): the Timog cross-street turnaround is gone. Jeeps run Main over the skyway to a U-turn at the north end (Z 276).
+- **Stops:** Timog moved to Z 246 (X 202, sign and shed moved and turned). Tulay moved to Z -203 (shed at Z -197). Lungsod moved to Z -188.
+- **Trike West route** (249 points): trikes now cross the skyway and U-turn at the north end too. They no longer use the east X241 path, the Z 146 street or the Z -164 street. The West stop moved to Z -228, and its sign moved too.
+- The old points are in the archive (`R6_WaypointsLoop_OldPts`, `R6_West_OldPts`). One Main street lamp at (208, -140) was archived.
+- **Play test:** jeeps, trikes and Vespas follow the deck within 0.2 studs, top Y 64.8. Every stop fired, both U-turns worked, 0 errors.
+
+**Canal basin:**
+- The canal is widened to a basin at X 160-238, Z -8 to 32 (was 14 wide), with limestone walls, caps, rails and posts matching CanalsV2.
+- The north wall, cap and rail east of the basin (X 238-332) were rebuilt (they had been removed).
+- Cut land pieces are in `RemapArchive_20261211.R6_Basin_Cut`.
+- `Q4_Spots.FishingSpot_6` moved to the new north bank.
+
+**Q3 neighbours:** `ServerStorage.NPCs.KuyaBert` (copy of the Jogger) and `TitoJun` (copy of the Vendor) were added. Both spawn at their spots in Play.
+
+**Staff NPCs** (`src/Client/StaffNpcs.luau`, started by StaffController; StaffService publishes the plot attributes `StaffRestorer`, `StaffRestorerItem` and `StaffMerchandiser`):
+- The Restorer stands at Bench1 and the Merchandiser stands by Shelf1, with Taglish bubbles.
+- The fix that hides the Restorer when you stand at the bench is not tested yet.
+
+**Phone test (Galaxy A06):** passes. 43 FPS while riding a jeep, 0 errors. Warning: the "Cozy Christmas Jazz" sound and asset 114345950506411 are "not approved" for this place.
+
+**Not tested:** 2 players (Test → Clients and Servers). The east path X241 is now unused by vehicles.
+
+**R8 Bodega Skyway (v1370):**
+- **Road:** `Workspace.Remap.R8_BodegaSkyway` is a 14-wide seawall road (lanes Z 289.5 westbound / 296.5 eastbound). It runs from Main's north end over the warehouse (crest Y 50 from X -20 to -70; ramps 14° east, 18° west) down to a U-turn pad at X -234.
+- **Routes:** the Main north U-turn is gone. Jeeps (386 points) and trikes (364 points) now run the seawall loop.
+- **Bodega stop:** new jeep stop at X -230 (`JeepStops.Stop_Bodega` and `Shed_Bodega`).
+- **Removed for the road (all archived in `RemapArchive_20261211.R8_Houses`):**
+  - 5 infill houses
+  - 1 HouseE and 1 HouseD
+  - a wall lamp
+  - the seawall balustrade under the deck
+- **Play test:** passes. Vehicles stay within 0.13 of the surface, top Y 52.8. Bodega and Timog both fire, 0 errors.
+
+**Ramp plazas:** the 13 house lots beside the R6 ramps (houses archived in `R6_RampHouses`) are now themed pocket spaces in `Remap.R6_RampPlazas`:
+- Karinderya, basketball court, tiangge, canal lookout, ukayan, playground and lawn on the east side.
+- Bike rack, kiosk, garden beds, mural, trees and picnic on the west side.
+- They reuse existing props (food carts, market stalls, kids' park, kiosk, palms).
+
+**Canal basin rebuilt (v1371):** one straight wide canal at Z -3 to 32 from X 160 to the canal end at 327.
+- It's centred on the thin canal's line (Z 14.5) and tapers into the thin canal with 45° corner walls.
+- The edges are new walls, caps, rails and posts in CanalsV2.
+- `Remap.R6_CanalPromenade` is the paved promenade fill on the south bank plus the corner fills.
+- `Remap.P1_Footbridge` was rebuilt to the new width.
+- **Leftovers cleared:** old rails and posts floating in the water (they aren't hit by area searches, so earlier cuts missed them) and the Main sidewalk/road/bridge pieces that stuck into the water. All are archived in `RemapArchive_20261211.R6_Basin_Rebuild`.
+- Fishing spots 6/7/8 and PhotoSpot_7 sit on the north bank.
+
+**R9 Depot road (v1372):** `Workspace.Remap.R9_DepotRoad` adds the asphalt, dashes and kerbs for two new road stretches at ground Y 8.6:
+- **West edge:** X -255 to -241, from Z 301 down to 187.
+- **Depot front:** Z 187 to 201, from X -241 to -143, in front of the depot terrace.
+
+Routing:
+- The seawall U-turn is gone. Jeeps (440 points) and trikes (418 points) now go west along the seawall, south down the west edge, east in front of the depot, U-turn at X -150, then go back.
+- The Bodega stop moved and was renamed **Depot**: the stop is at X -172, Z 197.5. The shed and sign are now `JeepStops.Shed_Depot` and `Stop_Depot`, with the sign text "DEPOT".
+- The old U-turn points are archived as `R9_*_WestUturn`.
+
+**Play test:** passes. A jeep stopped at the Depot, trikes completed the U-turn, 0 errors.
+
+**Fixed:** the jeep dip at the seawall ramp's west foot. Waypoints there now ride at least at ground level (8.6).
+
+**Checks after the remap (2026-12-12):**
+- **Townsfolk routes:** all 35 routes and their extra walking lines were raycast-checked in the areas changed today. No walker enters water.
+  - Only routes 7 and 10 are affected: they cross under the low west foot of the R8 ramp around (-196..-218, 296), so walkers clip through the deck there.
+  - Sean needs to adjust those 2 routes in `Config/Townsfolk` (not edited by Claude).
+- **Shadows:** 930 decoration parts (stripes, dashes, rails, kerbs, fascia, deck tops) of R6/R8/R9 had CastShadow turned off, and CanTouch is off on everything in those three structures. This makes them cheaper on phones.
+- **Phone ride test:** not re-run, because the Device Simulator is off in this Studio session.
+- **Staff Restorer hide:** passes.
+- **Q3 neighbours:** both spawn with prompts.
+- **Plan for all houses and the shop pads:** `docs/37_Houses_And_Shop_Surrounds_Plan.md`, waiting on Ace's decisions.
 
 ## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
 
@@ -39,6 +190,12 @@
 **R7 status:** boats (`CanalTownWow.Boats`, R2 bangkas, backdrop sailboats), the north piers and the seawall already existed. This pass only hooked the new lights into the day/night cycle (shed lights renamed `LampLight`). There are 978 lights in the town, with 66 shadowed (all shop interiors, kept on purpose). No new performance work.
 
 **Not tested yet:** 2 players, touch/phone (doc 32 asks for a phone ride over the overpass), riding a jeep over the deck.
+
+**Passengers (J6, v1355):** VehicleDressController now seats NPC riders on random free seats. The people are the same on every client (seeded by vehicle name).
+- Jeeps get 3/3/2/1/0 riders by graphics tier (Ultra..UltraLow). Apes get 1 rider on the rear bench (0 on Low). Vespas get none.
+- Riders are visual only, never seated Humanoids. One hides while a player sits in its seat and comes back after (tested: Seat4 hid and returned, 0 errors).
+
+**Yellow Ape (DF04) fix:** its body was grey all along because the SurfaceAppearance never rendered the DF04 colour map, even after a fresh upload (v3, 105870030145644). It now uses `MeshPart.TextureID` with that map: correct colours, but no normal/roughness detail. The old SurfaceAppearance is kept as `VehicleBodies.DF04_SA_detached`.
 
 ## 2026-12-12 (Claude, Ace OK): Grand Loop live (jeeps down Main to a new Timog turn), rolling wheels + drivers, sideways fix (place v1348)
 

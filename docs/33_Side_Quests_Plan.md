@@ -71,6 +71,11 @@ and the "need testing" items from doc 23 are ticked off.
 ### Q3: Two new neighbours (config + Studio NPC)
 - Add KuyaBert (Music, 1★) and TitoJun (Electronics, 2★) to `Neighbours` with real Taglish lines (see the NPC dialogue memory/style:
   Gen Z + Taglish, not textbook English). Models from `ServerStorage.NPCs`/Cast looks.
+- **Built 2026-12-12** (Ace asked for it, including the new config ids):
+  - Houses 16-18 were added at the end of `Houses`.
+  - Models: `ServerStorage.NPCs.KuyaBert` (a Jogger copy) and `TitoJun` (a Vendor copy).
+  - Both spawn with their talk prompt, and FavorService logged no warnings.
+  - A full deliver test still needs a profile with the tutorial done.
 - Check `PerDay` 3 still feels right with 6 neighbours (it should: 3 favors, more choice).
 
 ### Q4: Decor spots (Studio only, real materials)
@@ -79,6 +84,16 @@ and the "need testing" items from doc 23 are ticked off.
 - No prompts, no scripts. Under 25 parts each.
 
 ### Q5 (later, needs a separate "go"): make the spots playable
+**Built 2026-12-12, the part that saves nothing** (`src/Client/Controllers/PhotoSpotController.luau`, in Client Main ORDER):
+- **What the player sees:** every Model with `PhotoSpot = true` (18) gets a local "📸 Picture!" prompt. Pressing it:
+  - turns you to face the camera and plays a wave
+  - frames you through the photo frame (or with the landmark) for 3.5 s, with the HUD hidden
+  - shows a shutter flash, a "click" sound and a "Smile! Screenshot time" caption
+- **How the camera is placed:** it tries 4-5 directions and takes the clearest, pulling in if something is in the way.
+- **Rules kept:** client only, no remote, nothing saved.
+- **Tested in Play** at PhotoSpot 2, 3 and the Fiat: clear view each time, the HUD comes back, 0 errors.
+- **Streaming:** spots that stream in later get their prompt when their parts arrive.
+- **Still a decision for Ace:** the postcard collection page and the fishing minigame (data template / economy).
 Ideas only, not scheduled: a photo "postcard" collection page (would touch the data template: CLAUDE.md 6.6), a calm fishing
 minigame that finds dusty items (would touch Items/Crates config and the economy). Decide after the remap ships and players have tried the map.
 
