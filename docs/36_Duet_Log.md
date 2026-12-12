@@ -119,6 +119,87 @@ Track D: 5 findings (0 H / 2 M / 3 L), 0 fixed (report only)
 
 ---
 
+## 2026-12-12: Gears (ride passes as Tools, the Payong glide, 10 more gear ideas)
+
+```
+Gears: 3 ride gears + the Payong built, 10 more ideas ranked (not built). Branch claude/project-thread-pcquhu
+```
+
+Asked for by the user in the dusty-finds chat: turn the Skateboard, Roller Skates and Hoverboard passes into gears with
+placeholder models, add a payong that glides like a paraglider off bridges, and rank 10 more gear ideas as free or paid.
+This branch already holds `claude/project-thread-5w0914` and `Ace_LatestUpdates` (via main), so Ace can merge it directly.
+
+| id | what | files | notes |
+|---|---|---|---|
+| G1 | Ride gears: one Tool per owned ride pass, in the hotbar slowest (cheapest) first, given on each spawn and right after buying | `Server/Services/GearService.luau` (new), `Server/Main.server.luau` (+1 line), `Services/MonetizationService.luau` (+`OnPassesChanged`, 11 lines) | No new remote. Equip = `MonetizationService.SetRide` (the pass is checked on the server), put away = step off. RideController still draws the ride, so the "placeholder model" is the board / skates / hoverboard it already draws under the feet. The HUD Ride tile and Q still work; using them while a ride gear is held puts the gear away so the two never disagree. No purchase or receipt code changed. |
+| G2 | Payong: held umbrella (5 parts built in code, red with a gold rim), glides when you fall from up high | `Shared/Config/Gears.luau` (new), `GearService.luau`, `Client/Controllers/PayongController.luau` (new), `Client/Main.local.luau` (+1 line) | Opens after 0.2 s of real falling (a jump on flat ground stays normal). Falls at 7 studs/s, glides at 22 (under Sprint's 26, so MovementTelemetry never counts it), steers with WASD / thumbstick, keeps drifting forward with no input. Closes on landing, sitting, swimming, dying or putting it away. Given to **everyone** for now (`giveTo = "Everyone"`, NEEDS ACE 1). |
+| G3 | Tests + dev commands | `Server/Tests/GearCheck.luau` (new, in DevTools `testAll`), `Services/DevTools.luau` (`rideGears`, `gear`) | GearCheck runs on loose Folders: tool shape, hotbar order, give / take back / duplicates, other tools (the Broom) never touched, Payong parts welded and non-colliding. |
+| G4 | Docs | `docs/03_Architecture.md` (GearService, Config/Gears, PayongController), this log, `docs/STATUS.md` | |
+
+Ride prices already step up with what you get, so nothing was changed there: Roller Skates 149 R$ = 35 speed, pink-gold
+trail; Skateboard 199 R$ = 38 speed, blue-teal trail, board stance; Hoverboard 299 R$ = 41 speed, violet trail, floats 1.6
+studs up (`Config/Monetization`).
+
+**Commits:** beae971 (G1), eb06779 (G2 + rename to one GearService), and the docs commit after it.
+
+**How to test in Studio (rides)**
+1. Play. Command bar (Server view): `game.ServerStorage.DevTools:Invoke("rideGears", game.Players:GetPlayers()[1])`.
+   Expected return: `ride gears: Roller Skates, Skateboard, Hoverboard`; Output `[GearService] Player1: +3 / -0 gear`.
+2. The hotbar shows Roller Skates, Skateboard, Hoverboard (pass icons), then Payong. Press 1: skates on, speed 35, trail.
+   Output `[GearService] Player1: rides RollerSkates (gear)`. Press 1 again: back to walking (16).
+3. Press 2 while skating: straight onto the skateboard. Press Q: you step off and the board goes back to the hotbar.
+4. Hold the hoverboard and take a jeepney seat (Sakay): the ride ends and the gear is put away. Equip it while seated:
+   toast "Stand up first, then equip your ride."
+5. Reset the character: the gears are back in the hotbar and you are on foot.
+6. `DevTools:Invoke("rideGears", player, false)`: the three gears disappear (passes taken back).
+7. Device Emulator → a phone: tap a hotbar slot to ride, tap again to stop.
+8. Start Server with 2 players: player 2 sees player 1's board and trail. No errors in Output.
+
+**How to test in Studio (Payong)**
+1. Play. The Payong is in the hotbar for everyone. Equip it: the umbrella should stand up from the hand with the red dome
+   over your head. If it points sideways or down, tell me which way (the grip copies the Robber broom's measured grip).
+2. Walk onto a high spot (the Tulay overpass deck, a West Gardens watchtower, a bridge) and jump off. Expected: after a
+   moment the fall slows and you glide forward; steer with WASD. Output `[PayongController] open: gliding`, then `closed`
+   when you land.
+3. Jump on flat ground with it held: a normal jump, no glide. Put it away mid-air: you fall normally.
+4. Phone (Device Emulator): equip from the hotbar, jump off, steer with the thumbstick.
+5. Tests: `require(game.ServerScriptService.Server.Tests.GearCheck).run()` → `[GearCheck] … passed, 0 failed`
+   (also in `DevTools:Invoke("testAll", player)`).
+
+**What could still be wrong:** Claude couldn't play it. Most likely: the payong grip angle (step 1); the glide feeling too
+floaty or too fast (tune `Config/Gears` `fallSpeed` / `glideSpeed`); on R6 avatars Roblox might still hold the arm out
+for a ride gear (it shouldn't, since the Tool has no Handle).
+
+### 10 more gear ideas (ranked; not built)
+
+From reading the docs and config: the loop is crates → restore → shelves / pedestals → money and level; the town now has
+photo spots, decor fishing spots, hills, watchtowers, piers and an overpass; nights bring the robber, Shooting Stars and the
+night contest; favors send you across town; "hidden crates and litter around town" is already a planned update (docs/23).
+Rule used for the split: anything that hands out random items or helps earn money stays **free** (docs/05 K1/K2: no paid
+random, no pay-to-win); paid gears are cosmetic, visible to others, and must clearly be worth it.
+
+**Top pick: the Metal Detector.** It feeds the game's best feeling (discovery: "what did I find?"), sends players across the
+new map like docs/33 wants, and turns the already-planned hidden crates into something you play rather than stumble on.
+
+| # | Gear | Free / paid | Its job in the game | Why that category |
+|---|---|---|---|---|
+| 1 | **Metal Detector** | Free | Beeps faster near buried finds around town; dig up a small find (junk, a Common or Rare item) at a few spots a day. | Gives random items, so it can never be sold. |
+| 2 | **Pamingwit (fishing rod)** | Free | Turns the decor fishing spots into play: reel up soggy boxes whose items come Sea-Barnacled (that condition already exists). | Random items again; free. |
+| 3 | **Kamera** | Free (paid frame pack later) | Snap a photo at each of the 18 photo spots to fill a "Town Album" page, with a title for finishing it. | Collection, not money. Frames / filters could be a 49 R$ cosmetic add-on. |
+| 4 | **Parol lantern** | Free | A glowing parol for night walks; at night, lost litter and Shooting Stars glint inside its light. | Helps finding things, so free. |
+| 5 | **Tanod Whistle (pito)** | Free, earned after your first robber shoo | On robber nights, a whistle freezes the robber for 2 s from range so you can catch up and bonk. | Protecting your shop is never sold (docs/14). |
+| 6 | **Saranggola (kite)** | Paid, ~99 R$ | Fly a kite from the hills, watchtowers and piers; everyone sees it; several designs. | Worth it: a big, visible show-off item with real fun, earns nothing. |
+| 7 | **Gitara / ukulele** | Paid, ~99 R$ | Strum a few songs that nearby players hear; sit-and-play pose on the commons benches. | Worth it: social and visible; pairs with the Music Box pass. |
+| 8 | **Torotot + confetti popper** | Paid only inside the Glow Pack (not alone) | Celebrate a friend's rare find with a horn and confetti everyone sees. | Too small to sell alone, so it makes the Glow Pack better value instead. |
+| 9 | **Pamunas (feather duster)** | Free, bought with in-game cash | Clears a shop mess in one swipe from a few studs away (the broom takes 3). | Speeds up earning a little, so cash only, never Robux. |
+| 10 | **Bayong (woven basket)** | Free | Shows the favor item you're carrying and points to the house; others can see you're on a delivery. | Part of favors; paid basket designs could come later. |
+| – | **Payong** (built) | Free for now | Glide from high places. | Movement fun everyone should have; patterned canopies could be a paid cosmetic later. |
+
+**Dropped: the magnifying glass.** The game already shows rarity when a box opens and stars and condition in the
+inventory, and crates are random, so a magnifier would either do nothing new or sell information about random rolls.
+
+---
+
 ## NEEDS ACE (questions; nothing here blocks the rest)
 
 1. **D3-1 Travel window:** may I add `"TravelController"` to OneWindow's list and give TravelController an `Open` /
@@ -129,3 +210,11 @@ Track D: 5 findings (0 H / 2 M / 3 L), 0 fixed (report only)
    `function Profile:Save` and `OnAfterSave`. If either name is different, the receipt confirm warns and works the old way.
 4. **B4-1:** do you want `LayoutService` to warn if `Plots` is missing (a 10 s timeout and a `warn`), or leave it?
 5. **B3-1:** friends bonking a robber at your shop: still "later"? (Task 6 fixes 5 and 6.)
+6. **G2 Payong:** who should get it? It's free for everyone now (`Config/Gears` `giveTo = "Everyone"`). Options: keep it
+   free, unlock it at a level, or make it a reward (for example the Bayanihan Drive). Changing it is one config line.
+7. **G1 MonetizationService:** I added `OnPassesChanged` (a listener list called at the end of `PublishCosmetics`, 11 lines)
+   so a ride gear appears right after a purchase. No purchase, receipt or save code changed. OK to keep?
+8. **G1 Ride tile:** keep the HUD Ride tile and Q next to the new gears, or hide the tile now that the hotbar does it?
+9. **G1 speed:** ride and payong speed stay client-side, like Sprint (docs/11 §2 exception); the server checks the pass and
+   MovementTelemetry watches speeds. Tell me if you want a server speed check for rides.
+

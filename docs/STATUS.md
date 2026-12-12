@@ -1,5 +1,12 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, cloud): Gears: ride passes as hotbar Tools + the Payong glide (not tested in Studio yet)
+
+- **Ride gears:** new `Server/Services/GearService.luau`. Each owned ride pass (Roller Skates, Skateboard, Hoverboard) is a Tool in the Backpack, given on each spawn and right after buying. Equip it to ride (server checks the pass through `MonetizationService.SetRide`), put it away to walk. RideController still draws the ride. The Ride tile and Q still work.
+- **Payong:** `Shared/Config/Gears.luau` + `Client/Controllers/PayongController.luau`. A red umbrella (placeholder parts) for everyone; fall from somewhere high and it glides (fall 7, forward 22, steerable).
+- **Tests / tools:** `Server/Tests/GearCheck.luau` (in `testAll`), DevTools `rideGears(player, on)` and `gear(player, "Payong", on)`.
+- **Not tested yet:** everything above (Claude can't playtest). Steps and NEEDS ACE questions: `docs/36_Duet_Log.md`, 2026-12-12 Gears.
+
 ## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
 
 **Italian extras** (`tools/blender/italian_extras.py` → `assets/models/ItalianExtras.glb`, model asset 102719239520665): flat colours, no baked textures.
