@@ -4,12 +4,14 @@
 
 local Favors = {
 	Enabled = true,
+	ShowNeighbours = false, -- 2026-12-12 (Sean): the neighbours don't stand around town for now; requests are taken at the boards
 	PerDay = 3,
 	PayMultiplier = 1.3, -- x the item's shelf price: walking there is worth it
 	FarStuds = 220, -- a house this far from the neighbour counts as a long delivery
 	FarPayMultiplier = 1.6, -- long deliveries pay more (and are where a ride pass is worth having)
 	Xp = 15,
 	Reach = 12,
+	BoardReach = 18, -- studs from a favor board where a request can be accepted (the window closes past this too)
 
 	-- delivery addresses: the ground in front of real house doors around town. One is picked at random for each favor.
 	Houses = {
@@ -23,7 +25,7 @@ local Favors = {
 	},
 
 	-- favor boards (docs/33 Q2): Studio parts tagged "FavorBoard" with a string attribute District (one of these keys).
-	-- A board lists every neighbour, the ones from its own district first. Text only.
+	-- A board lists every neighbour, the ones from its own district first. Its prompt opens the request window.
 	DistrictNames = {
 		Plaza = "Fiesta Plaza", Gardens = "West Gardens", Salvage = "South Salvage Yard",
 		City = "City Side", Fishing = "North Fishing Village", East = "East Side",

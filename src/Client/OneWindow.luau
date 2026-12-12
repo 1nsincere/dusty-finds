@@ -26,6 +26,7 @@ local WINDOWS = {
 	"AchievementsController",
 	"LayoutSlotsController",
 	"StaffController", -- 2026-12-11: the Staff window (docs/17)
+	"FavorController", -- 2026-12-12: the favor board's request window
 }
 
 function OneWindow.CloseOthers(controllers: { [string]: any }?, keep: any?)

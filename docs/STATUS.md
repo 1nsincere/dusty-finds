@@ -1,5 +1,19 @@
 # STATUS: what's real right now
 
+## 2026-12-12 (Claude, Sean): favor boards are usable request boards, moved to the shop fronts
+- **Window:** walk to any of the 7 boards, "View requests" (E / tap). One card per neighbour: what they want, "You have X: $N or more",
+  and Accept / Drop / "One at a time" / "Bukas na!". Closes on accept or past `Favors.BoardReach` (18 studs).
+- **Item first:** a request can only be accepted with a matching restored item in the inventory ("No item yet" button; FavorService refuses it too).
+- **Neighbour NPCs hidden:** `Favors.ShowNeighbours = false`, so the 6 neighbours no longer stand around town. Set it to true to bring them back.
+- **Code:** remote `RequestAcceptFavor(neighbourId)` (docs/03 §6, SecurityCoverageCheck 115/0) -> `FavorService.AcceptAtBoard`, which checks the
+  distance and then calls the same `Talk` (tutorial, PerDay, one at a time). Item matching moved from FavorService to `Shared/FavorRules` so the
+  window and the server use one rule. `FavorController` owns the window (listed in OneWindow) and the bigger board text. Data and pay unchanged.
+- **Studio:** `Remap.R4_Commons.FavorBoards.FavorBoard_Plot1-6` moved in front of the shops, turned toward the door, clear of the customer path,
+  walker routes and every theme's decorations. Old panel positions (X, Z): 1 (30.7, 73.4), 2 (63.9, -98.1), 3 (45.6, 214.9), 4 (-203, -191.6),
+  5 (-10.9, -83.3), 6 (-145.1, -83.6). The plaza board did not move.
+- **Tested in Play (1 player, 1096x404 view):** accept, drop, deliver (+$21), counter 3 -> 2, bad payloads and a far accept refused, closes when walking away.
+- **Not tested:** 2 players, real touch, the 3-a-day limit in the window, the plaza board's prompt.
+
 ## 2026-12-12 (Claude, Ace: "just do all of them"): Fiat 500 photo spot, Vespas, R6 overpass "Tulay Skyway" (place v1353)
 
 **Italian extras** (`tools/blender/italian_extras.py` → `assets/models/ItalianExtras.glb`, model asset 102719239520665): flat colours, no baked textures.

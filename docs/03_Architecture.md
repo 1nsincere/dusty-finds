@@ -258,6 +258,7 @@ durations, max score 100, quality bonus capped by owned tools, and rate limits s
 | `RequestRemoveFromSlot` | `kind, slotIndex` | Dev 1 (server), Dev 3 (UI) | slot mine, near it OR inside my shop (Inventory "Take back"), not reserved by a customer, capacity (kind is "Display" or "Exhibit") |
 | `RequestDeclineCustomer` | `slotIndex` | Dev 1 | slot index in range, near it or inside my shop, my item there, that customer is not being served at the till; then takes the item back and applies the no-tip / slower-arrival penalty |
 | `RequestSetKeep` | `slotIndex, keep` | Dev 1 | slot in range, boolean, near it or inside my shop, my item there, not reserved when keeping; rate 4/s |
+| `RequestAcceptFavor` | `neighbourId` | Dev 1 + Dev 3 | a known neighbour id; within `Favors.BoardReach` of a favor board; tutorial done; no active favor; under `PerDay`; a matching restored item in the inventory; rate limit 2/s |
 | `RequestDropFavor` | (none) | Dev 1 | rate limit; only clears my own active favor (accept / deliver are server ProximityPrompts) |
 | `RequestCheckout` | — | Dev 3 | a customer waiting at my counter, near counter |
 | `RequestQuickSell` | `uid` | Dev 1 | **Switched off for players (Sean + Ace, 2026-11-25):** restored items sell only on display shelves; a request is refused with an Info toast. `InventoryService.QuickSell` stays for tests / DevTools |
